@@ -22,6 +22,15 @@
 - [ ] Marcar escuchado/no escuchado a mano, cola propia, orden de reproducción configurable.
 - [ ] Icono monocromo (iconos temáticos de Android 13+) y tema claro/oscuro a elegir.
 
+## Versión web (aprobada el 17-dic-2026; se hace al decir «genera»)
+- Carpetas `server/` y `web/` en este repo, junto a la app. Node 26 LTS + TypeScript + Vite (como Agendario). Base de datos SQLite en un fichero (volumen Docker `data/`).
+- Contenido: pegar feeds, importar/exportar OPML, listas, episodios con su carátula, capítulos con imagen y salto entre ellos; reproductor en el navegador (±10/30 s, velocidad, posición guardada, teclas multimedia con Media Session). Sin descargas (streaming).
+- El servidor descarga y lee los feeds (los navegadores no pueden por CORS), guarda los datos y sirve la web. Acceso con usuario y contraseña.
+- Alojamiento: contenedor Docker en el Proxmox de casa, donde está Agendario, publicado con Nginx Proxy Manager (HTTPS).
+- Entrega en cada «genera»: código a main → GitHub compila la APK; además `mementos-X.Y.Z.zip` (servidor + web, mismo número que la APK, sin `.git`, `node_modules`, `dist`, claves ni `.env`) y script `actualizar-mementos.sh` que reconstruye el contenedor sin tocar los datos.
+- Por decidir: sincronizar con la app Android (suscripciones, listas, posiciones, escuchados) en esta misma versión o en la siguiente (propuesta: la siguiente). Requiere en la app una pantalla en Ajustes con dirección del servidor y clave; la app sigue funcionando sin servidor.
+- Windows: más adelante, la misma web instalable como PWA.
+
 ## Fases grandes
 1. **Servidor + web** (Docker, estilo Agendario): sincroniza suscripciones y posiciones; proxy de feeds; reproductor web.
 2. **Música**: biblioteca Subsonic/OpenSubsonic en la app y en la web.
