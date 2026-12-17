@@ -6,7 +6,8 @@ Habla en castellano (de España), sin florituras. Él **no programa** y no insta
 ## Cómo trabajamos
 - Un chat por versión. El código sale siempre de GitHub (rama `main`); este fichero y `PENDIENTES.md` mandan.
 - Anota los cambios pedidos en `PENDIENTES.md`; **no generes versión hasta que diga «genera»**.
-- Compilar y probar: `./gradlew testDebugUnitTest assembleRelease` (SDK en `/opt/android-sdk` si el entorno lo tiene).
+- Compilar y probar: `./gradlew testDebugUnitTest assembleRelease`. El entorno permite dl.google.com: si no hay SDK en `/opt/android-sdk`,
+  instalar cmdline-tools y `platforms;android-35` + `build-tools;35.0.0` y poner `sdk.dir` en `local.properties` (no se sube).
   Antes de entregar, compilar siempre; las pruebas del parser (`RssParserTest`) deben pasar.
 - Web: `npm ci && npm run build && npm test` (raíz). Zip: `bash tools/zip-web.sh`. Detalles en `WEB.md`.
 - Una versión = mismo número en `app/build.gradle.kts` (versionName/versionCode), `package.json` (raíz, server, web) y `CHANGELOG.md`.
@@ -37,6 +38,9 @@ Dos entregas por versión, con el mismo número:
 ## Regla fija
 - **La app de Android funciona totalmente sola.** El servidor es opcional: si existe, sincroniza con él; si no, la app hace todo
   por su cuenta (feeds, descargas, reproducción, listas, OPML, Android Auto). Nada de la app puede depender del servidor.
+
+## Diseño
+- Estilo de Agendario («Liquid Glass»): **sigue `DISENO.md`** (colores, cristal, acento por icono, piezas). No hace falta leer el repo de Agendario.
 
 ## Convenciones de código
 - Capa de datos detrás de `Repository` (para poder añadir sincronización sin tocar la interfaz).
