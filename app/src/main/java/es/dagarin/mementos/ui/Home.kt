@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -54,6 +55,11 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
     val podCounts = byPodcast.associate { it.id to it.n }
     val listCounts = byList.associate { it.id to it.n }
     val total = podCounts.values.sum()
+    val stats by app.repo.podcastStats.collectAsStateWithLifecycle(emptyList())
+    val statsById = stats.associateBy { it.id }
+    val enLista by app.ajustes.podcastsEnLista.collectAsStateWithLifecycle()
+    var confirmPlayed by remember { mutableStateOf<es.dagarin.mementos.data.Podcast?>(null) }
+    var confirmRemove by remember { mutableStateOf<es.dagarin.mementos.data.Podcast?>(null) }
 
     // 0 = Novedades, 1 = Podcasts
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -117,6 +123,13 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
             // Cabecera: botones redondos de cristal
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
+                if (tab == 1) {
+                    GlassIconButton(
+                        if (enLista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList,
+                        if (enLista) "Ver en mosaico" else "Ver en lista",
+                    ) { app.ajustes.setPodcastsEnLista(!enLista) }
+                    Spacer(Modifier.width(8.dp))
+                }
                 GlassIconButton(Icons.Default.Refresh, "Buscar episodios nuevos", refreshAll)
                 Spacer(Modifier.width(8.dp))
                 Box {
@@ -220,6 +233,14 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                     "Todavía no sigues ningún podcast.\nPulsa + y pega la dirección de su feed RSS, o importa un OPML (por ejemplo, el que exporta Pocket Casts).",
                     "Importar OPML",
                 ) { pickOpml.launch(arrayOf("*/*")) }
+                enLista -> LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp)) {
+                    items(podcasts, key = { it.id }) { p ->
+                        PodcastRow(
+                            p, statsById[p.id], onOpen = { onOpen(p.id) },
+                            onAllPlayed = { confirmPlayed = p }, onRemove = { confirmRemove = p },
+                        )
+                    }
+                }
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(150.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
@@ -229,8 +250,9 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                     items(podcasts, key = { it.id }) { p ->
                         Column(Modifier.clickable { onOpen(p.id) }) {
                             Box {
-                                Cover(p.imageUrl, p.title, Modifier.fillMaxWidth().aspectRatio(1f), corner = 16.dp)
-                                CountBadge(podCounts[p.id] ?: 0, Modifier.align(Alignment.TopEnd).padding(6.dp))
+                                GlassTile(p.imageUrl, p.title, Modifier.fillMaxWidth().aspectRatio(1f), corner = 16.dp)
+                                // Episodios sin escuchar
+                                CountBadge(statsById[p.id]?.unplayed ?: 0, Modifier.align(Alignment.TopEnd).padding(10.dp))
                             }
                             Spacer(Modifier.height(6.dp))
                             Text(p.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
@@ -269,6 +291,24 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
             scope.launch { app.repo.deleteList(id) }
         },
     )
+    confirmPlayed?.let { p ->
+        ConfirmDialog(
+            title = "¿Marcar «${p.title}» como escuchado?",
+            text = "Todos sus episodios quedan como escuchados y salen de Novedades.",
+            confirm = "Marcar",
+            onDismiss = { confirmPlayed = null },
+            onConfirm = { confirmPlayed = null; scope.launch { app.repo.markPodcastPlayed(p.id) } },
+        )
+    }
+    confirmRemove?.let { p ->
+        ConfirmDialog(
+            title = "¿Dejar de seguir «${p.title}»?",
+            text = "Se borran también sus episodios descargados y lo que llevas escuchado.",
+            confirm = "Dejar de seguir", peligro = true,
+            onDismiss = { confirmRemove = null },
+            onConfirm = { confirmRemove = null; scope.launch { app.repo.removePodcast(p.id) } },
+        )
+    }
     if (clearNews) ConfirmDialog(
         title = "¿Vaciar Novedades?",
         text = "Los ${news.size} episodios salen de Novedades, pero no se marcan como escuchados.",
@@ -276,6 +316,49 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
         onDismiss = { clearNews = false },
         onConfirm = { clearNews = false; scope.launch { app.repo.dismissAllNew(current?.id) } },
     )
+}
+
+/** Un podcast en la vista de lista: carátula pequeña, nombre, descripción, cifras y botones. */
+@Composable
+private fun PodcastRow(
+    p: es.dagarin.mementos.data.Podcast, st: es.dagarin.mementos.data.PodcastStats?,
+    onOpen: () -> Unit, onAllPlayed: () -> Unit, onRemove: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).tarjeta(RoundedCornerShape(18.dp)).clickable(onClick = onOpen).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box {
+            Cover(p.imageUrl, p.title, Modifier.size(64.dp), corner = 12.dp)
+            Box(Modifier.size(64.dp).reflejo(RoundedCornerShape(12.dp)))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(p.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+            val d = remember(p.description) { htmlATexto(p.description) }
+            if (d.isNotEmpty()) Text(d, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            Spacer(Modifier.height(3.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val unplayed = st?.unplayed ?: 0
+                if (unplayed > 0) {
+                    Text(if (unplayed == 1) "1 sin escuchar" else "$unplayed sin escuchar", style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current)
+                    Text(" · ", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                }
+                val partes = listOfNotNull(
+                    st?.total?.let { if (it == 1) "1 episodio" else "$it episodios" },
+                    st?.lastPub?.let { formatDate(it) }?.ifEmpty { null }?.let { "último: $it" },
+                )
+                Text(partes.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Column {
+            IconButton(onClick = onAllPlayed, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.DoneAll, "Marcar todo como escuchado") }
+            IconButton(onClick = onRemove, modifier = Modifier.size(38.dp)) { Icon(Icons.Default.Delete, "Dejar de seguir", tint = cs.error) }
+        }
+    }
 }
 
 /** La lista de Novedades: el más reciente primero, en una tarjeta opaca. */

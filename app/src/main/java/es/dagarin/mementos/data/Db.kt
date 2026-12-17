@@ -39,7 +39,28 @@ data class Episode(
     val played: Boolean = false,
     /** En Novedades: llegó al actualizar (no al suscribirse) y aún no lo has escuchado ni quitado. */
     @ColumnInfo(defaultValue = "0") val isNew: Boolean = false,
+    /** La descarga la hizo Mementos solo (Novedades): se borra al salir de Novedades. Las descargas a mano se respetan. */
+    @ColumnInfo(defaultValue = "0") val autoDl: Boolean = false,
 )
+
+/** Tiempo escuchado de verdad (reproduciendo), por día y episodio. `day` = días desde 1970 en hora local. */
+@Entity(tableName = "listen_time", primaryKeys = ["day", "episodeId"], indices = [Index("podcastId")])
+data class ListenTime(val day: Long, val episodeId: Long, val podcastId: Long, val ms: Long = 0)
+
+/** Un episodio escuchado hasta el final (no cuentan los marcados a mano). */
+@Entity(tableName = "completions", indices = [Index("podcastId")])
+data class Completion(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val episodeId: Long,
+    val podcastId: Long,
+    val at: Long,
+)
+
+/** Cifras de un podcast para la vista en lista. */
+data class PodcastStats(val id: Long, val total: Int, val unplayed: Int, val lastPub: Long?)
+
+/** Espacio de las descargas sin escuchar de un podcast. */
+data class DownloadRow(val podcastId: Long, val title: String, val localPath: String)
 
 /** Un episodio de Novedades con los datos de su podcast. */
 data class NewsItem(
@@ -89,6 +110,9 @@ interface MementosDao {
 
     @Query("DELETE FROM episodes WHERE podcastId = :id")
     suspend fun deleteEpisodesOf(id: Long)
+
+    @Query("SELECT p.id AS id, COUNT(e.id) AS total, COALESCE(SUM(CASE WHEN e.played = 0 THEN 1 ELSE 0 END), 0) AS unplayed, MAX(e.pubDate) AS lastPub FROM podcasts p LEFT JOIN episodes e ON e.podcastId = p.id GROUP BY p.id")
+    fun podcastStats(): Flow<List<PodcastStats>>
 
     @Query("SELECT * FROM episodes WHERE podcastId = :pid ORDER BY pubDate DESC")
     fun episodes(pid: Long): Flow<List<Episode>>
@@ -156,12 +180,38 @@ interface MementosDao {
     @Query("SELECT * FROM episodes WHERE isNew = 1 AND played = 0 AND downloadProgress = -1")
     suspend fun newNotDownloaded(): List<Episode>
 
-    /** Descargas de episodios ya escuchados. */
-    @Query("SELECT * FROM episodes WHERE played = 1 AND localPath IS NOT NULL")
-    suspend fun playedDownloads(): List<Episode>
+    /** Descargas (hechas o en marcha) que ya no hacen falta: escuchadas, o automáticas que salieron de Novedades. */
+    @Query("SELECT * FROM episodes WHERE (localPath IS NOT NULL OR downloadProgress BETWEEN 0 AND 99) AND (played = 1 OR (autoDl = 1 AND isNew = 0))")
+    suspend fun unneededDownloads(): List<Episode>
+
+    /** Descargas de episodios sin escuchar, con su podcast (para el espacio que ocupan). */
+    @Query("SELECT e.podcastId AS podcastId, p.title AS title, e.localPath AS localPath FROM episodes e JOIN podcasts p ON p.id = e.podcastId WHERE e.played = 0 AND e.localPath IS NOT NULL")
+    fun unplayedDownloads(): Flow<List<DownloadRow>>
+
+    @Query("SELECT * FROM episodes WHERE podcastId = :podcastId AND played = 0 AND localPath IS NOT NULL")
+    suspend fun unplayedDownloadsOf(podcastId: Long): List<Episode>
 
     @Query("UPDATE episodes SET downloadProgress = :progress, localPath = :path WHERE id = :id")
     suspend fun setDownload(id: Long, progress: Int, path: String?)
+
+    @Query("UPDATE episodes SET autoDl = :auto WHERE id = :id")
+    suspend fun setAutoDl(id: Long, auto: Boolean)
+
+    // ── Estadísticas de escucha ──
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertListenTime(t: ListenTime)
+
+    @Query("UPDATE listen_time SET ms = ms + :ms WHERE day = :day AND episodeId = :episodeId")
+    suspend fun addListenTime(day: Long, episodeId: Long, ms: Long)
+
+    @Insert
+    suspend fun insertCompletion(c: Completion)
+
+    @Query("SELECT COALESCE(SUM(ms), 0) FROM listen_time WHERE day >= :fromDay")
+    fun listenedSince(fromDay: Long): Flow<Long>
+
+    @Query("SELECT COUNT(*) FROM completions WHERE at >= :fromMs")
+    fun completedSince(fromMs: Long): Flow<Int>
 
     @Query("UPDATE episodes SET chaptersJson = :json WHERE id = :id")
     suspend fun saveChapters(id: Long, json: String)
@@ -207,7 +257,7 @@ interface MementosDao {
     fun listsOf(podcastId: Long): Flow<List<Long>>
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class], version = 3, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class], version = 4, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -226,6 +276,18 @@ abstract class MementosDb : RoomDatabase() {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `podcasts` ADD COLUMN `inNews` INTEGER NOT NULL DEFAULT 1")
                 db.execSQL("ALTER TABLE `episodes` ADD COLUMN `isNew` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /** 0.5 → 0.6: estadísticas de escucha y descargas automáticas marcadas (las de Novedades ya hechas se dan por automáticas). */
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `episodes` ADD COLUMN `autoDl` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `episodes` SET `autoDl` = 1 WHERE `isNew` = 1 AND (`localPath` IS NOT NULL OR `downloadProgress` BETWEEN 0 AND 99)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `listen_time` (`day` INTEGER NOT NULL, `episodeId` INTEGER NOT NULL, `podcastId` INTEGER NOT NULL, `ms` INTEGER NOT NULL, PRIMARY KEY(`day`, `episodeId`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_listen_time_podcastId` ON `listen_time` (`podcastId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `completions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `episodeId` INTEGER NOT NULL, `podcastId` INTEGER NOT NULL, `at` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_completions_podcastId` ON `completions` (`podcastId`)")
             }
         }
     }

@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -102,6 +104,7 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
     var showLists by remember { mutableStateOf(false) }
     var confirmAllPlayed by remember { mutableStateOf(false) }
     val ocultar by app.ajustes.ocultarEscuchados.collectAsStateWithLifecycle()
+    val mosaico by app.ajustes.episodiosEnMosaico.collectAsStateWithLifecycle()
     val playingId by app.player.state.collectAsStateWithLifecycle()
     val shown = if (ocultar) episodes.filter { !it.played || playingId.mediaId == es.dagarin.mementos.playback.episodeMediaId(it.id) } else episodes
 
@@ -113,14 +116,21 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
                 colors = clearBar(),
                 title = {},
                 navigationIcon = { Box(Modifier.padding(start = 8.dp)) { GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Volver", onBack) } },
+                actions = {
+                    Box(Modifier.padding(end = 8.dp)) {
+                        GlassIconButton(
+                            if (mosaico) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+                            if (mosaico) "Episodios en lista" else "Episodios en mosaico",
+                        ) { app.ajustes.setEpisodiosEnMosaico(!mosaico) }
+                    }
+                },
             )
         },
     ) { pad ->
-        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(bottom = 16.dp)) {
-            item {
+        val header: @Composable () -> Unit = {
                 podcast?.let { p ->
                     PodcastHeader(
-                        p, refreshing, ocultar,
+                        p, refreshing, ocultar, hPad = if (mosaico) 0.dp else 12.dp,
                         onRefresh = { scope.launch { refreshing = true; runCatching { app.repo.refresh(p) }; refreshing = false } },
                         onAllPlayed = { confirmAllPlayed = true },
                         onLists = { showLists = true },
@@ -129,11 +139,29 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
                         onNews = { scope.launch { app.repo.setInNews(id, it) } },
                     )
                 }
-            }
-            if (shown.isEmpty() && podcast != null) item {
+        }
+        val empty: @Composable () -> Unit = {
+            Text("No hay episodios que mostrar.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().tarjeta().padding(20.dp))
+        }
+        if (mosaico) LazyVerticalGrid(
+            columns = GridCells.Adaptive(150.dp),
+            modifier = Modifier.padding(pad),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { header() }
+            if (shown.isEmpty() && podcast != null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 Text("No hay episodios que mostrar.", color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().tarjeta().padding(20.dp))
+                    modifier = Modifier.fillMaxWidth().tarjeta().padding(20.dp))
             }
+            items(shown, key = { it.id }) { ep ->
+                EpisodeTile(ep, podcast?.imageUrl, onPlay = { app.player.playEpisode(ep.id); onPlayer() })
+            }
+        } else LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(bottom = 16.dp)) {
+            item { header() }
+            if (shown.isEmpty() && podcast != null) item { empty() }
             // Los episodios en una tarjeta opaca (cada fila es un trozo de ella, para que la lista siga siendo perezosa)
             itemsIndexed(shown, key = { _, e -> e.id }) { i, ep ->
                 val top = if (i == 0) 22.dp else 0.dp
@@ -174,10 +202,10 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
 private fun PodcastHeader(
     p: es.dagarin.mementos.data.Podcast, refreshing: Boolean, ocultar: Boolean,
     onRefresh: () -> Unit, onAllPlayed: () -> Unit, onLists: () -> Unit, onRemove: () -> Unit,
-    onOcultar: (Boolean) -> Unit, onNews: (Boolean) -> Unit,
+    onOcultar: (Boolean) -> Unit, onNews: (Boolean) -> Unit, hPad: androidx.compose.ui.unit.Dp = 12.dp,
 ) {
     val shape = RoundedCornerShape(28.dp)
-    Box(Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp).fillMaxWidth().clip(shape)) {
+    Box(Modifier.padding(horizontal = hPad).padding(bottom = 12.dp).fillMaxWidth().clip(shape)) {
         // La carátula, muy difuminada, como ambiente detrás de la cabecera (el desenfoque real llega con Android 12)
         val alpha = when {
             android.os.Build.VERSION.SDK_INT < 31 -> .12f
@@ -215,6 +243,65 @@ private fun PodcastHeader(
             ))
             if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 10.dp))
         }
+    }
+}
+
+/** Un episodio en el mosaico: su carátula de cristal, título y fecha. Mantener pulsado abre el menú. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit) {
+    val app = LocalContext.current.app
+    val scope = rememberCoroutineScope()
+    val s by app.player.state.collectAsStateWithLifecycle()
+    val playingThis = s.mediaId == es.dagarin.mementos.playback.episodeMediaId(ep.id)
+    var more by remember { mutableStateOf(false) }
+    Column(Modifier.clip(RoundedCornerShape(16.dp)).combinedClickable(onClick = onPlay, onLongClick = { more = true })) {
+        Box {
+            GlassTile(ep.imageUrl ?: podcastImage, ep.title,
+                Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { alpha = if (ep.played && !playingThis) .55f else 1f }, corner = 14.dp)
+            if (ep.isNew && !ep.played) Text(
+                "NUEVO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.primary).padding(horizontal = 6.dp, vertical = 1.dp),
+            )
+            if (ep.downloadProgress == 100) Icon(
+                Icons.Default.DownloadDone, "Descargado", tint = Color.White,
+                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).size(20.dp)
+                    .background(Color.Black.copy(alpha = .35f), RoundedCornerShape(50)).padding(2.dp),
+            )
+            Box(Modifier.align(Alignment.BottomEnd).padding(10.dp)) {
+                PlayButton(playingThis && s.isPlaying, onClick = { if (playingThis) app.player.togglePlay() else onPlay() }, size = 36.dp)
+            }
+            DropdownMenu(expanded = more, onDismissRequest = { more = false }, shape = RoundedCornerShape(18.dp)) {
+                DropdownMenuItem(
+                    text = { Text(if (ep.played) "Marcar como no escuchado" else "Marcar como escuchado") },
+                    leadingIcon = { Icon(Icons.Default.Done, null) },
+                    onClick = { more = false; scope.launch { app.repo.setPlayed(ep.id, !ep.played) } },
+                )
+                when {
+                    ep.downloadProgress == 100 -> DropdownMenuItem(text = { Text("Borrar la descarga") }, leadingIcon = { Icon(Icons.Default.Delete, null) },
+                        onClick = { more = false; scope.launch { app.repo.deleteDownload(ep) } })
+                    ep.downloadProgress in 0..99 -> DropdownMenuItem(text = { Text("Cancelar la descarga (${ep.downloadProgress} %)") }, leadingIcon = { Icon(Icons.Default.Close, null) },
+                        onClick = { more = false; scope.launch { app.repo.cancelDownload(ep.id) } })
+                    else -> DropdownMenuItem(text = { Text("Descargar") }, leadingIcon = { Icon(Icons.Default.Download, null) },
+                        onClick = { more = false; scope.launch { app.repo.startDownload(ep.id) } })
+                }
+                if (ep.isNew && !ep.played) DropdownMenuItem(text = { Text("Quitar de Novedades") }, leadingIcon = { Icon(Icons.Default.Close, null) },
+                    onClick = { more = false; scope.launch { app.repo.dismissNew(ep.id) } })
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(ep.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (ep.played) FontWeight.Normal else FontWeight.SemiBold,
+            color = if (ep.played) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 4.dp))
+        val parts = listOfNotNull(
+            formatDate(ep.pubDate).ifEmpty { null },
+            if (ep.durationSec > 0) "${ep.durationSec / 60} min" else null,
+            if (ep.played) "Escuchado" else if (ep.positionMs > 0) "En curso" else null,
+        )
+        Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 
@@ -503,17 +590,111 @@ fun SettingsScreen(onBack: () -> Unit) {
                     SwitchRow("Solo con wifi", "Las descargas automáticas esperan a una red sin límite de datos.", soloWifi, enabled = autoDescarga) {
                         soloWifi = it; ajustes.soloWifi = it
                     }
-                    SwitchRow("Borrar lo escuchado", "Al terminar un episodio (o marcarlo como escuchado) se borra su descarga.", borrar) {
+                    SwitchRow("Borrar lo escuchado", "Al terminar un episodio (o marcarlo como escuchado) se borra su descarga, y también la de los que quitas de Novedades sin escucharlos (si se bajaron solos).", borrar) {
                         borrar = it; ajustes.borrarEscuchados = it
                     }
                 }
             }
+            item { EstadisticasCard() }
+            item { EspacioCard() }
             item {
                 val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
                 Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 8.dp))
             }
         }
+    }
+}
+
+/** Horas y minutos («3 h 20 min», «45 min»). */
+private fun duracion(ms: Long): String {
+    val min = ms / 60_000
+    return if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+}
+
+private fun tamano(bytes: Long): String = when {
+    bytes >= 1L shl 30 -> "%.1f GB".format(bytes / (1L shl 30).toDouble())
+    else -> "%.0f MB".format(bytes / (1L shl 20).toDouble())
+}
+
+/** Lo que llevas escuchado de verdad (no cuenta lo marcado a mano). */
+@Composable
+private fun EstadisticasCard() {
+    val repo = LocalContext.current.app.repo
+    val hoy = remember { java.time.LocalDate.now() }
+    val diaHoy by remember { repo.listenedSince(hoy.toEpochDay()) }.collectAsStateWithLifecycle(0L)
+    val semana by remember { repo.listenedSince(hoy.minusDays(6).toEpochDay()) }.collectAsStateWithLifecycle(0L)
+    val total by remember { repo.listenedSince(0) }.collectAsStateWithLifecycle(0L)
+    val semanaEp by remember {
+        repo.completedSince(hoy.minusDays(6).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())
+    }.collectAsStateWithLifecycle(0)
+    val totalEp by remember { repo.completedSince(0) }.collectAsStateWithLifecycle(0)
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Estadísticas de escucha", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Cifra("Hoy", duracion(diaHoy), Modifier.weight(1f))
+            Cifra("7 días", duracion(semana), Modifier.weight(1f))
+            Cifra("Total", duracion(total), Modifier.weight(1f))
+        }
+        Text("Episodios escuchados enteros: $semanaEp en 7 días · $totalEp en total.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Cuenta desde la versión 0.6. Lo que marcas como escuchado con el botón no cuenta.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Cifra(label: String, valor: String, modifier: Modifier = Modifier) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = .10f)).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(valor, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Espacio que ocupan las descargas de lo que aún no has escuchado, por podcast, con botón para borrarlas. */
+@Composable
+private fun EspacioCard() {
+    val repo = LocalContext.current.app.repo
+    val scope = rememberCoroutineScope()
+    val rows by repo.unplayedDownloads.collectAsStateWithLifecycle(emptyList())
+    // (id, título, episodios, bytes), de más a menos
+    val porPodcast by produceState(emptyList<Triple<Pair<Long, String>, Int, Long>>(), rows) {
+        value = withContext(Dispatchers.IO) {
+            rows.groupBy { it.podcastId to it.title }
+                .map { (k, v) -> Triple(k, v.size, v.sumOf { java.io.File(it.localPath).length() }) }
+                .sortedByDescending { it.third }
+        }
+    }
+    var borrar by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    Column(Modifier.fillMaxWidth().tarjeta().padding(vertical = 8.dp)) {
+        Text("Espacio de lo descargado sin escuchar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        val total = porPodcast.sumOf { it.third }
+        Text(
+            if (porPodcast.isEmpty()) "No hay descargas sin escuchar."
+            else "${tamano(total)} en ${porPodcast.sumOf { it.second }} episodios.",
+            modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        porPodcast.forEach { (k, n, bytes) ->
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(k.second, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                    Text("${tamano(bytes)} · ${if (n == 1) "1 episodio" else "$n episodios"}",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = { borrar = k }) { Icon(Icons.Default.Delete, "Borrar estas descargas", tint = MaterialTheme.colorScheme.error) }
+            }
+        }
+    }
+    borrar?.let { k ->
+        ConfirmDialog(
+            title = "¿Borrar las descargas de «${k.second}»?",
+            text = "Se borran los archivos de los episodios sin escuchar. Los episodios siguen ahí y se pueden escuchar por internet.",
+            confirm = "Borrar", peligro = true,
+            onDismiss = { borrar = null },
+            onConfirm = { borrar = null; scope.launch { repo.deleteUnplayedDownloads(k.first) } },
+        )
     }
 }
 

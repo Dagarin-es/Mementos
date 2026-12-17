@@ -27,3 +27,6 @@ export const EyeOff = () => <I d="M9.9 4.2A9.8 9.8 0 0 1 12 4c7 0 10 8 10 8a17.6
 export const ListPlus = () => <I d="M3 6h12M3 12h12M3 18h7M18 15v6M15 18h6" />;
 export const Trash = () => <I d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 11v6M14 11v6" />;
 export const ChevronDown = () => <I size={14} d="m6 9 6 6 6-6" />;
+export const Back = () => <I d="M19 12H5M12 19l-7-7 7-7" />;
+export const Grid = () => <I d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />;
+export const Rows = () => <I d="M4 5h4v4H4zM11 7h9M4 15h4v4H4zM11 17h9" />;

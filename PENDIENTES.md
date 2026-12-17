@@ -65,21 +65,23 @@
 - [ ] Exportar OPML, desinstalar la app vieja, instalar la 0.5.0 e importar el OPML.
 - [ ] Android Auto en el coche.
 
-## Versión 0.6 (pedida 17-dic-2026, sin generar)
-- [ ] Lista de podcasts: que se vea en cada uno el número de episodios **sin escuchar** (ahora el contador solo cuenta los de Novedades, por eso casi nunca sale).
-- [ ] Dentro de un podcast: botón «Atrás» que vuelva a donde estaba antes de entrar (misma pestaña/lista y posición).
-- [ ] Además del mosaico, vista en **lista** de podcasts: carátula pequeña, nombre, descripción, nº de episodios, nº sin escuchar, fecha del último, botón «Marcar como escuchado» y botón «Borrar».
-- [ ] Ajustes → estadística: espacio ocupado por las descargas de episodios sin escuchar (por podcast y total).
-- [ ] Descargas (revisado en el código de la 0.5):
-  - Solo se descargan solos los de Novedades (bien). El botón de descarga manual sigue existiendo.
-  - Al escuchar entero o «Marcar como escuchado», se borra la descarga (bien; el que suena se borra en la siguiente actualización).
-  - **Fallo**: si un episodio sale de Novedades sin escucharlo («Quitar de Novedades», «Quitar todo», o apagar «En Novedades» del podcast), su descarga se queda para siempre. Hay que borrarla también.
-  - **Fallo**: las descargas pendientes (esperando wifi) no se cancelan al marcar escuchado o quitar de Novedades; se bajan después y quedan hasta la siguiente limpieza (o para siempre en el caso anterior).
-  - Revisar en la web el mismo comportamiento.
-- [ ] App: Daniel no ve «Ocultar escuchados». En el código de la 0.5 está en la ficha del podcast, debajo de los botones (junto a «En Novedades»). Comprobar que tiene la 0.5.0 instalada; si la tiene, revisar que el interruptor se vea bien.
-- [ ] Efecto cristal más marcado en las carátulas de los podcasts (mosaico y ficha).
-- [ ] Ficha del podcast: además de la lista de episodios, vista en mosaico (carátula de cada episodio), con botón para cambiar.
-- [ ] Guardar estadísticas de escucha (base del diario): tiempo escuchado (por día, podcast y episodio) y episodios escuchados enteros. **No cuentan** los marcados como escuchados con el botón.
+## Versión 0.6 (hecho, 17-dic-2026)
+- [x] Contador de episodios **sin escuchar** en cada podcast (antes solo contaba Novedades).
+- [x] Web: botón «Volver» en la ficha del podcast, a donde estabas y a la misma altura (la app ya lo tenía).
+- [x] Podcasts en mosaico o en **lista** (carátula, nombre, descripción, nº episodios, sin escuchar, fecha del último, marcar escuchado, quitar).
+- [x] Ficha del podcast: episodios en lista o en **mosaico**.
+- [x] Más efecto cristal en las carátulas (mosaico, lista y ficha).
+- [x] Ajustes (app): espacio de lo descargado sin escuchar, por podcast, con botón para borrar.
+- [x] Descargas: se borran también las automáticas que salen de Novedades sin escuchar; las pendientes (esperando wifi) se cancelan. Las manuales se respetan.
+- [x] Estadísticas de escucha (app y web): tiempo escuchado por día/episodio y episodios terminados; lo marcado con el botón no cuenta.
+- [x] Script: coge el zip de /opt y lo borra al acabar bien.
+- Pregunta de Daniel: no veía «Ocultar escuchados» → tenía aún la 0.4 instalada.
+
+## Probar la 0.6 (lo primero)
+- [ ] Android Auto en el coche (árbol, Novedades, reproducir, pasar al siguiente).
+- [ ] Ajustes → Estadísticas: tras escuchar un rato, sube el tiempo; al terminar un episodio, sube «escuchados enteros».
+- [ ] Quitar de Novedades un episodio descargado solo → desaparece su descarga (Ajustes → espacio).
+- [ ] Vista en lista y mosaico de episodios en la app y en la web.
 
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.

@@ -51,3 +51,22 @@ test("Novedades y contadores", () => {
   store.setInNews(id, false);
   assert.equal(store.counters().novedades, 0, "al sacarlo, sus nuevos salen");
 });
+
+test("Estadísticas: tiempo escuchado y terminados (lo marcado a mano no cuenta)", () => {
+  const id = Number(db.prepare("INSERT INTO podcasts (feed_url, title, added_at) VALUES ('https://ej.es/s', 'S', 0)").run().lastInsertRowid);
+  store.savePodcast(id, feed([ep("s1", Date.now()), ep("s2", Date.now() - 1000)]));
+  const [e1, e2] = (db.prepare("SELECT id FROM episodes WHERE podcast_id = ? ORDER BY guid").all(id) as { id: number }[]).map((r) => r.id);
+  store.addListening(e1, 30_000);
+  store.addListening(e1, 15_000);
+  store.addCompletion(e1);
+  store.setProgress(e1, 0, true);
+  store.addCompletion(e1); // ya escuchado: no cuenta dos veces
+  store.setProgress(e2, 0, true); // marcado a mano: no cuenta
+  const s = store.stats();
+  assert.equal(s.hoy_ms, 45_000);
+  assert.equal(s.total_ms, 45_000);
+  assert.equal(s.terminados_total, 1);
+  const p = (store.listPodcasts() as { id: number; total: number; sin_escuchar: number }[]).find((x) => x.id === id)!;
+  assert.equal(p.total, 2);
+  assert.equal(p.sin_escuchar, 0);
+});

@@ -88,8 +88,10 @@ export async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>
 }
 
 export function listPodcasts(listId?: number) {
-  const sql = `SELECT p.id, p.feed_url, p.title, p.author, p.image_url, p.last_error,
+  const sql = `SELECT p.id, p.feed_url, p.title, p.author, p.image_url, p.description, p.last_error,
       p.in_news, (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id AND ${NEW_EP}) AS nuevos,
+      (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id) AS total,
+      (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id AND e.played = 0) AS sin_escuchar,
       (SELECT MAX(pub_date) FROM episodes e WHERE e.podcast_id = p.id) AS latest
     FROM podcasts p ${listId ? "JOIN list_podcasts lp ON lp.podcast_id = p.id AND lp.list_id = ?" : ""}
     ORDER BY latest DESC`;
@@ -124,6 +126,43 @@ export function setProgress(id: number, positionMs: number, played?: boolean): v
     db.prepare("UPDATE episodes SET position_ms = ?, played = ?, is_new = 0, updated_at = ? WHERE id = ?")
       .run(Math.max(0, Math.round(positionMs)), played ? 1 : 0, Date.now(), id);
   }
+}
+
+// ---------- Estadísticas de escucha ----------
+/** Día local (YYYY-MM-DD) en la zona del servidor (TZ). */
+export const diaLocal = (ms = Date.now()) => new Date(ms).toLocaleDateString("sv-SE");
+
+/** Suma tiempo escuchado de verdad (no cuenta lo marcado a mano). */
+export function addListening(episodeId: number, ms: number): void {
+  ms = Math.round(ms);
+  if (!(ms > 0)) return;
+  const e = db.prepare("SELECT podcast_id FROM episodes WHERE id = ?").get(episodeId) as { podcast_id: number } | undefined;
+  if (!e) return;
+  db.prepare(`INSERT INTO listen_time (day, episode_id, podcast_id, ms) VALUES (?, ?, ?, ?)
+    ON CONFLICT (day, episode_id) DO UPDATE SET ms = ms + excluded.ms`).run(diaLocal(), episodeId, e.podcast_id, ms);
+}
+
+/** Un episodio escuchado hasta el final (solo la primera vez que se termina). */
+export function addCompletion(episodeId: number): void {
+  const e = db.prepare("SELECT podcast_id, played FROM episodes WHERE id = ?").get(episodeId) as { podcast_id: number; played: number } | undefined;
+  if (!e || e.played) return;
+  db.prepare("INSERT INTO completions (episode_id, podcast_id, at) VALUES (?, ?, ?)").run(episodeId, e.podcast_id, Date.now());
+}
+
+export function stats() {
+  const hoy = diaLocal();
+  const hace7 = diaLocal(Date.now() - 6 * 86400_000);
+  const sum = (where: string, ...args: string[]) =>
+    (db.prepare(`SELECT COALESCE(SUM(ms), 0) AS n FROM listen_time ${where}`).get(...args) as { n: number }).n;
+  const done = (desde: number) => (db.prepare("SELECT COUNT(*) AS n FROM completions WHERE at >= ?").get(desde) as { n: number }).n;
+  const inicio7 = new Date(hace7 + "T00:00:00").getTime();
+  return {
+    hoy_ms: sum("WHERE day = ?", hoy),
+    semana_ms: sum("WHERE day >= ?", hace7),
+    total_ms: sum(""),
+    terminados_semana: done(inicio7),
+    terminados_total: done(0),
+  };
 }
 
 // ---------- Novedades ----------

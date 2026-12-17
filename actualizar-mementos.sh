@@ -3,11 +3,12 @@
 #  Instala o actualiza Mementos (servidor + web) en Docker a partir del zip de la versión.
 #
 #  Uso (como root, sin sudo):
-#     bash /opt/actualizar-mementos.sh                 → usa el mementos-X.Y.Z.zip más nuevo que encuentre
+#     bash /opt/actualizar-mementos.sh                 → usa el mementos-X.Y.Z.zip más nuevo de /opt
 #     bash /opt/actualizar-mementos.sh /ruta/al.zip    → usa ese zip
 #     bash /opt/actualizar-mementos.sh --usuario       → crea un usuario o cambia su contraseña
 #
-#  Busca el zip en: la carpeta actual, /root, /tmp, /opt y /opt/mementos/versiones.
+#  Coge el zip de /opt (déjalo ahí: /opt/mementos-X.Y.Z.zip). Al terminar bien, lo borra de /opt
+#  (se queda una copia en /opt/mementos/versiones, las 5 últimas).
 #  Todo vive en /opt/mementos:  .env (ajustes) · data/ (base de datos, NO se toca) · copias/ · versiones/ · app/
 #  Antes de cada actualización copia la base de datos en /opt/mementos/copias (guarda las 10 últimas).
 #  Si la versión nueva no arranca, vuelve sola a la anterior.
@@ -73,9 +74,9 @@ fi
 # ── 1. El zip ──
 ZIP="${1:-}"
 if [ -z "$ZIP" ]; then
-  ZIP=$(ls -t ./mementos-*.zip /root/mementos-*.zip /tmp/mementos-*.zip /opt/mementos-*.zip "$BASE"/versiones/mementos-*.zip 2>/dev/null | head -n1 || true)
+  ZIP=$(ls -1 /opt/mementos-*.zip 2>/dev/null | sort -V | tail -n1 || true)
 fi
-[ -n "$ZIP" ] && [ -f "$ZIP" ] || error "No encuentro ningún mementos-X.Y.Z.zip. Cópialo a /root y vuelve a ejecutar."
+[ -n "$ZIP" ] && [ -f "$ZIP" ] || error "No encuentro ningún mementos-X.Y.Z.zip en /opt. Cópialo a /opt y vuelve a ejecutar."
 echo "Zip: $ZIP"
 
 TMP=$(mktemp -d)
@@ -146,6 +147,10 @@ fi
 
 # ── 6. Guardar el zip, el script y limpiar imágenes viejas ──
 cp -f "$ZIP" "$BASE/versiones/" 2>/dev/null || true
+# El zip ya está instalado y guardado: se borra de /opt (y los demás mementos-*.zip viejos de /opt).
+case "$(cd "$(dirname "$ZIP")" && pwd)" in
+  /opt) rm -f /opt/mementos-*.zip && echo "Zip borrado de /opt." ;;
+esac
 ls -1t "$BASE"/versiones/mementos-*.zip 2>/dev/null | tail -n +6 | xargs -r rm -f
 cp -f "$BASE/app/actualizar-mementos.sh" /opt/actualizar-mementos.sh && chmod 700 /opt/actualizar-mementos.sh
 docker images mementos --format '{{.Repository}}:{{.Tag}}' | grep -v ":$VER\$" | grep -v ":$ANTES\$" | xargs -r docker rmi >/dev/null 2>&1 || true

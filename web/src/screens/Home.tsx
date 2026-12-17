@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { api, duracion, type Episode, type Lista, type Podcast } from "../api";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { api, duracion, fecha, type Episode, type Lista, type Podcast } from "../api";
 import { notify } from "../App";
-import { Cover, Modal } from "../ui";
+import { confirmar, Cover, Modal } from "../ui";
 import { onProgressSaved, play } from "../player";
-import { Play, Refresh, Warn } from "../icons";
+import { DoneAll, Grid, Play, Refresh, Rows, Trash, Warn } from "../icons";
 import { refreshCounters, useCounters } from "../counters";
 
 export function Home() {
@@ -17,6 +17,25 @@ export function Home() {
   const [fallidos, setFallidos] = useState<{ titulo: string; error: string }[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const counters = useCounters();
+  const [enLista, setEnLista] = useState(localStorage.getItem("podcastsEnLista") === "1");
+  const cambiarVista = () => {
+    localStorage.setItem("podcastsEnLista", enLista ? "0" : "1");
+    setEnLista(!enLista);
+  };
+
+  // Al volver de un podcast, la página queda donde estaba
+  useEffect(() => {
+    const guardar = () => sessionStorage.setItem("scrollPodcasts", String(window.scrollY));
+    window.addEventListener("scroll", guardar, { passive: true });
+    return () => window.removeEventListener("scroll", guardar);
+  }, []);
+  const restaurado = useRef(false);
+  useLayoutEffect(() => {
+    if (restaurado.current || podcasts === null) return;
+    restaurado.current = true;
+    const y = Number(sessionStorage.getItem("scrollPodcasts") ?? 0);
+    if (y > 0) window.scrollTo(0, y);
+  }, [podcasts]);
 
   const load = () => {
     api.listas().then(setListas, () => {});
@@ -88,6 +107,19 @@ export function Home() {
     }
   };
 
+  const marcarEscuchado = async (p: Podcast) => {
+    if (!(await confirmar({ titulo: `¿Marcar «${p.title}» como escuchado?`, texto: "Todos sus episodios quedan como escuchados y salen de Novedades.", aceptar: "Marcar" }))) return;
+    await api.todoEscuchado(p.id);
+    notify("Todo marcado como escuchado");
+    load();
+  };
+  const quitar = async (p: Podcast) => {
+    if (!(await confirmar({ titulo: `¿Quitar «${p.title}»?`, texto: "Se borran también sus episodios y lo que llevas escuchado.", aceptar: "Quitar podcast", peligro: true }))) return;
+    await api.quitar(p.id);
+    notify(`Quitado: ${p.title}`);
+    load();
+  };
+
   const playEpisode = async (e: Episode) => {
     const eps = await api.episodios(e.podcast_id);
     play(e, eps, e.podcast_title ?? "", e.podcast_image ?? null);
@@ -146,16 +178,43 @@ export function Home() {
       )}
 
       <section>
-        <h2>{lista ? listas.find((l) => l.id === lista)?.name ?? "Podcasts" : "Podcasts"}</h2>
+        <div className="section-head">
+          <h2>{lista ? listas.find((l) => l.id === lista)?.name ?? "Podcasts" : "Podcasts"}</h2>
+          <button className="glass-btn glass" onClick={cambiarVista} title={enLista ? "Ver en mosaico" : "Ver en lista"}
+            aria-label={enLista ? "Ver en mosaico" : "Ver en lista"}>{enLista ? <Grid /> : <Rows />}</button>
+        </div>
         {podcasts === null ? <p className="muted">Cargando…</p> : podcasts.length === 0 ? (
           <p className="empty">{lista ? "Esta lista está vacía. Añade podcasts desde la página de cada uno (Listas…) o en la pestaña Listas." :
             "Aún no tienes podcasts. Pega arriba la dirección de un feed o importa el OPML de tu reproductor."}</p>
+        ) : enLista ? (
+          <ul className="podcast-rows">
+            {podcasts.map((p) => (
+              <li key={p.id} className="card podcast-row">
+                <a href={`#/podcast/${p.id}`} className="podcast-row-main">
+                  <span className="glass-art small"><Cover src={p.image_url} alt={p.title} size={64} /></span>
+                  <span className="podcast-row-text">
+                    <strong>{p.title}</strong>
+                    {p.description && <span className="muted small clamp2">{texto(p.description)}</span>}
+                    <span className="small">
+                      {p.sin_escuchar > 0 && <span className="accent-text"><b>{p.sin_escuchar} sin escuchar</b> · </span>}
+                      <span className="muted">{p.total === 1 ? "1 episodio" : `${p.total} episodios`}{p.latest ? ` · último: ${fecha(p.latest)}` : ""}</span>
+                      {p.last_error && <span className="error" title={p.last_error}> · no se pudo actualizar</span>}
+                    </span>
+                  </span>
+                </a>
+                <span className="podcast-row-actions">
+                  <button className="icon" title="Marcar todo como escuchado" onClick={() => marcarEscuchado(p)}><DoneAll /></button>
+                  <button className="icon danger" title="Quitar podcast" onClick={() => quitar(p)}><Trash /></button>
+                </span>
+              </li>
+            ))}
+          </ul>
         ) : (
           <div className="grid">
             {podcasts.map((p) => (
               <a key={p.id} href={`#/podcast/${p.id}`} className="tile">
-                <Cover src={p.image_url} alt={p.title} />
-                {(counters.podcasts[p.id] ?? 0) > 0 && <span className="badge" title="Episodios nuevos">{counters.podcasts[p.id]}</span>}
+                <span className="glass-art"><Cover src={p.image_url} alt={p.title} /></span>
+                {p.sin_escuchar > 0 && <span className="badge" title="Episodios sin escuchar">{p.sin_escuchar > 999 ? "999+" : p.sin_escuchar}</span>}
                 {p.last_error && <span className="badge warn" title={`No se pudo actualizar: ${p.last_error}`}><Warn /></span>}
                 <span className="tile-title">{p.title}</span>
               </a>
@@ -184,4 +243,10 @@ export function Home() {
       )}
     </div>
   );
+}
+
+/** Quita el HTML de una descripción (para la vista en lista). */
+function texto(html: string): string {
+  const d = new DOMParser().parseFromString(html, "text/html");
+  return (d.body.textContent ?? "").replace(/\s+/g, " ").trim();
 }

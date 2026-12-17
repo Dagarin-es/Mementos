@@ -268,25 +268,45 @@ fun ConfirmDialog(title: String, text: String?, confirm: String, onConfirm: () -
     )
 }
 
+/** Reflejo de cristal sobre una carátula: brillo en diagonal arriba a la izquierda, rebote abajo y canto claro. */
+@Composable
+fun Modifier.reflejo(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val oscuro = LocalCristal.current.oscuro
+    val w = androidx.compose.ui.graphics.Color.White
+    return this.clip(shape)
+        .background(
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to w.copy(alpha = if (oscuro) .38f else .50f),
+                .28f to w.copy(alpha = .10f),
+                .45f to androidx.compose.ui.graphics.Color.Transparent,
+                .78f to androidx.compose.ui.graphics.Color.Transparent,
+                1f to w.copy(alpha = .18f),
+            ),
+        )
+        .border(
+            1.dp,
+            androidx.compose.ui.graphics.Brush.linearGradient(listOf(w.copy(alpha = .70f), w.copy(alpha = .08f), w.copy(alpha = .35f))),
+            shape,
+        )
+}
+
 /** Carátula con marco de cristal y reflejo en diagonal (cabecera del podcast). */
 @Composable
 fun GlassCover(url: String?, description: String?, size: Dp) {
     val inner = RoundedCornerShape(20.dp)
-    Box(Modifier.size(size + 16.dp).glass(RoundedCornerShape(28.dp)).padding(8.dp)) {
-        Cover(url, description, Modifier.fillMaxSize().shadow(8.dp, inner), corner = 20.dp)
-        Box(
-            Modifier.fillMaxSize().clip(inner)
-                .background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(
-                        0f to androidx.compose.ui.graphics.Color.White.copy(alpha = .36f),
-                        .32f to androidx.compose.ui.graphics.Color.White.copy(alpha = .06f),
-                        .5f to androidx.compose.ui.graphics.Color.Transparent,
-                        .8f to androidx.compose.ui.graphics.Color.Transparent,
-                        1f to androidx.compose.ui.graphics.Color.White.copy(alpha = .12f),
-                    ),
-                )
-                .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = .22f), inner),
-        )
+    Box(Modifier.size(size + 20.dp).glass(RoundedCornerShape(30.dp)).padding(10.dp)) {
+        Cover(url, description, Modifier.fillMaxSize().shadow(12.dp, inner), corner = 20.dp)
+        Box(Modifier.fillMaxSize().reflejo(inner))
+    }
+}
+
+/** Carátula del mosaico con marco fino de cristal y reflejo (podcasts y episodios). */
+@Composable
+fun GlassTile(url: String?, description: String?, modifier: Modifier = Modifier, corner: Dp = 16.dp) {
+    val inner = RoundedCornerShape(corner)
+    Box(modifier.glass(RoundedCornerShape(corner + 5.dp)).padding(5.dp)) {
+        Cover(url, description, Modifier.fillMaxSize(), corner = corner)
+        Box(Modifier.fillMaxSize().reflejo(inner))
     }
 }
 

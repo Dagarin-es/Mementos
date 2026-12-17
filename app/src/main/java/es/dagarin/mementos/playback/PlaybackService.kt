@@ -34,6 +34,19 @@ class PlaybackService : MediaLibraryService() {
     private val repo get() = applicationContext.app.repo
     private val prefs by lazy { getSharedPreferences("playback", MODE_PRIVATE) }
     private var currentId: Long? = null
+    /** Desde cuándo suena sin pausa (para el tiempo de escucha); null = parado. */
+    private var playingSince: Long? = null
+
+    /** Apunta el tiempo que ha sonado [epId] desde la última vez (estadísticas de escucha). */
+    private fun flushListening(epId: Long?, stillPlaying: Boolean) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val since = playingSince
+        playingSince = if (stillPlaying) now else null
+        if (epId == null || since == null) return
+        val ms = now - since
+        // Por si el reloj salta (p. ej. el sistema dormido): un tramo nunca pasa de 1 minuto
+        if (ms in 1..60_000) scope.launch(Dispatchers.IO) { repo.addListening(epId, ms) }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -50,16 +63,18 @@ class PlaybackService : MediaLibraryService() {
 
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                if (!isPlaying) saveNow(player)
+                if (isPlaying) { if (playingSince == null) playingSince = android.os.SystemClock.elapsedRealtime() }
+                else { flushListening(currentId, false); saveNow(player) }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // Al pasar solo al siguiente, el anterior se da por escuchado
                 val prev = currentId
+                flushListening(prev, player.isPlaying)
                 currentId = mediaItem?.mediaId?.episodeIdOrNull()
                 repo.playingId = currentId
                 if (prev != null && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
-                    scope.launch(Dispatchers.IO) { repo.finished(prev) }
+                    scope.launch(Dispatchers.IO) { repo.finished(prev, natural = true) }
                 }
                 currentId?.let { prefs.edit().putLong("last", it).apply() }
             }
@@ -68,7 +83,7 @@ class PlaybackService : MediaLibraryService() {
                 if (state == Player.STATE_ENDED) currentId?.let { id ->
                     // Terminado: sale de Novedades y se borra su descarga (si así está en Ajustes)
                     repo.playingId = null
-                    scope.launch(Dispatchers.IO) { repo.finished(id) }
+                    scope.launch(Dispatchers.IO) { repo.finished(id, natural = true) }
                 }
             }
         })
@@ -83,7 +98,7 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             while (true) {
                 delay(5_000)
-                if (player.isPlaying) saveNow(player)
+                if (player.isPlaying) { flushListening(currentId, true); saveNow(player) }
             }
         }
     }
@@ -93,7 +108,7 @@ class PlaybackService : MediaLibraryService() {
         val pos = player.currentPosition
         val dur = player.duration
         val nearEnd = dur != C.TIME_UNSET && dur > 0 && pos > dur - 20_000
-        scope.launch(Dispatchers.IO) { repo.dao.savePosition(id, pos, nearEnd) }
+        scope.launch(Dispatchers.IO) { repo.savePosition(id, pos, nearEnd) }
         prefs.edit().putLong("last", id).apply()
     }
 
@@ -106,6 +121,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         session?.run {
+            flushListening(currentId, false)
             saveNow(player)
             player.release()
             release()

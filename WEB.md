@@ -5,16 +5,16 @@ La app de Android funciona sola: este servidor es opcional (la sincronización l
 
 ## Instalar (la primera vez)
 En la máquina de Proxmox donde tienes Docker (la misma que Agendario), como **root**:
-1. Copia `mementos-X.Y.Z.zip` a `/root` (con WinSCP, `scp`, o arrastrándolo en la consola).
+1. Copia `mementos-X.Y.Z.zip` a `/opt` (con WinSCP, `scp`, o arrastrándolo en la consola).
 2. Saca el script del zip y ejecútalo:
    ```
-   cd /root && unzip -o -j mementos-*.zip mementos/actualizar-mementos.sh -d /opt && bash /opt/actualizar-mementos.sh
+   cd /opt && unzip -o -j mementos-*.zip mementos/actualizar-mementos.sh -d /opt && bash /opt/actualizar-mementos.sh
    ```
 3. Al final te pide un **usuario y contraseña** para la web.
 4. Entra en `http://IP-DEL-SERVIDOR:8095`.
 
 ## Actualizar
-Copia el zip nuevo a `/root` y ejecuta `bash /opt/actualizar-mementos.sh`. El script:
+Copia el zip nuevo a `/opt` y ejecuta `bash /opt/actualizar-mementos.sh`. El script (que solo busca el zip en `/opt` y lo borra de ahí al acabar bien):
 - construye la imagen nueva mientras la anterior sigue funcionando;
 - copia la base de datos en `/opt/mementos/copias` (guarda las 10 últimas);
 - arranca la nueva y, si no responde, vuelve sola a la anterior;

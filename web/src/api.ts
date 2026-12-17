@@ -2,9 +2,10 @@
 export interface Podcast {
   id: number; feed_url: string; title: string; author: string | null; image_url: string | null;
   last_error: string | null; nuevos: number; in_news: number; latest: number | null;
+  description: string | null; total: number; sin_escuchar: number;
 }
 export interface PodcastDetail extends Podcast {
-  description: string | null; link: string | null; refreshed_at: number | null; listas: number[];
+  link: string | null; refreshed_at: number | null; listas: number[];
 }
 export interface Episode {
   id: number; podcast_id: number; title: string; description: string | null; pub_date: number;
@@ -14,6 +15,7 @@ export interface Episode {
 }
 export interface Chapter { startMs: number; title: string; imageUrl: string | null; url: string | null }
 export interface Lista { id: number; name: string; podcasts: number[] }
+export interface Estadisticas { hoy_ms: number; semana_ms: number; total_ms: number; terminados_semana: number; terminados_total: number }
 export interface Contadores { novedades: number; listas: Record<number, number>; podcasts: Record<number, number> }
 
 export class ApiError extends Error {
@@ -64,8 +66,9 @@ export const api = {
 
   continuar: () => call<Episode[]>("GET", "/api/continuar"),
   capitulos: (id: number) => call<Chapter[]>("GET", `/api/episodios/${id}/capitulos`),
-  progreso: (id: number, posicion_ms: number, escuchado?: boolean, keepalive = false) =>
-    call("PUT", `/api/episodios/${id}/progreso`, { posicion_ms, escuchado }, { keepalive }),
+  progreso: (id: number, posicion_ms: number, escuchado?: boolean, keepalive = false, extra: { escuchado_ms?: number; terminado?: boolean } = {}) =>
+    call("PUT", `/api/episodios/${id}/progreso`, { posicion_ms, escuchado, ...extra }, { keepalive }),
+  estadisticas: () => call<Estadisticas>("GET", "/api/estadisticas"),
 
   listas: () => call<Lista[]>("GET", "/api/listas"),
   crearLista: (nombre: string) => call<{ id: number }>("POST", "/api/listas", { nombre }),

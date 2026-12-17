@@ -45,15 +45,32 @@ export function artwork(s: PlayerState): string | null {
   return currentChapter(s)?.imageUrl ?? s.episode?.image_url ?? s.podcastImage;
 }
 
+// Tiempo escuchado de verdad (para las estadísticas): se va sumando mientras suena y se manda al guardar.
+let playingSince: number | null = null;
+let listenedMs = 0;
+function tick(stillPlaying: boolean) {
+  const now = performance.now();
+  if (playingSince !== null) {
+    const d = now - playingSince;
+    if (d > 0 && d < 60_000) listenedMs += d; // un salto mayor (equipo dormido) no cuenta
+  }
+  playingSince = stillPlaying ? now : null;
+}
+
 let lastSaved = 0;
-function save(force = false, played?: boolean) {
+/** `terminado`: escuchado hasta el final (cuenta en las estadísticas; marcar a mano no). */
+function save(force = false, played?: boolean, terminado = false) {
   const ep = state.episode;
   if (!ep) return;
   const now = Date.now();
   if (!force && now - lastSaved < 15_000) return;
   lastSaved = now;
+  tick(!audio.paused);
+  const escuchado_ms = Math.round(listenedMs);
+  listenedMs = 0;
   const pos = played ? 0 : Math.round(audio.currentTime * 1000);
-  api.progreso(ep.id, pos, played, true).then(() => changeListeners.forEach((f) => f()), () => {});
+  api.progreso(ep.id, pos, played, true, { escuchado_ms, terminado: terminado || undefined })
+    .then(() => changeListeners.forEach((f) => f()), () => {});
 }
 
 /** Empieza a escuchar `ep`. `list` son los episodios del podcast (en cualquier orden). */
@@ -125,10 +142,10 @@ export function stop() {
   set({ episode: null, queue: [], chapters: [], playing: false });
 }
 
-audio.addEventListener("play", () => set({ playing: true }));
+audio.addEventListener("play", () => { set({ playing: true }); if (playingSince === null) playingSince = performance.now(); });
 audio.addEventListener("playing", () => set({ loading: false, playing: true }));
 audio.addEventListener("waiting", () => set({ loading: true }));
-audio.addEventListener("pause", () => { set({ playing: false }); save(true); });
+audio.addEventListener("pause", () => { tick(false); set({ playing: false }); save(true); });
 audio.addEventListener("durationchange", () => isFinite(audio.duration) && set({ duration: audio.duration }));
 let lastChapter: Chapter | null = null;
 audio.addEventListener("timeupdate", () => {
@@ -145,8 +162,9 @@ audio.addEventListener("timeupdate", () => {
 audio.addEventListener("ended", () => {
   const ep = state.episode;
   if (ep) {
+    tick(false);
+    save(true, true, true);
     ep.played = 1;
-    save(true, true);
   }
   if (state.index + 1 < state.queue.length) load(state.queue, state.index + 1, state.podcastTitle, state.podcastImage, true);
   else set({ playing: false });

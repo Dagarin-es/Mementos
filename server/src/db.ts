@@ -35,6 +35,11 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE podcasts ADD COLUMN in_news INTEGER NOT NULL DEFAULT 1;
    ALTER TABLE episodes ADD COLUMN is_new INTEGER NOT NULL DEFAULT 0;
    CREATE INDEX episodes_new ON episodes (podcast_id) WHERE is_new = 1;`,
+  // 0.6: estadísticas de escucha (tiempo escuchado de verdad por día y episodio; episodios escuchados enteros).
+  `CREATE TABLE listen_time (
+     day TEXT NOT NULL, episode_id INTEGER NOT NULL, podcast_id INTEGER NOT NULL, ms INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (day, episode_id));
+   CREATE TABLE completions (id INTEGER PRIMARY KEY, episode_id INTEGER NOT NULL, podcast_id INTEGER NOT NULL, at INTEGER NOT NULL);`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

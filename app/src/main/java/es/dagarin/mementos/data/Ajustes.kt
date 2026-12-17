@@ -39,4 +39,14 @@ class Ajustes(context: Context) {
     private val _ocultarEscuchados = MutableStateFlow(prefs.getBoolean("ocultarEscuchados", false))
     val ocultarEscuchados: StateFlow<Boolean> = _ocultarEscuchados
     fun setOcultarEscuchados(v: Boolean) { prefs.edit().putBoolean("ocultarEscuchados", v).apply(); _ocultarEscuchados.value = v }
+
+    /** Podcasts en mosaico (false) o en lista (true). */
+    private val _podcastsEnLista = MutableStateFlow(prefs.getBoolean("podcastsEnLista", false))
+    val podcastsEnLista: StateFlow<Boolean> = _podcastsEnLista
+    fun setPodcastsEnLista(v: Boolean) { prefs.edit().putBoolean("podcastsEnLista", v).apply(); _podcastsEnLista.value = v }
+
+    /** Episodios de un podcast en mosaico (true) o en lista (false). */
+    private val _episodiosEnMosaico = MutableStateFlow(prefs.getBoolean("episodiosEnMosaico", false))
+    val episodiosEnMosaico: StateFlow<Boolean> = _episodiosEnMosaico
+    fun setEpisodiosEnMosaico(v: Boolean) { prefs.edit().putBoolean("episodiosEnMosaico", v).apply(); _episodiosEnMosaico.value = v }
 }

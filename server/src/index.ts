@@ -180,12 +180,17 @@ app.get("/api/episodios/:id/capitulos", async (req) => {
   }
 });
 app.put("/api/episodios/:id/progreso", async (req) => {
-  const b = body<{ posicion_ms?: number; escuchado?: boolean }>(req);
+  const b = body<{ posicion_ms?: number; escuchado?: boolean; escuchado_ms?: number; terminado?: boolean }>(req);
   const pos = Number(b.posicion_ms ?? 0);
   if (!Number.isFinite(pos)) throw new HttpError(400, "Posición no válida");
+  // Estadísticas: tiempo escuchado desde el último guardado (como mucho 5 min por llamada) y si llegó al final
+  const ms = Number(b.escuchado_ms ?? 0);
+  if (Number.isFinite(ms) && ms > 0) store.addListening(id(req), Math.min(ms, 300_000));
+  if (b.terminado === true) store.addCompletion(id(req));
   store.setProgress(id(req), pos, typeof b.escuchado === "boolean" ? b.escuchado : undefined);
   return { ok: true };
 });
+app.get("/api/estadisticas", async () => store.stats());
 
 app.get("/api/listas", async () => store.lists());
 app.post("/api/listas", async (req) => ({ id: store.createList(str(body<{ nombre?: string }>(req).nombre, "el nombre", 100)) }));

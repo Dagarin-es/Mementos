@@ -27,6 +27,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     @Volatile var playingId: Long? = null
 
     val podcasts = dao.podcasts()
+    val podcastStats = dao.podcastStats()
     fun podcast(id: Long) = dao.podcast(id)
     fun episodes(podcastId: Long) = dao.episodes(podcastId)
 
@@ -115,13 +116,20 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         if (ajustes.autoDescarga) {
             for (e in dao.newNotDownloaded()) startDownload(e.id, auto = true)
         }
-        cleanPlayedDownloads()
+        cleanDownloads()
     }
 
-    /** Borra las descargas de los episodios escuchados (menos el que suena ahora). */
-    suspend fun cleanPlayedDownloads() = withContext(Dispatchers.IO) {
-        if (!ajustes.borrarEscuchados) return@withContext
-        for (e in dao.playedDownloads()) if (e.id != playingId) deleteDownload(e)
+    /**
+     * Limpia las descargas que ya no hacen falta (menos la del episodio que suena): las de lo escuchado y las automáticas
+     * de episodios que salieron de Novedades sin escucharlos. Las que aún esperaban (p. ej. al wifi) se cancelan siempre;
+     * las ya bajadas se borran si «Borrar lo escuchado» está activado. Las descargas hechas a mano no se tocan si no están escuchadas.
+     */
+    suspend fun cleanDownloads() = withContext(Dispatchers.IO) {
+        for (e in dao.unneededDownloads()) {
+            if (e.id == playingId) continue
+            if (e.localPath == null) cancelDownload(e.id)
+            else if (ajustes.borrarEscuchados) deleteDownload(e)
+        }
     }
 
     // ───────── Novedades ─────────
@@ -131,25 +139,62 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     val newCountsByPodcast = dao.newCountsByPodcast()
     val newCountsByList = dao.newCountsByList()
 
-    suspend fun dismissNew(id: Long) = dao.dismissNew(id)
-    suspend fun dismissAllNew(listId: Long?) = if (listId == null) dao.dismissAllNew() else dao.dismissAllNewInList(listId)
+    suspend fun dismissNew(id: Long) { dao.dismissNew(id); cleanDownloads() }
+    suspend fun dismissAllNew(listId: Long?) {
+        if (listId == null) dao.dismissAllNew() else dao.dismissAllNewInList(listId)
+        cleanDownloads()
+    }
 
     /** «Marcar todo como escuchado»: sale todo de Novedades y se borran sus descargas (si así está en Ajustes). */
     suspend fun markPodcastPlayed(podcastId: Long) {
         dao.markPodcastPlayed(podcastId)
-        cleanPlayedDownloads()
+        cleanDownloads()
     }
 
     /** Si el podcast entra en Novedades. Al quitarlo, sus episodios nuevos salen de ellas. */
     suspend fun setInNews(podcastId: Long, on: Boolean) {
         dao.setInNews(podcastId, on)
-        if (!on) dao.clearNewOf(podcastId)
+        if (!on) { dao.clearNewOf(podcastId); cleanDownloads() }
     }
 
-    /** Un episodio terminado (o marcado a mano): sale de Novedades y, si toca, se borra su descarga. */
-    suspend fun finished(id: Long) = withContext(Dispatchers.IO) {
+    /**
+     * Un episodio terminado (o marcado a mano): sale de Novedades y, si toca, se borra su descarga.
+     * [natural]: escuchado hasta el final (cuenta en las estadísticas; lo marcado a mano no).
+     */
+    suspend fun finished(id: Long, natural: Boolean = false) = withContext(Dispatchers.IO) {
+        val ep = dao.episode(id) ?: return@withContext
+        if (natural && !ep.played) dao.insertCompletion(Completion(episodeId = id, podcastId = ep.podcastId, at = System.currentTimeMillis()))
         dao.setPlayed(id, true)
-        if (ajustes.borrarEscuchados && id != playingId) dao.episode(id)?.let { deleteDownload(it) }
+        cleanDownloads()
+    }
+
+    /** Guarda la posición; si llega casi al final, cuenta como escuchado entero. */
+    suspend fun savePosition(id: Long, pos: Long, nearEnd: Boolean) = withContext(Dispatchers.IO) {
+        if (nearEnd) {
+            val ep = dao.episode(id) ?: return@withContext
+            if (!ep.played) dao.insertCompletion(Completion(episodeId = id, podcastId = ep.podcastId, at = System.currentTimeMillis()))
+        }
+        dao.savePosition(id, pos, nearEnd)
+    }
+
+    // ───────── Estadísticas ─────────
+
+    /** Suma [ms] de escucha real al episodio, en el día de hoy (hora local). */
+    suspend fun addListening(episodeId: Long, ms: Long) = withContext(Dispatchers.IO) {
+        if (ms <= 0) return@withContext
+        val ep = dao.episode(episodeId) ?: return@withContext
+        val day = java.time.LocalDate.now().toEpochDay()
+        dao.insertListenTime(ListenTime(day, episodeId, ep.podcastId, 0))
+        dao.addListenTime(day, episodeId, ms)
+    }
+
+    fun listenedSince(fromDay: Long) = dao.listenedSince(fromDay)
+    fun completedSince(fromMs: Long) = dao.completedSince(fromMs)
+    val unplayedDownloads = dao.unplayedDownloads()
+
+    /** Borra las descargas de lo que no has escuchado de un podcast (desde Ajustes). */
+    suspend fun deleteUnplayedDownloads(podcastId: Long) = withContext(Dispatchers.IO) {
+        for (e in dao.unplayedDownloadsOf(podcastId)) if (e.id != playingId) deleteDownload(e)
     }
 
     suspend fun removePodcast(id: Long) = withContext(Dispatchers.IO) {
@@ -242,6 +287,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     /** [auto]: descarga automática de Novedades (con «solo wifi», espera a una red sin límite de datos). */
     suspend fun startDownload(id: Long, auto: Boolean = false) {
         dao.setDownload(id, 0, null)
+        dao.setAutoDl(id, auto)
         val net = if (auto && ajustes.soloWifi) NetworkType.UNMETERED else NetworkType.CONNECTED
         val req = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf("id" to id))
@@ -261,6 +307,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     suspend fun deleteDownload(ep: Episode) = withContext(Dispatchers.IO) {
         ep.localPath?.let { File(it).delete() }
         dao.setDownload(ep.id, -1, null)
+        dao.setAutoDl(ep.id, false)
     }
 
     suspend fun setPlayed(id: Long, played: Boolean) = if (played) finished(id) else dao.setPlayed(id, false)

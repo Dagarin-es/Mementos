@@ -1,5 +1,19 @@
 # Cambios
 
+## 0.6.0 — 17 dic 2026
+- **Podcasts en lista o en mosaico** (botón arriba): la lista muestra carátula, nombre, descripción, episodios, sin escuchar,
+  fecha del último y botones para marcar todo como escuchado y para quitar el podcast.
+- El número de la carátula ahora es el de **episodios sin escuchar** (antes solo contaba los de Novedades).
+- **Episodios en mosaico** dentro de cada podcast, además de la lista (botón arriba a la derecha).
+- **Más cristal en las carátulas**: marco de cristal, reflejo y canto claro en el mosaico y en la ficha.
+- Web: botón **Volver** en la ficha del podcast, que lleva a donde estabas (y a la misma altura de la página).
+- **Estadísticas de escucha** (Ajustes): tiempo escuchado hoy, en 7 días y en total, y episodios escuchados enteros.
+  Lo que marcas como escuchado con el botón no cuenta. Empiezan a contar desde esta versión.
+- App: **espacio de lo descargado sin escuchar** (Ajustes), por podcast, con botón para borrarlo.
+- App, descargas: las que se bajaron solas se borran también si el episodio sale de Novedades sin escucharlo, y las que
+  esperaban al wifi se cancelan si lo escuchas o lo quitas antes. Las descargas hechas a mano se respetan.
+- Script de actualizar: coge el zip de **/opt** y lo borra de ahí al terminar bien (guarda copia en /opt/mementos/versiones).
+
 ## 0.5.0 — 17 dic 2026
 - **Diálogos propios** con el estilo de la app en lugar de los del navegador o de Android (marcar todo, quitar podcast, borrar lista, vaciar Novedades…).
 - **Ficha del podcast** nueva (web y app): carátula con efecto cristal sobre su color, botonera de cristal como en Agendario

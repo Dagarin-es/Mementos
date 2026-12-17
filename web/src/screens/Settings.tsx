@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { api } from "../api";
+import { useEffect, useState } from "react";
+import { api, type Estadisticas } from "../api";
 import { notify } from "../App";
 import { ICONOS, iconoUrl, setIcono, setModo, useTema, type Modo } from "../theme";
 
@@ -9,6 +9,8 @@ export function Settings({ user, onLogout }: { user: string; onLogout: () => voi
   const [repite, setRepite] = useState("");
   const [error, setError] = useState<string | null>(null);
   const tema = useTema();
+  const [stats, setStats] = useState<Estadisticas | null>(null);
+  useEffect(() => { api.estadisticas().then(setStats, () => {}); }, []);
 
   const change = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,6 +54,20 @@ export function Settings({ user, onLogout }: { user: string; onLogout: () => voi
         </div>
       </section>
       <section className="card">
+        <h2>Estadísticas de escucha</h2>
+        {stats ? (
+          <>
+            <div className="stats">
+              <div className="stat"><b>{horas(stats.hoy_ms)}</b><span className="muted small">Hoy</span></div>
+              <div className="stat"><b>{horas(stats.semana_ms)}</b><span className="muted small">7 días</span></div>
+              <div className="stat"><b>{horas(stats.total_ms)}</b><span className="muted small">Total</span></div>
+            </div>
+            <p className="muted small">Episodios escuchados enteros: {stats.terminados_semana} en 7 días · {stats.terminados_total} en total.
+              Cuenta lo escuchado en la web desde la versión 0.6; lo que marcas como escuchado con el botón no cuenta.</p>
+          </>
+        ) : <p className="muted">Cargando…</p>}
+      </section>
+      <section className="card">
         <h2>Sesión</h2>
         <p>Has entrado como <strong>{user}</strong>.</p>
         <button onClick={logout}>Cerrar sesión</button>
@@ -77,4 +93,9 @@ export function Settings({ user, onLogout }: { user: string; onLogout: () => voi
       <p className="muted small">Mementos web {__APP_VERSION__}</p>
     </div>
   );
+}
+
+function horas(ms: number): string {
+  const min = Math.floor(ms / 60_000);
+  return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
 }

@@ -48,6 +48,11 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val dao = repo.dao
         val id = inputData.getLong("id", -1)
         val ep = dao.episode(id) ?: return Result.failure()
+        // Si mientras esperaba (p. ej. al wifi) lo escuchaste o salió de Novedades, ya no hace falta
+        if (ep.localPath == null && (ep.played || (ep.autoDl && !ep.isNew))) {
+            dao.setDownload(id, -1, null)
+            return Result.success()
+        }
         runCatching { setForeground(foreground(ep.title)) }
 
         val dir = File(applicationContext.filesDir, "episodes").apply { mkdirs() }

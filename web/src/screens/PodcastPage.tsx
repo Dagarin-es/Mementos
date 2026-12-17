@@ -3,7 +3,7 @@ import { api, duracion, duracionLarga, fecha, type Chapter, type Episode, type L
 import { notify } from "../App";
 import { confirmar, Cover, GlassCover, Modal } from "../ui";
 import { onProgressSaved, play, seek, toggle, usePlayer } from "../player";
-import { Chapters, Check, ChevronDown, DoneAll, EyeOff, ListPlus, Pause, Play, Refresh, Sparkle, Trash } from "../icons";
+import { Back, Chapters, Check, ChevronDown, DoneAll, EyeOff, Grid, ListPlus, Pause, Play, Refresh, Rows, Sparkle, Trash } from "../icons";
 import { refreshCounters } from "../counters";
 
 export function PodcastPage({ id }: { id: number }) {
@@ -15,6 +15,7 @@ export function PodcastPage({ id }: { id: number }) {
   const [sel, setSel] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [caps, setCaps] = useState<{ id: number; list: Chapter[] | null } | null>(null);
+  const [mosaico, setMosaico] = useState(localStorage.getItem("episodiosEnMosaico") === "1");
   const player = usePlayer();
 
   const load = () => {
@@ -23,6 +24,7 @@ export function PodcastPage({ id }: { id: number }) {
     refreshCounters();
   };
   useEffect(load, [id]);
+  useEffect(() => { window.scrollTo(0, 0); }, [id]);
   useEffect(() => onProgressSaved(() => api.episodios(id).then(setEps, () => {})), [id]);
 
   if (!p) return <p className="muted">Cargando…</p>;
@@ -84,9 +86,19 @@ export function PodcastPage({ id }: { id: number }) {
     else seek(c.startMs / 1000);
   };
 
+  const cambiarVista = () => {
+    localStorage.setItem("episodiosEnMosaico", mosaico ? "0" : "1");
+    setMosaico(!mosaico);
+  };
+
   const shown = (eps ?? []).filter((e) => !hidePlayed || !e.played || e.id === player.episode?.id);
   return (
     <div>
+      <div className="page-nav">
+        <button className="glass-btn glass" onClick={volver} title="Volver" aria-label="Volver"><Back /></button>
+        <button className="glass-btn glass" onClick={cambiarVista} title={mosaico ? "Episodios en lista" : "Episodios en mosaico"}
+          aria-label={mosaico ? "Episodios en lista" : "Episodios en mosaico"}>{mosaico ? <Rows /> : <Grid />}</button>
+      </div>
       <header className="podcast-head">
         <div className="podcast-ambient" style={p.image_url ? { backgroundImage: `url("${p.image_url}")` } : undefined} aria-hidden="true" />
         <GlassCover src={p.image_url} alt={p.title} size={168} />
@@ -112,7 +124,30 @@ export function PodcastPage({ id }: { id: number }) {
         </div>
       </header>
 
-      {eps === null ? <p className="muted">Cargando episodios…</p> : (
+      {eps === null ? <p className="muted">Cargando episodios…</p> : mosaico ? (
+        <div className="grid episode-grid">
+          {shown.map((e) => {
+            const current = player.episode?.id === e.id;
+            return (
+              <div key={e.id} className={`tile ep-tile${e.played ? " played" : ""}${current ? " current" : ""}`}>
+                <button className="glass-art" onClick={() => (current ? toggle() : play(e, eps, p.title, p.image_url))}
+                  title={current && player.playing ? "Pausa" : `Escuchar: ${e.title}`}>
+                  <Cover src={e.image_url ?? p.image_url} alt={e.title} />
+                  <span className="ep-tile-play">{current && player.playing ? <Pause size={18} /> : <Play size={18} />}</span>
+                </button>
+                {e.is_new ? <span className="badge left" title="En Novedades">nuevo</span> : null}
+                <span className="tile-title">{e.title}</span>
+                <span className="muted small ep-tile-meta">
+                  <span>{fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}{e.played ? " · Escuchado" : ""}</span>
+                  <button className={`icon mini ${e.played ? "on" : ""}`} title={e.played ? "Marcar como no escuchado" : "Marcar como escuchado"}
+                    onClick={() => togglePlayed(e)}><Check /></button>
+                </span>
+              </div>
+            );
+          })}
+          {shown.length === 0 && <p className="empty">No hay episodios que mostrar.</p>}
+        </div>
+      ) : (
         <ul className="episodes">
           {shown.map((e) => {
             const current = player.episode?.id === e.id;
@@ -183,4 +218,14 @@ export function PodcastPage({ id }: { id: number }) {
       )}
     </div>
   );
+}
+
+// ¿Se ha navegado dentro de la web? (si se abrió el enlace del podcast directamente, «Volver» lleva a Podcasts)
+let navegado = false;
+window.addEventListener("hashchange", () => { navegado = true; });
+
+/** Vuelve a donde estabas (la lista de podcasts, Novedades…); si entraste directo, a Podcasts. */
+function volver() {
+  if (navegado) history.back();
+  else location.hash = "#/";
 }
