@@ -12,6 +12,14 @@ Habla en castellano (de España), sin florituras. Él **no programa** y no insta
 - Una versión = mismo número en `app/build.gradle.kts` (versionName/versionCode), `package.json` (raíz, server, web) y `CHANGELOG.md`.
 - No subir claves ni `.jks`. Firma solo por secretos de GitHub.
 
+## Cómo se entrega una versión («genera»), igual que Agendario
+Dos entregas por versión, con el mismo número:
+1. **Docker (servidor + web), al momento**: compilar y probar aquí (`npm ci && npm run build && npm test`, prueba en navegador),
+   subir a `main`, crear el zip con `bash tools/zip-web.sh` y entregarlo enseguida, sin esperar a GitHub Actions.
+   Daniel lo instala con `bash /opt/actualizar-mementos.sh` mientras tanto.
+2. **APK, en segundo plano**: al subir a `main` GitHub Actions la compila sola; la etiqueta `vX.Y.Z` (que crea el script al
+   instalar) publica la Release con la APK firmada. No se espera a que termine para entregar el zip; solo se avisa si falla.
+
 ## Decisiones tomadas
 - Nombre: **Mementos** (id `es.dagarin.mementos`). Icono por defecto: «2» (ámbar). Otros: 1, 2A, 2B, 2C (índigo con la paleta de Agendario). Todos con la misma «M» gruesa y redondeada.
 - Sin directorios ni buscador: solo feeds que el usuario pega.
