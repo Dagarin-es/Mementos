@@ -35,6 +35,8 @@ object AppIcons {
         pm.setComponentEnabledSetting(
             component(ctx, alias), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP,
         )
+        // El color de acento de la app sigue al icono
+        (ctx.applicationContext as es.dagarin.mementos.MementosApp).ajustes.setIcono(alias)
         for (o in options) if (o.alias != alias) {
             pm.setComponentEnabledSetting(
                 component(ctx, o.alias), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP,

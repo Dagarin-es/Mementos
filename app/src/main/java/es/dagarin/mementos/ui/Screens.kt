@@ -2,6 +2,7 @@ package es.dagarin.mementos.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -32,217 +34,21 @@ import androidx.core.text.HtmlCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.dagarin.mementos.app
 import es.dagarin.mementos.data.Episode
-import es.dagarin.mementos.data.OpmlDoc
+import es.dagarin.mementos.data.Modo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-private fun topOnly() = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-
-// ───────────────────────── Inicio: tus podcasts ─────────────────────────
+private fun topOnly() = topOnlyInsets()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit) {
-    val ctx = LocalContext.current
-    val app = ctx.app
-    val lists by app.repo.lists.collectAsStateWithLifecycle(emptyList())
-    // -1 = todos los podcasts; si no, el id de la lista elegida
-    var selected by rememberSaveable { mutableLongStateOf(-1L) }
-    val current = lists.firstOrNull { it.id == selected }
-    LaunchedEffect(lists, selected) { if (selected != -1L && current == null && lists.isNotEmpty()) selected = -1L }
-    val podcastsFlow = remember(current?.id) { current?.let { app.repo.podcastsInList(it.id) } ?: app.repo.podcasts }
-    val podcasts by podcastsFlow.collectAsStateWithLifecycle(emptyList())
-    val scope = rememberCoroutineScope()
-    val snack = remember { SnackbarHostState() }
-    var showAdd by remember { mutableStateOf(false) }
-    var refreshing by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
-    var newList by remember { mutableStateOf(false) }
-    var renameList by remember { mutableStateOf(false) }
-    var deleteList by remember { mutableStateOf(false) }
-    var editMembers by remember { mutableStateOf(false) }
-    var importDoc by remember { mutableStateOf<OpmlDoc?>(null) }
-
-    val pickOpml = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    app.repo.readOpml(ctx.contentResolver.openInputStream(uri) ?: error("No se pudo abrir el archivo"))
-                }
-            }.onSuccess { importDoc = it }
-                .onFailure { snack.showSnackbar("No parece un archivo OPML válido") }
-        }
-    }
-    val saveOpml = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-opml")) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val listId = current?.id
-        scope.launch {
-            runCatching {
-                app.repo.exportOpml(ctx.contentResolver.openOutputStream(uri) ?: error("No se pudo escribir"), listId)
-            }.onSuccess { snack.showSnackbar("Exportados $it podcasts") }
-                .onFailure { snack.showSnackbar("No se pudo exportar: ${it.message}") }
-        }
-    }
-
-    Scaffold(
-        contentWindowInsets = topOnly(),
-        snackbarHost = { SnackbarHost(snack) },
-        topBar = {
-            TopAppBar(
-                title = { Text("Mementos", fontWeight = FontWeight.Bold) },
-                actions = {
-                    IconButton(onClick = {
-                        scope.launch { refreshing = true; app.repo.refreshAll(); refreshing = false }
-                    }) { Icon(Icons.Default.Refresh, "Actualizar todos los feeds") }
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Más") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Importar OPML…") },
-                                leadingIcon = { Icon(Icons.Default.FileOpen, null) },
-                                onClick = { menu = false; pickOpml.launch(arrayOf("*/*")) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(if (current == null) "Exportar OPML…" else "Exportar esta lista a OPML…") },
-                                leadingIcon = { Icon(Icons.Default.SaveAlt, null) },
-                                onClick = {
-                                    menu = false
-                                    val base = current?.name?.replace(Regex("[^\\p{L}\\p{N} _-]"), "")?.trim()?.ifEmpty { null } ?: "mementos"
-                                    saveOpml.launch("$base.opml")
-                                },
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("Nueva lista…") },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
-                                onClick = { menu = false; newList = true },
-                            )
-                            if (current != null) {
-                                DropdownMenuItem(
-                                    text = { Text("Elegir podcasts de la lista…") },
-                                    leadingIcon = { Icon(Icons.Default.Checklist, null) },
-                                    onClick = { menu = false; editMembers = true },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Renombrar lista…") },
-                                    leadingIcon = { Icon(Icons.Default.Edit, null) },
-                                    onClick = { menu = false; renameList = true },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Borrar lista…") },
-                                    leadingIcon = { Icon(Icons.Default.Delete, null) },
-                                    onClick = { menu = false; deleteList = true },
-                                )
-                            }
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("Ajustes") },
-                                leadingIcon = { Icon(Icons.Default.Settings, null) },
-                                onClick = { menu = false; onSettings() },
-                            )
-                        }
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Añadir feed") }
-        },
-    ) { pad ->
-        Column(Modifier.padding(pad)) {
-            if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (lists.isNotEmpty()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    item { FilterChip(selected = current == null, onClick = { selected = -1L }, label = { Text("Todos") }) }
-                    items(lists, key = { it.id }) { l ->
-                        FilterChip(selected = l.id == current?.id, onClick = { selected = l.id }, label = { Text(l.name) })
-                    }
-                    item {
-                        AssistChip(onClick = { newList = true }, label = { Text("Lista") }, leadingIcon = { Icon(Icons.Default.Add, "Nueva lista", Modifier.size(18.dp)) })
-                    }
-                }
-            }
-            when {
-                podcasts.isEmpty() && current != null -> EmptyState(
-                    "La lista «${current.name}» está vacía.",
-                    "Elegir podcasts",
-                ) { editMembers = true }
-                podcasts.isEmpty() -> EmptyState(
-                    "Todavía no sigues ningún podcast.\nPulsa + y pega la dirección de su feed RSS, o importa un OPML (por ejemplo, el que exporta Pocket Casts).",
-                    "Importar OPML",
-                ) { pickOpml.launch(arrayOf("*/*")) }
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(150.dp),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    items(podcasts, key = { it.id }) { p ->
-                        Column(Modifier.clickable { onOpen(p.id) }) {
-                            Cover(p.imageUrl, p.title, Modifier.fillMaxWidth().aspectRatio(1f), corner = 14.dp)
-                            Spacer(Modifier.height(6.dp))
-                            Text(p.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAdd) AddFeedDialog(onDismiss = { showAdd = false }, onAdded = { id ->
-        showAdd = false
-        // Si estás viendo una lista, el podcast nuevo entra en ella
-        current?.let { l -> scope.launch { app.repo.setInList(l.id, id, true) } }
-        onOpen(id)
-    })
-    importDoc?.let { doc -> ImportOpmlDialog(doc) { listId -> importDoc = null; if (listId != null) selected = listId } }
-    if (newList) ListNameDialog("Nueva lista", "", "Crear", onDismiss = { newList = false }) { name ->
-        newList = false
-        scope.launch { val id = app.repo.createList(name); selected = id; editMembers = true }
-    }
-    if (renameList && current != null) ListNameDialog("Renombrar lista", current.name, "Guardar", onDismiss = { renameList = false }) { name ->
-        renameList = false
-        scope.launch { app.repo.renameList(current.id, name) }
-    }
-    if (editMembers && current != null) ListMembersDialog(current.id, current.name) { editMembers = false }
-    if (deleteList && current != null) AlertDialog(
-        onDismissRequest = { deleteList = false },
-        title = { Text("¿Borrar la lista «${current.name}»?") },
-        text = { Text("Solo se borra la lista. Los podcasts siguen en «Todos».") },
-        confirmButton = {
-            Button(onClick = {
-                deleteList = false
-                val id = current.id
-                selected = -1L
-                scope.launch { app.repo.deleteList(id) }
-            }) { Text("Borrar") }
-        },
-        dismissButton = { TextButton(onClick = { deleteList = false }) { Text("Cancelar") } },
-    )
-}
+private fun clearBar() = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = MaterialTheme.colorScheme.background.copy(alpha = .92f))
 
 @Composable
-private fun EmptyState(text: String, action: String, onAction: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = onAction) { Text(action) }
-    }
-}
-
-@Composable
-private fun AddFeedDialog(onDismiss: () -> Unit, onAdded: (Long) -> Unit) {
+internal fun AddFeedDialog(onDismiss: () -> Unit, onAdded: (Long) -> Unit) {
     val app = LocalContext.current.app
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -292,11 +98,14 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var showLists by remember { mutableStateOf(false) }
+    var confirmAllPlayed by remember { mutableStateOf(false) }
 
     Scaffold(
+        containerColor = Color.Transparent,
         contentWindowInsets = topOnly(),
         topBar = {
             TopAppBar(
+                colors = clearBar(),
                 title = { Text(podcast?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
                 actions = {
@@ -306,9 +115,22 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
                     }) { Icon(Icons.Default.Refresh, "Actualizar") }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Más") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Listas…") }, onClick = { menu = false; showLists = true })
-                            DropdownMenuItem(text = { Text("Dejar de seguir") }, onClick = { menu = false; confirmRemove = true })
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(18.dp)) {
+                            DropdownMenuItem(
+                                text = { Text("Marcar todo como escuchado") },
+                                leadingIcon = { Icon(Icons.Default.DoneAll, null) },
+                                onClick = { menu = false; confirmAllPlayed = true },
+                            )
+                            val inNews = podcast?.inNews ?: true
+                            DropdownMenuItem(
+                                text = { Text("Añadir a Novedades") },
+                                leadingIcon = { Icon(Icons.Default.NewReleases, null) },
+                                trailingIcon = { Checkbox(checked = inNews, onCheckedChange = null) },
+                                onClick = { menu = false; scope.launch { app.repo.setInNews(id, !inNews) } },
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(text = { Text("Listas…") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) }, onClick = { menu = false; showLists = true })
+                            DropdownMenuItem(text = { Text("Dejar de seguir") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = { menu = false; confirmRemove = true })
                         }
                     }
                 },
@@ -327,17 +149,47 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
                             if (d.isNotEmpty()) Text(d, maxLines = 5, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                         }
                     }
+                    Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = p.inNews, onClick = { scope.launch { app.repo.setInNews(id, !p.inNews) } },
+                            label = { Text("Añadir a Novedades") }, shape = RoundedCornerShape(50),
+                            leadingIcon = { Icon(if (p.inNews) Icons.Default.Check else Icons.Default.NewReleases, null, Modifier.size(18.dp)) },
+                        )
+                        AssistChip(
+                            onClick = { confirmAllPlayed = true }, label = { Text("Marcar todo como escuchado") }, shape = RoundedCornerShape(50),
+                            leadingIcon = { Icon(Icons.Default.DoneAll, null, Modifier.size(18.dp)) },
+                        )
+                    }
                 }
             }
-            items(episodes, key = { it.id }) { ep ->
-                EpisodeRow(ep, podcastImage = podcast?.imageUrl, onPlay = {
-                    app.player.playEpisode(ep.id); onPlayer()
-                })
+            // Los episodios en una tarjeta opaca (cada fila es un trozo de ella, para que la lista siga siendo perezosa)
+            itemsIndexed(episodes, key = { _, e -> e.id }) { i, ep ->
+                val top = if (i == 0) 22.dp else 0.dp
+                val bottom = if (i == episodes.lastIndex) 22.dp else 0.dp
+                Column(
+                    Modifier.padding(horizontal = 12.dp)
+                        .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
+                        .background(MaterialTheme.colorScheme.surfaceContainer),
+                ) {
+                    if (i > 0) HorizontalDivider(Modifier.padding(start = 82.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    EpisodeRow(ep, podcastImage = podcast?.imageUrl, onPlay = {
+                        app.player.playEpisode(ep.id); onPlayer()
+                    })
+                }
             }
         }
     }
 
     if (showLists) PodcastListsDialog(id) { showLists = false }
+    if (confirmAllPlayed) AlertDialog(
+        onDismissRequest = { confirmAllPlayed = false },
+        title = { Text("¿Marcar todo como escuchado?") },
+        text = { Text("Todos los episodios de este podcast quedan como escuchados y salen de Novedades.") },
+        confirmButton = {
+            Button(onClick = { confirmAllPlayed = false; scope.launch { app.repo.markPodcastPlayed(id) } }) { Text("Marcar") }
+        },
+        dismissButton = { TextButton(onClick = { confirmAllPlayed = false }) { Text("Cancelar") } },
+    )
     if (confirmRemove) AlertDialog(
         onDismissRequest = { confirmRemove = false },
         title = { Text("¿Dejar de seguir?") },
@@ -356,38 +208,63 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
 private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit) {
     val app = LocalContext.current.app
     val scope = rememberCoroutineScope()
+    val s by app.player.state.collectAsStateWithLifecycle()
+    val playingThis = s.mediaId == es.dagarin.mementos.playback.episodeMediaId(ep.id)
+    var more by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // La carátula propia del episodio; si no tiene, la del podcast
-        Cover(ep.imageUrl ?: podcastImage, ep.title, Modifier.size(64.dp))
+        Cover(ep.imageUrl ?: podcastImage, ep.title, Modifier.size(60.dp), corner = 12.dp)
         Column(Modifier.weight(1f)) {
             Text(
                 ep.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 fontWeight = if (ep.played) FontWeight.Normal else FontWeight.SemiBold,
                 color = if (ep.played) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
-            val parts = listOfNotNull(
-                formatDate(ep.pubDate).ifEmpty { null },
-                if (ep.durationSec > 0) "${ep.durationSec / 60} min" else null,
-                if (ep.played) "Escuchado" else if (ep.positionMs > 0) "En curso" else null,
-            )
-            Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (ep.isNew && !ep.played) {
+                    Text("NUEVO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current)
+                    Text(" · ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val parts = listOfNotNull(
+                    formatDate(ep.pubDate).ifEmpty { null },
+                    if (ep.durationSec > 0) "${ep.durationSec / 60} min" else null,
+                    if (ep.played) "Escuchado" else if (ep.positionMs > 0) "En curso" else null,
+                )
+                Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+        PlayButton(playingThis && s.isPlaying, onClick = { if (playingThis) app.player.togglePlay() else onPlay() }, size = 38.dp)
         when {
             ep.downloadProgress in 0..99 -> Box(contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(progress = { ep.downloadProgress / 100f }, modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+                CircularProgressIndicator(progress = { ep.downloadProgress / 100f }, modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
                 IconButton(onClick = { scope.launch { app.repo.cancelDownload(ep.id) } }) {
                     Icon(Icons.Default.Close, "Cancelar descarga", Modifier.size(16.dp))
                 }
             }
             ep.downloadProgress == 100 -> IconButton(onClick = { scope.launch { app.repo.deleteDownload(ep) } }) {
-                Icon(Icons.Default.DownloadDone, "Descargado: toca para borrar la descarga", tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.DownloadDone, "Descargado: toca para borrar la descarga", tint = LocalAcentoTexto.current)
             }
             else -> IconButton(onClick = { scope.launch { app.repo.startDownload(ep.id) } }) {
                 Icon(Icons.Default.Download, "Descargar")
+            }
+        }
+        Box {
+            IconButton(onClick = { more = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.MoreVert, "Más") }
+            DropdownMenu(expanded = more, onDismissRequest = { more = false }, shape = RoundedCornerShape(18.dp)) {
+                DropdownMenuItem(
+                    text = { Text(if (ep.played) "Marcar como no escuchado" else "Marcar como escuchado") },
+                    leadingIcon = { Icon(Icons.Default.Done, null) },
+                    onClick = { more = false; scope.launch { app.repo.setPlayed(ep.id, !ep.played) } },
+                )
+                if (ep.isNew && !ep.played) DropdownMenuItem(
+                    text = { Text("Quitar de Novedades") },
+                    leadingIcon = { Icon(Icons.Default.Close, null) },
+                    onClick = { more = false; scope.launch { app.repo.dismissNew(ep.id) } },
+                )
             }
         }
     }
@@ -399,16 +276,14 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit) {
 fun MiniPlayer(onOpen: () -> Unit) {
     val player = LocalContext.current.app.player
     val s by player.state.collectAsStateWithLifecycle()
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).glass(RoundedCornerShape(22.dp)).clickable(onClick = onOpen)) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Cover(s.artwork, s.title, Modifier.size(48.dp), corner = 8.dp)
             Column(Modifier.weight(1f)) {
                 Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                 Text(s.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = { player.togglePlay() }) {
-                Icon(if (s.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (s.isPlaying) "Pausa" else "Reproducir")
-            }
+            PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 44.dp)
         }
     }
 }
@@ -435,9 +310,11 @@ fun PlayerScreen(onBack: () -> Unit) {
     val art = currentIdx?.let { chapters[it].imageUrl } ?: s.artwork
 
     Scaffold(
+        containerColor = Color.Transparent,
         contentWindowInsets = topOnly(),
         topBar = {
             TopAppBar(
+                colors = clearBar(),
                 title = { Text(s.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
             )
@@ -451,7 +328,7 @@ fun PlayerScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(s.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     currentIdx?.let {
-                        Text(chapters[it].title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(chapters[it].title, style = MaterialTheme.typography.bodyMedium, color = LocalAcentoTexto.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -473,9 +350,7 @@ fun PlayerScreen(onBack: () -> Unit) {
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     IconButton(enabled = s.hasPrevious, onClick = { player.previous() }) { Icon(Icons.Default.SkipPrevious, "Episodio anterior", Modifier.size(32.dp)) }
                     IconButton(onClick = { player.seekBack() }) { Icon(Icons.Default.Replay10, "Retroceder 10 segundos", Modifier.size(32.dp)) }
-                    FilledIconButton(onClick = { player.togglePlay() }, modifier = Modifier.size(72.dp)) {
-                        Icon(if (s.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (s.isPlaying) "Pausa" else "Reproducir", Modifier.size(40.dp))
-                    }
+                    PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 72.dp)
                     IconButton(onClick = { player.seekForward() }) { Icon(Icons.Default.Forward30, "Adelantar 30 segundos", Modifier.size(32.dp)) }
                     IconButton(enabled = s.hasNext, onClick = { player.next() }) { Icon(Icons.Default.SkipNext, "Episodio siguiente", Modifier.size(32.dp)) }
                 }
@@ -502,7 +377,7 @@ fun PlayerScreen(onBack: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(c.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                color = if (active) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
                             Text(formatTime(c.startMs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -518,33 +393,86 @@ fun PlayerScreen(onBack: () -> Unit) {
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
-    var selected by remember { mutableStateOf(AppIcons.current(ctx)) }
+    val ajustes = ctx.app.ajustes
+    val selected by ajustes.icono.collectAsStateWithLifecycle()
+    val modo by ajustes.modo.collectAsStateWithLifecycle()
+    var autoDescarga by remember { mutableStateOf(ajustes.autoDescarga) }
+    var soloWifi by remember { mutableStateOf(ajustes.soloWifi) }
+    var borrar by remember { mutableStateOf(ajustes.borrarEscuchados) }
     Scaffold(
+        containerColor = Color.Transparent,
         contentWindowInsets = topOnly(),
         topBar = {
-            TopAppBar(title = { Text("Ajustes") }, navigationIcon = {
+            TopAppBar(colors = clearBar(), title = { Text("Ajustes") }, navigationIcon = {
                 IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") }
             })
         },
     ) { pad ->
-        Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Icono de la app", style = MaterialTheme.typography.titleMedium)
-            Text("Puede tardar unos segundos en cambiar en el escritorio.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AppIcons.options.forEach { o ->
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { AppIcons.set(ctx, o.alias); selected = o.alias },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        androidx.compose.foundation.Image(painterResource(o.preview), o.label, Modifier.fillMaxWidth().aspectRatio(1f))
-                        Text(o.label, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected == o.alias) FontWeight.Bold else FontWeight.Normal)
-                        RadioButton(selected = selected == o.alias, onClick = { AppIcons.set(ctx, o.alias); selected = o.alias })
+        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item {
+                Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Apariencia", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Segmented(
+                        listOf(Segmento("Sistema"), Segmento("Claro"), Segmento("Oscuro")),
+                        Modo.entries.indexOf(modo), { ajustes.setModo(Modo.entries[it]) }, Modifier.fillMaxWidth(),
+                    )
+                    Text("Icono", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Su color es el de los botones de reproducir y de lo que está elegido. En el escritorio puede tardar unos segundos en cambiar.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppIcons.options.forEach { o ->
+                            val on = selected == o.alias
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                    .then(if (on) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = .14f)) else Modifier)
+                                    .clickable { AppIcons.set(ctx, o.alias) }.padding(4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                androidx.compose.foundation.Image(painterResource(o.preview), o.label, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)))
+                                Spacer(Modifier.height(4.dp))
+                                Text(o.label, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
-            Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item {
+                Column(Modifier.fillMaxWidth().tarjeta().padding(vertical = 8.dp)) {
+                    Text("Novedades y descargas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    SwitchRow("Descargar solas las Novedades", "Los episodios nuevos se descargan en cuanto llegan, para escucharlos en el coche sin gastar datos.", autoDescarga) {
+                        autoDescarga = it; ajustes.autoDescarga = it
+                    }
+                    SwitchRow("Solo con wifi", "Las descargas automáticas esperan a una red sin límite de datos.", soloWifi, enabled = autoDescarga) {
+                        soloWifi = it; ajustes.soloWifi = it
+                    }
+                    SwitchRow("Borrar lo escuchado", "Al terminar un episodio (o marcarlo como escuchado) se borra su descarga.", borrar) {
+                        borrar = it; ajustes.borrarEscuchados = it
+                    }
+                }
+            }
+            item {
+                val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
+                Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp))
+            }
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, detail: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }

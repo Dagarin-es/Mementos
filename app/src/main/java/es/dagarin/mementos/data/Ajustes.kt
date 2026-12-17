@@ -1,0 +1,37 @@
+package es.dagarin.mementos.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Modo de color de la app. */
+enum class Modo { SISTEMA, CLARO, OSCURO }
+
+/** Preferencias de la app (en el propio móvil). */
+class Ajustes(context: Context) {
+    private val prefs = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
+
+    private val _modo = MutableStateFlow(runCatching { Modo.valueOf(prefs.getString("modo", null) ?: "") }.getOrDefault(Modo.SISTEMA))
+    val modo: StateFlow<Modo> = _modo
+    fun setModo(m: Modo) { prefs.edit().putString("modo", m.name).apply(); _modo.value = m }
+
+    /** Alias del icono elegido (fija el color de acento). Lo guarda AppIcons al cambiarlo. */
+    private val _icono = MutableStateFlow(prefs.getString("icono", "IconDefault") ?: "IconDefault")
+    val icono: StateFlow<String> = _icono
+    fun setIcono(alias: String) { prefs.edit().putString("icono", alias).apply(); _icono.value = alias }
+
+    /** Descargar solos los episodios que entran en Novedades. */
+    var autoDescarga: Boolean
+        get() = prefs.getBoolean("autoDescarga", true)
+        set(v) = prefs.edit().putBoolean("autoDescarga", v).apply()
+
+    /** Las descargas automáticas, solo con wifi (o cualquier red sin límite de datos). */
+    var soloWifi: Boolean
+        get() = prefs.getBoolean("soloWifi", true)
+        set(v) = prefs.edit().putBoolean("soloWifi", v).apply()
+
+    /** Borrar la descarga de un episodio al terminar de escucharlo (o al marcarlo como escuchado). */
+    var borrarEscuchados: Boolean
+        get() = prefs.getBoolean("borrarEscuchados", true)
+        set(v) = prefs.edit().putBoolean("borrarEscuchados", v).apply()
+}

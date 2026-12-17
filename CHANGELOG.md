@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.4.0 — 17 dic 2026
+**Novedades** (app y web): una lista automática con los episodios nuevos que van llegando de los podcasts que sigues
+(lo que ya había al suscribirte no cuenta). Salen al escucharlos, al marcarlos como escuchados o al quitarlos; se puede vaciar.
+- En cada podcast: **«Marcar todo como escuchado»** y el interruptor **«Añadir a Novedades»**.
+- **Contadores** de lo nuevo en todas partes: Novedades, «Todos», cada lista, cada podcast y el menú inferior.
+- **App y Android Auto**: las Novedades se descargan solas (por defecto solo con wifi) y la descarga se borra al terminar de escucharlas.
+  En Android Auto, carpeta «Novedades» la primera y contadores en listas y podcasts; al conectar busca episodios nuevos.
+  Se busca lo nuevo cada 2 horas. Todo se puede cambiar en Ajustes → Novedades y descargas.
+- **Menú inferior** por secciones: Podcasts, y Música, Series y Películas (próximamente).
+- **Estilo de Agendario**: cristal en los controles, tarjetas opacas, modo oscuro (sistema, claro u oscuro, en Ajustes).
+- **El color de los botones de reproducir es el del icono elegido**, y cambia al elegir otro. La web también deja elegir los 5 iconos.
+- Servidor: los datos (podcasts, listas, posiciones) son comunes a todos los usuarios; separarlos por usuario llega con la sincronización.
+
 ## 0.3.0 — 17 dic 2026
 **Nuevo: Mementos web** (servidor propio en Docker, para escuchar en el ordenador).
 - Pega feeds o importa tu OPML; exporta a OPML (todo o una lista).

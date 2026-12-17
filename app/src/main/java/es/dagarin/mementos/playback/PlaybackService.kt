@@ -56,16 +56,19 @@ class PlaybackService : MediaLibraryService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // Al pasar solo al siguiente, el anterior se da por escuchado
                 val prev = currentId
-                if (prev != null && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
-                    scope.launch(Dispatchers.IO) { repo.dao.setPlayed(prev, true) }
-                }
                 currentId = mediaItem?.mediaId?.episodeIdOrNull()
+                repo.playingId = currentId
+                if (prev != null && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    scope.launch(Dispatchers.IO) { repo.finished(prev) }
+                }
                 currentId?.let { prefs.edit().putLong("last", it).apply() }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) currentId?.let { id ->
-                    scope.launch(Dispatchers.IO) { repo.dao.setPlayed(id, true) }
+                    // Terminado: sale de Novedades y se borra su descarga (si así está en Ajustes)
+                    repo.playingId = null
+                    scope.launch(Dispatchers.IO) { repo.finished(id) }
                 }
             }
         })
@@ -128,6 +131,16 @@ class PlaybackService : MediaLibraryService() {
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<MediaItem>> {
+            // Al conectar (p. ej. al subir al coche) se buscan episodios nuevos, como mucho cada 30 minutos
+            val last = prefs.getLong("lastAutoRefresh", 0)
+            if (System.currentTimeMillis() - last > 30 * 60_000) {
+                prefs.edit().putLong("lastAutoRefresh", System.currentTimeMillis()).apply()
+                scope.launch {
+                    runCatching { repo.refreshAll() }
+                    this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null)
+                    this@PlaybackService.session?.notifyChildrenChanged(NEWS_ID, Int.MAX_VALUE, null)
+                }
+            }
             val root = MediaItem.Builder().setMediaId(ROOT_ID).setMediaMetadata(
                 MediaMetadata.Builder().setTitle("Mementos").setIsBrowsable(true).setIsPlayable(false)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build(),
@@ -145,10 +158,19 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
             val items: List<MediaItem> = when {
                 // Primero tus listas (como carpetas) y después todos los podcasts
-                parentId == ROOT_ID ->
-                    repo.dao.listsNow().map { it.toBrowsableItem() } + repo.dao.podcastsNow().map { it.toBrowsableItem() }
-                parentId.listIdOrNull() != null ->
-                    repo.dao.podcastsInListNow(parentId.listIdOrNull()!!).map { it.toBrowsableItem() }
+                // Primero Novedades, luego tus listas (como carpetas) y después todos los podcasts, con su contador de nuevos
+                parentId == ROOT_ID -> {
+                    val byPod = repo.dao.newCountsByPodcastNow().associate { it.id to it.n }
+                    val byList = repo.dao.newCountsByListNow().associate { it.id to it.n }
+                    listOf(newsFolder(byPod.values.sum())) +
+                        repo.dao.listsNow().map { it.toBrowsableItem(byList[it.id] ?: 0) } +
+                        repo.dao.podcastsNow().map { it.toBrowsableItem(byPod[it.id] ?: 0) }
+                }
+                parentId == NEWS_ID -> repo.dao.newsNow().map { it.episode.toMediaItem(it.podcastTitle, it.podcastImage) }
+                parentId.listIdOrNull() != null -> {
+                    val byPod = repo.dao.newCountsByPodcastNow().associate { it.id to it.n }
+                    repo.dao.podcastsInListNow(parentId.listIdOrNull()!!).map { it.toBrowsableItem(byPod[it.id] ?: 0) }
+                }
                 parentId.podcastIdOrNull() != null -> {
                     val pid = parentId.podcastIdOrNull()!!
                     val p = repo.dao.podcastNow(pid)
@@ -168,6 +190,7 @@ class PlaybackService : MediaLibraryService() {
             val podId = mediaId.podcastIdOrNull()
             val listId = mediaId.listIdOrNull()
             when {
+                mediaId == NEWS_ID -> LibraryResult.ofItem(newsFolder(repo.dao.newsNow().size), null)
                 listId != null -> {
                     val l = repo.dao.listNow(listId)
                     if (l != null) LibraryResult.ofItem(l.toBrowsableItem(), null)

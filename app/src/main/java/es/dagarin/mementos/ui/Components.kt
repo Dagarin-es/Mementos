@@ -1,7 +1,16 @@
 package es.dagarin.mementos.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -40,3 +49,135 @@ fun formatTime(ms: Long): String {
 
 fun formatDate(ms: Long): String =
     if (ms <= 0) "" else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
+
+// ───────────────────────── Piezas del estilo Agendario ─────────────────────────
+
+/** Contador redondo de lo nuevo, del color de acento. */
+@androidx.compose.runtime.Composable
+fun CountBadge(n: Int, modifier: Modifier = Modifier, inverted: Boolean = false) {
+    if (n <= 0) return
+    val cs = MaterialTheme.colorScheme
+    Box(
+        modifier.clip(RoundedCornerShape(50)).background(if (inverted) cs.onPrimary else cs.primary)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        androidx.compose.material3.Text(
+            if (n > 99) "99+" else n.toString(),
+            color = if (inverted) cs.primary else cs.onPrimary,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        )
+    }
+}
+
+/** Botón redondo de reproducir, del color del icono elegido. */
+@androidx.compose.runtime.Composable
+fun PlayButton(playing: Boolean, onClick: () -> Unit, size: Dp = 40.dp) {
+    androidx.compose.material3.FilledIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(size),
+        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+    ) {
+        androidx.compose.material3.Icon(
+            if (playing) androidx.compose.material.icons.Icons.Default.Pause else androidx.compose.material.icons.Icons.Default.PlayArrow,
+            if (playing) "Pausa" else "Reproducir",
+            Modifier.size(size * .55f),
+        )
+    }
+}
+
+/** Botón redondo de cristal (cabecera). */
+@androidx.compose.runtime.Composable
+fun GlassIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).glass().clickable(onClick = onClick),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) { androidx.compose.material3.Icon(icon, description, tint = MaterialTheme.colorScheme.onSurface) }
+}
+
+/** Una pestaña del control segmentado de cristal. */
+data class Segmento(val label: String, val count: Int = 0)
+
+/** Control segmentado de cristal (pestañas internas, como en Agendario). */
+@androidx.compose.runtime.Composable
+fun Segmented(options: List<Segmento>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val c = LocalCristal.current
+    androidx.compose.foundation.layout.Row(modifier.glass().padding(3.dp)) {
+        options.forEachIndexed { i, o ->
+            val on = i == selected
+            androidx.compose.foundation.layout.Row(
+                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(50))
+                    .background(if (on) c.activo else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { onSelect(i) }.padding(horizontal = 12.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            ) {
+                androidx.compose.material3.Text(
+                    o.label, maxLines = 1,
+                    color = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                if (o.count > 0) { androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp)); CountBadge(o.count) }
+            }
+        }
+    }
+}
+
+/** Ficha de filtro (Todos / cada lista) con su contador. */
+@androidx.compose.runtime.Composable
+fun CountChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.Row(
+        Modifier.height(36.dp).clip(RoundedCornerShape(50))
+            .then(if (selected) Modifier.background(cs.primary) else Modifier.border(1.dp, cs.outlineVariant, RoundedCornerShape(50)).background(cs.surfaceContainer))
+            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Text(
+            label, color = if (selected) cs.onPrimary else cs.onSurface,
+            style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        )
+        if (count > 0) { androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp)); CountBadge(count, inverted = selected) }
+    }
+}
+
+/** Secciones del menú inferior. Música, Series y Películas llegarán más adelante. */
+enum class Seccion(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    PODCASTS("Podcasts", androidx.compose.material.icons.Icons.Default.Podcasts),
+    MUSICA("Música", androidx.compose.material.icons.Icons.Default.MusicNote),
+    SERIES("Series", androidx.compose.material.icons.Icons.Default.Tv),
+    PELICULAS("Películas", androidx.compose.material.icons.Icons.Default.Movie),
+}
+
+/** Menú inferior: píldora de cristal con las secciones (como la barra de Agendario). */
+@androidx.compose.runtime.Composable
+fun Dock(current: Seccion?, badge: Int, onSelect: (Seccion) -> Unit, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().height(64.dp).glass().padding(4.dp)) {
+        Seccion.entries.forEach { s ->
+            val on = s == current
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
+                    .background(if (on) cs.primary.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { onSelect(s) },
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    androidx.compose.material3.Icon(s.icon, null, Modifier.size(24.dp), tint = if (on) LocalAcentoTexto.current else cs.onSurface)
+                    androidx.compose.material3.Text(
+                        s.label, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                        fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        color = if (on) LocalAcentoTexto.current else cs.onSurface,
+                    )
+                }
+                if (s == Seccion.PODCASTS && badge > 0) {
+                    CountBadge(badge, Modifier.align(androidx.compose.ui.Alignment.TopCenter).offset(x = 16.dp, y = 2.dp))
+                }
+            }
+        }
+    }
+}

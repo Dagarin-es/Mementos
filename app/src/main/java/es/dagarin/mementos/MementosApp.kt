@@ -10,6 +10,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import es.dagarin.mementos.data.Ajustes
 import es.dagarin.mementos.data.MementosDb
 import es.dagarin.mementos.data.Repository
 import es.dagarin.mementos.playback.PlayerHolder
@@ -20,13 +21,15 @@ import java.util.concurrent.TimeUnit
 class MementosApp : Application() {
     lateinit var repo: Repository
         private set
+    lateinit var ajustes: Ajustes
+        private set
     lateinit var player: PlayerHolder
         private set
 
     override fun onCreate() {
         super.onCreate()
         val db = Room.databaseBuilder(this, MementosDb::class.java, "mementos.db")
-            .addMigrations(MementosDb.MIGRATION_1_2)
+            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3)
             .build()
         val http = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
@@ -34,7 +37,10 @@ class MementosApp : Application() {
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
-        repo = Repository(this, db.dao(), http)
+        ajustes = Ajustes(this)
+        repo = Repository(this, db.dao(), http, ajustes)
+        // Por si el icono se cambió con una versión anterior (sin acento guardado)
+        ajustes.setIcono(es.dagarin.mementos.ui.AppIcons.current(this))
         player = PlayerHolder(this, repo)
 
         val nm = getSystemService(NotificationManager::class.java)
@@ -44,8 +50,9 @@ class MementosApp : Application() {
 
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "refresh-feeds",
-            ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<RefreshWorker>(6, TimeUnit.HOURS)
+            ExistingPeriodicWorkPolicy.UPDATE,
+            // Cada 2 horas: así las Novedades están descargadas cuando subes al coche
+            PeriodicWorkRequestBuilder<RefreshWorker>(2, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build(),
         )

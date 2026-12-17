@@ -21,7 +21,10 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Resultado de importar un OPML. */
 data class ImportResult(val added: Int, val existing: Int, val failed: List<String>)
 
-class Repository(private val context: Context, val dao: MementosDao, val http: OkHttpClient) {
+class Repository(private val context: Context, val dao: MementosDao, val http: OkHttpClient, val ajustes: Ajustes) {
+
+    /** El episodio que suena ahora (lo pone el servicio de reproducción): su descarga nunca se borra. */
+    @Volatile var playingId: Long? = null
 
     val podcasts = dao.podcasts()
     fun podcast(id: Long) = dao.podcast(id)
@@ -37,7 +40,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     }
 
     private fun request(url: String) = Request.Builder().url(url)
-        .header("User-Agent", "Mementos/0.2 (+https://dagarin.es)").build()
+        .header("User-Agent", "Mementos/0.4 (+https://dagarin.es)").build()
 
     private fun fetchFeed(url: String): ParsedFeed =
         http.newCall(request(url)).execute().use { r ->
@@ -64,19 +67,39 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         return id
     }
 
-    private suspend fun saveEpisodes(podcastId: Long, feed: ParsedFeed) {
+    /**
+     * Guarda los episodios que aún no estaban. Con [markNew] (al actualizar, no al suscribirse) los nuevos
+     * entran en Novedades, si el podcast lo tiene activado y no son de hace más de 30 días.
+     */
+    private suspend fun saveEpisodes(podcastId: Long, feed: ParsedFeed, markNew: Boolean = false, inNews: Boolean = true) {
+        val limit = System.currentTimeMillis() - NEW_MAX_AGE
         dao.insertEpisodes(
             feed.episodes.map {
                 Episode(
                     podcastId = podcastId, guid = it.guid, title = it.title, description = it.description,
                     pubDate = it.pubDate, audioUrl = it.audioUrl, imageUrl = it.imageUrl,
                     durationSec = it.durationSec, chaptersUrl = it.chaptersUrl,
+                    isNew = markNew && inNews && (it.pubDate <= 0 || it.pubDate > limit),
                 )
             },
         )
     }
 
     suspend fun refresh(p: Podcast) = withContext(Dispatchers.IO) {
+        refreshOne(dao.podcastNow(p.id) ?: p)
+        afterRefresh()
+    }
+
+    /** Actualiza todos los feeds (de cuatro en cuatro); un fallo en uno no detiene a los demás. */
+    suspend fun refreshAll() = withContext(Dispatchers.IO) {
+        val gate = Semaphore(4)
+        coroutineScope {
+            dao.podcastsNow().map { p -> async { gate.withPermit { runCatching { refreshOne(p) } } } }.awaitAll()
+        }
+        afterRefresh()
+    }
+
+    private suspend fun refreshOne(p: Podcast) {
         val feed = fetchFeed(p.feedUrl)
         dao.updatePodcast(
             p.copy(
@@ -84,12 +107,49 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
                 description = feed.description ?: p.description, lastRefresh = System.currentTimeMillis(),
             ),
         )
-        saveEpisodes(p.id, feed)
+        saveEpisodes(p.id, feed, markNew = true, inNews = p.inNews)
     }
 
-    /** Actualiza todos los feeds; un fallo en uno no detiene a los demás. */
-    suspend fun refreshAll() {
-        for (p in dao.podcastsNow()) runCatching { refresh(p) }
+    /** Tras actualizar: descarga las Novedades y limpia las descargas de lo ya escuchado (según Ajustes). */
+    private suspend fun afterRefresh() {
+        if (ajustes.autoDescarga) {
+            for (e in dao.newNotDownloaded()) startDownload(e.id, auto = true)
+        }
+        cleanPlayedDownloads()
+    }
+
+    /** Borra las descargas de los episodios escuchados (menos el que suena ahora). */
+    suspend fun cleanPlayedDownloads() = withContext(Dispatchers.IO) {
+        if (!ajustes.borrarEscuchados) return@withContext
+        for (e in dao.playedDownloads()) if (e.id != playingId) deleteDownload(e)
+    }
+
+    // ───────── Novedades ─────────
+
+    val news = dao.news()
+    fun newsInList(listId: Long) = dao.newsInList(listId)
+    val newCountsByPodcast = dao.newCountsByPodcast()
+    val newCountsByList = dao.newCountsByList()
+
+    suspend fun dismissNew(id: Long) = dao.dismissNew(id)
+    suspend fun dismissAllNew(listId: Long?) = if (listId == null) dao.dismissAllNew() else dao.dismissAllNewInList(listId)
+
+    /** «Marcar todo como escuchado»: sale todo de Novedades y se borran sus descargas (si así está en Ajustes). */
+    suspend fun markPodcastPlayed(podcastId: Long) {
+        dao.markPodcastPlayed(podcastId)
+        cleanPlayedDownloads()
+    }
+
+    /** Si el podcast entra en Novedades. Al quitarlo, sus episodios nuevos salen de ellas. */
+    suspend fun setInNews(podcastId: Long, on: Boolean) {
+        dao.setInNews(podcastId, on)
+        if (!on) dao.clearNewOf(podcastId)
+    }
+
+    /** Un episodio terminado (o marcado a mano): sale de Novedades y, si toca, se borra su descarga. */
+    suspend fun finished(id: Long) = withContext(Dispatchers.IO) {
+        dao.setPlayed(id, true)
+        if (ajustes.borrarEscuchados && id != playingId) dao.episode(id)?.let { deleteDownload(it) }
     }
 
     suspend fun removePodcast(id: Long) = withContext(Dispatchers.IO) {
@@ -179,13 +239,17 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         }.getOrDefault(emptyList())
     }
 
-    suspend fun startDownload(id: Long) {
+    /** [auto]: descarga automática de Novedades (con «solo wifi», espera a una red sin límite de datos). */
+    suspend fun startDownload(id: Long, auto: Boolean = false) {
         dao.setDownload(id, 0, null)
+        val net = if (auto && ajustes.soloWifi) NetworkType.UNMETERED else NetworkType.CONNECTED
         val req = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf("id" to id))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(net).build())
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork("dl-$id", ExistingWorkPolicy.REPLACE, req)
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "dl-$id", if (auto) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE, req,
+        )
     }
 
     suspend fun cancelDownload(id: Long) = withContext(Dispatchers.IO) {
@@ -199,5 +263,10 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         dao.setDownload(ep.id, -1, null)
     }
 
-    suspend fun setPlayed(id: Long, played: Boolean) = dao.setPlayed(id, played)
+    suspend fun setPlayed(id: Long, played: Boolean) = if (played) finished(id) else dao.setPlayed(id, false)
+
+    companion object {
+        /** Lo que llega con fecha de hace más de 30 días no cuenta como nuevo. */
+        const val NEW_MAX_AGE = 30L * 86_400_000L
+    }
 }
