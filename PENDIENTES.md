@@ -50,6 +50,9 @@
 - [ ] Android Auto: carpeta Novedades la primera, con su contador.
 - [ ] Cambiar de icono y de modo (claro/oscuro) en Ajustes: el color de los botones cambia.
 
+## Versión 0.5 (en preparación; no generar hasta «genera»)
+- [ ] Web: los avisos de confirmación (p. ej. «¿Marcar todos los episodios… como escuchados?») son el `confirm()` genérico del navegador. Cambiarlos por un diálogo propio con el estilo de la app (DISENO.md: cristal, acento del icono, claro/oscuro). Son 4: marcar todo escuchado y quitar podcast (PodcastPage), quitar de Novedades (News) y borrar lista (Lists). Revisar que no quede ningún `alert`/`prompt` nativo.
+
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.
 - [ ] Sincronizar suscripciones, listas, posición y escuchados (gana el cambio más reciente).
