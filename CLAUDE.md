@@ -1,0 +1,27 @@
+# Mementos — instrucciones para Claude
+
+App de Android (Kotlin + Jetpack Compose + Media3) de podcasts → música → diario de escuchas. Dueño: Daniel («Dagarin»).
+Habla en castellano (de España), sin florituras. Él **no programa** y no instala Android Studio: GitHub compila.
+
+## Cómo trabajamos
+- Un chat por versión. El código sale siempre de GitHub (rama `main`); este fichero y `PENDIENTES.md` mandan.
+- Anota los cambios pedidos en `PENDIENTES.md`; **no generes versión hasta que diga «genera»**.
+- Compilar y probar: `./gradlew testDebugUnitTest assembleRelease` (SDK en `/opt/android-sdk` si el entorno lo tiene).
+  Antes de entregar, compilar siempre; las pruebas del parser (`RssParserTest`) deben pasar.
+- No subir claves ni `.jks`. Firma solo por secretos de GitHub.
+
+## Decisiones tomadas
+- Nombre: **Mementos** (id `es.dagarin.mementos`). Icono por defecto: «2» (ámbar). Otros: 1, 2A, 2B, 2C (índigo con la paleta de Agendario). Todos con la misma «M» gruesa y redondeada.
+- Sin directorios ni buscador: solo feeds que el usuario pega.
+- Carátula por episodio (`itunes:image` del item) y capítulos con imagen (`podcast:chapters`) son requisitos clave.
+- Android Auto obligatorio (`PlaybackService` es un `MediaLibraryService`; raíz → podcasts → episodios).
+- Cola de reproducción = episodios del podcast en orden cronológico desde el elegido (siguiente = más nuevo).
+- Música (fase 2): biblioteca por **Subsonic/OpenSubsonic** (la lee hoy con Symfonium).
+- Diario de escuchas (fase 3): historial y puntuaciones de música, podcasts, y más adelante series/películas.
+- **Web y Windows**: quiere versión web (escuchar en el ordenador) y quizá app de Windows (la web empaquetada).
+  Eso exige un **servidor propio** (Docker, como Agendario) que sirva la web, haga de proxy de feeds (CORS)
+  y sincronice suscripciones, posiciones y diario con la app de Android. La app debe seguir funcionando sin él.
+
+## Convenciones de código
+- Capa de datos detrás de `Repository` (para poder añadir sincronización sin tocar la interfaz).
+- Textos de interfaz en castellano. Sin dependencias pesadas si no hacen falta.

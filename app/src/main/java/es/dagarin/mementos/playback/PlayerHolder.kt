@@ -1,0 +1,113 @@
+package es.dagarin.mementos.playback
+
+import android.content.ComponentName
+import android.content.Context
+import androidx.core.content.ContextCompat
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import es.dagarin.mementos.data.Chapter
+import es.dagarin.mementos.data.Repository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+data class PlayerUi(
+    val mediaId: String? = null,
+    val title: String = "",
+    val podcast: String = "",
+    val artwork: String? = null,
+    val isPlaying: Boolean = false,
+    val buffering: Boolean = false,
+    val durationMs: Long = 0,
+    val speed: Float = 1f,
+    val hasNext: Boolean = false,
+    val hasPrevious: Boolean = false,
+)
+
+/** Puente entre la interfaz y el servicio de reproducción (a través de un MediaController). */
+class PlayerHolder(private val context: Context, private val repo: Repository) {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var future: ListenableFuture<MediaController>? = null
+    private var controller: MediaController? = null
+    private var chaptersFor: String? = null
+
+    private val _state = MutableStateFlow(PlayerUi())
+    val state: StateFlow<PlayerUi> = _state
+    private val _chapters = MutableStateFlow<List<Chapter>>(emptyList())
+    val chapters: StateFlow<List<Chapter>> = _chapters
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = refresh(player)
+    }
+
+    fun connect() {
+        if (future != null) return
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val f = MediaController.Builder(context, token).buildAsync()
+        future = f
+        f.addListener({
+            runCatching { f.get() }.onSuccess { c ->
+                controller = c
+                c.addListener(listener)
+                refresh(c)
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    private fun withController(block: (MediaController) -> Unit) {
+        connect()
+        val f = future!!
+        f.addListener({ runCatching { f.get() }.onSuccess(block) }, ContextCompat.getMainExecutor(context))
+    }
+
+    private fun refresh(c: Player) {
+        val item = c.currentMediaItem
+        val id = item?.mediaId
+        _state.value = PlayerUi(
+            mediaId = id,
+            title = item?.mediaMetadata?.title?.toString().orEmpty(),
+            podcast = item?.mediaMetadata?.artist?.toString().orEmpty(),
+            artwork = item?.mediaMetadata?.artworkUri?.toString(),
+            isPlaying = c.isPlaying,
+            buffering = c.playbackState == Player.STATE_BUFFERING,
+            durationMs = c.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0,
+            speed = c.playbackParameters.speed,
+            hasNext = c.hasNextMediaItem(),
+            hasPrevious = c.hasPreviousMediaItem(),
+        )
+        if (id != chaptersFor) {
+            chaptersFor = id
+            _chapters.value = emptyList()
+            val epId = id?.episodeIdOrNull() ?: return
+            scope.launch {
+                val ep = repo.dao.episode(epId) ?: return@launch
+                val list = repo.chapters(ep)
+                if (chaptersFor == id) _chapters.value = list
+            }
+        }
+    }
+
+    fun playEpisode(id: Long) = withController {
+        // El servicio completa el elemento y arma la cola del podcast
+        it.setMediaItem(MediaItem.Builder().setMediaId(episodeMediaId(id)).build())
+        it.prepare()
+        it.play()
+    }
+
+    fun position(): Long = controller?.currentPosition ?: 0L
+    fun togglePlay() = withController { if (it.isPlaying) it.pause() else it.play() }
+    fun seekTo(ms: Long) = withController { it.seekTo(ms) }
+    fun seekBack() = withController { it.seekBack() }
+    fun seekForward() = withController { it.seekForward() }
+    fun next() = withController { it.seekToNextMediaItem() }
+    fun previous() = withController { it.seekToPreviousMediaItem() }
+    fun setSpeed(speed: Float) = withController { it.setPlaybackSpeed(speed) }
+}

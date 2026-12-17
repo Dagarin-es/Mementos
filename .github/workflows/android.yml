@@ -1,0 +1,73 @@
+# Compila Mementos en GitHub: pruebas + APK.
+#  · En cada subida a main: comprueba que compila y deja la APK como artefacto del job.
+#  · Al subir una etiqueta (v0.1.0…): además la adjunta a una Release de GitHub.
+# Firma (opcional, Settings → Secrets and variables → Actions). Sin ellos, la APK se firma con
+# la clave de depuración: se instala, pero no se podrá actualizar con otra firma distinta.
+#   ANDROID_KEYSTORE_BASE64    → el .jks en base64
+#   ANDROID_KEYSTORE_PASSWORD  → contraseña del almacén (y de la clave)
+#   ANDROID_KEY_ALIAS          → alias de la clave
+name: Android
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: SDK de Android
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Clave de firma (si hay secretos)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/mementos-release.jks"
+            echo "MEMENTOS_KEYSTORE=$RUNNER_TEMP/mementos-release.jks" >> "$GITHUB_ENV"
+            echo "MEMENTOS_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+            echo "MEMENTOS_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin clave de firma: la APK irá firmada con la de depuración"
+          fi
+
+      - name: Pruebas y APK
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon
+
+      - name: Nombre de la APK
+        run: |
+          VER="${GITHUB_REF_NAME//\//-}"
+          cp app/build/outputs/apk/release/app-release.apk "Mementos-$VER.apk"
+          echo "APK_NAME=Mementos-$VER.apk" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}
+          path: ${{ env.APK_NAME }}
+
+      - name: Release de GitHub (solo con etiqueta)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" "$APK_NAME" --title "Mementos $GITHUB_REF_NAME" --generate-notes
