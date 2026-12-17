@@ -25,7 +25,9 @@ class MementosApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        val db = Room.databaseBuilder(this, MementosDb::class.java, "mementos.db").build()
+        val db = Room.databaseBuilder(this, MementosDb::class.java, "mementos.db")
+            .addMigrations(MementosDb.MIGRATION_1_2)
+            .build()
         val http = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)

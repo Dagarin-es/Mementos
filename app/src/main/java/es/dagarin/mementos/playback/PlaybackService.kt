@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Servicio de reproducción: lo usan la app, la notificación, los auriculares y Android Auto.
- * Android Auto navega la biblioteca (podcasts → episodios) con onGetChildren.
+ * Android Auto navega la biblioteca ([listas →] podcasts → episodios) con onGetChildren.
  */
 class PlaybackService : MediaLibraryService() {
 
@@ -144,7 +144,11 @@ class PlaybackService : MediaLibraryService() {
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
             val items: List<MediaItem> = when {
-                parentId == ROOT_ID -> repo.dao.podcastsNow().map { it.toBrowsableItem() }
+                // Primero tus listas (como carpetas) y después todos los podcasts
+                parentId == ROOT_ID ->
+                    repo.dao.listsNow().map { it.toBrowsableItem() } + repo.dao.podcastsNow().map { it.toBrowsableItem() }
+                parentId.listIdOrNull() != null ->
+                    repo.dao.podcastsInListNow(parentId.listIdOrNull()!!).map { it.toBrowsableItem() }
                 parentId.podcastIdOrNull() != null -> {
                     val pid = parentId.podcastIdOrNull()!!
                     val p = repo.dao.podcastNow(pid)
@@ -162,7 +166,13 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
             val epId = mediaId.episodeIdOrNull()
             val podId = mediaId.podcastIdOrNull()
+            val listId = mediaId.listIdOrNull()
             when {
+                listId != null -> {
+                    val l = repo.dao.listNow(listId)
+                    if (l != null) LibraryResult.ofItem(l.toBrowsableItem(), null)
+                    else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                }
                 epId != null -> {
                     val ep = repo.dao.episode(epId)
                     val p = ep?.let { repo.dao.podcastNow(it.podcastId) }

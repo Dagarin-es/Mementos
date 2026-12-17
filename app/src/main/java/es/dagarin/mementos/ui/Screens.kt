@@ -1,8 +1,11 @@
 package es.dagarin.mementos.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -11,9 +14,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,8 +32,11 @@ import androidx.core.text.HtmlCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.dagarin.mementos.app
 import es.dagarin.mementos.data.Episode
+import es.dagarin.mementos.data.OpmlDoc
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 private fun topOnly() = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
@@ -38,14 +46,51 @@ private fun topOnly() = WindowInsets.systemBars.only(WindowInsetsSides.Top + Win
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit) {
-    val app = LocalContext.current.app
-    val podcasts by app.repo.podcasts.collectAsStateWithLifecycle(emptyList())
+    val ctx = LocalContext.current
+    val app = ctx.app
+    val lists by app.repo.lists.collectAsStateWithLifecycle(emptyList())
+    // -1 = todos los podcasts; si no, el id de la lista elegida
+    var selected by rememberSaveable { mutableLongStateOf(-1L) }
+    val current = lists.firstOrNull { it.id == selected }
+    LaunchedEffect(lists, selected) { if (selected != -1L && current == null && lists.isNotEmpty()) selected = -1L }
+    val podcastsFlow = remember(current?.id) { current?.let { app.repo.podcastsInList(it.id) } ?: app.repo.podcasts }
+    val podcasts by podcastsFlow.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
+    val snack = remember { SnackbarHostState() }
     var showAdd by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var newList by remember { mutableStateOf(false) }
+    var renameList by remember { mutableStateOf(false) }
+    var deleteList by remember { mutableStateOf(false) }
+    var editMembers by remember { mutableStateOf(false) }
+    var importDoc by remember { mutableStateOf<OpmlDoc?>(null) }
+
+    val pickOpml = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    app.repo.readOpml(ctx.contentResolver.openInputStream(uri) ?: error("No se pudo abrir el archivo"))
+                }
+            }.onSuccess { importDoc = it }
+                .onFailure { snack.showSnackbar("No parece un archivo OPML válido") }
+        }
+    }
+    val saveOpml = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-opml")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val listId = current?.id
+        scope.launch {
+            runCatching {
+                app.repo.exportOpml(ctx.contentResolver.openOutputStream(uri) ?: error("No se pudo escribir"), listId)
+            }.onSuccess { snack.showSnackbar("Exportados $it podcasts") }
+                .onFailure { snack.showSnackbar("No se pudo exportar: ${it.message}") }
+        }
+    }
 
     Scaffold(
         contentWindowInsets = topOnly(),
+        snackbarHost = { SnackbarHost(snack) },
         topBar = {
             TopAppBar(
                 title = { Text("Mementos", fontWeight = FontWeight.Bold) },
@@ -53,7 +98,54 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit) {
                     IconButton(onClick = {
                         scope.launch { refreshing = true; app.repo.refreshAll(); refreshing = false }
                     }) { Icon(Icons.Default.Refresh, "Actualizar todos los feeds") }
-                    IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Ajustes") }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Más") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Importar OPML…") },
+                                leadingIcon = { Icon(Icons.Default.FileOpen, null) },
+                                onClick = { menu = false; pickOpml.launch(arrayOf("*/*")) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (current == null) "Exportar OPML…" else "Exportar esta lista a OPML…") },
+                                leadingIcon = { Icon(Icons.Default.SaveAlt, null) },
+                                onClick = {
+                                    menu = false
+                                    val base = current?.name?.replace(Regex("[^\\p{L}\\p{N} _-]"), "")?.trim()?.ifEmpty { null } ?: "mementos"
+                                    saveOpml.launch("$base.opml")
+                                },
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Nueva lista…") },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
+                                onClick = { menu = false; newList = true },
+                            )
+                            if (current != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Elegir podcasts de la lista…") },
+                                    leadingIcon = { Icon(Icons.Default.Checklist, null) },
+                                    onClick = { menu = false; editMembers = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Renombrar lista…") },
+                                    leadingIcon = { Icon(Icons.Default.Edit, null) },
+                                    onClick = { menu = false; renameList = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Borrar lista…") },
+                                    leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                    onClick = { menu = false; deleteList = true },
+                                )
+                            }
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Ajustes") },
+                                leadingIcon = { Icon(Icons.Default.Settings, null) },
+                                onClick = { menu = false; onSettings() },
+                            )
+                        }
+                    }
                 },
             )
         },
@@ -63,15 +155,30 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit) {
     ) { pad ->
         Column(Modifier.padding(pad)) {
             if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (podcasts.isEmpty()) {
-                Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        "Todavía no sigues ningún podcast.\nPulsa + y pega la dirección de su feed RSS.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            if (lists.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item { FilterChip(selected = current == null, onClick = { selected = -1L }, label = { Text("Todos") }) }
+                    items(lists, key = { it.id }) { l ->
+                        FilterChip(selected = l.id == current?.id, onClick = { selected = l.id }, label = { Text(l.name) })
+                    }
+                    item {
+                        AssistChip(onClick = { newList = true }, label = { Text("Lista") }, leadingIcon = { Icon(Icons.Default.Add, "Nueva lista", Modifier.size(18.dp)) })
+                    }
                 }
-            } else {
-                LazyVerticalGrid(
+            }
+            when {
+                podcasts.isEmpty() && current != null -> EmptyState(
+                    "La lista «${current.name}» está vacía.",
+                    "Elegir podcasts",
+                ) { editMembers = true }
+                podcasts.isEmpty() -> EmptyState(
+                    "Todavía no sigues ningún podcast.\nPulsa + y pega la dirección de su feed RSS, o importa un OPML (por ejemplo, el que exporta Pocket Casts).",
+                    "Importar OPML",
+                ) { pickOpml.launch(arrayOf("*/*")) }
+                else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(150.dp),
                     contentPadding = PaddingValues(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -89,7 +196,49 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit) {
         }
     }
 
-    if (showAdd) AddFeedDialog(onDismiss = { showAdd = false }, onAdded = { showAdd = false; onOpen(it) })
+    if (showAdd) AddFeedDialog(onDismiss = { showAdd = false }, onAdded = { id ->
+        showAdd = false
+        // Si estás viendo una lista, el podcast nuevo entra en ella
+        current?.let { l -> scope.launch { app.repo.setInList(l.id, id, true) } }
+        onOpen(id)
+    })
+    importDoc?.let { doc -> ImportOpmlDialog(doc) { listId -> importDoc = null; if (listId != null) selected = listId } }
+    if (newList) ListNameDialog("Nueva lista", "", "Crear", onDismiss = { newList = false }) { name ->
+        newList = false
+        scope.launch { val id = app.repo.createList(name); selected = id; editMembers = true }
+    }
+    if (renameList && current != null) ListNameDialog("Renombrar lista", current.name, "Guardar", onDismiss = { renameList = false }) { name ->
+        renameList = false
+        scope.launch { app.repo.renameList(current.id, name) }
+    }
+    if (editMembers && current != null) ListMembersDialog(current.id, current.name) { editMembers = false }
+    if (deleteList && current != null) AlertDialog(
+        onDismissRequest = { deleteList = false },
+        title = { Text("¿Borrar la lista «${current.name}»?") },
+        text = { Text("Solo se borra la lista. Los podcasts siguen en «Todos».") },
+        confirmButton = {
+            Button(onClick = {
+                deleteList = false
+                val id = current.id
+                selected = -1L
+                scope.launch { app.repo.deleteList(id) }
+            }) { Text("Borrar") }
+        },
+        dismissButton = { TextButton(onClick = { deleteList = false }) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun EmptyState(text: String, action: String, onAction: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = onAction) { Text(action) }
+    }
 }
 
 @Composable
@@ -142,6 +291,7 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var showLists by remember { mutableStateOf(false) }
 
     Scaffold(
         contentWindowInsets = topOnly(),
@@ -157,6 +307,7 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Más") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Listas…") }, onClick = { menu = false; showLists = true })
                             DropdownMenuItem(text = { Text("Dejar de seguir") }, onClick = { menu = false; confirmRemove = true })
                         }
                     }
@@ -186,6 +337,7 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
         }
     }
 
+    if (showLists) PodcastListsDialog(id) { showLists = false }
     if (confirmRemove) AlertDialog(
         onDismissRequest = { confirmRemove = false },
         title = { Text("¿Dejar de seguir?") },
@@ -391,7 +543,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(24.dp))
-            Text("Mementos 0.1.0 (borrador)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
+            Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

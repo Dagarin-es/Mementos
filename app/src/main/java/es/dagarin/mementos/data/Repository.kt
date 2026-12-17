@@ -7,8 +7,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicInteger
+
+/** Resultado de importar un OPML. */
+data class ImportResult(val added: Int, val existing: Int, val failed: List<String>)
 
 class Repository(private val context: Context, val dao: MementosDao, val http: OkHttpClient) {
 
@@ -26,7 +37,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     }
 
     private fun request(url: String) = Request.Builder().url(url)
-        .header("User-Agent", "Mementos/0.1 (+https://dagarin.es)").build()
+        .header("User-Agent", "Mementos/0.2 (+https://dagarin.es)").build()
 
     private fun fetchFeed(url: String): ParsedFeed =
         http.newCall(request(url)).execute().use { r ->
@@ -38,6 +49,10 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     suspend fun addFeed(raw: String): Long = withContext(Dispatchers.IO) {
         val url = normalize(raw)
         dao.podcastByUrl(url)?.let { return@withContext it.id }
+        insertFeed(url)
+    }
+
+    private suspend fun insertFeed(url: String): Long {
         val feed = fetchFeed(url)
         val id = dao.insertPodcast(
             Podcast(
@@ -46,7 +61,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
             ),
         )
         saveEpisodes(id, feed)
-        id
+        return id
     }
 
     private suspend fun saveEpisodes(podcastId: Long, feed: ParsedFeed) {
@@ -83,7 +98,70 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
             e.localPath?.let { File(it).delete() }
         }
         dao.deleteEpisodesOf(id)
+        dao.removeFromAllLists(id)
         dao.deletePodcast(id)
+    }
+
+    // ───────── OPML ─────────
+
+    fun readOpml(input: InputStream): OpmlDoc = input.use { Opml.parse(it) }
+
+    /**
+     * Sigue los feeds del OPML (los que ya seguías no se tocan). Lee varios a la vez para no tardar
+     * una eternidad con listas largas. Si [listId] no es nulo, todos (nuevos y ya seguidos) entran en esa lista.
+     */
+    suspend fun importFeeds(
+        feeds: List<OpmlFeed>,
+        listId: Long?,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): ImportResult = withContext(Dispatchers.IO) {
+        val done = AtomicInteger(0)
+        val added = AtomicInteger(0)
+        val existing = AtomicInteger(0)
+        val failed = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val gate = Semaphore(4)
+        val ids = coroutineScope {
+            feeds.map { f ->
+                async {
+                    gate.withPermit {
+                        val url = normalize(f.url)
+                        val id = dao.podcastByUrl(url)?.id?.also { existing.incrementAndGet() }
+                            ?: runCatching { insertFeed(url) }
+                                .onSuccess { added.incrementAndGet() }
+                                // Si otro hilo lo metió a la vez, lo damos por bueno
+                                .recoverCatching { dao.podcastByUrl(url)?.id ?: throw it }
+                                .onFailure { failed += f.title ?: f.url }
+                                .getOrNull()
+                        onProgress(done.incrementAndGet(), feeds.size)
+                        id
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        if (listId != null) dao.addToList(ids.map { ListPodcast(listId, it) })
+        ImportResult(added.get(), existing.get(), failed.toList())
+    }
+
+    /** Escribe en OPML los podcasts que sigues (o solo los de una lista). */
+    suspend fun exportOpml(out: OutputStream, listId: Long?) = withContext(Dispatchers.IO) {
+        val title = listId?.let { dao.listNow(it)?.name } ?: "Mementos"
+        val pods = if (listId == null) dao.podcastsNow() else dao.podcastsInListNow(listId)
+        out.use { it.write(Opml.write(title, pods).toByteArray(Charsets.UTF_8)) }
+        pods.size
+    }
+
+    // ───────── Listas ─────────
+
+    val lists = dao.lists()
+    fun podcastsInList(listId: Long) = dao.podcastsInList(listId)
+    fun listsOf(podcastId: Long) = dao.listsOf(podcastId)
+
+    suspend fun createList(name: String): Long = dao.insertList(PodcastList(name = name.trim()))
+    suspend fun renameList(id: Long, name: String) = dao.renameList(id, name.trim())
+    suspend fun deleteList(id: Long) { dao.clearList(id); dao.deleteList(id) }
+
+    suspend fun setInList(listId: Long, podcastId: Long, inList: Boolean) {
+        if (inList) dao.addToList(listOf(ListPodcast(listId, podcastId))) else dao.removeFromList(listId, podcastId)
     }
 
     /** Capítulos del episodio (Podcasting 2.0). Se guardan para no volver a pedirlos. */

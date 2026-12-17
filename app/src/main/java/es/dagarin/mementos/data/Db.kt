@@ -37,6 +37,16 @@ data class Episode(
     val played: Boolean = false,
 )
 
+/** Lista de podcasts con nombre (p. ej. «Diario», «Coche»). Un podcast puede estar en varias. */
+@Entity(tableName = "lists")
+data class PodcastList(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+)
+
+@Entity(tableName = "list_podcasts", primaryKeys = ["listId", "podcastId"], indices = [Index("podcastId")])
+data class ListPodcast(val listId: Long, val podcastId: Long)
+
 @Dao
 interface MementosDao {
     @Query("SELECT * FROM podcasts ORDER BY title COLLATE NOCASE")
@@ -92,9 +102,60 @@ interface MementosDao {
 
     @Query("UPDATE episodes SET chaptersJson = :json WHERE id = :id")
     suspend fun saveChapters(id: Long, json: String)
+
+    // ── Listas ──
+    @Query("SELECT * FROM lists ORDER BY name COLLATE NOCASE")
+    fun lists(): Flow<List<PodcastList>>
+
+    @Query("SELECT * FROM lists ORDER BY name COLLATE NOCASE")
+    suspend fun listsNow(): List<PodcastList>
+
+    @Query("SELECT * FROM lists WHERE id = :id")
+    suspend fun listNow(id: Long): PodcastList?
+
+    @Insert
+    suspend fun insertList(l: PodcastList): Long
+
+    @Query("UPDATE lists SET name = :name WHERE id = :id")
+    suspend fun renameList(id: Long, name: String)
+
+    @Query("DELETE FROM lists WHERE id = :id")
+    suspend fun deleteList(id: Long)
+
+    @Query("DELETE FROM list_podcasts WHERE listId = :id")
+    suspend fun clearList(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addToList(entries: List<ListPodcast>)
+
+    @Query("DELETE FROM list_podcasts WHERE listId = :listId AND podcastId = :podcastId")
+    suspend fun removeFromList(listId: Long, podcastId: Long)
+
+    @Query("DELETE FROM list_podcasts WHERE podcastId = :podcastId")
+    suspend fun removeFromAllLists(podcastId: Long)
+
+    @Query("SELECT p.* FROM podcasts p JOIN list_podcasts l ON l.podcastId = p.id WHERE l.listId = :listId ORDER BY p.title COLLATE NOCASE")
+    fun podcastsInList(listId: Long): Flow<List<Podcast>>
+
+    @Query("SELECT p.* FROM podcasts p JOIN list_podcasts l ON l.podcastId = p.id WHERE l.listId = :listId ORDER BY p.title COLLATE NOCASE")
+    suspend fun podcastsInListNow(listId: Long): List<Podcast>
+
+    @Query("SELECT listId FROM list_podcasts WHERE podcastId = :podcastId")
+    fun listsOf(podcastId: Long): Flow<List<Long>>
 }
 
-@Database(entities = [Podcast::class, Episode::class], version = 1, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class], version = 2, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
+
+    companion object {
+        /** 0.1 → 0.2: listas de podcasts. Conserva suscripciones, posiciones y descargas. */
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `lists` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `list_podcasts` (`listId` INTEGER NOT NULL, `podcastId` INTEGER NOT NULL, PRIMARY KEY(`listId`, `podcastId`))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_list_podcasts_podcastId` ON `list_podcasts` (`podcastId`)")
+            }
+        }
+    }
 }
