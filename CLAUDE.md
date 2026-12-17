@@ -21,6 +21,8 @@ Habla en castellano (de España), sin florituras. Él **no programa** y no insta
 - **Web y Windows**: quiere versión web (escuchar en el ordenador) y quizá app de Windows (la web empaquetada).
   Eso exige un **servidor propio** (Docker, como Agendario) que sirva la web, haga de proxy de feeds (CORS)
   y sincronice suscripciones, posiciones y diario con la app de Android. La app debe seguir funcionando sin él.
+- Web aprobada (dic-2026): `server/` + `web/` en este repo, Node 26 LTS + TypeScript + Vite, SQLite, Docker en su Proxmox
+  tras Nginx Proxy Manager. En cada «genera» se entrega `mementos-X.Y.Z.zip` (mismo número que la APK) + `actualizar-mementos.sh`.
 
 ## Convenciones de código
 - Capa de datos detrás de `Repository` (para poder añadir sincronización sin tocar la interfaz).
