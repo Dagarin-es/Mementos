@@ -11,3 +11,4 @@ node_modules/
 server/dist/
 web/dist/
 *.zip
+.kotlin/

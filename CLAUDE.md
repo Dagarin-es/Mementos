@@ -6,8 +6,9 @@ Habla en castellano (de España), sin florituras. Él **no programa** y no insta
 ## Cómo trabajamos
 - Un chat por versión. El código sale siempre de GitHub (rama `main`); este fichero y `PENDIENTES.md` mandan.
 - Anota los cambios pedidos en `PENDIENTES.md`; **no generes versión hasta que diga «genera»**.
-- Compilar y probar: `./gradlew testDebugUnitTest assembleRelease`. El entorno permite dl.google.com: si no hay SDK en `/opt/android-sdk`,
-  instalar cmdline-tools y `platforms;android-35` + `build-tools;35.0.0` y poner `sdk.dir` en `local.properties` (no se sube).
+- Compilar y probar: `./gradlew testDebugUnitTest assembleRelease --no-daemon` **aquí mismo** (no hace falta esperar a GitHub).
+  El entorno permite dl.google.com y su script de arranque deja el SDK en `/opt/android-sdk` y `local.properties` (no se sube).
+  Si faltara: cmdline-tools + `platforms;android-35`, `build-tools;35.0.0` y `34.0.0`.
   Antes de entregar, compilar siempre; las pruebas del parser (`RssParserTest`) deben pasar.
 - Web: `npm ci && npm run build && npm test` (raíz). Zip: `bash tools/zip-web.sh`. Detalles en `WEB.md`.
 - Una versión = mismo número en `app/build.gradle.kts` (versionName/versionCode), `package.json` (raíz, server, web) y `CHANGELOG.md`.
