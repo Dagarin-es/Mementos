@@ -32,10 +32,23 @@
 - [ ] Publicarla con Nginx Proxy Manager (HTTPS) y entrar desde fuera.
 - [ ] Comprobar que el script crea la etiqueta en GitHub (si no, poner GITHUB_TOKEN en /opt/mementos/.env).
 
+## Versión 0.4 (pedida el 17-dic-2026, en curso)
+- [ ] Por podcast: botón «Marcar todo como escuchado».
+- [ ] Lista automática **Novedades**: los episodios nuevos que van llegando de los podcasts que sigues (no el archivo antiguo al suscribirte). Sale al escucharlo entero, al marcarlo como escuchado o al quitarlo de Novedades.
+- [ ] Por podcast: interruptor «Añadir a Novedades» (sí por defecto).
+- [ ] App (y Android Auto): los episodios que entran en Novedades se descargan solos; al terminar de escuchar uno, se borra su descarga. Ajustes: activar/desactivar y «solo con wifi». En Android Auto, carpeta «Novedades» la primera.
+- [ ] Contador de lo nuevo en todas partes: Novedades, «Todos», cada lista, cada podcast y la sección Podcasts del menú.
+- [ ] Menú inferior por secciones: Podcasts (ahora), Música, Series y Películas (próximamente).
+- [ ] Estilo de Agendario («Liquid Glass»): cristal en los controles (menú inferior, cabecera, pestañas, menús), tarjetas opacas, modo oscuro (sistema/claro/oscuro), letra Google Sans/Roboto.
+- [ ] Color de acento = el del icono elegido (botones de play, pestañas activas…); cambia al elegir otro icono.
+- [ ] Ajustes: elegir entre los 5 iconos también en la web (la app ya lo tenía).
+- Pregunta de Daniel: ¿se guardan las listas por usuario? **No**: en el servidor los podcasts, listas y posiciones son comunes a todos los usuarios (el usuario solo protege la entrada). Separarlos por usuario va con la sincronización (ver abajo).
+
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.
 - [ ] Sincronizar suscripciones, listas, posición y escuchados (gana el cambio más reciente).
 - [ ] En el servidor: API de sincronización y token para la app.
+- [ ] Datos por usuario en el servidor (suscripciones, listas, posiciones, Novedades), para que cada usuario tenga lo suyo.
 
 ## Fases grandes
 1. ~~Servidor + web~~ (0.3, hecho) · sincronización con la app (siguiente).
