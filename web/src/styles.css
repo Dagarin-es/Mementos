@@ -282,3 +282,80 @@ html.dark .lists li { border: 1px solid var(--border); }
 .chapters li.current button { background: color-mix(in oklab, var(--accent) 14%, var(--surface)); font-weight: 700; }
 .upnext { padding-left: 1.1rem; color: var(--muted); }
 @media (max-width: 760px) { .nowplaying { grid-template-columns: 1fr; padding: 1rem; } .np-art .cover { max-width: 320px; } }
+
+/* ---------- 0.5: ficha del podcast ---------- */
+.podcast-head { position: relative; isolation: isolate; padding: 1.2rem; border-radius: 28px; overflow: hidden; }
+/* La carátula difuminada detrás de la cabecera, para que el cristal tenga algo que reflejar */
+.podcast-ambient { position: absolute; inset: -25%; z-index: -1; background: center / cover no-repeat;
+  filter: blur(60px) saturate(1.5); opacity: .32; transform: scale(1.2); }
+html.dark .podcast-ambient { opacity: .28; }
+.podcast-info { min-width: 0; flex: 1; }
+.glass-cover { position: relative; flex-shrink: 0; padding: 8px; border-radius: 26px; }
+.glass-cover .cover { border-radius: 18px; box-shadow: 0 6px 18px rgb(0 0 0 / .22); }
+.glass-cover-shine { position: absolute; inset: 8px; border-radius: 18px; pointer-events: none;
+  background: linear-gradient(140deg, rgb(255 255 255 / .38) 0%, rgb(255 255 255 / .08) 32%, transparent 48%, transparent 78%, rgb(255 255 255 / .12) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), inset 0 0 0 1px rgb(255 255 255 / .18); }
+.podcast-head .glass-cover .cover { box-shadow: 0 6px 18px rgb(0 0 0 / .22); }
+
+/* Botonera del podcast: píldora de cristal como el menú de Agendario */
+.podcast-bar { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .4rem; }
+.action-pill { display: flex; gap: 2px; padding: 4px; border-radius: 999px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.act { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; min-height: 44px; padding: 0 16px;
+  border: 0; border-radius: 999px; background: transparent; color: var(--text); font-size: 15px; font-weight: 600; }
+.act svg { width: 19px; height: 19px; flex-shrink: 0; }
+.act:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 10%, transparent) !important; }
+.act-danger { color: var(--red); }
+.act-danger:hover:not(:disabled) { background: color-mix(in oklab, var(--red) 10%, transparent) !important; }
+/* Interruptores: encendido = como la pestaña elegida (cristal claro, color del acento) con un punto de luz */
+.act.toggle .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: .45; font-style: normal; transition: all .2s; }
+.act.toggle.is-on { color: var(--accent-text); background: var(--glass-on);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 2px 9px color-mix(in oklab, var(--glass-drop) 85%, transparent); }
+.act.toggle.is-on:hover { background: var(--glass-on) !important; }
+.act.toggle.is-on .dot { background: var(--accent); opacity: 1; box-shadow: 0 0 8px var(--accent); }
+@media (max-width: 640px) {
+  .podcast-head { align-items: center; text-align: center; padding: 1rem .6rem; }
+  .podcast-bar { justify-content: center; }
+  .act { padding: 0 12px; font-size: 14px; }
+}
+
+/* Capítulos desplegables en la lista de episodios */
+.tag-btn { border: 0; background: color-mix(in oklab, var(--accent) 12%, transparent); padding: 1px 8px 1px 6px; min-height: 0;
+  border-radius: 999px; font-size: inherit; font-weight: 600; cursor: pointer; }
+.tag-btn:hover { background: color-mix(in oklab, var(--accent) 22%, transparent) !important; }
+.tag-btn svg:last-child { transition: transform .2s; }
+.tag-btn.is-open svg:last-child { transform: rotate(180deg); }
+.ep-chapters { list-style: none; margin: .4rem 0 0; padding: 4px; display: grid; gap: 2px; border-radius: 16px; background: var(--surface2); }
+.ep-chapters button { width: 100%; display: grid; grid-template-columns: 40px 1fr auto; gap: .6rem; align-items: center; text-align: left;
+  border: 0; background: transparent; border-radius: 12px; padding: 4px 8px 4px 4px; min-height: 0; }
+.ep-chapters button:hover { background: var(--surface) !important; }
+.ep-chapters .cover { border-radius: 8px; }
+.ep-chapter-title { font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Diálogo de confirmación propio */
+.modal.confirm { width: min(420px, 92vw); text-align: center; padding: 1.6rem 1.4rem 1.2rem;
+  background: color-mix(in oklab, var(--surface) 88%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 var(--glass-shine), 0 0 0 .5px var(--glass-line), 0 24px 60px var(--glass-drop); }
+.modal.confirm h2 { font-size: 1.2rem; margin-bottom: .4rem; }
+.modal.confirm .modal-body p { margin: 0; }
+.modal.confirm .modal-actions { justify-content: center; margin-top: 1.3rem; }
+.modal.confirm .modal-actions button { flex: 1; justify-content: center; min-height: 44px; }
+button.danger-fill { background: var(--red); color: #fff; border-color: transparent; font-weight: 600; }
+button.danger-fill:hover:not(:disabled) { background: var(--red); filter: brightness(1.08); }
+.modal[open] { animation: aparece .18s ease-out; }
+@keyframes aparece { from { opacity: 0; transform: scale(.96); } }
+
+/* Versión abajo a la derecha, como en Agendario */
+.app-version { position: fixed; right: 14px; bottom: 14px; z-index: 19; padding: 4px 12px; border-radius: 10px;
+  font-size: 13px; font-weight: 600; color: var(--muted); pointer-events: none; }
+.app:has(.player) .app-version { bottom: calc(var(--player-h) + 14px); }
+@media (max-width: 1100px) { .app-version { display: none; } }
+.episodes .ep-chapters li { display: block; padding: 0; border: 0; background: none; }
+@media (max-width: 640px) {
+  .podcast-info { width: 100%; }
+  .podcast-bar { flex-direction: column; align-items: stretch; }
+  .action-pill { width: 100%; border-radius: 26px; }
+  .act { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 3px; min-height: 58px; padding: 0 4px;
+    border-radius: 22px; font-size: 11.5px; }
+  .act span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .act.toggle { flex-direction: row; min-height: 46px; font-size: 13px; gap: 6px; border-radius: 999px; }
+}

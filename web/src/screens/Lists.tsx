@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Lista, type Podcast } from "../api";
 import { notify } from "../App";
-import { Cover, Modal } from "../ui";
+import { confirmar, Cover, Modal } from "../ui";
 import { useCounters } from "../counters";
 
 export function ListsPage() {
@@ -28,7 +28,7 @@ export function ListsPage() {
     setEdit({ lista: l, sel: [] });
   };
   const remove = async (l: Lista) => {
-    if (!confirm(`¿Borrar la lista «${l.name}»? Los podcasts no se quitan.`)) return;
+    if (!(await confirmar({ titulo: `¿Borrar la lista «${l.name}»?`, texto: "Los podcasts no se quitan.", aceptar: "Borrar", peligro: true }))) return;
     await api.borrarLista(l.id);
     load();
   };

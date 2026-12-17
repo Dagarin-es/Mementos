@@ -50,8 +50,20 @@
 - [ ] Android Auto: carpeta Novedades la primera, con su contador.
 - [ ] Cambiar de icono y de modo (claro/oscuro) en Ajustes: el color de los botones cambia.
 
-## Versión 0.5 (en preparación; no generar hasta «genera»)
-- [ ] Web: los avisos de confirmación (p. ej. «¿Marcar todos los episodios… como escuchados?») son el `confirm()` genérico del navegador. Cambiarlos por un diálogo propio con el estilo de la app (DISENO.md: cristal, acento del icono, claro/oscuro). Son 4: marcar todo escuchado y quitar podcast (PodcastPage), quitar de Novedades (News) y borrar lista (Lists). Revisar que no quede ningún `alert`/`prompt` nativo.
+## Versión 0.5 (hecho, 17-dic-2026)
+- [x] Diálogos de confirmación propios con el estilo de la app (web: sin `confirm()` del navegador; app: sin el AlertDialog de Material).
+- [x] Ficha del podcast: carátula con marco de cristal sobre su color difuminado; botonera de cristal como el menú de Agendario; «Ocultar escuchados» y «En Novedades» como interruptores de cristal (encendido = color del acento con punto de luz).
+- [x] Capítulos desplegables en la lista de episodios (pulsar «capítulos»); tocar uno empieza a escuchar desde ahí.
+- [x] Web: versión abajo a la derecha (como Agendario).
+- [x] Descripciones con tildes rotas («d&iacute;a»): se arreglan (web y app).
+- [x] App: lo mismo que la web en la ficha del podcast (incluido «Ocultar escuchados»).
+- [x] Play Protect no dejaba actualizar: cada APK de GitHub iba firmada con una clave de depuración distinta. Ahora la Release solo se publica con la clave fija (secretos ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS). La primera vez hay que desinstalar la app vieja (exportar antes el OPML).
+- Pregunta de Daniel: ¿la lista se actualiza sola? Sí: el servidor busca episodios nuevos cada hora (REFRESCO_HORAS) y la app cada 2 horas; «Actualizar» es para no esperar.
+
+## Probar la 0.5 (lo primero)
+- [ ] Poner los 3 secretos de firma en GitHub y comprobar que la Release v0.5.0 sale con la APK.
+- [ ] Exportar OPML, desinstalar la app vieja, instalar la 0.5.0 e importar el OPML.
+- [ ] Android Auto en el coche.
 
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.

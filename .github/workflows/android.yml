@@ -2,8 +2,8 @@
 #  · En cada subida a main: comprueba que compila y deja la APK como artefacto del job.
 #  · Si en main cambia versionName (app/build.gradle.kts) y aún no hay Release vX.Y.Z, la crea con la APK.
 #  · Al subir una etiqueta (v0.1.0…): también la adjunta a una Release de GitHub.
-# Firma (opcional, Settings → Secrets and variables → Actions). Sin ellos, la APK se firma con
-# la clave de depuración: se instala, pero no se podrá actualizar con otra firma distinta.
+# Firma (Settings → Secrets and variables → Actions). Sin ellos, la APK de prueba se firma con una clave de
+# depuración que cambia en cada compilación, y NO se publica Release (no se podría actualizar encima).
 #   ANDROID_KEYSTORE_BASE64    → el .jks en base64
 #   ANDROID_KEYSTORE_PASSWORD  → contraseña del almacén (y de la clave)
 #   ANDROID_KEY_ALIAS          → alias de la clave
@@ -76,6 +76,11 @@ jobs:
             TAG="$GITHUB_REF_NAME"
           else
             TAG="v$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
+          fi
+          # Sin la clave fija no se publica: cada APK saldría con una firma distinta y el móvil no la dejaría actualizar.
+          if [ -z "${MEMENTOS_KEYSTORE:-}" ]; then
+            echo "::error::Falta la clave de firma (secretos ANDROID_KEYSTORE_*): no se publica la Release $TAG. Ponlos y lanza otra vez este flujo."
+            exit 1
           fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "La Release $TAG ya existe: no se toca."

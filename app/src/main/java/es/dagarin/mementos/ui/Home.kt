@@ -257,28 +257,24 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
         scope.launch { app.repo.renameList(current.id, name) }
     }
     if (editMembers && current != null) ListMembersDialog(current.id, current.name) { editMembers = false }
-    if (deleteList && current != null) AlertDialog(
-        onDismissRequest = { deleteList = false },
-        title = { Text("¿Borrar la lista «${current.name}»?") },
-        text = { Text("Solo se borra la lista. Los podcasts siguen en «Todos».") },
-        confirmButton = {
-            Button(onClick = {
-                deleteList = false
-                val id = current.id
-                selected = -1L
-                scope.launch { app.repo.deleteList(id) }
-            }) { Text("Borrar") }
+    if (deleteList && current != null) ConfirmDialog(
+        title = "¿Borrar la lista «${current.name}»?",
+        text = "Solo se borra la lista. Los podcasts siguen en «Todos».",
+        confirm = "Borrar", peligro = true,
+        onDismiss = { deleteList = false },
+        onConfirm = {
+            deleteList = false
+            val id = current.id
+            selected = -1L
+            scope.launch { app.repo.deleteList(id) }
         },
-        dismissButton = { TextButton(onClick = { deleteList = false }) { Text("Cancelar") } },
     )
-    if (clearNews) AlertDialog(
-        onDismissRequest = { clearNews = false },
-        title = { Text("¿Vaciar Novedades?") },
-        text = { Text("Los ${news.size} episodios salen de Novedades, pero no se marcan como escuchados.") },
-        confirmButton = {
-            Button(onClick = { clearNews = false; scope.launch { app.repo.dismissAllNew(current?.id) } }) { Text("Vaciar") }
-        },
-        dismissButton = { TextButton(onClick = { clearNews = false }) { Text("Cancelar") } },
+    if (clearNews) ConfirmDialog(
+        title = "¿Vaciar Novedades?",
+        text = "Los ${news.size} episodios salen de Novedades, pero no se marcan como escuchados.",
+        confirm = "Vaciar",
+        onDismiss = { clearNews = false },
+        onConfirm = { clearNews = false; scope.launch { app.repo.dismissAllNew(current?.id) } },
     )
 }
 

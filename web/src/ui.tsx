@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export function Cover({ src, alt, size }: { src: string | null | undefined; alt: string; size?: number }) {
   const style = size ? { width: size, height: size } : undefined;
@@ -11,7 +11,7 @@ export function Cover({ src, alt, size }: { src: string | null | undefined; alt:
 }
 
 /** Ventana modal con <dialog>. */
-export function Modal({ title, onClose, children, actions }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode }) {
+export function Modal({ title, onClose, children, actions, className }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -19,9 +19,9 @@ export function Modal({ title, onClose, children, actions }: { title: string; on
     return () => d.close();
   }, []);
   return (
-    <dialog ref={ref} className="modal" onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} className={`modal${className ? ` ${className}` : ""}`} onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <h2>{title}</h2>
-      <div className="modal-body">{children}</div>
+      {children && <div className="modal-body">{children}</div>}
       <div className="modal-actions">{actions ?? <button onClick={onClose}>Cerrar</button>}</div>
     </dialog>
   );
@@ -33,4 +33,40 @@ export function Toast({ text, onDone }: { text: string; onDone: () => void }) {
     return () => clearTimeout(t);
   }, [text, onDone]);
   return <div className="toast" role="status">{text}</div>;
+}
+
+/* ---------- Diálogo de confirmación propio (en lugar del confirm() del navegador) ---------- */
+export interface Pregunta { titulo: string; texto?: string; aceptar?: string; peligro?: boolean }
+let preguntar: (p: Pregunta) => Promise<boolean> = async () => false;
+
+/** Pregunta con el diálogo de la app. Devuelve true si se acepta. */
+export const confirmar = (p: Pregunta) => preguntar(p);
+
+/** Se monta una vez (en App) y atiende las llamadas a confirmar(). */
+export function ConfirmHost() {
+  const [q, setQ] = useState<(Pregunta & { resolve: (ok: boolean) => void }) | null>(null);
+  useEffect(() => {
+    preguntar = (p) => new Promise((resolve) => setQ({ ...p, resolve }));
+    return () => { preguntar = async () => false; };
+  }, []);
+  if (!q) return null;
+  const done = (ok: boolean) => { q.resolve(ok); setQ(null); };
+  return (
+    <Modal title={q.titulo} onClose={() => done(false)} className="confirm" actions={<>
+      <button className="glass-btn glass pill" onClick={() => done(false)}>Cancelar</button>
+      <button className={q.peligro ? "danger-fill" : "primary"} autoFocus onClick={() => done(true)}>{q.aceptar ?? "Aceptar"}</button>
+    </>}>
+      {q.texto && <p className="muted">{q.texto}</p>}
+    </Modal>
+  );
+}
+
+/** Carátula con marco de cristal y reflejo. */
+export function GlassCover({ src, alt, size }: { src: string | null | undefined; alt: string; size: number }) {
+  return (
+    <div className="glass-cover glass" style={{ width: size + 16, height: size + 16 }}>
+      <Cover src={src} alt={alt} size={size} />
+      <span className="glass-cover-shine" aria-hidden="true" />
+    </div>
+  );
 }

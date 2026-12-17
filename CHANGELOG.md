@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.5.0 — 17 dic 2026
+- **Diálogos propios** con el estilo de la app en lugar de los del navegador o de Android (marcar todo, quitar podcast, borrar lista, vaciar Novedades…).
+- **Ficha del podcast** nueva (web y app): carátula con efecto cristal sobre su color, botonera de cristal como en Agendario
+  e interruptores «Ocultar escuchados» y «En Novedades». La app gana «Ocultar escuchados».
+- **Capítulos en la lista**: pulsa «capítulos» en un episodio para verlos con su imagen y empezar desde cualquiera.
+- Web: la **versión** abajo a la derecha.
+- Arregladas las tildes rotas en algunas descripciones («d&iacute;a» → «día»).
+- **APK con firma fija**: se acabó el «no se puede actualizar» (la primera vez hay que desinstalar la anterior).
+
 ## 0.4.0 — 17 dic 2026
 **Novedades** (app y web): una lista automática con los episodios nuevos que van llegando de los podcasts que sigues
 (lo que ya había al suscribirte no cuenta). Salen al escucharlos, al marcarlos como escuchados o al quitarlos; se puede vaciar.

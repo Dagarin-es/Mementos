@@ -61,3 +61,8 @@ Web: `html[data-icono="…"]` en `styles.css`. App: `ACENTOS` en `Theme.kt` (por
 - **Botón de reproducir** (`.play-sm`, `.player .play` / `PlayButton`): círculo del acento con sombra del acento; 38–40 en listas, 44 en el mini, 54–72 en el reproductor.
 - **Ventanas** (`.modal`): esquinas 26, fondo opaco, velo `rgb(12 10 40 / .35)` con desenfoque de 3 px.
 - **Listas de episodios**: una tarjeta opaca con filas separadas por línea fina; la que suena, con el acento al 10 %.
+- **Diálogos** (`ConfirmHost`/`confirmar()` en web; `AppDialog`/`ConfirmDialog` en la app): nunca el `confirm()` del navegador ni el AlertDialog de Material.
+  Tarjeta de esquinas 26–28 con canto de cristal, título centrado, botones en píldora a lo ancho (Cancelar de cristal; aceptar del acento, o rojo si borra).
+- **Carátula de cristal** (`GlassCover`): marco de cristal de 8 px/dp, carátula de esquinas 18–20 y reflejo en diagonal; detrás, la carátula muy difuminada como ambiente.
+- **Botonera** (`.action-pill` / `ActionPill`): píldora de cristal como el menú de Agendario; en el móvil, icono encima y etiqueta debajo. Lo que borra, en rojo.
+- **Interruptores** (`.act.toggle` / `TogglePill`): encendido = «elegido dentro del cristal», color del acento y un punto de luz del acento; apagado, punto gris.

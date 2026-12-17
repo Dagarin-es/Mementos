@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { api, duracion, duracionLarga, fecha, type Episode, type Lista, type PodcastDetail } from "../api";
+import { api, duracion, duracionLarga, fecha, type Chapter, type Episode, type Lista, type PodcastDetail } from "../api";
 import { notify } from "../App";
-import { Cover, Modal } from "../ui";
-import { onProgressSaved, play, toggle, usePlayer } from "../player";
-import { Chapters, Check, DoneAll, Pause, Play, Refresh, Sparkle } from "../icons";
+import { confirmar, Cover, GlassCover, Modal } from "../ui";
+import { onProgressSaved, play, seek, toggle, usePlayer } from "../player";
+import { Chapters, Check, ChevronDown, DoneAll, EyeOff, ListPlus, Pause, Play, Refresh, Sparkle, Trash } from "../icons";
 import { refreshCounters } from "../counters";
 
 export function PodcastPage({ id }: { id: number }) {
@@ -14,6 +14,7 @@ export function PodcastPage({ id }: { id: number }) {
   const [listas, setListas] = useState<Lista[] | null>(null);
   const [sel, setSel] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
+  const [caps, setCaps] = useState<{ id: number; list: Chapter[] | null } | null>(null);
   const player = usePlayer();
 
   const load = () => {
@@ -39,7 +40,7 @@ export function PodcastPage({ id }: { id: number }) {
     }
   };
   const remove = async () => {
-    if (!confirm(`¿Quitar «${p.title}» y su progreso?`)) return;
+    if (!(await confirmar({ titulo: `¿Quitar «${p.title}»?`, texto: "Se borran también sus episodios y lo que llevas escuchado.", aceptar: "Quitar podcast", peligro: true }))) return;
     await api.quitar(id);
     location.hash = "#/";
   };
@@ -58,7 +59,7 @@ export function PodcastPage({ id }: { id: number }) {
     refreshCounters();
   };
   const allPlayed = async () => {
-    if (!confirm(`¿Marcar todos los episodios de «${p.title}» como escuchados? También salen de Novedades.`)) return;
+    if (!(await confirmar({ titulo: "¿Marcar todo como escuchado?", texto: `Todos los episodios de «${p.title}» quedan como escuchados y salen de Novedades.`, aceptar: "Marcar" }))) return;
     await api.todoEscuchado(id);
     load();
     notify("Todo marcado como escuchado");
@@ -69,27 +70,44 @@ export function PodcastPage({ id }: { id: number }) {
     load();
   };
 
+  const toggleHide = () => {
+    setHidePlayed(!hidePlayed);
+    localStorage.setItem("ocultarEscuchados", hidePlayed ? "0" : "1");
+  };
+  const showChapters = (e: Episode) => {
+    if (caps?.id === e.id) return setCaps(null);
+    setCaps({ id: e.id, list: null });
+    api.capitulos(e.id).then((list) => setCaps((c) => (c?.id === e.id ? { id: e.id, list } : c)), () => setCaps({ id: e.id, list: [] }));
+  };
+  const playChapter = async (e: Episode, c: Chapter) => {
+    if (player.episode?.id !== e.id) play(e, eps ?? [], p.title, p.image_url, c.startMs / 1000);
+    else seek(c.startMs / 1000);
+  };
+
   const shown = (eps ?? []).filter((e) => !hidePlayed || !e.played || e.id === player.episode?.id);
   return (
     <div>
       <header className="podcast-head">
-        <Cover src={p.image_url} alt={p.title} size={160} />
-        <div>
+        <div className="podcast-ambient" style={p.image_url ? { backgroundImage: `url("${p.image_url}")` } : undefined} aria-hidden="true" />
+        <GlassCover src={p.image_url} alt={p.title} size={168} />
+        <div className="podcast-info">
           <h1>{p.title}</h1>
           {p.author && <p className="muted">{p.author}</p>}
           {p.last_error && <p className="error small">Última actualización fallida: {p.last_error}</p>}
           {p.description && <p className="desc clamp">{p.description}</p>}
-          <div className="row">
-            <button onClick={refresh} disabled={busy}><Refresh /> {busy ? "Actualizando…" : "Actualizar"}</button>
-            <button onClick={allPlayed}><DoneAll /> Marcar todo como escuchado</button>
-            <button onClick={openLists}>Listas…</button>
-            <button className="danger" onClick={remove}>Quitar podcast</button>
-            <label className="check"><input type="checkbox" checked={hidePlayed}
-              onChange={(e) => { setHidePlayed(e.target.checked); localStorage.setItem("ocultarEscuchados", e.target.checked ? "1" : "0"); }} />
-              Ocultar escuchados</label>
-            <label className="check" title="Los episodios que vayan llegando de este podcast aparecen en Novedades">
-              <input type="checkbox" checked={!!p.in_news} onChange={(e) => toggleNews(e.target.checked)} />
-              Añadir a Novedades</label>
+          <div className="podcast-bar">
+            <nav className="action-pill glass" aria-label="Acciones del podcast">
+              <button className="act" onClick={refresh} disabled={busy}><Refresh /><span>{busy ? "Actualizando…" : "Actualizar"}</span></button>
+              <button className="act" onClick={allPlayed} title="Marcar todo como escuchado"><DoneAll /><span>Todo escuchado</span></button>
+              <button className="act" onClick={openLists}><ListPlus /><span>Listas</span></button>
+              <button className="act act-danger" onClick={remove}><Trash /><span>Quitar</span></button>
+            </nav>
+            <nav className="action-pill glass" aria-label="Opciones del podcast">
+              <button className={`act toggle${hidePlayed ? " is-on" : ""}`} aria-pressed={hidePlayed} onClick={toggleHide}
+                title="No mostrar los episodios ya escuchados"><EyeOff /><span>Ocultar escuchados</span><i className="dot" /></button>
+              <button className={`act toggle${p.in_news ? " is-on" : ""}`} aria-pressed={!!p.in_news} onClick={() => toggleNews(!p.in_news)}
+                title="Los episodios que vayan llegando de este podcast aparecen en Novedades"><Sparkle /><span>En Novedades</span><i className="dot" /></button>
+            </nav>
           </div>
         </div>
       </header>
@@ -107,11 +125,31 @@ export function PodcastPage({ id }: { id: number }) {
                   <div className="muted small">
                     {fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}
                     {e.is_new ? <span className="tag new" title="En Novedades"><Sparkle /> nuevo</span> : null}
-                    {e.has_chapters ? <span className="tag" title="Tiene capítulos"><Chapters /> capítulos</span> : null}
+                    {e.has_chapters ? (
+                      <button className={`tag tag-btn${caps?.id === e.id ? " is-open" : ""}`} aria-expanded={caps?.id === e.id}
+                        onClick={() => showChapters(e)} title="Ver los capítulos"><Chapters /> capítulos <ChevronDown /></button>
+                    ) : null}
                     {e.played ? " · Escuchado" : pos > 0 && e.duration_sec ? ` · Quedan ${duracion(e.duration_sec - pos)}` : ""}
                   </div>
                   {!e.played && pos > 0 && e.duration_sec > 0 && <progress max={e.duration_sec} value={pos} />}
                   {openId === e.id && e.description && <p className="desc">{e.description}</p>}
+                  {caps?.id === e.id && (
+                    caps.list === null ? <p className="muted small">Cargando capítulos…</p>
+                    : caps.list.length === 0 ? <p className="muted small">No se han podido leer los capítulos.</p>
+                    : (
+                      <ol className="ep-chapters">
+                        {caps.list.map((c, i) => (
+                          <li key={i}>
+                            <button onClick={() => playChapter(e, c)} title="Escuchar desde aquí">
+                              <Cover src={c.imageUrl ?? e.image_url ?? p.image_url} alt={c.title} size={40} />
+                              <span className="ep-chapter-title">{c.title}</span>
+                              <span className="time">{duracion(c.startMs / 1000)}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ol>
+                    )
+                  )}
                 </div>
                 <div className="ep-actions">
                   <button className="icon play-sm" title={current && player.playing ? "Pausa" : "Reproducir"}

@@ -95,9 +95,11 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         }
     }
 
-    fun playEpisode(id: Long) = withController {
+    /** `startMs`: empezar en ese punto (p. ej. un capítulo) en lugar de donde se dejó. */
+    fun playEpisode(id: Long, startMs: Long? = null) = withController {
         // El servicio completa el elemento y arma la cola del podcast
-        it.setMediaItem(MediaItem.Builder().setMediaId(episodeMediaId(id)).build())
+        val item = MediaItem.Builder().setMediaId(episodeMediaId(id)).build()
+        if (startMs != null) it.setMediaItem(item, startMs) else it.setMediaItem(item)
         it.prepare()
         it.play()
     }

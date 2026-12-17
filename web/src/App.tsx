@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { api, setUnauthorizedHandler } from "./api";
-import { Toast } from "./ui";
+import { ConfirmHost, Toast } from "./ui";
 import { PlayerBar } from "./PlayerBar";
 import { Home } from "./screens/Home";
 import { PodcastPage } from "./screens/PodcastPage";
@@ -100,6 +100,8 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
       </nav>
       <PlayerBar />
       {toast && <Toast text={toast} onDone={clearToast} />}
+      <div className="app-version glass">Mementos v{__APP_VERSION__}</div>
+      <ConfirmHost />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseFeed, parseChapters, parseDuration } from "./feed.js";
+import { htmlToText, parseFeed, parseChapters, parseDuration } from "./feed.js";
 import { parseOpml, writeOpml } from "./opml.js";
 
 const FEED = `<?xml version="1.0" encoding="UTF-8"?>
@@ -81,4 +81,9 @@ test("OPML: anidados, sin repetir, y vuelta", () => {
   assert.deepEqual(d.feeds, [{ url: "https://a/1", title: "Uno" }, { url: "https://a/2", title: "Dos" }]);
   const back = parseOpml(writeOpml("X", [{ title: "A & B", feed_url: "https://a/1?x=1&y=2" }]));
   assert.deepEqual(back.feeds, [{ url: "https://a/1?x=1&y=2", title: "A & B" }]);
+});
+
+test("descripciones: entidades con nombre, también dos veces codificadas", () => {
+  assert.equal(htmlToText("Un episodio cada d&amp;iacute;a, tecnol&oacute;gica &laquo;as&iacute;&raquo;"), "Un episodio cada día, tecnológica «así»");
+  assert.equal(htmlToText("&foo; queda igual"), "&foo; queda igual");
 });

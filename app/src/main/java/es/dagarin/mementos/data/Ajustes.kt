@@ -34,4 +34,9 @@ class Ajustes(context: Context) {
     var borrarEscuchados: Boolean
         get() = prefs.getBoolean("borrarEscuchados", true)
         set(v) = prefs.edit().putBoolean("borrarEscuchados", v).apply()
+
+    /** En la ficha de un podcast, no mostrar los episodios ya escuchados. */
+    private val _ocultarEscuchados = MutableStateFlow(prefs.getBoolean("ocultarEscuchados", false))
+    val ocultarEscuchados: StateFlow<Boolean> = _ocultarEscuchados
+    fun setOcultarEscuchados(v: Boolean) { prefs.edit().putBoolean("ocultarEscuchados", v).apply(); _ocultarEscuchados.value = v }
 }

@@ -83,6 +83,15 @@ export function parseDate(s: string | null): number {
   return Number.isNaN(t2) ? 0 : t2;
 }
 
+/** Entidades con nombre que aparecen en feeds en castellano (a veces dos veces codificadas: «&amp;iacute;»). */
+const ENTIDADES: Record<string, string> = {
+  aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú",
+  ntilde: "ñ", Ntilde: "Ñ", uuml: "ü", Uuml: "Ü", agrave: "à", egrave: "è", ograve: "ò", ccedil: "ç", Ccedil: "Ç",
+  iexcl: "¡", iquest: "¿", ordf: "ª", ordm: "º", laquo: "«", raquo: "»", hellip: "…", mdash: "—", ndash: "–",
+  lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", euro: "€", copy: "©", reg: "®", trade: "™", middot: "·", deg: "°", bull: "•",
+  nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
+};
+
 /** Quita el HTML de las descripciones y deja texto con saltos de línea. */
 export function htmlToText(html: string | null): string | null {
   if (!html) return null;
@@ -98,6 +107,7 @@ export function htmlToText(html: string | null): string | null {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
+    .replace(/&([a-z]+);/gi, (m, n: string) => ENTIDADES[n] ?? m)
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/[ \t]+\n/g, "\n")

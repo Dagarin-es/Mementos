@@ -57,20 +57,21 @@ function save(force = false, played?: boolean) {
 }
 
 /** Empieza a escuchar `ep`. `list` son los episodios del podcast (en cualquier orden). */
-export async function play(ep: Episode, list: Episode[], podcastTitle: string, podcastImage: string | null) {
+/** `desde` (segundos): empezar en ese punto (p. ej. un capítulo) en lugar de donde se dejó. */
+export async function play(ep: Episode, list: Episode[], podcastTitle: string, podcastImage: string | null, desde?: number) {
   if (state.episode) save(true);
   const queue = [...list].filter((e) => e.pub_date >= ep.pub_date).sort((a, b) => a.pub_date - b.pub_date || a.id - b.id);
   let index = queue.findIndex((e) => e.id === ep.id);
   if (index < 0) { queue.unshift(ep); index = 0; }
-  load(queue, index, podcastTitle, podcastImage, true);
+  load(queue, index, podcastTitle, podcastImage, true, desde);
 }
 
-function load(queue: Episode[], index: number, podcastTitle: string, podcastImage: string | null, autoplay: boolean) {
+function load(queue: Episode[], index: number, podcastTitle: string, podcastImage: string | null, autoplay: boolean, desde?: number) {
   const ep = queue[index];
   set({ episode: ep, queue, index, podcastTitle, podcastImage, chapters: [], time: ep.position_ms / 1000,
     duration: ep.duration_sec, loading: true, error: null });
   audio.src = ep.audio_url;
-  const start = ep.played ? 0 : ep.position_ms / 1000;
+  const start = desde ?? (ep.played ? 0 : ep.position_ms / 1000);
   audio.addEventListener("loadedmetadata", () => {
     if (start > 0 && (!audio.duration || start < audio.duration - 5)) audio.currentTime = start;
   }, { once: true });

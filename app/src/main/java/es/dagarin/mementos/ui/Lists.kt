@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ListNameDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -54,7 +54,7 @@ fun ListMembersDialog(listId: Long, listName: String, onDismiss: () -> Unit) {
     val all by app.repo.podcasts.collectAsStateWithLifecycle(emptyList())
     val inList by app.repo.podcastsInList(listId).collectAsStateWithLifecycle(emptyList())
     val ids = inList.map { it.id }.toSet()
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Podcasts de «$listName»") },
         text = {
@@ -77,7 +77,7 @@ fun PodcastListsDialog(podcastId: Long, onDismiss: () -> Unit) {
     val lists by app.repo.lists.collectAsStateWithLifecycle(emptyList())
     val mine by app.repo.listsOf(podcastId).collectAsStateWithLifecycle(emptyList())
     var newName by remember { mutableStateOf("") }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text("Listas") },
         text = {
@@ -120,7 +120,7 @@ fun ImportOpmlDialog(doc: OpmlDoc, onDone: (Long?) -> Unit) {
     var listId by remember { mutableStateOf<Long?>(null) }
     val running = progress != null && result == null
 
-    AlertDialog(
+    AppDialog(
         onDismissRequest = { if (!running) onDone(listId) },
         title = { Text("Importar suscripciones") },
         text = {

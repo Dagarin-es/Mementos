@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, duracion, duracionLarga, fecha, type Episode, type Lista } from "../api";
 import { notify } from "../App";
-import { Cover } from "../ui";
+import { confirmar, Cover } from "../ui";
 import { onProgressSaved, play, toggle, usePlayer } from "../player";
 import { refreshCounters, useCounters } from "../counters";
 import { Check, Close, DoneAll, Pause, Play, Refresh } from "../icons";
@@ -51,7 +51,7 @@ export function NewsPage() {
   };
   const clearAll = async () => {
     const n = eps?.length ?? 0;
-    if (!n || !confirm(`¿Quitar ${n === 1 ? "el episodio" : `los ${n} episodios`} de Novedades? No se marcan como escuchados.`)) return;
+    if (!n || !(await confirmar({ titulo: `¿Quitar ${n === 1 ? "el episodio" : `los ${n} episodios`} de Novedades?`, texto: "No se marcan como escuchados.", aceptar: "Quitar" }))) return;
     await api.vaciarNovedades(lista || undefined);
     load();
   };
