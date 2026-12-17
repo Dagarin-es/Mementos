@@ -76,6 +76,9 @@
   - **Fallo**: si un episodio sale de Novedades sin escucharlo («Quitar de Novedades», «Quitar todo», o apagar «En Novedades» del podcast), su descarga se queda para siempre. Hay que borrarla también.
   - **Fallo**: las descargas pendientes (esperando wifi) no se cancelan al marcar escuchado o quitar de Novedades; se bajan después y quedan hasta la siguiente limpieza (o para siempre en el caso anterior).
   - Revisar en la web el mismo comportamiento.
+- [ ] App: Daniel no ve «Ocultar escuchados». En el código de la 0.5 está en la ficha del podcast, debajo de los botones (junto a «En Novedades»). Comprobar que tiene la 0.5.0 instalada; si la tiene, revisar que el interruptor se vea bien.
+- [ ] Efecto cristal más marcado en las carátulas de los podcasts (mosaico y ficha).
+- [ ] Ficha del podcast: además de la lista de episodios, vista en mosaico (carátula de cada episodio), con botón para cambiar.
 - [ ] Guardar estadísticas de escucha (base del diario): tiempo escuchado (por día, podcast y episodio) y episodios escuchados enteros. **No cuentan** los marcados como escuchados con el botón.
 
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
