@@ -12,7 +12,8 @@
 - [ ] Capítulos incrustados en el MP3 (ID3 CHAP) con su imagen, además de los de JSON.
 - [ ] La carátula del capítulo también en la notificación y en Android Auto al cambiar de capítulo.
 - [ ] Descarga automática de los episodios nuevos (por podcast) y limpieza de los ya escuchados.
-- [ ] Importar/exportar suscripciones (OPML).
+- [ ] Importar suscripciones desde un archivo OPML (p. ej. el que exporta Pocket Casts: Perfil → Ajustes → Importar y exportar) y exportarlas también a OPML. **Pedido por Daniel, prioritario.**
+- [ ] Varias listas de podcasts con nombre: crear y borrar listas, y añadir o quitar podcasts de cada una. **Pedido por Daniel.**
 - [ ] Temporizador de apagado, saltar silencios, velocidad por podcast.
 - [ ] Marcar escuchado/no escuchado a mano, cola propia, orden de reproducción configurable.
 - [ ] Icono monocromo (iconos temáticos de Android 13+) y tema claro/oscuro a elegir.
