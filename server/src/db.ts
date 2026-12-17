@@ -1,0 +1,59 @@
+// Base de datos SQLite (un fichero en DATA_DIR). Usa el módulo sqlite que trae Node, sin dependencias nativas.
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+export const DATA_DIR = process.env.DATA_DIR ?? join(process.cwd(), "data");
+mkdirSync(DATA_DIR, { recursive: true });
+
+export const db = new DatabaseSync(join(DATA_DIR, "mementos.db"));
+db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+
+// Migraciones: cada entrada se aplica una vez, en orden. Nunca cambiar una ya publicada; añadir otra.
+const MIGRATIONS: string[] = [
+  `CREATE TABLE users (
+     id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+   CREATE TABLE sessions (
+     token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL);
+   CREATE TABLE podcasts (
+     id INTEGER PRIMARY KEY, feed_url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, author TEXT, description TEXT,
+     image_url TEXT, link TEXT, added_at INTEGER NOT NULL, refreshed_at INTEGER, last_error TEXT);
+   CREATE TABLE episodes (
+     id INTEGER PRIMARY KEY, podcast_id INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
+     guid TEXT NOT NULL, title TEXT NOT NULL, description TEXT, pub_date INTEGER NOT NULL DEFAULT 0,
+     audio_url TEXT NOT NULL, image_url TEXT, duration_sec INTEGER NOT NULL DEFAULT 0, chapters_url TEXT,
+     chapters_json TEXT, position_ms INTEGER NOT NULL DEFAULT 0, played INTEGER NOT NULL DEFAULT 0,
+     updated_at INTEGER NOT NULL DEFAULT 0, UNIQUE (podcast_id, guid));
+   CREATE INDEX episodes_by_podcast ON episodes (podcast_id, pub_date);
+   CREATE TABLE lists (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+   CREATE TABLE list_podcasts (
+     list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+     podcast_id INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
+     PRIMARY KEY (list_id, podcast_id));`,
+];
+
+const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+for (let v = current; v < MIGRATIONS.length; v++) {
+  db.exec("BEGIN");
+  try {
+    db.exec(MIGRATIONS[v]);
+    db.exec(`PRAGMA user_version = ${v + 1}`);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+export function tx<T>(fn: () => T): T {
+  db.exec("BEGIN");
+  try {
+    const r = fn();
+    db.exec("COMMIT");
+    return r;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}

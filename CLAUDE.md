@@ -8,6 +8,8 @@ Habla en castellano (de España), sin florituras. Él **no programa** y no insta
 - Anota los cambios pedidos en `PENDIENTES.md`; **no generes versión hasta que diga «genera»**.
 - Compilar y probar: `./gradlew testDebugUnitTest assembleRelease` (SDK en `/opt/android-sdk` si el entorno lo tiene).
   Antes de entregar, compilar siempre; las pruebas del parser (`RssParserTest`) deben pasar.
+- Web: `npm ci && npm run build && npm test` (raíz). Zip: `bash tools/zip-web.sh`. Detalles en `WEB.md`.
+- Una versión = mismo número en `app/build.gradle.kts` (versionName/versionCode), `package.json` (raíz, server, web) y `CHANGELOG.md`.
 - No subir claves ni `.jks`. Firma solo por secretos de GitHub.
 
 ## Decisiones tomadas

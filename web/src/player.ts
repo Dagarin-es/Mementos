@@ -1,0 +1,186 @@
+// Reproductor: un único <audio> para toda la web. Cola = episodios del podcast desde el elegido hacia los más nuevos.
+import { useSyncExternalStore } from "react";
+import { api, type Chapter, type Episode } from "./api";
+
+export interface PlayerState {
+  episode: Episode | null;
+  podcastImage: string | null;
+  podcastTitle: string;
+  queue: Episode[];
+  index: number;
+  chapters: Chapter[];
+  playing: boolean;
+  loading: boolean;
+  time: number;
+  duration: number;
+  rate: number;
+  error: string | null;
+}
+
+const audio = new Audio();
+audio.preload = "metadata";
+
+let state: PlayerState = {
+  episode: null, podcastImage: null, podcastTitle: "", queue: [], index: 0, chapters: [],
+  playing: false, loading: false, time: 0, duration: 0, rate: Number(localStorage.getItem("velocidad") ?? 1) || 1, error: null,
+};
+const listeners = new Set<() => void>();
+const set = (patch: Partial<PlayerState>) => {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+};
+export const usePlayer = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => state);
+
+/** Avisos a las pantallas (p. ej. para refrescar el progreso de la lista de episodios). */
+const changeListeners = new Set<() => void>();
+export const onProgressSaved = (fn: () => void) => (changeListeners.add(fn), () => { changeListeners.delete(fn); });
+
+export function currentChapter(s: PlayerState): Chapter | null {
+  let c: Chapter | null = null;
+  for (const ch of s.chapters) if (ch.startMs <= s.time * 1000 + 250) c = ch;
+  return c;
+}
+
+export function artwork(s: PlayerState): string | null {
+  return currentChapter(s)?.imageUrl ?? s.episode?.image_url ?? s.podcastImage;
+}
+
+let lastSaved = 0;
+function save(force = false, played?: boolean) {
+  const ep = state.episode;
+  if (!ep) return;
+  const now = Date.now();
+  if (!force && now - lastSaved < 15_000) return;
+  lastSaved = now;
+  const pos = played ? 0 : Math.round(audio.currentTime * 1000);
+  api.progreso(ep.id, pos, played, true).then(() => changeListeners.forEach((f) => f()), () => {});
+}
+
+/** Empieza a escuchar `ep`. `list` son los episodios del podcast (en cualquier orden). */
+export async function play(ep: Episode, list: Episode[], podcastTitle: string, podcastImage: string | null) {
+  if (state.episode) save(true);
+  const queue = [...list].filter((e) => e.pub_date >= ep.pub_date).sort((a, b) => a.pub_date - b.pub_date || a.id - b.id);
+  let index = queue.findIndex((e) => e.id === ep.id);
+  if (index < 0) { queue.unshift(ep); index = 0; }
+  load(queue, index, podcastTitle, podcastImage, true);
+}
+
+function load(queue: Episode[], index: number, podcastTitle: string, podcastImage: string | null, autoplay: boolean) {
+  const ep = queue[index];
+  set({ episode: ep, queue, index, podcastTitle, podcastImage, chapters: [], time: ep.position_ms / 1000,
+    duration: ep.duration_sec, loading: true, error: null });
+  audio.src = ep.audio_url;
+  const start = ep.played ? 0 : ep.position_ms / 1000;
+  audio.addEventListener("loadedmetadata", () => {
+    if (start > 0 && (!audio.duration || start < audio.duration - 5)) audio.currentTime = start;
+  }, { once: true });
+  audio.playbackRate = state.rate;
+  if (autoplay) audio.play().catch((e) => set({ error: `No se puede reproducir: ${e.message}`, loading: false }));
+  if (ep.has_chapters) {
+    api.capitulos(ep.id).then((c) => state.episode?.id === ep.id && set({ chapters: c }), () => {});
+  }
+  updateMediaSession();
+}
+
+export const toggle = () => (audio.paused ? audio.play().catch(() => {}) : audio.pause());
+export const seek = (sec: number) => {
+  audio.currentTime = Math.max(0, Math.min(sec, audio.duration || sec));
+  set({ time: audio.currentTime });
+  save(true);
+};
+export const skip = (d: number) => seek(audio.currentTime + d);
+export function setRate(r: number) {
+  audio.playbackRate = r;
+  localStorage.setItem("velocidad", String(r));
+  set({ rate: r });
+}
+export function next() {
+  if (state.index + 1 < state.queue.length) {
+    save(true);
+    load(state.queue, state.index + 1, state.podcastTitle, state.podcastImage, true);
+  }
+}
+export function prev() {
+  if (audio.currentTime > 5 || state.index === 0) return seek(0);
+  save(true);
+  load(state.queue, state.index - 1, state.podcastTitle, state.podcastImage, true);
+}
+export function nextChapter() {
+  const t = audio.currentTime * 1000;
+  const c = state.chapters.find((ch) => ch.startMs > t + 500);
+  if (c) seek(c.startMs / 1000);
+  else next();
+}
+export function prevChapter() {
+  const t = audio.currentTime * 1000;
+  const before = state.chapters.filter((ch) => ch.startMs < t - 3000);
+  seek(before.length ? before[before.length - 1].startMs / 1000 : 0);
+}
+export function stop() {
+  save(true);
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
+  set({ episode: null, queue: [], chapters: [], playing: false });
+}
+
+audio.addEventListener("play", () => set({ playing: true }));
+audio.addEventListener("playing", () => set({ loading: false, playing: true }));
+audio.addEventListener("waiting", () => set({ loading: true }));
+audio.addEventListener("pause", () => { set({ playing: false }); save(true); });
+audio.addEventListener("durationchange", () => isFinite(audio.duration) && set({ duration: audio.duration }));
+let lastChapter: Chapter | null = null;
+audio.addEventListener("timeupdate", () => {
+  set({ time: audio.currentTime });
+  if (!audio.paused) save();
+  const c = currentChapter(state);
+  if (c !== lastChapter) { lastChapter = c; updateMediaSession(); }
+  if ("mediaSession" in navigator && isFinite(audio.duration) && audio.duration > 0) {
+    try {
+      navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration), playbackRate: audio.playbackRate });
+    } catch { /* algunos navegadores no lo admiten */ }
+  }
+});
+audio.addEventListener("ended", () => {
+  const ep = state.episode;
+  if (ep) {
+    ep.played = 1;
+    save(true, true);
+  }
+  if (state.index + 1 < state.queue.length) load(state.queue, state.index + 1, state.podcastTitle, state.podcastImage, true);
+  else set({ playing: false });
+});
+audio.addEventListener("error", () => set({ error: "No se pudo cargar el audio", loading: false, playing: false }));
+window.addEventListener("pagehide", () => save(true));
+
+function updateMediaSession() {
+  if (!("mediaSession" in navigator) || !state.episode) return;
+  const img = artwork(state);
+  const ch = currentChapter(state);
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: ch?.title ? `${ch.title} · ${state.episode.title}` : state.episode.title,
+    artist: state.podcastTitle,
+    album: state.podcastTitle,
+    artwork: img ? [{ src: img, sizes: "512x512" }] : [],
+  });
+}
+
+if ("mediaSession" in navigator) {
+  const ms = navigator.mediaSession;
+  ms.setActionHandler("play", () => audio.play());
+  ms.setActionHandler("pause", () => audio.pause());
+  ms.setActionHandler("seekbackward", () => skip(-10));
+  ms.setActionHandler("seekforward", () => skip(30));
+  ms.setActionHandler("previoustrack", () => (state.chapters.length ? prevChapter() : prev()));
+  ms.setActionHandler("nexttrack", () => (state.chapters.length ? nextChapter() : next()));
+  try { ms.setActionHandler("seekto", (d) => d.seekTime !== undefined && seek(d.seekTime)); } catch { /* no disponible */ }
+}
+
+// Atajos de teclado: espacio, ←/→ (10/30 s), Mayús+←/→ (capítulo).
+window.addEventListener("keydown", (e) => {
+  const t = e.target as HTMLElement;
+  if (!state.episode || t.closest("input, textarea, select, button, [contenteditable]") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === " ") { e.preventDefault(); toggle(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); e.shiftKey ? prevChapter() : skip(-10); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); e.shiftKey ? nextChapter() : skip(30); }
+});

@@ -1,0 +1,169 @@
+// Repositorio: podcasts, episodios, listas. Todo pasa por aquí (igual que Repository.kt en la app).
+import { db, tx } from "./db.js";
+import { parseFeed, parseChapters, type Chapter, type ParsedFeed } from "./feed.js";
+import { fetchText } from "./net.js";
+
+export interface PodcastRow {
+  id: number; feed_url: string; title: string; author: string | null; description: string | null;
+  image_url: string | null; link: string | null; added_at: number; refreshed_at: number | null; last_error: string | null;
+}
+
+const EPISODE_COLS = `e.id, e.podcast_id, e.title, e.description, e.pub_date, e.audio_url, e.image_url, e.duration_sec,
+  e.chapters_url IS NOT NULL AS has_chapters, e.position_ms, e.played, e.updated_at`;
+
+function savePodcast(id: number, f: ParsedFeed): void {
+  const now = Date.now();
+  tx(() => {
+    db.prepare(
+      "UPDATE podcasts SET title=?, author=?, description=?, image_url=?, link=?, refreshed_at=?, last_error=NULL WHERE id=?",
+    ).run(f.title, f.author, f.description, f.imageUrl, f.link, now, id);
+    const up = db.prepare(`INSERT INTO episodes (podcast_id, guid, title, description, pub_date, audio_url, image_url, duration_sec, chapters_url, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (podcast_id, guid) DO UPDATE SET title=excluded.title, description=excluded.description,
+        pub_date=excluded.pub_date, audio_url=excluded.audio_url, image_url=excluded.image_url,
+        duration_sec=excluded.duration_sec,
+        chapters_json = CASE WHEN episodes.chapters_url IS excluded.chapters_url THEN episodes.chapters_json ELSE NULL END,
+        chapters_url=excluded.chapters_url`);
+    for (const e of f.episodes) {
+      up.run(id, e.guid, e.title, e.description, e.pubDate, e.audioUrl, e.imageUrl, e.durationSec, e.chaptersUrl, now);
+    }
+  });
+}
+
+export async function addPodcast(url: string): Promise<PodcastRow> {
+  url = url.trim();
+  const existing = db.prepare("SELECT * FROM podcasts WHERE feed_url = ?").get(url) as PodcastRow | undefined;
+  if (existing) return existing;
+  const feed = parseFeed(await fetchText(url));
+  const id = Number(
+    db.prepare("INSERT INTO podcasts (feed_url, title, added_at) VALUES (?, ?, ?)").run(url, feed.title, Date.now()).lastInsertRowid,
+  );
+  savePodcast(id, feed);
+  return getPodcast(id)!;
+}
+
+export function getPodcast(id: number): PodcastRow | undefined {
+  return db.prepare("SELECT * FROM podcasts WHERE id = ?").get(id) as PodcastRow | undefined;
+}
+
+export async function refreshPodcast(id: number): Promise<void> {
+  const p = getPodcast(id);
+  if (!p) throw new Error("No existe ese podcast");
+  try {
+    savePodcast(id, parseFeed(await fetchText(p.feed_url)));
+  } catch (e) {
+    db.prepare("UPDATE podcasts SET last_error = ?, refreshed_at = ? WHERE id = ?").run(String((e as Error).message), Date.now(), id);
+    throw e;
+  }
+}
+
+/** Refresca todos, de cuatro en cuatro. Devuelve los que fallaron. */
+export async function refreshAll(): Promise<{ id: number; title: string; error: string }[]> {
+  const all = db.prepare("SELECT id, title FROM podcasts").all() as { id: number; title: string }[];
+  const failed: { id: number; title: string; error: string }[] = [];
+  await pool(all, 4, async (p) => {
+    try {
+      await refreshPodcast(p.id);
+    } catch (e) {
+      failed.push({ ...p, error: (e as Error).message });
+    }
+  });
+  return failed;
+}
+
+export async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>): Promise<void> {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) await fn(items[i++]);
+  }));
+}
+
+export function listPodcasts(listId?: number) {
+  const sql = `SELECT p.id, p.feed_url, p.title, p.author, p.image_url, p.last_error,
+      (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id AND e.played = 0) AS unplayed,
+      (SELECT MAX(pub_date) FROM episodes e WHERE e.podcast_id = p.id) AS latest
+    FROM podcasts p ${listId ? "JOIN list_podcasts lp ON lp.podcast_id = p.id AND lp.list_id = ?" : ""}
+    ORDER BY latest DESC`;
+  return listId ? db.prepare(sql).all(listId) : db.prepare(sql).all();
+}
+
+export function deletePodcast(id: number): void {
+  db.prepare("DELETE FROM podcasts WHERE id = ?").run(id);
+}
+
+export function episodes(podcastId: number) {
+  return db.prepare(`SELECT ${EPISODE_COLS} FROM episodes e WHERE e.podcast_id = ? ORDER BY e.pub_date DESC, e.id DESC`).all(podcastId);
+}
+
+export function getEpisode(id: number) {
+  return db.prepare(`SELECT ${EPISODE_COLS}, p.title AS podcast_title, p.image_url AS podcast_image
+    FROM episodes e JOIN podcasts p ON p.id = e.podcast_id WHERE e.id = ?`).get(id);
+}
+
+/** Episodios empezados y no terminados, el último escuchado primero. */
+export function inProgress() {
+  return db.prepare(`SELECT ${EPISODE_COLS}, p.title AS podcast_title, p.image_url AS podcast_image
+    FROM episodes e JOIN podcasts p ON p.id = e.podcast_id
+    WHERE e.position_ms > 0 AND e.played = 0 ORDER BY e.updated_at DESC LIMIT 12`).all();
+}
+
+export function setProgress(id: number, positionMs: number, played?: boolean): void {
+  if (played === undefined) {
+    db.prepare("UPDATE episodes SET position_ms = ?, updated_at = ? WHERE id = ?").run(Math.max(0, Math.round(positionMs)), Date.now(), id);
+  } else {
+    db.prepare("UPDATE episodes SET position_ms = ?, played = ?, updated_at = ? WHERE id = ?")
+      .run(Math.max(0, Math.round(positionMs)), played ? 1 : 0, Date.now(), id);
+  }
+}
+
+export async function chapters(id: number): Promise<Chapter[]> {
+  const e = db.prepare("SELECT chapters_url, chapters_json FROM episodes WHERE id = ?").get(id) as
+    | { chapters_url: string | null; chapters_json: string | null } | undefined;
+  if (!e?.chapters_url) return [];
+  if (e.chapters_json) {
+    try {
+      return parseChapters(e.chapters_json);
+    } catch {
+      /* se vuelve a descargar */
+    }
+  }
+  const text = await fetchText(e.chapters_url, 20_000);
+  const list = parseChapters(text);
+  db.prepare("UPDATE episodes SET chapters_json = ? WHERE id = ?").run(text, id);
+  return list;
+}
+
+// ---------- Listas ----------
+export function lists() {
+  const ls = db.prepare("SELECT id, name FROM lists ORDER BY name COLLATE NOCASE").all() as { id: number; name: string }[];
+  const members = db.prepare("SELECT list_id, podcast_id FROM list_podcasts").all() as { list_id: number; podcast_id: number }[];
+  return ls.map((l) => ({ ...l, podcasts: members.filter((m) => m.list_id === l.id).map((m) => m.podcast_id) }));
+}
+
+export function createList(name: string): number {
+  return Number(db.prepare("INSERT INTO lists (name) VALUES (?)").run(name.trim()).lastInsertRowid);
+}
+export function renameList(id: number, name: string): void {
+  db.prepare("UPDATE lists SET name = ? WHERE id = ?").run(name.trim(), id);
+}
+export function deleteList(id: number): void {
+  db.prepare("DELETE FROM lists WHERE id = ?").run(id);
+}
+export function setListPodcasts(id: number, podcastIds: number[]): void {
+  tx(() => {
+    db.prepare("DELETE FROM list_podcasts WHERE list_id = ?").run(id);
+    const ins = db.prepare("INSERT OR IGNORE INTO list_podcasts (list_id, podcast_id) SELECT ?, id FROM podcasts WHERE id = ?");
+    for (const p of podcastIds) ins.run(id, p);
+  });
+}
+export function setPodcastLists(podcastId: number, listIds: number[]): void {
+  tx(() => {
+    db.prepare("DELETE FROM list_podcasts WHERE podcast_id = ?").run(podcastId);
+    const ins = db.prepare("INSERT OR IGNORE INTO list_podcasts (list_id, podcast_id) SELECT id, ? FROM lists WHERE id = ?");
+    for (const l of listIds) ins.run(podcastId, l);
+  });
+}
+export function addToList(listId: number, podcastIds: number[]): void {
+  const ins = db.prepare("INSERT OR IGNORE INTO list_podcasts (list_id, podcast_id) VALUES (?, ?)");
+  tx(() => podcastIds.forEach((p) => ins.run(listId, p)));
+}

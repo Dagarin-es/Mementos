@@ -1,0 +1,85 @@
+// Llamadas al servidor. Todas llevan la cabecera X-Mementos (el servidor rechaza las que no la traen).
+export interface Podcast {
+  id: number; feed_url: string; title: string; author: string | null; image_url: string | null;
+  last_error: string | null; unplayed: number; latest: number | null;
+}
+export interface PodcastDetail extends Podcast {
+  description: string | null; link: string | null; refreshed_at: number | null; listas: number[];
+}
+export interface Episode {
+  id: number; podcast_id: number; title: string; description: string | null; pub_date: number;
+  audio_url: string; image_url: string | null; duration_sec: number; has_chapters: number;
+  position_ms: number; played: number; updated_at: number;
+  podcast_title?: string; podcast_image?: string | null;
+}
+export interface Chapter { startMs: number; title: string; imageUrl: string | null; url: string | null }
+export interface Lista { id: number; name: string; podcasts: number[] }
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+let onUnauthorized: () => void = () => {};
+export function setUnauthorizedHandler(fn: () => void) { onUnauthorized = fn; }
+
+async function call<T>(method: string, url: string, body?: unknown, opts: RequestInit = {}): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    headers: { "X-Mementos": "1", ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    credentials: "same-origin",
+    ...opts,
+  });
+  const data = res.headers.get("content-type")?.includes("json") ? await res.json() : null;
+  if (!res.ok) {
+    if (res.status === 401 && url !== "/api/login") onUnauthorized();
+    throw new ApiError(res.status, data?.error ?? `Error ${res.status}`);
+  }
+  return data as T;
+}
+
+export const api = {
+  version: () => call<{ version: string; usuarios: boolean }>("GET", "/api/version"),
+  sesion: () => call<{ usuario: string; version: string }>("GET", "/api/sesion"),
+  login: (usuario: string, clave: string) => call("POST", "/api/login", { usuario, clave }),
+  logout: () => call("POST", "/api/logout"),
+  cambiarClave: (actual: string, nueva: string) => call("POST", "/api/clave", { actual, nueva }),
+
+  podcasts: (lista?: number) => call<Podcast[]>("GET", `/api/podcasts${lista ? `?lista=${lista}` : ""}`),
+  podcast: (id: number) => call<PodcastDetail>("GET", `/api/podcasts/${id}`),
+  anadir: (url: string) => call<Podcast>("POST", "/api/podcasts", { url }),
+  quitar: (id: number) => call("DELETE", `/api/podcasts/${id}`),
+  refrescar: (id: number) => call("POST", `/api/podcasts/${id}/refrescar`),
+  refrescarTodo: () => call<{ fallidos: { title: string; error: string }[] }>("POST", "/api/refrescar"),
+  listasDePodcast: (id: number, listas: number[]) => call("PUT", `/api/podcasts/${id}/listas`, { listas }),
+  episodios: (id: number) => call<Episode[]>("GET", `/api/podcasts/${id}/episodios`),
+
+  continuar: () => call<Episode[]>("GET", "/api/continuar"),
+  capitulos: (id: number) => call<Chapter[]>("GET", `/api/episodios/${id}/capitulos`),
+  progreso: (id: number, posicion_ms: number, escuchado?: boolean, keepalive = false) =>
+    call("PUT", `/api/episodios/${id}/progreso`, { posicion_ms, escuchado }, { keepalive }),
+
+  listas: () => call<Lista[]>("GET", "/api/listas"),
+  crearLista: (nombre: string) => call<{ id: number }>("POST", "/api/listas", { nombre }),
+  renombrarLista: (id: number, nombre: string) => call("PATCH", `/api/listas/${id}`, { nombre }),
+  borrarLista: (id: number) => call("DELETE", `/api/listas/${id}`),
+  podcastsDeLista: (id: number, podcasts: number[]) => call("PUT", `/api/listas/${id}/podcasts`, { podcasts }),
+
+  importarOpml: (texto: string, lista?: string) =>
+    call<{ añadidos: number; fallidos: { url: string; titulo: string | null; error: string }[] }>("POST", "/api/opml", { texto, lista }),
+};
+
+export const fecha = (ms: number) =>
+  ms ? new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }) : "";
+
+export function duracion(sec: number): string {
+  sec = Math.max(0, Math.floor(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+export function duracionLarga(sec: number): string {
+  if (!sec) return "";
+  const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+  return h ? `${h} h ${m} min` : `${m} min`;
+}

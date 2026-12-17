@@ -7,3 +7,7 @@ captures/
 *.jks
 *.keystore
 .DS_Store
+node_modules/
+server/dist/
+web/dist/
+*.zip

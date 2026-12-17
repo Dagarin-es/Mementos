@@ -1,0 +1,15 @@
+# Lo usa actualizar-mementos.sh. El puerto de acceso se cambia en /opt/mementos/.env (MEMENTOS_PUERTO).
+name: mementos
+services:
+  mementos:
+    build: .
+    image: mementos:${MEMENTOS_VERSION:-local}
+    container_name: mementos
+    restart: unless-stopped
+    ports:
+      - "${MEMENTOS_PUERTO:-8095}:3000"
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      REFRESCO_HORAS: ${REFRESCO_HORAS:-1}
+    volumes:
+      - ${MEMENTOS_DATOS:-/opt/mementos/data}:/data

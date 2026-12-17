@@ -83,3 +83,17 @@ jobs:
           fi
           [ "$APK_NAME" = "Mementos-$TAG.apk" ] || cp "$APK_NAME" "Mementos-$TAG.apk"
           gh release create "$TAG" "Mementos-$TAG.apk" --target "$GITHUB_SHA" --title "Mementos $TAG" --generate-notes
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - name: Servidor y web (compilar y probar)
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npm test

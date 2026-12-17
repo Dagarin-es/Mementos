@@ -3,7 +3,7 @@
 Reproductor de podcasts para Android (y, más adelante, de música y diario de escuchas), pensado para
 quien se suscribe a los feeds que quiere y nada más: sin directorios, sin buscador, sin cuentas.
 
-**Qué hace la versión 0.2:**
+**Qué hace la versión 0.3:**
 - Añades un podcast pegando la dirección de su feed RSS, o importas un OPML (el de Pocket Casts, AntennaPod…); también exporta a OPML.
 - Listas de podcasts con nombre (crear, renombrar, borrar, añadir y quitar); en Android Auto salen como carpetas.
 - Cada episodio con **su propia carátula** (la del episodio, no solo la del podcast).
@@ -12,6 +12,10 @@ quien se suscribe a los feeds que quiere y nada más: sin directorios, sin busca
 - Salto entre episodios, ±10 s / 30 s, velocidad, posición guardada.
 - **Android Auto** (navegación podcasts → episodios, con carátulas).
 - Cinco iconos a elegir en Ajustes (por defecto, el ámbar).
+
+## Mementos web (desde la 0.3)
+Servidor propio en Docker con la web para escuchar en el ordenador (mismos podcasts, listas, OPML, capítulos con imagen).
+Instalación, actualización y acceso: [WEB.md](WEB.md). Cambios: [CHANGELOG.md](CHANGELOG.md).
 
 ## Puesta en marcha
 No hace falta Android Studio: GitHub compila la APK (`.github/workflows/android.yml`).
@@ -28,6 +32,7 @@ activar **«Orígenes desconocidos»**. Después Mementos aparece entre las apps
 - `.../playback` — `PlaybackService` (Media3 `MediaLibraryService`: app, notificación y Android Auto) y `PlayerHolder`.
 - `.../work` — descargas y refresco periódico de feeds (WorkManager).
 - `.../ui` — pantallas Compose (inicio, podcast, reproductor, ajustes) e iconos alternativos.
+- `server/` y `web/` — Mementos web (servidor Node + SQLite y web React); `Dockerfile`, `compose.yaml`, `actualizar-mementos.sh`.
 - `tools/gen_icons.py` — genera los cinco iconos (vectores) desde un solo sitio.
 
 Licencia: por decidir.

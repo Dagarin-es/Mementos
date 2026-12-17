@@ -1,0 +1,250 @@
+// Servidor de Mementos: API + la web compilada. Puerto interno 3000 (Docker lo publica en el que elijas).
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import cookie from "@fastify/cookie";
+import fstatic from "@fastify/static";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { db } from "./db.js";
+import { APP_VERSION } from "./net.js";
+import * as auth from "./auth.js";
+import * as store from "./store.js";
+import { parseOpml, writeOpml } from "./opml.js";
+
+const PORT = Number(process.env.PORT ?? 3000);
+const COOKIE = "mementos_sesion";
+const WEB_DIR = fileURLToPath(new URL("../../web/dist/", import.meta.url));
+
+const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "info" }, trustProxy: true, bodyLimit: 10 * 1024 * 1024 });
+await app.register(cookie);
+
+app.addHook("onSend", async (_req, reply) => {
+  reply.header("X-Content-Type-Options", "nosniff");
+  reply.header("Referrer-Policy", "no-referrer");
+  reply.header("X-Frame-Options", "DENY");
+  reply.header(
+    "Content-Security-Policy",
+    "default-src 'self'; img-src * data: blob:; media-src * blob:; style-src 'self' 'unsafe-inline'; " +
+      "connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  );
+});
+
+declare module "fastify" {
+  interface FastifyRequest { user?: { id: number; name: string } }
+}
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+app.setErrorHandler((err: Error & { statusCode?: number; status?: number }, _req, reply) => {
+  const status = err instanceof HttpError ? err.status : err.statusCode ?? 500;
+  if (status >= 500) app.log.error(err);
+  reply.status(status).send({ error: status >= 500 && !(err instanceof HttpError) ? err.message || "Error interno" : err.message });
+});
+
+const id = (req: FastifyRequest) => {
+  const n = Number((req.params as { id: string }).id);
+  if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, "Identificador no válido");
+  return n;
+};
+const body = <T>(req: FastifyRequest) => (req.body ?? {}) as T;
+const str = (v: unknown, what: string, max = 2000) => {
+  if (typeof v !== "string" || !v.trim()) throw new HttpError(400, `Falta ${what}`);
+  if (v.length > max) throw new HttpError(400, `${what} es demasiado largo`);
+  return v.trim();
+};
+
+// ---------- Público ----------
+app.get("/api/version", async () => ({ version: APP_VERSION, usuarios: auth.userCount() > 0 }));
+
+app.post("/api/login", async (req, reply) => {
+  if (auth.loginBlocked(req.ip)) throw new HttpError(429, "Demasiados intentos. Espera unos minutos.");
+  const b = body<{ usuario?: string; clave?: string }>(req);
+  const token = auth.login(str(b.usuario, "el usuario", 100), str(b.clave, "la contraseña", 200));
+  if (!token) {
+    auth.loginFailed(req.ip);
+    throw new HttpError(401, "Usuario o contraseña incorrectos");
+  }
+  reply.setCookie(COOKIE, token, {
+    path: "/", httpOnly: true, sameSite: "lax", secure: req.protocol === "https", maxAge: 90 * 86400,
+  });
+  return { ok: true };
+});
+
+app.post("/api/logout", async (req, reply) => {
+  auth.logout(req.cookies[COOKIE]);
+  reply.clearCookie(COOKIE, { path: "/" });
+  return { ok: true };
+});
+
+// ---------- Con sesión ----------
+app.addHook("preHandler", async (req: FastifyRequest, reply: FastifyReply) => {
+  const url = req.url.split("?")[0];
+  if (!url.startsWith("/api/") || url === "/api/version" || url === "/api/login" || url === "/api/logout") return;
+  const user = auth.sessionUser(req.cookies[COOKIE]);
+  if (!user) return reply.status(401).send({ error: "Inicia sesión" });
+  // Contra peticiones cruzadas: las que cambian algo deben venir como JSON (o texto, para el OPML) desde esta web.
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    const ct = String(req.headers["content-type"] ?? "");
+    if (req.headers["x-mementos"] !== "1") return reply.status(403).send({ error: "Petición no permitida" });
+    if (req.body !== undefined && !ct.startsWith("application/json")) return reply.status(415).send({ error: "Formato no admitido" });
+  }
+  req.user = user;
+});
+
+app.get("/api/sesion", async (req) => ({ usuario: req.user!.name, version: APP_VERSION }));
+
+app.post("/api/clave", async (req) => {
+  const b = body<{ actual?: string; nueva?: string }>(req);
+  const nueva = str(b.nueva, "la contraseña nueva", 200);
+  if (nueva.length < 8) throw new HttpError(400, "La contraseña nueva debe tener al menos 8 caracteres");
+  if (!auth.login(req.user!.name, str(b.actual, "la contraseña actual", 200))) throw new HttpError(400, "La contraseña actual no es correcta");
+  auth.setUser(req.user!.name, nueva);
+  return { ok: true };
+});
+
+app.get("/api/podcasts", async (req) => {
+  const lista = Number((req.query as { lista?: string }).lista ?? 0);
+  return store.listPodcasts(lista > 0 ? lista : undefined);
+});
+app.post("/api/podcasts", async (req) => {
+  const url = str(body<{ url?: string }>(req).url, "la dirección del feed");
+  try {
+    return await store.addPodcast(url);
+  } catch (e) {
+    throw new HttpError(400, `No se pudo añadir: ${(e as Error).message}`);
+  }
+});
+app.get("/api/podcasts/:id", async (req) => {
+  const p = store.getPodcast(id(req));
+  if (!p) throw new HttpError(404, "No existe ese podcast");
+  return { ...p, listas: store.lists().filter((l) => l.podcasts.includes(p.id)).map((l) => l.id) };
+});
+app.delete("/api/podcasts/:id", async (req) => {
+  store.deletePodcast(id(req));
+  return { ok: true };
+});
+app.post("/api/podcasts/:id/refrescar", async (req) => {
+  try {
+    await store.refreshPodcast(id(req));
+  } catch (e) {
+    throw new HttpError(502, `No se pudo actualizar: ${(e as Error).message}`);
+  }
+  return { ok: true };
+});
+app.put("/api/podcasts/:id/listas", async (req) => {
+  const ids = body<{ listas?: unknown }>(req).listas;
+  if (!Array.isArray(ids)) throw new HttpError(400, "Faltan las listas");
+  store.setPodcastLists(id(req), ids.map(Number).filter(Number.isInteger));
+  return { ok: true };
+});
+app.get("/api/podcasts/:id/episodios", async (req) => store.episodes(id(req)));
+app.post("/api/refrescar", async () => ({ fallidos: await store.refreshAll() }));
+
+app.get("/api/continuar", async () => store.inProgress());
+app.get("/api/episodios/:id", async (req) => {
+  const e = store.getEpisode(id(req));
+  if (!e) throw new HttpError(404, "No existe ese episodio");
+  return e;
+});
+app.get("/api/episodios/:id/capitulos", async (req) => {
+  try {
+    return await store.chapters(id(req));
+  } catch {
+    return [];
+  }
+});
+app.put("/api/episodios/:id/progreso", async (req) => {
+  const b = body<{ posicion_ms?: number; escuchado?: boolean }>(req);
+  const pos = Number(b.posicion_ms ?? 0);
+  if (!Number.isFinite(pos)) throw new HttpError(400, "Posición no válida");
+  store.setProgress(id(req), pos, typeof b.escuchado === "boolean" ? b.escuchado : undefined);
+  return { ok: true };
+});
+
+app.get("/api/listas", async () => store.lists());
+app.post("/api/listas", async (req) => ({ id: store.createList(str(body<{ nombre?: string }>(req).nombre, "el nombre", 100)) }));
+app.patch("/api/listas/:id", async (req) => {
+  store.renameList(id(req), str(body<{ nombre?: string }>(req).nombre, "el nombre", 100));
+  return { ok: true };
+});
+app.delete("/api/listas/:id", async (req) => {
+  store.deleteList(id(req));
+  return { ok: true };
+});
+app.put("/api/listas/:id/podcasts", async (req) => {
+  const ids = body<{ podcasts?: unknown }>(req).podcasts;
+  if (!Array.isArray(ids)) throw new HttpError(400, "Faltan los podcasts");
+  store.setListPodcasts(id(req), ids.map(Number).filter(Number.isInteger));
+  return { ok: true };
+});
+
+app.post("/api/opml", async (req) => {
+  const b = body<{ texto?: string; lista?: string }>(req);
+  let doc;
+  try {
+    doc = parseOpml(str(b.texto, "el fichero OPML", 10 * 1024 * 1024));
+  } catch (e) {
+    throw new HttpError(400, (e as Error).message);
+  }
+  if (!doc.feeds.length) throw new HttpError(400, "El OPML no trae ningún podcast");
+  const added: number[] = [];
+  const failed: { url: string; titulo: string | null; error: string }[] = [];
+  await store.pool(doc.feeds, 4, async (f) => {
+    try {
+      added.push((await store.addPodcast(f.url)).id);
+    } catch (e) {
+      failed.push({ url: f.url, titulo: f.title, error: (e as Error).message });
+    }
+  });
+  if (b.lista && b.lista.trim() && added.length) {
+    store.addToList(store.createList(b.lista.trim().slice(0, 100)), added);
+  }
+  return { añadidos: added.length, fallidos: failed };
+});
+app.get("/api/opml", async (req, reply) => {
+  const lista = Number((req.query as { lista?: string }).lista ?? 0);
+  const l = lista > 0 ? store.lists().find((x) => x.id === lista) : undefined;
+  const pods = store.listPodcasts(l?.id) as { title: string; feed_url: string }[];
+  const name = l ? `Mementos - ${l.name}` : "Mementos";
+  reply.header("Content-Type", "text/x-opml; charset=utf-8");
+  reply.header("Content-Disposition", `attachment; filename="${name.replace(/[^\w\- ]/g, "_")}.opml"`);
+  return writeOpml(name, pods);
+});
+
+app.all("/api/*", async (_req, reply) => reply.status(404).send({ error: "No existe" }));
+
+// ---------- Web ----------
+if (existsSync(WEB_DIR)) {
+  await app.register(fstatic, {
+    root: WEB_DIR,
+    setHeaders: (res, path) => {
+      res.header("Cache-Control", path.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+    },
+  });
+  app.setNotFoundHandler((req, reply) => {
+    if (req.method === "GET" && !req.url.startsWith("/api/")) return reply.sendFile("index.html");
+    reply.status(404).send({ error: "No existe" });
+  });
+}
+
+// Refresco automático de feeds cada hora.
+const HOURS = Number(process.env.REFRESCO_HORAS ?? 1);
+if (HOURS > 0) {
+  setInterval(() => {
+    store.refreshAll().then(
+      (f) => f.length && app.log.warn({ fallidos: f }, "Feeds que no se pudieron actualizar"),
+      (e) => app.log.error(e),
+    );
+  }, HOURS * 3600_000).unref();
+}
+
+const close = async () => {
+  await app.close();
+  db.close();
+  process.exit(0);
+};
+process.on("SIGTERM", close);
+process.on("SIGINT", close);
+
+await app.listen({ port: PORT, host: "0.0.0.0" });
+app.log.info(`Mementos ${APP_VERSION} escuchando en el puerto ${PORT}`);

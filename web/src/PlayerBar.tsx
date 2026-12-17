@@ -1,0 +1,87 @@
+import { useState } from "react";
+import { duracion } from "./api";
+import * as P from "./player";
+import { Cover } from "./ui";
+import { Back10, Chapters, Close, Fwd30, Next, Pause, Play, Prev } from "./icons";
+
+const SPEEDS = [0.8, 1, 1.1, 1.2, 1.3, 1.5, 1.75, 2];
+
+export function PlayerBar() {
+  const s = P.usePlayer();
+  const [open, setOpen] = useState(false);
+  if (!s.episode) return null;
+  const ch = P.currentChapter(s);
+  const img = P.artwork(s);
+  const dur = s.duration || s.episode.duration_sec;
+  return (
+    <>
+      {open && (
+        <section className="nowplaying" aria-label="Reproduciendo">
+          <button className="icon close" onClick={() => setOpen(false)} title="Cerrar"><Close /></button>
+          <div className="np-art"><Cover src={img} alt={s.episode.title} /></div>
+          <div className="np-info">
+            <a href={`#/podcast/${s.episode.podcast_id}`} onClick={() => setOpen(false)} className="muted">{s.podcastTitle}</a>
+            <h2>{s.episode.title}</h2>
+            {ch && <p className="chapter-now">{ch.title}</p>}
+            {s.chapters.length > 0 ? (
+              <ol className="chapters">
+                {s.chapters.map((c, i) => (
+                  <li key={i} className={c === ch ? "current" : ""}>
+                    <button onClick={() => P.seek(c.startMs / 1000)}>
+                      <Cover src={c.imageUrl ?? s.episode!.image_url ?? s.podcastImage} alt={c.title} size={44} />
+                      <span className="ch-title">{c.title || `Capítulo ${i + 1}`}</span>
+                      <span className="muted">{duracion(c.startMs / 1000)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted">{s.episode.has_chapters ? "Cargando capítulos…" : "Este episodio no tiene capítulos."}</p>
+            )}
+            {s.queue.length > s.index + 1 && (
+              <>
+                <h3>A continuación</h3>
+                <ul className="upnext">
+                  {s.queue.slice(s.index + 1, s.index + 6).map((e) => <li key={e.id}>{e.title}</li>)}
+                </ul>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+      <footer className="player">
+        <button className="player-art" onClick={() => setOpen(!open)} title="Ver capítulos y carátula">
+          <Cover src={img} alt={s.episode.title} size={56} />
+        </button>
+        <div className="player-main">
+          <div className="player-titles" onClick={() => setOpen(!open)}>
+            <strong>{s.episode.title}</strong>
+            <span className="muted">{ch?.title ? `${ch.title} · ` : ""}{s.podcastTitle}</span>
+          </div>
+          <div className="player-seek">
+            <span className="time">{duracion(s.time)}</span>
+            <input type="range" min={0} max={dur || 1} step={1} value={Math.min(s.time, dur || 1)}
+              onChange={(e) => P.seek(Number(e.target.value))} aria-label="Posición" />
+            <span className="time">-{duracion(Math.max(0, dur - s.time))}</span>
+          </div>
+          {s.error && <span className="error small">{s.error}</span>}
+        </div>
+        <div className="player-controls">
+          <button className="icon" onClick={s.chapters.length ? P.prevChapter : P.prev} title={s.chapters.length ? "Capítulo anterior" : "Anterior"}><Prev /></button>
+          <button className="icon" onClick={() => P.skip(-10)} title="Atrás 10 s"><Back10 /></button>
+          <button className="icon play" onClick={P.toggle} title={s.playing ? "Pausa" : "Reproducir"}>
+            {s.playing ? <Pause size={26} /> : <Play size={26} />}
+          </button>
+          <button className="icon" onClick={() => P.skip(30)} title="Adelante 30 s"><Fwd30 /></button>
+          <button className="icon" onClick={s.chapters.length ? P.nextChapter : P.next} title={s.chapters.length ? "Capítulo siguiente" : "Siguiente episodio"}><Next /></button>
+        </div>
+        <div className="player-extra">
+          <select value={s.rate} onChange={(e) => P.setRate(Number(e.target.value))} aria-label="Velocidad">
+            {SPEEDS.map((v) => <option key={v} value={v}>{v.toLocaleString("es-ES")}×</option>)}
+          </select>
+          <button className={`icon ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Capítulos"><Chapters /></button>
+        </div>
+      </footer>
+    </>
+  );
+}

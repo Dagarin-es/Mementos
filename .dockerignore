@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+app
+gradle
+.gradle
+.git
+.github
+*.zip
+*.jks
+*.keystore
+.env
+data
