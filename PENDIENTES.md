@@ -28,7 +28,7 @@
 - El servidor descarga y lee los feeds (los navegadores no pueden por CORS), guarda los datos y sirve la web. Acceso con usuario y contraseña.
 - Alojamiento: contenedor Docker en el Proxmox de casa, donde está Agendario, publicado con Nginx Proxy Manager (HTTPS).
 - Entrega en cada «genera»: código a main → GitHub compila la APK; además `mementos-X.Y.Z.zip` (servidor + web, mismo número que la APK, sin `.git`, `node_modules`, `dist`, claves ni `.env`) y script `actualizar-mementos.sh` que reconstruye el contenedor sin tocar los datos.
-- Por decidir: sincronizar con la app Android (suscripciones, listas, posiciones, escuchados) en esta misma versión o en la siguiente (propuesta: la siguiente). Requiere en la app una pantalla en Ajustes con dirección del servidor y clave; la app sigue funcionando sin servidor.
+- Sincronización con la app Android (suscripciones, listas, posiciones, escuchados): decidido hacerla en la versión siguiente a la web. Requiere en la app una pantalla en Ajustes con dirección del servidor y clave; la app sigue funcionando sin servidor. Mientras, los podcasts se pasan por OPML.
 - Windows: más adelante, la misma web instalable como PWA.
 
 ## Fases grandes
