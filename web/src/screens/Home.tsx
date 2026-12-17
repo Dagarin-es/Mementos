@@ -4,6 +4,7 @@ import { notify } from "../App";
 import { Cover, Modal } from "../ui";
 import { onProgressSaved, play } from "../player";
 import { Play, Refresh, Warn } from "../icons";
+import { refreshCounters, useCounters } from "../counters";
 
 export function Home() {
   const [listas, setListas] = useState<Lista[]>([]);
@@ -15,11 +16,13 @@ export function Home() {
   const [opml, setOpml] = useState<{ texto: string; nombre: string } | null>(null);
   const [fallidos, setFallidos] = useState<{ titulo: string; error: string }[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const counters = useCounters();
 
   const load = () => {
     api.listas().then(setListas, () => {});
     api.podcasts(lista || undefined).then(setPodcasts, (e) => notify(e.message));
     api.continuar().then(setCont, () => {});
+    refreshCounters();
   };
   useEffect(() => {
     localStorage.setItem("lista", String(lista));
@@ -93,12 +96,15 @@ export function Home() {
   return (
     <div>
       <div className="toolbar">
+        <h1 className="large-title">Podcasts</h1>
+      </div>
+      <div className="toolbar">
         <form onSubmit={add} className="addfeed">
           <input type="url" placeholder="Pega la dirección del feed RSS" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Dirección del feed" />
           <button className="primary" disabled={!!busy}>Añadir</button>
         </form>
         <div className="toolbar-actions">
-          <button onClick={refreshAll} disabled={!!busy} title="Buscar episodios nuevos en todos"><Refresh /> Actualizar</button>
+          <button onClick={refreshAll} disabled={!!busy} title="Buscar episodios nuevos en todos"><Refresh /> Buscar nuevos</button>
           <button onClick={() => file.current?.click()} disabled={!!busy}>Importar OPML</button>
           <a className="button" href={`/api/opml${lista ? `?lista=${lista}` : ""}`} download>Exportar OPML</a>
           <input ref={file} type="file" accept=".opml,.xml,text/xml,text/x-opml,application/xml" hidden onChange={(e) => pickOpml(e.target.files?.[0])} />
@@ -108,9 +114,13 @@ export function Home() {
 
       {listas.length > 0 && (
         <div className="chips" role="tablist">
-          <button className={lista === 0 ? "chip on" : "chip"} onClick={() => setLista(0)}>Todos</button>
+          <button className={lista === 0 ? "chip on" : "chip"} onClick={() => setLista(0)}>
+            Todos{counters.novedades ? <span className="count" title="Nuevos">{counters.novedades}</span> : null}
+          </button>
           {listas.map((l) => (
-            <button key={l.id} className={lista === l.id ? "chip on" : "chip"} onClick={() => setLista(l.id)}>{l.name}</button>
+            <button key={l.id} className={lista === l.id ? "chip on" : "chip"} onClick={() => setLista(l.id)}>
+              {l.name}{counters.listas[l.id] ? <span className="count" title="Nuevos">{counters.listas[l.id]}</span> : null}
+            </button>
           ))}
         </div>
       )}
@@ -145,7 +155,7 @@ export function Home() {
             {podcasts.map((p) => (
               <a key={p.id} href={`#/podcast/${p.id}`} className="tile">
                 <Cover src={p.image_url} alt={p.title} />
-                {p.unplayed > 0 && <span className="badge" title="Sin escuchar">{p.unplayed}</span>}
+                {(counters.podcasts[p.id] ?? 0) > 0 && <span className="badge" title="Episodios nuevos">{counters.podcasts[p.id]}</span>}
                 {p.last_error && <span className="badge warn" title={`No se pudo actualizar: ${p.last_error}`}><Warn /></span>}
                 <span className="tile-title">{p.title}</span>
               </a>

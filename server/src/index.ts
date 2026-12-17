@@ -138,6 +138,32 @@ app.put("/api/podcasts/:id/listas", async (req) => {
   return { ok: true };
 });
 app.get("/api/podcasts/:id/episodios", async (req) => store.episodes(id(req)));
+app.patch("/api/podcasts/:id", async (req) => {
+  const b = body<{ novedades?: unknown }>(req);
+  if (typeof b.novedades !== "boolean") throw new HttpError(400, "Falta «novedades»");
+  store.setInNews(id(req), b.novedades);
+  return { ok: true };
+});
+app.post("/api/podcasts/:id/escuchado", async (req) => {
+  store.markPodcastPlayed(id(req));
+  return { ok: true };
+});
+
+// Novedades y contadores
+const listaQ = (req: FastifyRequest) => {
+  const n = Number((req.query as { lista?: string }).lista ?? 0);
+  return n > 0 ? n : undefined;
+};
+app.get("/api/novedades", async (req) => store.news(listaQ(req)));
+app.post("/api/novedades/vaciar", async (req) => {
+  store.dismissAllNew(listaQ(req));
+  return { ok: true };
+});
+app.get("/api/contadores", async () => store.counters());
+app.delete("/api/episodios/:id/novedad", async (req) => {
+  store.dismissNew(id(req));
+  return { ok: true };
+});
 app.post("/api/refrescar", async () => ({ fallidos: await store.refreshAll() }));
 
 app.get("/api/continuar", async () => store.inProgress());

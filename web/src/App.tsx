@@ -6,7 +6,12 @@ import { Home } from "./screens/Home";
 import { PodcastPage } from "./screens/PodcastPage";
 import { ListsPage } from "./screens/Lists";
 import { Settings } from "./screens/Settings";
+import { NewsPage } from "./screens/News";
+import { Soon } from "./screens/Soon";
 import { stop } from "./player";
+import { useCounters } from "./counters";
+import { useTema, iconoUrl } from "./theme";
+import { Film, Gear, Mic, Music, Tv } from "./icons";
 
 // Avisos breves en la parte de abajo.
 let toastListener: (t: string) => void = () => {};
@@ -34,27 +39,65 @@ export function App() {
   if (user === undefined) return <div className="center muted">Cargando…</div>;
   if (user === null) return <Login onLogin={setUser} />;
 
+  return <Shell route={route} user={user} onLogout={() => { stop(); setUser(null); }} toast={toast} clearToast={clearToast} />;
+}
+
+/** Secciones del menú inferior. Música, Series y Películas llegarán más adelante. */
+const SECCIONES = [
+  { id: "podcasts", nombre: "Podcasts", icono: <Mic />, href: "#/" },
+  { id: "musica", nombre: "Música", icono: <Music />, href: "#/musica" },
+  { id: "series", nombre: "Series", icono: <Tv />, href: "#/series" },
+  { id: "peliculas", nombre: "Películas", icono: <Film />, href: "#/peliculas" },
+];
+
+function Shell({ route, user, onLogout, toast, clearToast }: {
+  route: string; user: string; onLogout: () => void; toast: string | null; clearToast: () => void;
+}) {
+  const counters = useCounters();
+  const tema = useTema();
   const [, section, arg] = route.split("/");
+  const seccion = ["musica", "series", "peliculas", "ajustes"].includes(section) ? section : "podcasts";
+
   let page;
   if (section === "podcast" && Number(arg) > 0) page = <PodcastPage key={arg} id={Number(arg)} />;
+  else if (section === "novedades") page = <NewsPage />;
   else if (section === "listas") page = <ListsPage />;
-  else if (section === "ajustes") page = <Settings user={user} onLogout={() => { stop(); setUser(null); }} />;
+  else if (section === "ajustes") page = <Settings user={user} onLogout={onLogout} />;
+  else if (seccion !== "podcasts") page = <Soon seccion={SECCIONES.find((s) => s.id === seccion)!.nombre} />;
   else page = <Home />;
 
-  const tab = (href: string, label: string, active: boolean) => (
-    <a href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>{label}</a>
+  const sub = (href: string, label: string, active: boolean, badge?: number) => (
+    <a href={href} className={`seg${active ? " is-on" : ""}`} aria-current={active ? "page" : undefined}>
+      {label}{badge ? <span className="count">{badge}</span> : null}
+    </a>
   );
   return (
     <div className="app">
-      <header className="topbar">
-        <a href="#/" className="brand"><img src="/icono.svg" alt="" width={30} height={30} />Mementos</a>
-        <nav>
-          {tab("#/", "Podcasts", !section || section === "podcast")}
-          {tab("#/listas", "Listas", section === "listas")}
-          {tab("#/ajustes", "Ajustes", section === "ajustes")}
-        </nav>
+      <header className="webbar glass">
+        <a href="#/" className="brand"><img src={iconoUrl(tema.icono)} alt="" width={34} height={34} />Mementos</a>
+        <a href="#/ajustes" className={`glass-btn glass${section === "ajustes" ? " is-on" : ""}`} title="Ajustes" aria-label="Ajustes"><Gear /></a>
       </header>
-      <main className="content">{page}</main>
+      <main className="content">
+        {seccion === "podcasts" && section !== "podcast" && (
+          <nav className="segmented glass" aria-label="Podcasts">
+            {sub("#/novedades", "Novedades", section === "novedades", counters.novedades)}
+            {sub("#/", "Podcasts", !section)}
+            {sub("#/listas", "Listas", section === "listas")}
+          </nav>
+        )}
+        {page}
+      </main>
+      <nav className="dock" aria-label="Secciones">
+        <div className="dock-pill glass">
+          {SECCIONES.map((s) => (
+            <a key={s.id} href={s.href} className={`dock-item${seccion === s.id ? " is-on" : ""}`} aria-current={seccion === s.id ? "page" : undefined}>
+              {s.icono}
+              <span className="dock-label">{s.nombre}</span>
+              {s.id === "podcasts" && counters.novedades > 0 && <span className="dock-badge">{counters.novedades > 99 ? "99+" : counters.novedades}</span>}
+            </a>
+          ))}
+        </div>
+      </nav>
       <PlayerBar />
       {toast && <Toast text={toast} onDone={clearToast} />}
     </div>
@@ -83,8 +126,8 @@ function Login({ onLogin }: { onLogin: (u: string) => void }) {
   };
   return (
     <div className="login">
-      <form onSubmit={submit} className="card">
-        <img src="/icono.svg" alt="" width={72} height={72} />
+      <form onSubmit={submit} className="card login-card">
+        <img src={iconoUrl(localStorage.getItem("mementos-icono") ?? "2")} alt="" width={72} height={72} />
         <h1>Mementos</h1>
         {sinUsuarios && <p className="warn">Aún no hay ningún usuario. Créalo con el script de instalación (actualizar-mementos.sh).</p>}
         <label>Usuario<input autoComplete="username" value={usuario} onChange={(e) => setUsuario(e.target.value)} required autoFocus /></label>

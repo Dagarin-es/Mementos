@@ -3,7 +3,8 @@ import { api, duracion, duracionLarga, fecha, type Episode, type Lista, type Pod
 import { notify } from "../App";
 import { Cover, Modal } from "../ui";
 import { onProgressSaved, play, toggle, usePlayer } from "../player";
-import { Chapters, Check, Pause, Play, Refresh } from "../icons";
+import { Chapters, Check, DoneAll, Pause, Play, Refresh, Sparkle } from "../icons";
+import { refreshCounters } from "../counters";
 
 export function PodcastPage({ id }: { id: number }) {
   const [p, setP] = useState<PodcastDetail | null>(null);
@@ -18,6 +19,7 @@ export function PodcastPage({ id }: { id: number }) {
   const load = () => {
     api.podcast(id).then(setP, (e) => notify(e.message));
     api.episodios(id).then(setEps, () => {});
+    refreshCounters();
   };
   useEffect(load, [id]);
   useEffect(() => onProgressSaved(() => api.episodios(id).then(setEps, () => {})), [id]);
@@ -52,7 +54,19 @@ export function PodcastPage({ id }: { id: number }) {
   };
   const togglePlayed = async (e: Episode) => {
     await api.progreso(e.id, 0, !e.played);
-    setEps((all) => all?.map((x) => (x.id === e.id ? { ...x, played: e.played ? 0 : 1, position_ms: 0 } : x)) ?? null);
+    setEps((all) => all?.map((x) => (x.id === e.id ? { ...x, played: e.played ? 0 : 1, position_ms: 0, is_new: 0 } : x)) ?? null);
+    refreshCounters();
+  };
+  const allPlayed = async () => {
+    if (!confirm(`¿Marcar todos los episodios de «${p.title}» como escuchados? También salen de Novedades.`)) return;
+    await api.todoEscuchado(id);
+    load();
+    notify("Todo marcado como escuchado");
+  };
+  const toggleNews = async (on: boolean) => {
+    await api.enNovedades(id, on);
+    setP({ ...p, in_news: on ? 1 : 0 });
+    load();
   };
 
   const shown = (eps ?? []).filter((e) => !hidePlayed || !e.played || e.id === player.episode?.id);
@@ -67,11 +81,15 @@ export function PodcastPage({ id }: { id: number }) {
           {p.description && <p className="desc clamp">{p.description}</p>}
           <div className="row">
             <button onClick={refresh} disabled={busy}><Refresh /> {busy ? "Actualizando…" : "Actualizar"}</button>
+            <button onClick={allPlayed}><DoneAll /> Marcar todo como escuchado</button>
             <button onClick={openLists}>Listas…</button>
             <button className="danger" onClick={remove}>Quitar podcast</button>
             <label className="check"><input type="checkbox" checked={hidePlayed}
               onChange={(e) => { setHidePlayed(e.target.checked); localStorage.setItem("ocultarEscuchados", e.target.checked ? "1" : "0"); }} />
               Ocultar escuchados</label>
+            <label className="check" title="Los episodios que vayan llegando de este podcast aparecen en Novedades">
+              <input type="checkbox" checked={!!p.in_news} onChange={(e) => toggleNews(e.target.checked)} />
+              Añadir a Novedades</label>
           </div>
         </div>
       </header>
@@ -88,6 +106,7 @@ export function PodcastPage({ id }: { id: number }) {
                   <button className="ep-title" onClick={() => setOpenId(openId === e.id ? null : e.id)}>{e.title}</button>
                   <div className="muted small">
                     {fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}
+                    {e.is_new ? <span className="tag new" title="En Novedades"><Sparkle /> nuevo</span> : null}
                     {e.has_chapters ? <span className="tag" title="Tiene capítulos"><Chapters /> capítulos</span> : null}
                     {e.played ? " · Escuchado" : pos > 0 && e.duration_sec ? ` · Quedan ${duracion(e.duration_sec - pos)}` : ""}
                   </div>

@@ -31,6 +31,10 @@ const MIGRATIONS: string[] = [
      list_id INTEGER NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
      podcast_id INTEGER NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE,
      PRIMARY KEY (list_id, podcast_id));`,
+  // 0.4: Novedades (episodios nuevos que van llegando) y si cada podcast entra en ellas.
+  `ALTER TABLE podcasts ADD COLUMN in_news INTEGER NOT NULL DEFAULT 1;
+   ALTER TABLE episodes ADD COLUMN is_new INTEGER NOT NULL DEFAULT 0;
+   CREATE INDEX episodes_new ON episodes (podcast_id) WHERE is_new = 1;`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

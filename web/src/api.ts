@@ -1,7 +1,7 @@
 // Llamadas al servidor. Todas llevan la cabecera X-Mementos (el servidor rechaza las que no la traen).
 export interface Podcast {
   id: number; feed_url: string; title: string; author: string | null; image_url: string | null;
-  last_error: string | null; unplayed: number; latest: number | null;
+  last_error: string | null; nuevos: number; in_news: number; latest: number | null;
 }
 export interface PodcastDetail extends Podcast {
   description: string | null; link: string | null; refreshed_at: number | null; listas: number[];
@@ -9,11 +9,12 @@ export interface PodcastDetail extends Podcast {
 export interface Episode {
   id: number; podcast_id: number; title: string; description: string | null; pub_date: number;
   audio_url: string; image_url: string | null; duration_sec: number; has_chapters: number;
-  position_ms: number; played: number; updated_at: number;
+  position_ms: number; played: number; updated_at: number; is_new: number;
   podcast_title?: string; podcast_image?: string | null;
 }
 export interface Chapter { startMs: number; title: string; imageUrl: string | null; url: string | null }
 export interface Lista { id: number; name: string; podcasts: number[] }
+export interface Contadores { novedades: number; listas: Record<number, number>; podcasts: Record<number, number> }
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -53,6 +54,13 @@ export const api = {
   refrescarTodo: () => call<{ fallidos: { title: string; error: string }[] }>("POST", "/api/refrescar"),
   listasDePodcast: (id: number, listas: number[]) => call("PUT", `/api/podcasts/${id}/listas`, { listas }),
   episodios: (id: number) => call<Episode[]>("GET", `/api/podcasts/${id}/episodios`),
+  enNovedades: (id: number, novedades: boolean) => call("PATCH", `/api/podcasts/${id}`, { novedades }),
+  todoEscuchado: (id: number) => call("POST", `/api/podcasts/${id}/escuchado`),
+
+  novedades: (lista?: number) => call<Episode[]>("GET", `/api/novedades${lista ? `?lista=${lista}` : ""}`),
+  vaciarNovedades: (lista?: number) => call("POST", `/api/novedades/vaciar${lista ? `?lista=${lista}` : ""}`),
+  quitarNovedad: (id: number) => call("DELETE", `/api/episodios/${id}/novedad`),
+  contadores: () => call<Contadores>("GET", "/api/contadores"),
 
   continuar: () => call<Episode[]>("GET", "/api/continuar"),
   capitulos: (id: number) => call<Chapter[]>("GET", `/api/episodios/${id}/capitulos`),

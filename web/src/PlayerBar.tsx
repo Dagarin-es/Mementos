@@ -49,7 +49,7 @@ export function PlayerBar() {
           </div>
         </section>
       )}
-      <footer className="player">
+      <footer className="player glass">
         <button className="player-art" onClick={() => setOpen(!open)} title="Ver capítulos y carátula">
           <Cover src={img} alt={s.episode.title} size={56} />
         </button>

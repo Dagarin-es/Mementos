@@ -1,0 +1,122 @@
+import { useEffect, useState } from "react";
+import { api, duracion, duracionLarga, fecha, type Episode, type Lista } from "../api";
+import { notify } from "../App";
+import { Cover } from "../ui";
+import { onProgressSaved, play, toggle, usePlayer } from "../player";
+import { refreshCounters, useCounters } from "../counters";
+import { Check, Close, DoneAll, Pause, Play, Refresh } from "../icons";
+
+/** Novedades: los episodios nuevos de los podcasts que sigues (los que tienen «Añadir a Novedades»). */
+export function NewsPage() {
+  const [listas, setListas] = useState<Lista[]>([]);
+  const [lista, setLista] = useState<number>(Number(localStorage.getItem("listaNovedades") ?? 0));
+  const [eps, setEps] = useState<Episode[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const counters = useCounters();
+  const player = usePlayer();
+
+  const load = () => {
+    api.novedades(lista || undefined).then(setEps, (e) => notify(e.message));
+    refreshCounters();
+  };
+  useEffect(() => { api.listas().then(setListas, () => {}); }, []);
+  useEffect(() => {
+    localStorage.setItem("listaNovedades", String(lista));
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lista]);
+  useEffect(() => onProgressSaved(() => api.novedades(lista || undefined).then(setEps, () => {})), [lista]);
+
+  const refreshAll = async () => {
+    setBusy(true);
+    try {
+      const r = await api.refrescarTodo();
+      notify(r.fallidos.length ? `${r.fallidos.length} feeds no se pudieron actualizar` : "Todo al día");
+      load();
+    } catch (e) {
+      notify((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const dismiss = async (e: Episode) => {
+    setEps((all) => all?.filter((x) => x.id !== e.id) ?? null);
+    await api.quitarNovedad(e.id).catch(() => {});
+    refreshCounters();
+  };
+  const markPlayed = async (e: Episode) => {
+    setEps((all) => all?.filter((x) => x.id !== e.id) ?? null);
+    await api.progreso(e.id, 0, true).catch(() => {});
+    refreshCounters();
+  };
+  const clearAll = async () => {
+    const n = eps?.length ?? 0;
+    if (!n || !confirm(`¿Quitar ${n === 1 ? "el episodio" : `los ${n} episodios`} de Novedades? No se marcan como escuchados.`)) return;
+    await api.vaciarNovedades(lista || undefined);
+    load();
+  };
+  const playEpisode = async (e: Episode) => {
+    const all = await api.episodios(e.podcast_id);
+    play(e, all, e.podcast_title ?? "", e.podcast_image ?? null);
+  };
+
+  return (
+    <div>
+      <div className="toolbar">
+        <h1 className="large-title">Novedades</h1>
+        <div className="toolbar-actions">
+          <button className="glass-btn glass pill" onClick={refreshAll} disabled={busy}><Refresh /> {busy ? "Buscando…" : "Buscar nuevos"}</button>
+          {!!eps?.length && <button className="glass-btn glass pill" onClick={clearAll}><DoneAll /> Vaciar</button>}
+        </div>
+      </div>
+      {listas.length > 0 && (
+        <div className="chips">
+          <button className={lista === 0 ? "chip on" : "chip"} onClick={() => setLista(0)}>
+            Todas{counters.novedades ? <span className="count">{counters.novedades}</span> : null}
+          </button>
+          {listas.map((l) => (
+            <button key={l.id} className={lista === l.id ? "chip on" : "chip"} onClick={() => setLista(l.id)}>
+              {l.name}{counters.listas[l.id] ? <span className="count">{counters.listas[l.id]}</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
+      {eps === null ? <p className="muted">Cargando…</p> : eps.length === 0 ? (
+        <div className="empty card">
+          <p><strong>No hay nada nuevo.</strong></p>
+          <p className="muted">Aquí aparecen los episodios que van llegando de los podcasts que sigues. Salen al escucharlos,
+            al marcarlos como escuchados o al quitarlos. En cada podcast puedes decidir si entra en Novedades.</p>
+        </div>
+      ) : (
+        <ul className="episodes card-list">
+          {eps.map((e) => {
+            const current = player.episode?.id === e.id;
+            const pos = current ? player.time : e.position_ms / 1000;
+            return (
+              <li key={e.id} className={current ? "current" : ""}>
+                <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={72} />
+                <div className="ep-main">
+                  <a href={`#/podcast/${e.podcast_id}`} className="muted small ep-podcast">{e.podcast_title}</a>
+                  <strong className="ep-title-text">{e.title}</strong>
+                  <div className="muted small">
+                    {fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}
+                    {pos > 0 && e.duration_sec ? ` · Quedan ${duracion(e.duration_sec - pos)}` : ""}
+                  </div>
+                  {pos > 0 && e.duration_sec > 0 && <progress max={e.duration_sec} value={pos} />}
+                </div>
+                <div className="ep-actions">
+                  <button className="icon play-sm" title={current && player.playing ? "Pausa" : "Reproducir"}
+                    onClick={() => (current ? toggle() : playEpisode(e))}>
+                    {current && player.playing ? <Pause size={18} /> : <Play size={18} />}
+                  </button>
+                  <button className="icon" title="Marcar como escuchado" onClick={() => markPlayed(e)}><Check /></button>
+                  <button className="icon" title="Quitar de Novedades (sin marcarlo como escuchado)" onClick={() => dismiss(e)}><Close /></button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

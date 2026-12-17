@@ -6,26 +6,35 @@ import { fetchText } from "./net.js";
 export interface PodcastRow {
   id: number; feed_url: string; title: string; author: string | null; description: string | null;
   image_url: string | null; link: string | null; added_at: number; refreshed_at: number | null; last_error: string | null;
+  in_news: number;
 }
 
-const EPISODE_COLS = `e.id, e.podcast_id, e.title, e.description, e.pub_date, e.audio_url, e.image_url, e.duration_sec,
-  e.chapters_url IS NOT NULL AS has_chapters, e.position_ms, e.played, e.updated_at`;
+/** Un episodio es «nuevo» (está en Novedades) si llegó después de suscribirte, no lo has escuchado y su podcast entra en Novedades. */
+const NEW_EP = "e.is_new = 1 AND e.played = 0";
+/** Lo que llega con fecha de hace más de 30 días no cuenta como nuevo (feeds que cambian los identificadores, etc.). */
+const NEW_MAX_AGE = 30 * 86400_000;
 
-function savePodcast(id: number, f: ParsedFeed): void {
+const EPISODE_COLS = `e.id, e.podcast_id, e.title, e.description, e.pub_date, e.audio_url, e.image_url, e.duration_sec,
+  e.chapters_url IS NOT NULL AS has_chapters, e.position_ms, e.played, e.updated_at, (${NEW_EP}) AS is_new`;
+
+/** markNew: los episodios que entren ahora van a Novedades (no al suscribirse: el archivo antiguo no es nuevo). */
+export function savePodcast(id: number, f: ParsedFeed, markNew = false): void {
   const now = Date.now();
+  const p = getPodcast(id);
+  const nuevo = (pub: number) => (markNew && p?.in_news && (!pub || pub > now - NEW_MAX_AGE) ? 1 : 0);
   tx(() => {
     db.prepare(
       "UPDATE podcasts SET title=?, author=?, description=?, image_url=?, link=?, refreshed_at=?, last_error=NULL WHERE id=?",
     ).run(f.title, f.author, f.description, f.imageUrl, f.link, now, id);
-    const up = db.prepare(`INSERT INTO episodes (podcast_id, guid, title, description, pub_date, audio_url, image_url, duration_sec, chapters_url, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    const up = db.prepare(`INSERT INTO episodes (podcast_id, guid, title, description, pub_date, audio_url, image_url, duration_sec, chapters_url, updated_at, is_new)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (podcast_id, guid) DO UPDATE SET title=excluded.title, description=excluded.description,
         pub_date=excluded.pub_date, audio_url=excluded.audio_url, image_url=excluded.image_url,
         duration_sec=excluded.duration_sec,
         chapters_json = CASE WHEN episodes.chapters_url IS excluded.chapters_url THEN episodes.chapters_json ELSE NULL END,
         chapters_url=excluded.chapters_url`);
     for (const e of f.episodes) {
-      up.run(id, e.guid, e.title, e.description, e.pubDate, e.audioUrl, e.imageUrl, e.durationSec, e.chaptersUrl, now);
+      up.run(id, e.guid, e.title, e.description, e.pubDate, e.audioUrl, e.imageUrl, e.durationSec, e.chaptersUrl, now, nuevo(e.pubDate));
     }
   });
 }
@@ -50,7 +59,7 @@ export async function refreshPodcast(id: number): Promise<void> {
   const p = getPodcast(id);
   if (!p) throw new Error("No existe ese podcast");
   try {
-    savePodcast(id, parseFeed(await fetchText(p.feed_url)));
+    savePodcast(id, parseFeed(await fetchText(p.feed_url)), true);
   } catch (e) {
     db.prepare("UPDATE podcasts SET last_error = ?, refreshed_at = ? WHERE id = ?").run(String((e as Error).message), Date.now(), id);
     throw e;
@@ -80,7 +89,7 @@ export async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>
 
 export function listPodcasts(listId?: number) {
   const sql = `SELECT p.id, p.feed_url, p.title, p.author, p.image_url, p.last_error,
-      (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id AND e.played = 0) AS unplayed,
+      p.in_news, (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id AND ${NEW_EP}) AS nuevos,
       (SELECT MAX(pub_date) FROM episodes e WHERE e.podcast_id = p.id) AS latest
     FROM podcasts p ${listId ? "JOIN list_podcasts lp ON lp.podcast_id = p.id AND lp.list_id = ?" : ""}
     ORDER BY latest DESC`;
@@ -111,9 +120,59 @@ export function setProgress(id: number, positionMs: number, played?: boolean): v
   if (played === undefined) {
     db.prepare("UPDATE episodes SET position_ms = ?, updated_at = ? WHERE id = ?").run(Math.max(0, Math.round(positionMs)), Date.now(), id);
   } else {
-    db.prepare("UPDATE episodes SET position_ms = ?, played = ?, updated_at = ? WHERE id = ?")
+    // Escuchado (o desmarcado a mano): en ambos casos deja de estar en Novedades
+    db.prepare("UPDATE episodes SET position_ms = ?, played = ?, is_new = 0, updated_at = ? WHERE id = ?")
       .run(Math.max(0, Math.round(positionMs)), played ? 1 : 0, Date.now(), id);
   }
+}
+
+// ---------- Novedades ----------
+/** Los episodios nuevos de todos los podcasts (o de una lista), el más reciente primero. */
+export function news(listId?: number) {
+  const join = listId ? "JOIN list_podcasts lp ON lp.podcast_id = e.podcast_id AND lp.list_id = ?" : "";
+  const sql = `SELECT ${EPISODE_COLS}, p.title AS podcast_title, p.image_url AS podcast_image
+    FROM episodes e JOIN podcasts p ON p.id = e.podcast_id ${join}
+    WHERE ${NEW_EP} ORDER BY e.pub_date DESC, e.id DESC LIMIT 500`;
+  return listId ? db.prepare(sql).all(listId) : db.prepare(sql).all();
+}
+
+/** Contadores de lo nuevo: total, por lista y por podcast. */
+export function counters() {
+  const total = (db.prepare(`SELECT COUNT(*) AS n FROM episodes e WHERE ${NEW_EP}`).get() as { n: number }).n;
+  const byList = db.prepare(`SELECT lp.list_id AS id, COUNT(*) AS n FROM episodes e
+    JOIN list_podcasts lp ON lp.podcast_id = e.podcast_id WHERE ${NEW_EP} GROUP BY lp.list_id`).all() as { id: number; n: number }[];
+  const byPodcast = db.prepare(`SELECT e.podcast_id AS id, COUNT(*) AS n FROM episodes e WHERE ${NEW_EP} GROUP BY e.podcast_id`)
+    .all() as { id: number; n: number }[];
+  return {
+    novedades: total,
+    listas: Object.fromEntries(byList.map((r) => [r.id, r.n])),
+    podcasts: Object.fromEntries(byPodcast.map((r) => [r.id, r.n])),
+  };
+}
+
+/** Quita un episodio de Novedades sin marcarlo como escuchado. */
+export function dismissNew(episodeId: number): void {
+  db.prepare("UPDATE episodes SET is_new = 0, updated_at = ? WHERE id = ?").run(Date.now(), episodeId);
+}
+/** Vacía Novedades (o las de una lista). */
+export function dismissAllNew(listId?: number): void {
+  if (listId) {
+    db.prepare("UPDATE episodes SET is_new = 0 WHERE is_new = 1 AND podcast_id IN (SELECT podcast_id FROM list_podcasts WHERE list_id = ?)").run(listId);
+  } else db.prepare("UPDATE episodes SET is_new = 0 WHERE is_new = 1").run();
+}
+
+/** «Marcar todo como escuchado» de un podcast. */
+export function markPodcastPlayed(podcastId: number): void {
+  db.prepare("UPDATE episodes SET played = 1, is_new = 0, position_ms = 0, updated_at = ? WHERE podcast_id = ? AND (played = 0 OR is_new = 1)")
+    .run(Date.now(), podcastId);
+}
+
+/** Si el podcast entra en Novedades. Al quitarlo, sus episodios nuevos salen de Novedades. */
+export function setInNews(podcastId: number, on: boolean): void {
+  tx(() => {
+    db.prepare("UPDATE podcasts SET in_news = ? WHERE id = ?").run(on ? 1 : 0, podcastId);
+    if (!on) db.prepare("UPDATE episodes SET is_new = 0 WHERE podcast_id = ? AND is_new = 1").run(podcastId);
+  });
 }
 
 export async function chapters(id: number): Promise<Chapter[]> {

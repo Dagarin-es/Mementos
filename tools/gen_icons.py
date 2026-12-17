@@ -83,5 +83,22 @@ for name, (bg, art) in ICONS.items():
         f'<background android:drawable="@color/icbg_{name}"/>'
         f'<foreground android:drawable="@drawable/ic_fg_{name}"/></adaptive-icon>')
 colors.append("</resources>")
+
+# Los mismos iconos en SVG para la web (Ajustes → Icono, favicon y cabecera)
+def to_svg(xml):
+    import re
+    xml = re.sub(r'<group android:rotation="([-\d.]+)" android:pivotX="128" android:pivotY="128">',
+                 r'<g transform="rotate(\1 128 128)">', xml).replace("</group>", "</g>")
+    return (xml.replace("android:pathData", "d").replace("android:fillColor", "fill")
+            .replace("android:strokeColor", "stroke").replace("android:strokeWidth", "stroke-width")
+            .replace("android:strokeLineCap", "stroke-linecap").replace("android:strokeLineJoin", "stroke-linejoin"))
+
+os.makedirs("web/public/iconos", exist_ok=True)
+for name, (bg, art) in ICONS.items():
+    body = to_svg(fill(rrect(0, 0, 256, 256, 58), bg) + art)
+    # Los trazos de la M no llevan relleno
+    body = body.replace('stroke-linecap="round"', 'stroke-linecap="round" fill="none"')
+    open(f"web/public/iconos/{name}.svg", "w").write(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">{body}</svg>\n')
 open(f"{RES}/values/ic_colors.xml", "w").write("\n".join(colors))
 print("Iconos generados:", ", ".join(ICONS))

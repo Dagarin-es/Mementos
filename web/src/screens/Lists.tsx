@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Lista, type Podcast } from "../api";
 import { notify } from "../App";
 import { Cover, Modal } from "../ui";
+import { useCounters } from "../counters";
 
 export function ListsPage() {
   const [listas, setListas] = useState<Lista[] | null>(null);
@@ -9,6 +10,7 @@ export function ListsPage() {
   const [nombre, setNombre] = useState("");
   const [edit, setEdit] = useState<{ lista: Lista; sel: number[] } | null>(null);
   const [renombrar, setRenombrar] = useState<{ id: number; nombre: string } | null>(null);
+  const counters = useCounters();
 
   const load = () => {
     api.listas().then(setListas, (e) => notify(e.message));
@@ -45,7 +47,7 @@ export function ListsPage() {
 
   return (
     <div>
-      <h1>Listas</h1>
+      <h1 className="large-title">Listas</h1>
       <p className="muted">Agrupa tus podcasts (por ejemplo «Coche» o «Noticias»). En la pantalla de podcasts puedes filtrar por lista y exportarla a OPML.</p>
       <form onSubmit={create} className="addfeed">
         <input placeholder="Nombre de la lista nueva" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={100} aria-label="Nombre de la lista nueva" />
@@ -63,7 +65,9 @@ export function ListsPage() {
               </div>
               <div className="list-name">
                 <strong>{l.name}</strong>
-                <span className="muted small">{l.podcasts.length} podcasts</span>
+                <span className="muted small">{l.podcasts.length} podcasts
+                  {counters.listas[l.id] ? <> · <a href="#/novedades" onClick={() => localStorage.setItem("listaNovedades", String(l.id))}>
+                    {counters.listas[l.id]} {counters.listas[l.id] === 1 ? "nuevo" : "nuevos"}</a></> : null}</span>
               </div>
               <div className="row">
                 <button onClick={() => setEdit({ lista: l, sel: [...l.podcasts] })}>Podcasts…</button>
