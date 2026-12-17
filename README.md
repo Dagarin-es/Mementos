@@ -16,7 +16,7 @@ quien se suscribe a los feeds que quiere y nada más: sin directorios, sin busca
 ## Puesta en marcha
 No hace falta Android Studio: GitHub compila la APK (`.github/workflows/android.yml`).
 1. Sube el código a `main`: el job «Android» ejecuta las pruebas y deja la APK como artefacto.
-2. Para una versión: `git tag v0.2.0 && git push origin v0.2.0` → Release con `Mementos-v0.2.0.apk`.
+2. Para una versión: sube `versionName` en `app/build.gradle.kts` y súbelo a main → GitHub crea sola la Release `vX.Y.Z` con `Mementos-vX.Y.Z.apk` (también vale subir la etiqueta a mano).
 3. Firma con tu clave: secretos `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`.
 
 ### Android Auto con una APK fuera de Play Store
