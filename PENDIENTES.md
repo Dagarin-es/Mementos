@@ -176,6 +176,12 @@
 - [ ] **De la 0.9 sin marcar**: ⓘ con Tags 2.0; «Reproducir a continuación» y su cola; fecha «Escuchado el…» solo al terminar entero; copia de seguridad (exportar, borrar un podcast, importar); icono sin recorte en One UI.
 - Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.
 
+## Música: lo que queda, decidido el 18-dic-2026 (sin generar hasta que Daniel diga «genera»)
+Reparto en **dos versiones**:
+- **0.12**: editar playlists (quitar, reordenar, añadir canciones, renombrar, borrar); descargas de música (canción, álbum, playlist) y gestor de descargas como el de podcasts; estadísticas (veces reproducida, última vez, playlists a las que pertenece, tiempo escuchando música por dispositivo); **Android Auto con pestañas reales Podcasts | Música** (la raíz solo tendría esas dos; Novedades, Corazones, listas y podcasts pasan dentro de Podcasts); carátulas de playlist: respetar la propia (dibujar el montón solo si no tiene) y **botón de prueba** (oculto, en Música) que intenta subirla a Navidrome 0.65 con una playlist elegida por Daniel; aleatorio real en la web.
+- **0.13**: letras (primero las del servidor con `getLyricsBySongId`; si faltan, LRCLIB sin clave; sincronizadas con la línea resaltada); **editar etiquetas con selección múltiple escribiendo en los archivos**: el servidor de Mementos monta la carpeta de música con escritura y cambia las etiquetas de verdad (Navidrome las ve al reescanear; avisar antes de tocar archivos y guardar copia de lo cambiado para poder deshacer); búsqueda de metadatos con MusicBrainz + Cover Art Archive (sin clave, User-Agent propio, 1 petición por segundo).
+- Sigue sin probar: Android Auto en coche, y lo de la 0.8/0.9 del checklist.
+
 ## Música (pedido por Daniel el 18-dic-2026, sin generar). Todo muy parecido a los podcasts, con el mismo estilo
 **Regla nueva: cualquier cambio de estilo va a la vez en app y web** (anotada en CLAUDE.md).
 

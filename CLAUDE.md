@@ -85,4 +85,4 @@ Dos entregas por versión, con el mismo número:
 - Android Auto: carpeta «Música» tras Corazones (Playlists › Álbumes › Artistas); tocar una canción sigue con el resto del álbum o playlist abiertos (`browsedSongs`). Pestañas Podcasts | Música: pendiente.
 - Reproductor: play/anterior/siguiente de 48 dp (como el corazón), cápsula de 56 dp, fila de cristal de 40 dp, subtítulos de 13 sp sin separación; la carátula usa `min(ancho-48, alto-322 dp)`.
 - Dependencias: Media3 1.9.4, Compose BOM 2026.06.01 (compilan con AGP 8.7.3); Media3 1.11 / BOM 2026.12 siguen pidiendo AGP 9.1.
-- Plan de música: 0.12 editar playlists y descargas · 0.13 estadísticas y letras · 0.14 tags y metadatos.
+- Plan de música (revisado 18-dic-2026, dos versiones): 0.12 playlists, descargas, estadísticas, pestañas Podcasts | Música en Android Auto, carátulas propias · 0.13 letras, etiquetas escritas en los archivos por el servidor de Mementos y metadatos. Detalle en `PENDIENTES.md`.
