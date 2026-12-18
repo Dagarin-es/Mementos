@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.text.HtmlCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.dagarin.mementos.app
@@ -564,7 +565,7 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}) {
         val alPanel = rememberCoroutineScope()
         // La carátula se ajusta al alto de la pantalla: lo que queda tras reservar sitio a título, barra y botones (~390 dp)
         BoxWithConstraints(Modifier.padding(pad)) {
-        val lado = minOf(maxWidth - 48.dp, maxHeight - 390.dp).coerceAtLeast(150.dp)
+        val lado = minOf(maxWidth - 48.dp, maxHeight - 322.dp).coerceAtLeast(150.dp)
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item {
                 GlassCoverFill(art, s.title, Modifier.padding(vertical = 8.dp).size(lado))
@@ -605,15 +606,15 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}) {
                     Spacer(Modifier.width(12.dp))
                     // Cápsula de cristal: anterior, reproducir y siguiente (de capítulo si el episodio los tiene; si no, de episodio)
                     Row(
-                        Modifier.width(206.dp).height(80.dp).glass().padding(horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+                        Modifier.height(56.dp).glass().padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        IconButton(enabled = hayCaps || s.hasPrevious, onClick = { if (hayCaps) player.chapterPrevious() else player.previous() }, modifier = Modifier.size(52.dp)) {
-                            Icon(Icons.Default.SkipPrevious, if (hayCaps) "Capítulo anterior" else "Episodio anterior", Modifier.size(28.dp))
+                        IconButton(enabled = hayCaps || s.hasPrevious, onClick = { if (hayCaps) player.chapterPrevious() else player.previous() }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.SkipPrevious, if (hayCaps) "Capítulo anterior" else "Episodio anterior", Modifier.size(26.dp))
                         }
-                        PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 68.dp, loading = s.buffering)
-                        IconButton(enabled = hayCaps || s.hasNext, onClick = { if (hayCaps) player.chapterNext() else player.next() }, modifier = Modifier.size(52.dp)) {
-                            Icon(Icons.Default.SkipNext, if (hayCaps) "Capítulo siguiente" else "Episodio siguiente", Modifier.size(28.dp))
+                        PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 48.dp, loading = s.buffering)
+                        IconButton(enabled = hayCaps || s.hasNext, onClick = { if (hayCaps) player.chapterNext() else player.next() }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.SkipNext, if (hayCaps) "Capítulo siguiente" else "Episodio siguiente", Modifier.size(26.dp))
                         }
                     }
                     Spacer(Modifier.width(12.dp))
@@ -626,7 +627,7 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}) {
                 if (showSleep) SleepDialog(activo = dormir != null, onDismiss = { showSleep = false }, onSet = { player.setSleep(it); showSleep = false }, onCancel = { player.cancelSleep(); showSleep = false })
             }
             item {
-                Row(Modifier.padding(horizontal = 24.dp).padding(top = 16.dp).fillMaxWidth().height(48.dp).glass().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(horizontal = 24.dp).padding(top = 12.dp).fillMaxWidth().height(40.dp).glass().padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
                     SegAccion("${s.speed}".replace('.', ',') + "×", null, "Velocidad: cambiar") {
                         player.setSpeed(speeds[(speeds.indexOf(s.speed).coerceAtLeast(0) + 1) % speeds.size])
                     }
@@ -652,7 +653,7 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}) {
                         Text("Notas del episodio", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current)
                         Spacer(Modifier.height(6.dp))
                         androidx.compose.foundation.text.selection.SelectionContainer {
-                            Text(htmlAnotado(notas), style = MaterialTheme.typography.bodyMedium, maxLines = if (abierto) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis)
+                            Text(htmlAnotado(notas), style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp), maxLines = if (abierto) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis)
                         }
                         TextButton(onClick = { abierto = !abierto }) { Text(if (abierto) "Ver menos" else "Ver más") }
                     }

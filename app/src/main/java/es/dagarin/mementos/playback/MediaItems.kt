@@ -6,7 +6,12 @@ import androidx.media3.session.MediaConstants
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER
+import es.dagarin.mementos.data.AlbumM
+import es.dagarin.mementos.data.ArtistaM
+import es.dagarin.mementos.data.Cancion
 import es.dagarin.mementos.data.Episode
+import es.dagarin.mementos.data.ListaM
+import es.dagarin.mementos.data.MusicaApi
 import es.dagarin.mementos.data.Podcast
 import es.dagarin.mementos.data.PodcastList
 import java.io.File
@@ -17,11 +22,18 @@ const val HEARTS_ID = "hearts"
 const val EX_TITLE = "mementos.epTitle"
 const val EX_ART = "mementos.epArt"
 const val EX_PODCAST = "mementos.podcast"
+const val MUSIC_ID = "music"
+const val MUSIC_PLAYLISTS = "music:pl"
+const val MUSIC_ALBUMS = "music:al"
+const val MUSIC_ARTISTS = "music:ar"
 
 fun episodeMediaId(id: Long) = "ep:$id"
 fun podcastMediaId(id: Long) = "pod:$id"
 fun String.episodeIdOrNull(): Long? = if (startsWith("ep:")) removePrefix("ep:").toLongOrNull() else null
 fun String.podcastIdOrNull(): Long? = if (startsWith("pod:")) removePrefix("pod:").toLongOrNull() else null
+fun songMediaId(id: String) = "song:$id"
+fun String.songIdOrNull(): String? = if (startsWith("song:")) removePrefix("song:") else null
+fun String.isMusic() = startsWith("song:") || startsWith("music") || startsWith("mpl:") || startsWith("mal:") || startsWith("mar:")
 fun listMediaId(id: Long) = "list:$id"
 fun String.listIdOrNull(): Long? = if (startsWith("list:")) removePrefix("list:").toLongOrNull() else null
 
@@ -120,3 +132,47 @@ fun heartsFolder(count: Int, art: ByteArray? = null): MediaItem = MediaItem.Buil
             .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS)
             .build(),
     ).build()
+
+/** Una canción como elemento reproducible (el audio sale del servidor de música con la calidad de la red actual). */
+fun Cancion.toMediaItem(api: MusicaApi): MediaItem {
+    val art = api.caratula(caratula, 600)?.let(Uri::parse)
+    val sub = listOf(artista, album).filter { it.isNotBlank() }.joinToString(" · ")
+    val meta = MediaMetadata.Builder()
+        .setTitle(titulo).setArtist(artista).setAlbumTitle(album).setArtworkUri(art)
+        .setIsPlayable(true).setIsBrowsable(false).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+    if (segundos > 0) meta.setDurationMs(segundos * 1000L)
+    if (pista > 0) meta.setTrackNumber(pista)
+    val extras = Bundle()
+    extras.putString(EX_TITLE, titulo)
+    extras.putString(EX_ART, art?.toString())
+    extras.putString(EX_PODCAST, sub)
+    meta.setExtras(extras)
+    val b = MediaItem.Builder().setMediaId(songMediaId(id)).setMediaMetadata(meta.build())
+    api.streamUrl(id)?.let { b.setUri(it) }
+    return b.build()
+}
+
+private fun carpeta(id: String, titulo: String, sub: String?, art: ByteArray?, tipo: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED): MediaItem = MediaItem.Builder()
+    .setMediaId(id)
+    .setMediaMetadata(
+        MediaMetadata.Builder().setTitle(titulo).setSubtitle(sub)
+            .apply { if (art != null) setArtworkData(art, PICTURE_TYPE_FRONT_COVER) }
+            .setIsBrowsable(true).setIsPlayable(false).setMediaType(tipo).build(),
+    ).build()
+
+/** Carpeta «Música» de la raíz de Android Auto. */
+fun musicFolder(art: ByteArray?) = carpeta(MUSIC_ID, "Música", "Tu servidor de música", art)
+fun musicSection(id: String, titulo: String) = carpeta(id, titulo, null, null)
+fun AlbumM.toBrowsableItem(api: MusicaApi) = MediaItem.Builder().setMediaId("mal:$id").setMediaMetadata(
+    MediaMetadata.Builder().setTitle(nombre).setArtist(artista).setSubtitle(artista)
+        .setArtworkUri(api.caratula(caratula, 400)?.let(Uri::parse)).setIsBrowsable(true).setIsPlayable(false)
+        .setMediaType(MediaMetadata.MEDIA_TYPE_ALBUM).build(),
+).build()
+fun ArtistaM.toBrowsableItem(api: MusicaApi) = MediaItem.Builder().setMediaId("mar:$id").setMediaMetadata(
+    MediaMetadata.Builder().setTitle(nombre).setArtworkUri(api.caratula(caratula, 400)?.let(Uri::parse)).setIsBrowsable(true).setIsPlayable(false)
+        .setMediaType(MediaMetadata.MEDIA_TYPE_ARTIST).build(),
+).build()
+fun ListaM.toBrowsableItem(api: MusicaApi) = MediaItem.Builder().setMediaId("mpl:$id").setMediaMetadata(
+    MediaMetadata.Builder().setTitle(nombre).setSubtitle("$canciones canciones").setArtworkUri(api.caratula(caratula, 400)?.let(Uri::parse))
+        .setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST).build(),
+).build()

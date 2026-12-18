@@ -72,3 +72,9 @@ Web: `html[data-icono="…"]` en `styles.css`. App: `ACENTOS` en `Theme.kt` (por
 - **Menú ⋮** (`MenuAjustes`): botón de cristal arriba a la derecha en todas las cabeceras, con «Ajustes» como mínimo. **Pestañas de Ajustes** (`Segmented` / `.segmented`): General, Podcasts, Música.
 - **Subtítulos del reproductor** (`TranscriptPanel` / `.np-subs`): tarjeta de cristal con altura fija (300), línea que suena con el acento y fondo suave; se desplaza solo la caja.
 
+
+## Música (0.11)
+- **Carátula de playlist «Montón»** (`PortadaLista` en app y web): marco de cristal con reflejo; dentro hasta 4 polaroids (blanco cálido, borde de 6 % y pie de 20 %, sombra suave) de 56 % del lado, giradas −9°, 7°, 4° y −5° y colocadas en esquinas distintas; la primera al fondo y la última encima. Con una sola portada, una polaroid centrada a −4°. Fondo: acento muy suave.
+- Álbumes, artistas y playlists: mosaico (`GlassTile` / `.tile`) o lista (miniatura de 56 + título + subtítulo), mismo botón de vista que los podcasts.
+- Menú de cola (⋮): Reproducir ahora · a continuación · al final · entremezclar.
+- Reproductor: botones de 48 dp (como el corazón); en canciones se ocultan corazón, Info, CC, capítulos y notas.

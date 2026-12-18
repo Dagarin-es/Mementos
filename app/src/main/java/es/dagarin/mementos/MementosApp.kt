@@ -18,12 +18,14 @@ import es.dagarin.mementos.work.RefreshWorker
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
-class MementosApp : Application() {
+class MementosApp : Application(), coil.ImageLoaderFactory {
     lateinit var repo: Repository
         private set
     lateinit var ajustes: Ajustes
         private set
     lateinit var player: PlayerHolder
+        private set
+    lateinit var musica: es.dagarin.mementos.data.MusicaApi
         private set
 
     override fun onCreate() {
@@ -42,6 +44,7 @@ class MementosApp : Application() {
         // Por si el icono se cambió con una versión anterior (sin acento guardado)
         ajustes.setIcono(es.dagarin.mementos.ui.AppIcons.current(this))
         player = PlayerHolder(this, repo)
+        musica = es.dagarin.mementos.data.MusicaApi(this, ajustes)
 
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
@@ -56,6 +59,18 @@ class MementosApp : Application() {
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build(),
         )
+    }
+
+    /** Carátulas: para el servidor de música con certificado propio se usa el cliente que lo acepta; el resto, el de siempre. */
+    override fun newImageLoader(): coil.ImageLoader {
+        val normal = OkHttpClient.Builder().build()
+        val fabrica = okhttp3.Call.Factory { req ->
+            val c = ajustes.musica
+            val host = req.url.host
+            val deMusica = c.configurado && c.certPropio && listOf(c.urlLocal, c.urlExterna).mapNotNull { es.dagarin.mementos.data.Subsonic.normalizar(it)?.let { u -> okhttp3.HttpUrl.Companion.run { u.toHttpUrlOrNull() }?.host } }.any { it == host }
+            (if (deMusica) es.dagarin.mementos.data.Subsonic.cliente(c) else normal).newCall(req)
+        }
+        return coil.ImageLoader.Builder(this).callFactory(fabrica).crossfade(true).build()
     }
 
     companion object {

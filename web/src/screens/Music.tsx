@@ -1,0 +1,341 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { api, type AlbumM, type ArtistaM, type Cancion, type ListaM } from "../api";
+import { Back, Grid, Refresh, Rows, Search, Close } from "../icons";
+import { Cover, GlassCover } from "../ui";
+import * as P from "../player";
+
+// ───────── Lectura con estado ─────────
+type Carga<T> = { estado: "cargando" } | { estado: "error"; mensaje: string } | { estado: "ok"; datos: T };
+
+function useCarga<T>(fn: () => Promise<T>, deps: unknown[]): [Carga<T>, () => void] {
+  const [c, setC] = useState<Carga<T>>({ estado: "cargando" });
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    setC({ estado: "cargando" });
+    fn().then((d) => vivo && setC({ estado: "ok", datos: d }), (e) => vivo && setC({ estado: "error", mensaje: (e as Error).message }));
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, n]);
+  return [c, () => setN((x) => x + 1)];
+}
+
+function Estado<T>({ c, reintentar, children }: { c: Carga<T>; reintentar?: () => void; children: (d: T) => ReactNode }) {
+  if (c.estado === "cargando") return <p className="muted center-pad">Cargando…</p>;
+  if (c.estado === "error") return (
+    <div className="card musica-error">
+      <strong>No se pudo leer la música</strong>
+      <p className="muted small">{c.mensaje}</p>
+      {reintentar && <button className="glass-btn glass pill" onClick={reintentar}>Reintentar</button>}
+    </div>
+  );
+  return <>{children(c.datos)}</>;
+}
+
+// ───────── Lectura de la API Subsonic ─────────
+const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
+const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const cancion = (o: any): Cancion => ({
+  id: String(o.id), titulo: o.title ?? "", artista: o.artist ?? "", album: o.album ?? "", albumId: o.albumId ?? null,
+  pista: num(o.track), anio: num(o.year), segundos: num(o.duration), caratula: o.coverArt ?? String(o.id),
+});
+const album = (o: any): AlbumM => ({
+  id: String(o.id), nombre: o.name ?? o.title ?? "", artista: o.artist ?? "", artistaId: o.artistId ?? null, anio: num(o.year),
+  caratula: o.coverArt ?? null, canciones: num(o.songCount), segundos: num(o.duration),
+});
+const artista = (o: any): ArtistaM => ({ id: String(o.id), nombre: o.name ?? "", caratula: o.coverArt ?? null, albumes: num(o.albumCount) });
+const lista = (o: any): ListaM => ({ id: String(o.id), nombre: o.name ?? "", canciones: num(o.songCount), segundos: num(o.duration), caratula: o.coverArt ?? null });
+
+const M = {
+  albumes: async () => {
+    const todos: AlbumM[] = [];
+    for (let off = 0; off < 10_000; off += 500) {
+      const r = await api.sub("getAlbumList2", { type: "alphabeticalByName", size: 500, offset: off });
+      const l = arr(r.albumList2?.album).map(album);
+      todos.push(...l);
+      if (l.length < 500) break;
+    }
+    return todos;
+  },
+  albumesDelAnio: async (y: number) => arr((await api.sub("getAlbumList2", { type: "byYear", fromYear: y, toYear: y, size: 200 })).albumList2?.album).map(album),
+  artistas: async () => arr((await api.sub("getArtists")).artists?.index).flatMap((i) => arr(i.artist)).map(artista),
+  artista: async (id: string): Promise<[ArtistaM, AlbumM[]]> => { const a = (await api.sub("getArtist", { id })).artist; return [artista(a), arr(a.album).map(album)]; },
+  album: async (id: string): Promise<[AlbumM, Cancion[]]> => { const a = (await api.sub("getAlbum", { id })).album; return [album(a), arr(a.song).map(cancion)]; },
+  listas: async () => arr((await api.sub("getPlaylists")).playlists?.playlist).map(lista),
+  lista: async (id: string): Promise<[ListaM, Cancion[]]> => { const p = (await api.sub("getPlaylist", { id })).playlist; return [lista(p), arr(p.entry).map(cancion)]; },
+  buscar: async (q: string) => {
+    const r = (await api.sub("search3", { query: q, artistCount: 20, albumCount: 40, songCount: 60 })).searchResult3 ?? {};
+    return { artistas: arr(r.artist).map(artista), albumes: arr(r.album).map(album), canciones: arr(r.song).map(cancion) };
+  },
+};
+
+const portadasListas = new Map<string, string[]>();
+const mmss = (s: number) => (s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "");
+const duracionTxt = (s: number) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; };
+const nCanciones = (n: number) => (n === 1 ? "1 canción" : `${n} canciones`);
+
+// ───────── Carátula de playlist: montón de polaroids (opción A) ─────────
+export function PortadaLista({ l }: { l: ListaM }) {
+  const [urls, setUrls] = useState<string[] | null>(portadasListas.get(l.id) ?? null);
+  useEffect(() => {
+    if (urls) return;
+    let vivo = true;
+    M.lista(l.id).then(([, cs]) => {
+      const u = [...new Set(cs.map((c) => c.caratula).filter((x): x is string => !!x))].slice(0, 4);
+      portadasListas.set(l.id, u);
+      if (vivo) setUrls(u);
+    }, () => vivo && setUrls([]));
+    return () => { vivo = false; };
+  }, [l.id, urls]);
+  if (!urls || urls.length === 0) return <span className="glass-art"><Cover src={P.caratulaUrl(l.caratula)} alt={l.nombre} /></span>;
+  return (
+    <span className="glass-art polaroids" aria-label={l.nombre}>
+      {urls.map((u, i) => (
+        <span key={u} className={`pola pola-${urls.length === 1 ? "solo" : i}`}><img src={P.caratulaUrl(u, 300)!} alt="" loading="lazy" /></span>
+      ))}
+      <span className="glass-cover-shine" aria-hidden="true" />
+    </span>
+  );
+}
+
+// ───────── Menú de cola ─────────
+function MenuCola({ canciones }: { canciones: () => Cancion[] }) {
+  const [abierto, setAbierto] = useState(false);
+  const hacer = (f: (c: Cancion[]) => void) => () => { setAbierto(false); f(canciones()); };
+  return (
+    <span className="menu-cola">
+      <button className="icon" title="Más opciones" aria-label="Más opciones" onClick={() => setAbierto(!abierto)}>⋮</button>
+      {abierto && (
+        <>
+          <span className="menu-cola-fondo" onClick={() => setAbierto(false)} />
+          <span className="menu-cola-lista glass" role="menu">
+            <button onClick={hacer(P.songsNow)}>Reproducir ahora</button>
+            <button onClick={hacer(P.songsNext)}>Reproducir a continuación</button>
+            <button onClick={hacer(P.songsLast)}>Añadir al final de la cola</button>
+            <button onClick={hacer(P.songsMix)}>Entremezclar en la cola</button>
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
+
+// ───────── Pantalla principal ─────────
+type Pestana = "albumes" | "artistas" | "listas";
+let cacheAlbumes: AlbumM[] | null = null, cacheArtistas: ArtistaM[] | null = null, cacheListas: ListaM[] | null = null;
+
+export function MusicaPage({ sub, arg }: { sub?: string; arg?: string }) {
+  if (sub === "album" && arg) return <AlbumPage key={arg} id={arg} />;
+  if (sub === "artista" && arg) return <ArtistaPage key={arg} id={arg} />;
+  if (sub === "lista" && arg) return <ListaPage key={arg} id={arg} />;
+  return <Biblioteca />;
+}
+
+function Biblioteca() {
+  const [tab, setTab] = useState<Pestana>("albumes");
+  const [q, setQ] = useState("");
+  const [enLista, setEnLista] = useState(localStorage.getItem("musicaLista") === "1");
+  const cambiarVista = () => { const v = !enLista; localStorage.setItem("musicaLista", v ? "1" : "0"); setEnLista(v); };
+  const [recarga, setRecarga] = useState(0);
+  const releer = () => { cacheAlbumes = cacheArtistas = cacheListas = null; portadasListas.clear(); setRecarga((n) => n + 1); };
+  return (
+    <section className="musica">
+      <div className="musica-top">
+        <h1>Música</h1>
+        <span className="musica-top-btns">
+          <button className="glass-btn glass" onClick={cambiarVista} title={enLista ? "Ver en mosaico" : "Ver en lista"} aria-label={enLista ? "Ver en mosaico" : "Ver en lista"}>{enLista ? <Grid /> : <Rows />}</button>
+          <button className="glass-btn glass" onClick={releer} title="Volver a leer la biblioteca" aria-label="Volver a leer la biblioteca"><Refresh /></button>
+        </span>
+      </div>
+      <label className="musica-buscar glass">
+        <Search />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar canción, álbum, artista, playlist o año" aria-label="Buscar" />
+        {q && <button className="icon" onClick={() => setQ("")} aria-label="Borrar"><Close /></button>}
+      </label>
+      {q.trim() ? <Busqueda q={q.trim()} /> : (
+        <>
+          <nav className="segmented glass" aria-label="Música">
+            {([["albumes", "Álbumes"], ["artistas", "Artistas"], ["listas", "Playlists"]] as const).map(([id, n]) => (
+              <button key={id} className={`seg${tab === id ? " is-on" : ""}`} onClick={() => setTab(id)}>{n}</button>
+            ))}
+          </nav>
+          {tab === "albumes" && <ListaAlbumes enLista={enLista} recarga={recarga} />}
+          {tab === "artistas" && <ListaArtistas enLista={enLista} recarga={recarga} />}
+          {tab === "listas" && <ListaListas enLista={enLista} recarga={recarga} />}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Mosaico<T>({ datos, enLista, href, clave, caratula, titulo, sub }: {
+  datos: T[]; enLista: boolean; href: (d: T) => string; clave: (d: T) => string; caratula: (d: T) => ReactNode; titulo: (d: T) => string; sub: (d: T) => string;
+}) {
+  if (!datos.length) return <p className="muted center-pad">No hay nada todavía.</p>;
+  return enLista ? (
+    <ul className="podcast-list musica-lista">
+      {datos.map((d) => (
+        <li key={clave(d)}>
+          <a href={href(d)} className="musica-fila">
+            <span className="musica-mini">{caratula(d)}</span>
+            <span className="musica-textos"><strong>{titulo(d)}</strong><span className="muted small">{sub(d)}</span></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <div className="grid">
+      {datos.map((d) => (
+        <a key={clave(d)} href={href(d)} className="tile">
+          {caratula(d)}
+          <span className="tile-title">{titulo(d)}</span>
+          <span className="muted small tile-sub">{sub(d)}</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+const glass = (src: string | null, alt: string) => <span className="glass-art"><Cover src={src} alt={alt} /></span>;
+
+function ListaAlbumes({ enLista, recarga }: { enLista: boolean; recarga: number }) {
+  const [c, otra] = useCarga(async () => cacheAlbumes ?? (cacheAlbumes = await M.albumes()), [recarga]);
+  return <Estado c={c} reintentar={otra}>{(l) => <Mosaico datos={l} enLista={enLista} href={(a) => `#/musica/album/${a.id}`} clave={(a) => a.id}
+    caratula={(a) => glass(P.caratulaUrl(a.caratula), a.nombre)} titulo={(a) => a.nombre} sub={(a) => [a.artista, a.anio || ""].filter(Boolean).join(" · ")} />}</Estado>;
+}
+function ListaArtistas({ enLista, recarga }: { enLista: boolean; recarga: number }) {
+  const [c, otra] = useCarga(async () => cacheArtistas ?? (cacheArtistas = await M.artistas()), [recarga]);
+  return <Estado c={c} reintentar={otra}>{(l) => <Mosaico datos={l} enLista={enLista} href={(a) => `#/musica/artista/${a.id}`} clave={(a) => a.id}
+    caratula={(a) => glass(P.caratulaUrl(a.caratula), a.nombre)} titulo={(a) => a.nombre} sub={(a) => (a.albumes === 1 ? "1 álbum" : `${a.albumes} álbumes`)} />}</Estado>;
+}
+function ListaListas({ enLista, recarga }: { enLista: boolean; recarga: number }) {
+  const [c, otra] = useCarga(async () => cacheListas ?? (cacheListas = await M.listas()), [recarga]);
+  return <Estado c={c} reintentar={otra}>{(l) => <Mosaico datos={l} enLista={enLista} href={(x) => `#/musica/lista/${x.id}`} clave={(x) => x.id}
+    caratula={(x) => <PortadaLista l={x} />} titulo={(x) => x.nombre} sub={(x) => nCanciones(x.canciones)} />}</Estado>;
+}
+
+// ───────── Búsqueda ─────────
+function Busqueda({ q }: { q: string }) {
+  const [c, setC] = useState<Carga<{ listas: ListaM[]; artistas: ArtistaM[]; albumes: AlbumM[]; canciones: Cancion[] }>>({ estado: "cargando" });
+  useEffect(() => {
+    let vivo = true;
+    setC({ estado: "cargando" });
+    const t = setTimeout(async () => {
+      try {
+        const r = await M.buscar(q);
+        const todas = cacheListas ?? (cacheListas = await M.listas());
+        const anio = /^\d{4}$/.test(q) ? await M.albumesDelAnio(Number(q)).catch(() => []) : [];
+        const albumes = [...anio, ...r.albumes].filter((a, i, l) => l.findIndex((x) => x.id === a.id) === i);
+        if (vivo) setC({ estado: "ok", datos: { listas: todas.filter((l) => l.nombre.toLowerCase().includes(q.toLowerCase())), artistas: r.artistas, albumes, canciones: r.canciones } });
+      } catch (e) { if (vivo) setC({ estado: "error", mensaje: (e as Error).message }); }
+    }, 350);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [q]);
+  return (
+    <Estado c={c}>{(r) => {
+      if (!r.listas.length && !r.artistas.length && !r.albumes.length && !r.canciones.length) return <p className="muted center-pad">Sin resultados para «{q}».</p>;
+      return (
+        <div className="musica-resultados">
+          {r.listas.length > 0 && <><h3>Playlists</h3><ul className="musica-lista">{r.listas.map((l) => <li key={l.id}><a href={`#/musica/lista/${l.id}`} className="musica-fila"><span className="musica-mini"><PortadaLista l={l} /></span><span className="musica-textos"><strong>{l.nombre}</strong><span className="muted small">{nCanciones(l.canciones)}</span></span></a></li>)}</ul></>}
+          {r.artistas.length > 0 && <><h3>Artistas</h3><ul className="musica-lista">{r.artistas.map((a) => <li key={a.id}><a href={`#/musica/artista/${a.id}`} className="musica-fila"><span className="musica-mini">{glass(P.caratulaUrl(a.caratula), a.nombre)}</span><span className="musica-textos"><strong>{a.nombre}</strong></span></a></li>)}</ul></>}
+          {r.albumes.length > 0 && <><h3>Álbumes</h3><ul className="musica-lista">{r.albumes.map((a) => <li key={a.id}><a href={`#/musica/album/${a.id}`} className="musica-fila"><span className="musica-mini">{glass(P.caratulaUrl(a.caratula), a.nombre)}</span><span className="musica-textos"><strong>{a.nombre}</strong><span className="muted small">{[a.artista, a.anio || ""].filter(Boolean).join(" · ")}</span></span></a></li>)}</ul></>}
+          {r.canciones.length > 0 && <><h3>Canciones</h3><Canciones canciones={r.canciones} conPista={false} /></>}
+        </div>
+      );
+    }}</Estado>
+  );
+}
+
+// ───────── Detalle ─────────
+function Canciones({ canciones, conPista }: { canciones: Cancion[]; conPista: boolean }) {
+  const s = P.usePlayer();
+  const sonando = s.episode && s.episode.id < 0 ? s.episode.audio_url : "";
+  return (
+    <ol className="musica-canciones">
+      {canciones.map((c, i) => {
+        const on = sonando.endsWith(`id=${encodeURIComponent(c.id)}`);
+        return (
+          <li key={`${i}-${c.id}`} className={on ? "current" : ""}>
+            <button className="musica-cancion" onClick={() => P.playSongs(canciones, i)}>
+              {conPista ? <span className="musica-pista muted">{c.pista || ""}</span> : <Cover src={P.caratulaUrl(c.caratula, 100)} alt="" size={40} />}
+              <span className="musica-textos"><strong>{c.titulo}</strong><span className="muted small">{conPista ? c.artista : [c.artista, c.album].filter(Boolean).join(" · ")}</span></span>
+              <span className="muted small">{mmss(c.segundos)}</span>
+            </button>
+            <MenuCola canciones={() => [c]} />
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Cabecera({ portada, titulo, sub, detalle, canciones }: { portada: ReactNode; titulo: string; sub?: ReactNode; detalle: string; canciones: Cancion[] }) {
+  return (
+    <header className="musica-cab">
+      <div className="musica-cab-art">{portada}</div>
+      <div className="musica-cab-info">
+        <h1>{titulo}</h1>
+        {sub && <p className="musica-cab-sub">{sub}</p>}
+        <p className="muted small">{detalle}</p>
+        <div className="musica-cab-btns">
+          <button className="primary pill-strong" disabled={!canciones.length} onClick={() => P.playSongs(canciones, 0)}>Reproducir</button>
+          <button className="glass-btn glass pill" disabled={!canciones.length} onClick={() => P.playSongs(canciones, 0, true)}>Aleatorio</button>
+          <MenuCola canciones={() => canciones} />
+        </div>
+      </div>
+    </header>
+  );
+}
+
+const Atras = () => <a href="#/musica" className="glass-btn glass pill musica-atras"><Back /> Música</a>;
+
+function AlbumPage({ id }: { id: string }) {
+  const [c, otra] = useCarga(() => M.album(id), [id]);
+  return (
+    <section className="musica">
+      <Atras />
+      <Estado c={c} reintentar={otra}>{([a, cs]) => (
+        <>
+          <Cabecera portada={<GlassCover src={P.caratulaUrl(a.caratula, 600)} alt={a.nombre} size={220} />} titulo={a.nombre}
+            sub={a.artistaId ? <a href={`#/musica/artista/${a.artistaId}`}>{a.artista}</a> : a.artista}
+            detalle={[a.anio || "", nCanciones(cs.length), cs.length ? duracionTxt(cs.reduce((t, x) => t + x.segundos, 0)) : ""].filter(Boolean).join(" · ")} canciones={cs} />
+          <Canciones canciones={cs} conPista />
+        </>
+      )}</Estado>
+    </section>
+  );
+}
+
+function ListaPage({ id }: { id: string }) {
+  const [c, otra] = useCarga(() => M.lista(id), [id]);
+  return (
+    <section className="musica">
+      <Atras />
+      <Estado c={c} reintentar={otra}>{([l, cs]) => (
+        <>
+          <Cabecera portada={<div className="musica-cab-polas"><PortadaLista l={l} /></div>} titulo={l.nombre}
+            detalle={[nCanciones(cs.length), cs.length ? duracionTxt(cs.reduce((t, x) => t + x.segundos, 0)) : ""].filter(Boolean).join(" · ")} canciones={cs} />
+          <Canciones canciones={cs} conPista={false} />
+        </>
+      )}</Estado>
+    </section>
+  );
+}
+
+function ArtistaPage({ id }: { id: string }) {
+  const [c, otra] = useCarga(() => M.artista(id), [id]);
+  const enLista = localStorage.getItem("musicaLista") === "1";
+  return (
+    <section className="musica">
+      <Atras />
+      <Estado c={c} reintentar={otra}>{([a, albumes]) => (
+        <>
+          <h1>{a.nombre}</h1>
+          <p className="muted">{albumes.length === 1 ? "1 álbum" : `${albumes.length} álbumes`}</p>
+          <Mosaico datos={[...albumes].sort((x, y) => y.anio - x.anio)} enLista={enLista} href={(x) => `#/musica/album/${x.id}`} clave={(x) => x.id}
+            caratula={(x) => glass(P.caratulaUrl(x.caratula), x.nombre)} titulo={(x) => x.nombre} sub={(x) => String(x.anio || "")} />
+        </>
+      )}</Estado>
+    </section>
+  );
+}

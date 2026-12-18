@@ -157,22 +157,30 @@
 ## Versión 0.10.1 (hecho, 18-dic-2026)
 - [x] Carátula del reproductor más pequeña según la pantalla; subtítulos dentro del reproductor (antes de las notas y los capítulos, sincronizados); menú inferior a la página principal; menú ⋮ arriba a la derecha con Ajustes; Ajustes por pestañas General / Podcasts / Música; aviso en Música sin servidor. App y web (la web con engranaje en vez de ⋮).
 
-## Probar la 0.10.1 (lo primero)
-- [ ]  Reproductor: con tu pantalla se ven todos los controles sin tener que bajar; con otro alto de pantalla o en horizontal se ajusta.
-- [ ]  Subtítulos en un episodio que los traiga: aparecen debajo de la fila de cristal, la línea que suena se resalta y sigue al audio; tocar una línea salta; el botón CC baja hasta ellos.
-- [ ]  Menú inferior: desde la ficha de un podcast (o desde Ajustes → Música), pulsar Podcasts / Música lleva a la página principal.
-- [ ]  Menú ⋮ arriba a la derecha con «Ajustes» en Podcasts, ficha del podcast, reproductor y Música.
-- [ ]  Ajustes con pestañas General / Podcasts / Música (la app y la web).
-- [ ]  Música sin servidor: el aviso con el botón «Configurar el servidor»; tras configurarlo y volver, pone «Servidor configurado».
-- [ ]  **Coche (sigue sin probar, de la 0.8)**: Android Auto con anterior/siguiente de capítulo, carátula y título por capítulo, «Capítulo n/N · podcast», botones atrás 10 s / adelante 30 s / corazón / siguiente, carpetas con icono, Corazones y tarjeta dividida.
-- [ ]  **De la 0.9 sin marcar**: ⓘ con Tags 2.0; «Reproducir a continuación» y su cola; fecha «Escuchado el…» solo al terminar entero; copia de seguridad (exportar, borrar un podcast, importar); icono sin recorte en One UI.
+## Versión 0.11 (hecho, 18-dic-2026)
+- [x] Reproductor (app y web): play, anterior y siguiente del tamaño del corazón; subtítulos y notas más compactos (pedido tras probar la 0.10.1: «todo correcto»).
+- [x] Música: biblioteca por álbum, artista y playlist (mosaico y lista), búsqueda, detalle, mismo reproductor, cola (ahora, a continuación, al final, entremezclar, aleatorio), carátula A de playlist, carpeta Música en Android Auto, puente de lectura en el servidor para la web. Ver CHANGELOG.
+- Pendiente de decidir: subir la carátula de playlist a Navidrome (falta saber su versión; ≥ 0.61).
+- No hecho aún: pestañas Podcasts | Música y etiqueta de modo en Android Auto (hoy es una carpeta); aleatorio real en la web (hoy «Mezclar» una vez).
+
+## Probar la 0.11 (lo primero)
+- [ ] Reproductor con podcast: botones más pequeños y la carátula más grande; subtítulos y notas más compactos (app y web).
+- [ ] Música (con el servidor configurado): Álbumes, Artistas y Playlists en mosaico y en lista; entrar en un álbum, artista y playlist; Reproducir y Aleatorio.
+- [ ] Búsqueda: una canción, un artista, una playlist y un año (p. ej. 1994).
+- [ ] Carátula de playlist con polaroids (y las que no tengan portadas).
+- [ ] Cola: ⋮ en una canción y en un álbum: Reproducir ahora / a continuación / al final / entremezclar; ver la cola en el reproductor; Aleatorio (app).
+- [ ] Calidad: con wifi y con datos se ajusta a lo elegido; en casa y fuera de casa conecta con la dirección que toca.
+- [ ] Certificado propio: si lo usas, que suenen el audio y salgan las carátulas.
+- [ ] Web (Docker): `bash /opt/actualizar-mementos.sh`; Música, reproductor y «Mezclar».
+- [ ] **Coche (sigue sin probar, de la 0.8 y ahora la carpeta Música)**: Android Auto con anterior/siguiente de capítulo, carátula y título por capítulo, botones, carpetas con icono, Corazones y tarjeta dividida; carpeta Música → Playlists/Álbumes/Artistas → canción sigue con el resto.
+- [ ] **De la 0.9 sin marcar**: ⓘ con Tags 2.0; «Reproducir a continuación» y su cola; fecha «Escuchado el…» solo al terminar entero; copia de seguridad (exportar, borrar un podcast, importar); icono sin recorte en One UI.
 - Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.
 
 ## Música (pedido por Daniel el 18-dic-2026, sin generar). Todo muy parecido a los podcasts, con el mismo estilo
 **Regla nueva: cualquier cambio de estilo va a la vez en app y web** (anotada en CLAUDE.md).
 
 Reparto acordado (cada trozo, una versión):
-- **0.11 Biblioteca**: vistas por **álbum, artista y playlist**, cada una en **mosaico y en lista** (como los podcasts); **búsqueda** (canción, álbum, playlist, año, artista…); reproductor **el mismo** de los podcasts (mismo diseño y formato); importar las **playlists** del servidor; lista **Cola**: ver, **aleatoria**, poner una la siguiente o **«ahora»**, y al añadir (canción, álbum o playlist completa) elegir **siguiente / al final / entremezclar**; carátula de playlist generada (ver abajo); Android Auto con pestañas Podcasts | Música.
+- **0.11 Biblioteca (hecho)**: vistas por **álbum, artista y playlist**, cada una en **mosaico y en lista** (como los podcasts); **búsqueda** (canción, álbum, playlist, año, artista…); reproductor **el mismo** de los podcasts (mismo diseño y formato); importar las **playlists** del servidor; lista **Cola**: ver, **aleatoria**, poner una la siguiente o **«ahora»**, y al añadir (canción, álbum o playlist completa) elegir **siguiente / al final / entremezclar**; carátula de playlist generada (ver abajo); Android Auto con pestañas Podcasts | Música (hoy: carpeta Música).
 - **0.12 Playlists y descargas**: editar playlists (quitar, reordenar, añadir canciones, renombrar, borrar); **descargar** playlist, álbum o canción para escuchar sin conexión; **gestor de descargas de música** como el de podcasts (canciones, discos, playlists).
 - **0.13 Estadísticas y letras**: veces reproducida, última vez, playlists a las que pertenece, tiempo escuchando música **por dispositivo**; **letras**: primero las del servidor (OpenSubsonic `getLyricsBySongId`) y, si faltan, **LRCLIB** (gratis, sin registro ni clave; con letra sincronizada), con la línea que suena resaltada.
 - **0.14 Tags y metadatos**: editar etiquetas con **selección múltiple** (mismo año, álbum…). Subsonic/Navidrome no escriben etiquetas (Navidrome no toca los archivos): **decisión aplazada** (opciones: el servidor Mementos escribe en los archivos montando la carpeta de música, o los cambios solo viven en Mementos). Búsqueda de metadatos sin registro: **MusicBrainz + Cover Art Archive** (sin clave; piden un User-Agent propio y 1 petición por segundo).

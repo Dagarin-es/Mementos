@@ -24,6 +24,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import es.dagarin.mementos.ui.Ambiente
+import es.dagarin.mementos.ui.AlbumScreen
+import es.dagarin.mementos.ui.ArtistaScreen
+import es.dagarin.mementos.ui.ListaScreen
+import es.dagarin.mementos.ui.MusicaScreen
 import es.dagarin.mementos.ui.Dock
 import es.dagarin.mementos.ui.HomeScreen
 import es.dagarin.mementos.ui.Seccion
@@ -58,6 +62,7 @@ private fun Root() {
     // Sección del menú inferior según la pantalla (null = pantallas sin menú: reproductor, ajustes)
     val seccion = when {
         route == "home" || route?.startsWith("podcast/") == true -> Seccion.PODCASTS
+        route?.startsWith("musica/") == true -> Seccion.MUSICA
         route?.startsWith("seccion/") == true -> nav.currentBackStackEntry?.arguments?.getString("s")?.let { runCatching { Seccion.valueOf(it) }.getOrNull() }
         else -> null
     }
@@ -81,8 +86,15 @@ private fun Root() {
                 }
                 composable("seccion/{s}") { e ->
                     val s = runCatching { Seccion.valueOf(e.arguments?.getString("s").orEmpty()) }.getOrDefault(Seccion.MUSICA)
-                    SoonScreen(s, onSettings = { nav.navigate("settings") }, onConfigurarMusica = { nav.navigate("settings?tab=2") })
+                    if (s == Seccion.MUSICA) MusicaScreen(
+                        onSettings = { nav.navigate("settings") }, onConfigurar = { nav.navigate("settings?tab=2") },
+                        onAlbum = { nav.navigate("musica/album/$it") }, onArtista = { nav.navigate("musica/artista/$it") }, onLista = { nav.navigate("musica/lista/$it") },
+                    )
+                    else SoonScreen(s, onSettings = { nav.navigate("settings") }, onConfigurarMusica = { nav.navigate("settings?tab=2") })
                 }
+                composable("musica/album/{id}") { AlbumScreen(it.arguments?.getString("id").orEmpty(), { nav.popBackStack() }, { nav.navigate("settings") }, { a -> nav.navigate("musica/artista/$a") }) }
+                composable("musica/artista/{id}") { ArtistaScreen(it.arguments?.getString("id").orEmpty(), { nav.popBackStack() }, { nav.navigate("settings") }, { a -> nav.navigate("musica/album/$a") }) }
+                composable("musica/lista/{id}") { ListaScreen(it.arguments?.getString("id").orEmpty(), { nav.popBackStack() }, { nav.navigate("settings") }) }
                 composable("player") { PlayerScreen(onBack = { nav.popBackStack() }, onSettings = { nav.navigate("settings") }) }
                 composable("settings?tab={tab}", arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) {
                     SettingsScreen(onBack = { nav.popBackStack() }, pestanaInicial = it.arguments?.getInt("tab") ?: 0)

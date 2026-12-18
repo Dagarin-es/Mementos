@@ -76,3 +76,13 @@ Dos entregas por versión, con el mismo número:
 - Sección Música sin servidor: aviso «hay que configurarlo… si no sabes cómo hacerlo, pronto te lo explicaremos» con botón a Ajustes → Música (app y web).
 - Música: carátula de playlist sin imagen = **A, montón de polaroids** (4 portadas, ángulos distintos, marco de cristal), para la 0.11.
 - Plan de música por versiones (detalle en `PENDIENTES.md`): 0.11 biblioteca, cola y reproductor · 0.12 editar playlists y descargas · 0.13 estadísticas y letras · 0.14 tags y metadatos.
+
+## Hecho en la 0.11 (decisiones)
+- Música (biblioteca): `data/MusicaApi.kt` (app, `MementosApp.musica`) y `GET /api/musica/rest/:metodo` (servidor, solo lectura, lista blanca en `METODOS_BIBLIOTECA`) hablan Subsonic; la web usa el puente y no ve la dirección ni la contraseña. La app sigue funcionando sola.
+- Una canción es un `MediaItem` con id `song:<id>` (app) o un «episodio» con número negativo (web, sin posición ni corazón). Audio con la calidad de Ajustes → Música; sal fija guardada para direcciones estables; dirección de casa solo con wifi y si responde en 3 s.
+- Cola de música: ahora / a continuación / al final / entremezclar (reparto a intervalos regulares); app con modo aleatorio real (la cola enseña el orden en que sonará), web con «Mezclar» una vez.
+- Carátula de playlist = **A «Montón»** de polaroids, siempre dibujada con las portadas de sus discos (`PortadaLista` en app y web); si no hay portadas, la del servidor.
+- Android Auto: carpeta «Música» tras Corazones (Playlists › Álbumes › Artistas); tocar una canción sigue con el resto del álbum o playlist abiertos (`browsedSongs`). Pestañas Podcasts | Música: pendiente.
+- Reproductor: play/anterior/siguiente de 48 dp (como el corazón), cápsula de 56 dp, fila de cristal de 40 dp, subtítulos de 13 sp sin separación; la carátula usa `min(ancho-48, alto-322 dp)`.
+- Dependencias: Media3 1.9.4, Compose BOM 2026.06.01 (compilan con AGP 8.7.3); Media3 1.11 / BOM 2026.12 siguen pidiendo AGP 9.1.
+- Plan de música: 0.12 editar playlists y descargas · 0.13 estadísticas y letras · 0.14 tags y metadatos.

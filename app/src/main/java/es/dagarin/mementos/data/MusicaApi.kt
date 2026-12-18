@@ -1,0 +1,167 @@
+package es.dagarin.mementos.data
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class Cancion(
+    val id: String, val titulo: String, val artista: String, val album: String, val albumId: String?,
+    val pista: Int, val anio: Int, val segundos: Int, val caratula: String?,
+)
+data class AlbumM(val id: String, val nombre: String, val artista: String, val artistaId: String?, val anio: Int, val caratula: String?, val canciones: Int, val segundos: Int)
+data class ArtistaM(val id: String, val nombre: String, val caratula: String?, val albumes: Int)
+data class ListaM(val id: String, val nombre: String, val canciones: Int, val segundos: Int, val caratula: String?)
+data class ResultadoBusqueda(val artistas: List<ArtistaM>, val albumes: List<AlbumM>, val canciones: List<Cancion>)
+
+/**
+ * Biblioteca de música por Subsonic/OpenSubsonic. Elige la dirección de casa (si hay wifi y responde) o la de fuera.
+ * La sal es fija (guardada) para que las direcciones de carátulas y audio sean estables y se puedan guardar en caché.
+ */
+class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
+
+    private val prefs = context.getSharedPreferences("musica-api", Context.MODE_PRIVATE)
+    private val sal: String get() = prefs.getString("sal", null) ?: Subsonic.sal().also { prefs.edit().putString("sal", it).apply() }
+    private var baseElegida: String? = null
+    private var baseEn = 0L
+
+    val configurado get() = ajustes.musica.configurado
+
+    private fun red(): ConnectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    /** Wifi o cable (red sin límite de datos). */
+    fun enWifi(): Boolean = !red().isActiveNetworkMetered
+
+    private fun urlBase(): String? {
+        val c = ajustes.musica
+        return baseElegida ?: (c.urlLocal.takeIf { it.isNotBlank() && enWifi() } ?: c.urlExterna.takeIf { it.isNotBlank() } ?: c.urlLocal.takeIf { it.isNotBlank() })
+    }
+
+    /** Decide qué dirección usar: la de casa si hay wifi y responde en pocos segundos; si no, la de fuera. */
+    private suspend fun resolverBase(): String? = withContext(Dispatchers.IO) {
+        val ahora = System.currentTimeMillis()
+        if (baseElegida != null && ahora - baseEn < 120_000) return@withContext baseElegida
+        val c = ajustes.musica
+        val pass = ajustes.musicaPassword
+        val opciones = listOfNotNull(
+            c.urlLocal.takeIf { it.isNotBlank() && (enWifi() || c.urlExterna.isBlank()) },
+            c.urlExterna.takeIf { it.isNotBlank() },
+        )
+        var elegida: String? = null
+        for (o in opciones) {
+            val r = Subsonic.ping(Subsonic.cliente(c, if (opciones.size > 1) 3 else c.timeoutSeg), "", o, c.usuario, pass)
+            if (r.ok) { elegida = Subsonic.normalizar(o); break }
+        }
+        baseElegida = elegida ?: urlBaseSinCache(); baseEn = ahora
+        baseElegida
+    }
+    private fun urlBaseSinCache(): String? { val c = ajustes.musica; return (c.urlExterna.ifBlank { c.urlLocal }).takeIf { it.isNotBlank() }?.let { Subsonic.normalizar(it) } }
+
+    private fun url(metodo: String, base: String?, extra: Map<String, String> = emptyMap()): HttpUrl? {
+        val c = ajustes.musica
+        return Subsonic.urlLlamada(base ?: return null, metodo, c.usuario, ajustes.musicaPassword, sal, extra)
+    }
+
+    private suspend fun llamar(metodo: String, extra: Map<String, String> = emptyMap()): JSONObject = withContext(Dispatchers.IO) {
+        val u = url(metodo, resolverBase(), extra) ?: error("Falta configurar el servidor de música")
+        val c = ajustes.musica
+        Subsonic.cliente(c).newCall(Request.Builder().url(u).header("Accept", "application/json").build()).execute().use { r ->
+            if (!r.isSuccessful) error("El servidor contestó HTTP ${r.code}")
+            val resp = JSONObject(r.body?.string().orEmpty()).getJSONObject("subsonic-response")
+            if (resp.optString("status") != "ok") error(resp.optJSONObject("error")?.optString("message")?.ifEmpty { null } ?: "Error del servidor de música")
+            resp
+        }
+    }
+
+    /** Carátula (id de Subsonic) a este tamaño en píxeles. */
+    fun caratula(id: String?, tam: Int = 400): String? = id?.let { url("getCoverArt", urlBase(), mapOf("id" to it, "size" to tam.toString()))?.toString() }
+
+    /** Audio de una canción con la calidad elegida para la red actual (wifi o datos). */
+    fun streamUrl(id: String): String? =
+        url("stream", urlBase(), mapOf("id" to id) + Subsonic.parametrosCalidad(ajustes.musica, enWifi()))?.toString()
+
+    // ── Lectura ──
+    private fun JSONObject.i(k: String) = optInt(k, 0)
+    private fun JSONObject.s(k: String) = optString(k, "")
+    private fun JSONArray?.objs(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
+
+    private fun cancion(o: JSONObject) = Cancion(
+        o.s("id"), o.s("title"), o.s("artist"), o.s("album"), o.s("albumId").ifEmpty { null },
+        o.i("track"), o.i("year"), o.i("duration"), o.s("coverArt").ifEmpty { o.s("id") },
+    )
+    private fun album(o: JSONObject) = AlbumM(
+        o.s("id"), o.s("name").ifEmpty { o.s("title") }, o.s("artist"), o.s("artistId").ifEmpty { null }, o.i("year"),
+        o.s("coverArt").ifEmpty { null }, o.i("songCount"), o.i("duration"),
+    )
+
+    suspend fun albumes(): List<AlbumM> {
+        val todos = ArrayList<AlbumM>()
+        var off = 0
+        while (true) {
+            val l = llamar("getAlbumList2", mapOf("type" to "alphabeticalByName", "size" to "500", "offset" to off.toString()))
+                .optJSONObject("albumList2")?.optJSONArray("album").objs().map(::album)
+            todos += l
+            if (l.size < 500 || todos.size > 10_000) break
+            off += 500
+        }
+        return todos
+    }
+
+    suspend fun albumesDelAnio(anio: Int): List<AlbumM> =
+        llamar("getAlbumList2", mapOf("type" to "byYear", "fromYear" to "$anio", "toYear" to "$anio", "size" to "200"))
+            .optJSONObject("albumList2")?.optJSONArray("album").objs().map(::album)
+
+    suspend fun artistas(): List<ArtistaM> =
+        llamar("getArtists").optJSONObject("artists")?.optJSONArray("index").objs()
+            .flatMap { it.optJSONArray("artist").objs() }
+            .map { ArtistaM(it.s("id"), it.s("name"), it.s("coverArt").ifEmpty { null }, it.i("albumCount")) }
+
+    suspend fun albumesDeArtista(id: String): Pair<ArtistaM, List<AlbumM>> {
+        val a = llamar("getArtist", mapOf("id" to id)).getJSONObject("artist")
+        return ArtistaM(a.s("id"), a.s("name"), a.s("coverArt").ifEmpty { null }, a.i("albumCount")) to a.optJSONArray("album").objs().map(::album)
+    }
+
+    suspend fun album(id: String): Pair<AlbumM, List<Cancion>> {
+        val a = llamar("getAlbum", mapOf("id" to id)).getJSONObject("album")
+        return album(a) to a.optJSONArray("song").objs().map(::cancion)
+    }
+
+    suspend fun listas(): List<ListaM> =
+        llamar("getPlaylists").optJSONObject("playlists")?.optJSONArray("playlist").objs()
+            .map { ListaM(it.s("id"), it.s("name"), it.i("songCount"), it.i("duration"), it.s("coverArt").ifEmpty { null }) }
+
+    suspend fun lista(id: String): Pair<ListaM, List<Cancion>> {
+        val p = llamar("getPlaylist", mapOf("id" to id)).getJSONObject("playlist")
+        return ListaM(p.s("id"), p.s("name"), p.i("songCount"), p.i("duration"), p.s("coverArt").ifEmpty { null }) to p.optJSONArray("entry").objs().map(::cancion)
+    }
+
+    suspend fun cancionPorId(id: String): Cancion = cancion(llamar("getSong", mapOf("id" to id)).getJSONObject("song"))
+
+    suspend fun buscar(q: String): ResultadoBusqueda {
+        val r = llamar("search3", mapOf("query" to q, "artistCount" to "20", "albumCount" to "40", "songCount" to "60")).optJSONObject("searchResult3")
+        return ResultadoBusqueda(
+            r?.optJSONArray("artist").objs().map { ArtistaM(it.s("id"), it.s("name"), it.s("coverArt").ifEmpty { null }, it.i("albumCount")) },
+            r?.optJSONArray("album").objs().map(::album),
+            r?.optJSONArray("song").objs().map(::cancion),
+        )
+    }
+
+    // ── Caché en memoria (para volver atrás sin esperar) ──
+    @Volatile var albumesCache: List<AlbumM>? = null
+    @Volatile var artistasCache: List<ArtistaM>? = null
+    @Volatile var listasCache: List<ListaM>? = null
+    private val portadasListas = HashMap<String, List<String>>()
+
+    /** Hasta 4 carátulas distintas de los discos de la playlist, para dibujar su mosaico de polaroids. */
+    suspend fun portadasDeLista(id: String): List<String> = portadasListas[id] ?: run {
+        val (_, canciones) = lista(id)
+        canciones.mapNotNull { it.caratula }.distinct().take(4).also { portadasListas[id] = it }
+    }
+
+    fun olvidar() { albumesCache = null; artistasCache = null; listasCache = null; baseElegida = null; portadasListas.clear() }
+}

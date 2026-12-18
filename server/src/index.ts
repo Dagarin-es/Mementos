@@ -251,6 +251,20 @@ app.post("/api/musica/probar", async (req) => {
   return musica.probar(cfg, pass);
 });
 
+app.get("/api/musica/rest/:metodo", async (req, reply) => {
+  const { metodo } = req.params as { metodo: string };
+  if (!musica.METODOS_BIBLIOTECA.has(metodo)) throw new HttpError(404, "Método desconocido");
+  try {
+    const r = await musica.biblioteca(metodo, req.query as Record<string, unknown>, req.headers.range);
+    reply.code(r.status);
+    for (const [k, v] of Object.entries(r.headers)) reply.header(k, v);
+    reply.header("Cache-Control", metodo === "getCoverArt" ? "private, max-age=86400" : "no-store");
+    return reply.send(r.stream);
+  } catch (e) {
+    throw new HttpError(502, (e as Error).message);
+  }
+});
+
 app.get("/api/listas", async () => store.lists());
 app.post("/api/listas", async (req) => ({ id: store.createList(str(body<{ nombre?: string }>(req).nombre, "el nombre", 100)) }));
 app.patch("/api/listas/:id", async (req) => {

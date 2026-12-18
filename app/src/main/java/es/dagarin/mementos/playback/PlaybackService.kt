@@ -9,7 +9,9 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -17,6 +19,7 @@ import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import es.dagarin.mementos.data.Cancion
 import es.dagarin.mementos.data.Chapter
 import es.dagarin.mementos.data.Episode
 import es.dagarin.mementos.data.Ordenar
@@ -77,6 +80,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, HostDataSourceFactory(applicationContext.app.ajustes))))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
                 true,
@@ -295,6 +299,24 @@ class PlaybackService : MediaLibraryService() {
         return MediaSession.MediaItemsWithStartPosition(items, start, pos)
     }
 
+    private val musica get() = applicationContext.app.musica
+    private fun musicaOk() = applicationContext.app.ajustes.musica.configurado
+    /** Canciones de lo último que abrió Android Auto en Música (para que siga con el resto del álbum o la playlist). */
+    private var browsedSongs: List<Cancion> = emptyList()
+
+    private suspend fun navegarMusica(id: String): List<MediaItem> = runCatching {
+        when {
+            id == MUSIC_ID -> listOf(musicSection(MUSIC_PLAYLISTS, "Playlists"), musicSection(MUSIC_ALBUMS, "Álbumes"), musicSection(MUSIC_ARTISTS, "Artistas"))
+            id == MUSIC_PLAYLISTS -> musica.listas().map { it.toBrowsableItem(musica) }
+            id == MUSIC_ALBUMS -> musica.albumes().take(500).map { it.toBrowsableItem(musica) }
+            id == MUSIC_ARTISTS -> musica.artistas().map { it.toBrowsableItem(musica) }
+            id.startsWith("mpl:") -> musica.lista(id.removePrefix("mpl:")).second.also { browsedSongs = it }.map { it.toMediaItem(musica) }
+            id.startsWith("mal:") -> musica.album(id.removePrefix("mal:")).second.also { browsedSongs = it }.map { it.toMediaItem(musica) }
+            id.startsWith("mar:") -> musica.albumesDeArtista(id.removePrefix("mar:")).second.map { it.toBrowsableItem(musica) }
+            else -> emptyList()
+        }
+    }.getOrDefault(emptyList())
+
     private inner class LibraryCallback : MediaLibrarySession.Callback {
 
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
@@ -370,13 +392,15 @@ class PlaybackService : MediaLibraryService() {
                 parentId == ROOT_ID -> {
                     val byPod = repo.dao.newCountsByPodcastNow().associate { it.id to it.n }
                     val byList = repo.dao.newCountsByListNow().associate { it.id to it.n }
-                    listOf(
+                    listOfNotNull(
                         newsFolder(byPod.values.sum(), art(R.raw.carpeta_novedades)),
                         heartsFolder(repo.dao.likedNow().size, art(R.raw.carpeta_corazones)),
+                        if (musicaOk()) musicFolder(art(R.raw.carpeta_musica)) else null,
                     ) +
                         repo.dao.listsNow().map { it.toBrowsableItem(byList[it.id] ?: 0, art(R.raw.carpeta_listas)) } +
                         repo.dao.podcastsNow().map { it.toBrowsableItem(byPod[it.id] ?: 0) }
                 }
+                parentId.isMusic() -> navegarMusica(parentId)
                 // Novedades en el orden que has elegido en la app; lo que se toque aquí sigue como cola en ese orden
                 parentId == NEWS_ID -> {
                     val aj = applicationContext.app.ajustes
@@ -413,6 +437,9 @@ class PlaybackService : MediaLibraryService() {
             val podId = mediaId.podcastIdOrNull()
             val listId = mediaId.listIdOrNull()
             when {
+                mediaId == MUSIC_ID -> LibraryResult.ofItem(musicFolder(art(R.raw.carpeta_musica)), null)
+                mediaId.songIdOrNull() != null -> runCatching { LibraryResult.ofItem(musica.cancionPorId(mediaId.songIdOrNull()!!).toMediaItem(musica), null) }
+                    .getOrElse { LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE) }
                 mediaId == NEWS_ID -> LibraryResult.ofItem(newsFolder(repo.dao.newsNow().size, art(R.raw.carpeta_novedades)), null)
                 mediaId == HEARTS_ID -> LibraryResult.ofItem(heartsFolder(repo.dao.likedNow().size, art(R.raw.carpeta_corazones)), null)
                 listId != null -> {
@@ -442,7 +469,8 @@ class PlaybackService : MediaLibraryService() {
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> = scope.future {
             mediaItems.map { mi ->
-                mi.mediaId.episodeIdOrNull()?.let { id ->
+                mi.mediaId.songIdOrNull()?.let { id -> runCatching { musica.cancionPorId(id).toMediaItem(musica) }.getOrNull() }
+                    ?: mi.mediaId.episodeIdOrNull()?.let { id ->
                     val ep = repo.dao.episode(id)
                     val p = ep?.let { repo.dao.podcastNow(it.podcastId) }
                     if (ep != null && p != null) ep.toMediaItem(p) else null
@@ -457,6 +485,17 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            // Música: una canción tocada en Android Auto sigue con el resto del álbum o la playlist que se estaba viendo
+            val song = mediaItems.singleOrNull()?.mediaId?.songIdOrNull()
+            if (song != null && controller.packageName != packageName && browsedSongs.any { it.id == song }) {
+                val i = browsedSongs.indexOfFirst { it.id == song }
+                return@future MediaSession.MediaItemsWithStartPosition(browsedSongs.map { it.toMediaItem(musica) }, i, startPositionMs)
+            }
+            if (mediaItems.any { it.mediaId.startsWith("song:") }) {
+                // Resuelve las canciones que lleguen solo con el id (sin dirección de audio)
+                val full = mediaItems.map { mi -> if (mi.localConfiguration != null) mi else mi.mediaId.songIdOrNull()?.let { id -> runCatching { musica.cancionPorId(id).toMediaItem(musica) }.getOrNull() } ?: mi }
+                return@future MediaSession.MediaItemsWithStartPosition(full, startIndex, startPositionMs)
+            }
             val ids = mediaItems.map { it.mediaId.episodeIdOrNull() }
             val single = ids.singleOrNull()
             val fromOtherApp = controller.packageName != packageName

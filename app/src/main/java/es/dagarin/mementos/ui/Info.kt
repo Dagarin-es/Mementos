@@ -290,21 +290,21 @@ fun TranscriptPanel(episodeId: Long, modifier: Modifier = Modifier) {
             l == null -> Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("Descargando…")
             }
-            else -> Box(Modifier.fillMaxWidth().height(300.dp)) {
-                LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            else -> Box(Modifier.fillMaxWidth().height(260.dp)) {
+                LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     itemsIndexed(l) { i, line ->
                         val on = i == current
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                                 .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = .16f) else Color.Transparent)
                                 .then(if (line.startMs >= 0) Modifier.clickable { follow = true; player.seekTo(line.startMs) } else Modifier)
-                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
                         ) {
                             if (line.startMs >= 0 || line.speaker != null) Text(
                                 listOfNotNull(if (line.startMs >= 0) formatTime(line.startMs) else null, line.speaker).joinToString(" · "),
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Text(line.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            Text(line.text, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
                         }
                     }
@@ -321,7 +321,12 @@ fun TranscriptPanel(episodeId: Long, modifier: Modifier = Modifier) {
 fun QueueDialog(onDismiss: () -> Unit) {
     val player = LocalContext.current.app.player
     val queue by player.queue.collectAsStateWithLifecycle()
+    val st by player.state.collectAsStateWithLifecycle()
     PanelDialog("Cola", onDismiss, actions = {
+        if (st.esMusica) TextButton(onClick = { player.toggleShuffle() }) {
+            Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp), tint = if (st.shuffle) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.width(4.dp)); Text(if (st.shuffle) "Aleatorio: sí" else "Aleatorio: no", color = if (st.shuffle) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
+        }
         if (queue.isNotEmpty()) TextButton(onClick = { player.clearQueue() }) { Text("Vaciar") }
     }) {
         if (queue.isEmpty()) Text("No hay nada después de lo que suena.", color = MaterialTheme.colorScheme.onSurfaceVariant)

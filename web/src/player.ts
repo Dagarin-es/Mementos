@@ -1,7 +1,7 @@
 // Reproductor: un único <audio> para toda la web. Cola = episodios del podcast desde el elegido hacia los más nuevos,
 // o la lista de Novedades tal como se ve.
 import { useSyncExternalStore } from "react";
-import { api, type Chapter, type Episode } from "./api";
+import { api, type Cancion, type Chapter, type Episode } from "./api";
 
 export interface PlayerState {
   episode: Episode | null;
@@ -64,7 +64,7 @@ let lastSaved = 0;
 /** `terminado`: escuchado hasta el final (cuenta en las estadísticas; marcar a mano no). */
 function save(force = false, played?: boolean, terminado = false) {
   const ep = state.episode;
-  if (!ep) return;
+  if (!ep || ep.id < 0) return; // las canciones no guardan posición
   const now = Date.now();
   if (!force && now - lastSaved < 15_000) return;
   lastSaved = now;
@@ -157,6 +157,60 @@ export function playQueueAt(i: number) {
   load(state.queue, k, state.podcastTitle, state.podcastImage, true);
 }
 
+// ── Música: una canción se trata como un «episodio» con número negativo (no se guarda posición ni corazón) ──
+const idsCancion = new Map<string, number>();
+export const esCancion = (e: Episode | null) => !!e && e.id < 0;
+const idFalso = (cancion: string) => { let n = idsCancion.get(cancion); if (n === undefined) { n = -(idsCancion.size + 1); idsCancion.set(cancion, n); } return n; };
+export const caratulaUrl = (id: string | null | undefined, size = 400) => (id ? `/api/musica/rest/getCoverArt?id=${encodeURIComponent(id)}&size=${size}` : null);
+export function cancionAEpisodio(c: Cancion): Episode {
+  return {
+    id: idFalso(c.id), podcast_id: 0, title: c.titulo, description: null, pub_date: 0,
+    audio_url: `/api/musica/rest/stream?id=${encodeURIComponent(c.id)}`, image_url: caratulaUrl(c.caratula ?? c.id, 600),
+    duration_sec: c.segundos, has_chapters: 0, position_ms: 0, played: 0, liked: 0, updated_at: 0, is_new: 0,
+    podcast_title: [c.artista, c.album].filter(Boolean).join(" · "), podcast_image: caratulaUrl(c.caratula ?? c.id, 600),
+  };
+}
+const mezclar = <T,>(l: T[]) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/** Suena `canciones` desde `i`; con `aleatorio`, en orden mezclado. */
+export function playSongs(canciones: Cancion[], i = 0, aleatorio = false) {
+  if (!canciones.length) return;
+  if (state.episode) save(true);
+  const eps = canciones.map(cancionAEpisodio);
+  const q = aleatorio ? mezclar(eps) : eps;
+  load(q, aleatorio ? 0 : Math.max(0, Math.min(i, q.length - 1)), "", null, true);
+}
+export function songsNext(canciones: Cancion[]) {
+  const eps = canciones.map(cancionAEpisodio);
+  if (!state.episode) return playSongs(canciones);
+  const q = [...state.queue]; q.splice(state.index + 1, 0, ...eps); set({ queue: q });
+}
+export function songsLast(canciones: Cancion[]) {
+  if (!state.episode) return playSongs(canciones);
+  set({ queue: [...state.queue, ...canciones.map(cancionAEpisodio)] });
+}
+/** Repartidas a intervalos regulares entre lo que ya hay en la cola. */
+export function songsMix(canciones: Cancion[]) {
+  if (!state.episode) return playSongs(canciones);
+  const eps = canciones.map(cancionAEpisodio);
+  const rest = state.queue.slice(state.index + 1);
+  const m = rest.length, k = eps.length;
+  const q = [...state.queue];
+  eps.forEach((e, j) => q.splice(state.index + 1 + Math.max(0, Math.min(Math.round(((j + 1) * (m + k + 1)) / (k + 1)) - 1, q.length - state.index - 1)), 0, e));
+  set({ queue: q });
+}
+/** Suena ya, sin perder la cola: se coloca tras lo que suena y se salta a ello. */
+export function songsNow(canciones: Cancion[]) {
+  if (!state.episode) return playSongs(canciones);
+  const q = [...state.queue]; q.splice(state.index + 1, 0, ...canciones.map(cancionAEpisodio));
+  save(true);
+  load(q, state.index + 1, state.podcastTitle, state.podcastImage, true);
+}
+/** Mezcla al azar lo que viene después de lo que suena. */
+export function shuffleQueue() {
+  const antes = state.queue.slice(0, state.index + 1);
+  set({ queue: [...antes, ...mezclar(state.queue.slice(state.index + 1))] });
+}
+
 export const toggle = () => (audio.paused ? audio.play().catch(() => {}) : audio.pause());
 export const seek = (sec: number) => {
   audio.currentTime = Math.max(0, Math.min(sec, audio.duration || sec));
@@ -220,7 +274,7 @@ export function setSleep(minutes: number) {
 /** Pone o quita el corazón del episodio que suena (y de su copia en la cola). */
 export function toggleLike() {
   const ep = state.episode;
-  if (!ep) return;
+  if (!ep || ep.id < 0) return;
   const si = !ep.liked;
   const poner = (e: Episode) => (e.id === ep.id ? { ...e, liked: si ? 1 : 0 } : e);
   set({ episode: poner(ep), queue: state.queue.map(poner) });

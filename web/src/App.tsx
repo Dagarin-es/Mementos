@@ -9,6 +9,7 @@ import { Settings, type PestanaAjustes } from "./screens/Settings";
 import { NewsPage } from "./screens/News";
 import { HeartsPage } from "./screens/Hearts";
 import { Soon } from "./screens/Soon";
+import { MusicaPage } from "./screens/Music";
 import { stop } from "./player";
 import { useCounters } from "./counters";
 import { useTema, iconoUrl } from "./theme";
@@ -56,7 +57,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
 }) {
   const counters = useCounters();
   const tema = useTema();
-  const [, section, arg] = route.split("/");
+  const [, section, arg, arg2] = route.split("/");
   // Para el aviso de la sección Música: ¿hay servidor configurado? (se vuelve a mirar al entrar en ella)
   const [musicaOk, setMusicaOk] = useState<boolean | undefined>(undefined);
   useEffect(() => {
@@ -70,6 +71,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   else if (section === "corazones") page = <HeartsPage />;
   else if (section === "listas") page = <ListsPage />;
   else if (section === "ajustes") page = <Settings user={user} onLogout={onLogout} pestana={(["podcasts", "musica"].includes(arg) ? arg : "general") as PestanaAjustes} />;
+  else if (section === "musica" && musicaOk) page = <MusicaPage sub={arg} arg={arg2} />;
   else if (seccion !== "podcasts") page = <Soon seccion={SECCIONES.find((s) => s.id === seccion)!.nombre} musicaConfigurada={musicaOk} />;
   else page = <Home />;
 

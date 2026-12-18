@@ -70,3 +70,43 @@ test("la contraseña se guarda cifrada y se recupera", () => {
   assert.equal(m.tienePassword(), false);
 });
 
+
+test("la biblioteca solo deja pasar métodos de lectura conocidos", () => {
+  assert.ok(m.METODOS_BIBLIOTECA.has("getAlbum"));
+  assert.ok(m.METODOS_BIBLIOTECA.has("stream"));
+  assert.ok(!m.METODOS_BIBLIOTECA.has("deletePlaylist"));
+  assert.ok(!m.METODOS_BIBLIOTECA.has("ping"));
+});
+
+test("sin servidor configurado la biblioteca avisa", async () => {
+  m.guardar(m.CONFIG_INICIAL, "");
+  await assert.rejects(() => m.biblioteca("getAlbumList2", {}), /Falta configurar/);
+  await assert.rejects(() => m.biblioteca("deletePlaylist", {}), /no permitido/);
+});
+
+test("la biblioteca pide al servidor con token (sin contraseña), solo los parámetros permitidos, y reenvía Range", async () => {
+  const http = await import("node:http");
+  const visto: { url: string; range?: string }[] = [];
+  const srv = http.createServer((req, res) => {
+    visto.push({ url: req.url ?? "", range: req.headers.range });
+    res.setHeader("content-type", "application/json");
+    res.statusCode = req.headers.range ? 206 : 200;
+    res.end(JSON.stringify({ "subsonic-response": { status: "ok", version: "1.16.1" } }));
+  });
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  const puerto = (srv.address() as { port: number }).port;
+  m.guardar({ ...m.CONFIG_INICIAL, urlLocal: `http://127.0.0.1:${puerto}`, usuario: "dani" }, "sesame");
+  const r = await m.biblioteca("getAlbum", { id: "abc", u: "otro", t: "falso", maldad: "x" }, "bytes=0-9");
+  const cuerpo = await new Promise<string>((ok) => { let d = ""; r.stream.on("data", (c) => (d += c)); r.stream.on("end", () => ok(d)); });
+  srv.close();
+  assert.equal(r.status, 206);
+  assert.match(cuerpo, /"status":"ok"/);
+  const u = new URL(`http://x${visto[0].url}`);
+  assert.equal(u.pathname, "/rest/getAlbum.view");
+  assert.equal(u.searchParams.get("id"), "abc");
+  assert.equal(u.searchParams.get("u"), "dani");
+  assert.equal(u.searchParams.get("maldad"), null);
+  assert.notEqual(u.searchParams.get("t"), "falso");
+  assert.ok(!visto[0].url.includes("sesame"));
+  assert.equal(visto[0].range, "bytes=0-9");
+});

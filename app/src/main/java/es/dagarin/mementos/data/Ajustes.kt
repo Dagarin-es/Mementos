@@ -45,6 +45,11 @@ class Ajustes(context: Context) {
     val podcastsEnLista: StateFlow<Boolean> = _podcastsEnLista
     fun setPodcastsEnLista(v: Boolean) { prefs.edit().putBoolean("podcastsEnLista", v).apply(); _podcastsEnLista.value = v }
 
+    /** Música (álbumes, artistas, playlists) en mosaico (false) o en lista (true). */
+    private val _musicaEnLista = MutableStateFlow(prefs.getBoolean("musicaEnLista", false))
+    val musicaEnLista: StateFlow<Boolean> = _musicaEnLista
+    fun setMusicaEnLista(v: Boolean) { prefs.edit().putBoolean("musicaEnLista", v).apply(); _musicaEnLista.value = v }
+
     /** Episodios de un podcast en mosaico (true) o en lista (false). */
     private val _episodiosEnMosaico = MutableStateFlow(prefs.getBoolean("episodiosEnMosaico", false))
     val episodiosEnMosaico: StateFlow<Boolean> = _episodiosEnMosaico

@@ -518,3 +518,58 @@ button.pill-strong { border-radius: 999px; padding: 0 1.2rem; }
 .np-subs-head h3 { margin: 0; color: var(--accent-text); }
 .np-subs-body { position: relative; max-height: 300px; overflow-y: auto; margin-top: .4rem; }
 .soon .primary { display: inline-block; text-decoration: none; margin-top: .8rem; }
+.np-subs-body { max-height: 240px; }
+.np-subs .transcript { gap: 0; }
+.np-subs .transcript li button { padding: .15rem .5rem; font-size: .88rem; line-height: 1.3; gap: 0; }
+.np-subs .transcript .small { font-size: .7rem; line-height: 1.1; }
+
+/* ───── Música (0.11) ───── */
+.musica { display: grid; gap: 1rem; align-content: start; }
+.musica-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.musica-top h1 { margin: 0; }
+.musica-top-btns { display: flex; gap: .4rem; }
+.musica-buscar { display: flex; align-items: center; gap: .5rem; padding: .35rem .9rem; border-radius: 999px; }
+.musica-buscar input { flex: 1; background: transparent; border: 0; outline: 0; color: inherit; font: inherit; min-width: 0; padding: .3rem 0; }
+.center-pad { padding: 1.5rem 0; text-align: center; }
+.musica-error { display: grid; gap: .5rem; justify-items: start; }
+.tile-sub { text-align: center; margin-top: -.2rem; }
+.musica-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
+.musica-fila { display: flex; align-items: center; gap: .8rem; padding: .35rem .4rem; border-radius: 14px; color: var(--text); }
+.musica-fila:hover { background: rgb(128 128 128 / .12); }
+.musica-mini { width: 56px; height: 56px; flex: none; display: block; }
+.musica-mini .glass-art, .musica-mini .glass-art .cover { width: 100%; height: 100%; }
+.musica-textos { display: grid; min-width: 0; text-align: left; }
+.musica-textos strong, .musica-textos span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.musica-resultados h3 { margin: 1rem 0 .3rem; color: var(--accent-text, var(--accent)); }
+.musica-atras { justify-self: start; display: inline-flex; align-items: center; gap: .4rem; }
+.musica-cab { display: flex; gap: 1.4rem; align-items: center; flex-wrap: wrap; }
+.musica-cab-art { width: 220px; flex: none; }
+.musica-cab-polas { width: 220px; height: 220px; }
+.musica-cab-polas .polaroids { width: 220px; height: 220px; }
+.musica-cab-info { display: grid; gap: .3rem; min-width: 0; flex: 1; }
+.musica-cab-info h1 { margin: 0; }
+.musica-cab-sub { margin: 0; font-weight: 600; }
+.musica-cab-btns { display: flex; gap: .6rem; align-items: center; margin-top: .4rem; flex-wrap: wrap; }
+.musica-canciones { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
+.musica-canciones li { display: flex; align-items: center; gap: .3rem; border-radius: 12px; }
+.musica-canciones li.current strong { color: var(--accent-text, var(--accent)); }
+.musica-cancion { flex: 1; display: flex; align-items: center; gap: .7rem; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; padding: .35rem .5rem; border-radius: 12px; cursor: pointer; text-align: left; }
+.musica-cancion:hover { background: rgb(128 128 128 / .12); }
+.musica-pista { width: 1.6rem; text-align: center; flex: none; }
+.menu-cola { position: relative; }
+.menu-cola-fondo { position: fixed; inset: 0; z-index: 40; }
+.menu-cola-lista { position: absolute; right: 0; top: 100%; z-index: 41; display: grid; min-width: 15rem; padding: .35rem; border-radius: 16px; }
+.menu-cola-lista button { background: transparent; border: 0; color: inherit; font: inherit; text-align: left; padding: .5rem .7rem; border-radius: 10px; cursor: pointer; }
+.menu-cola-lista button:hover { background: rgb(128 128 128 / .18); }
+.upnext-btns { display: flex; gap: .4rem; }
+
+/* Carátula de playlist: montón de polaroids (opción A) */
+.polaroids { position: relative; display: block; aspect-ratio: 1; overflow: hidden; background: color-mix(in srgb, var(--accent, #4338ca) 12%, var(--surface, #eee)); }
+.polaroids .pola { position: absolute; width: 56%; aspect-ratio: 1; padding: 6% 6% 20% 6%; box-sizing: border-box; background: #fffdf8; border-radius: 3px; box-shadow: 0 2px 8px rgb(0 0 0 / .35); }
+.polaroids .pola img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.polaroids .pola-0 { left: 4%; top: 6%; transform: rotate(-9deg); }
+.polaroids .pola-1 { right: 4%; top: 10%; transform: rotate(7deg); }
+.polaroids .pola-2 { left: 12%; bottom: 4%; transform: rotate(4deg); }
+.polaroids .pola-3 { right: 10%; bottom: 6%; transform: rotate(-5deg); }
+.polaroids .pola-solo { left: 22%; top: 22%; transform: rotate(-4deg); }
+.polaroids .glass-cover-shine { position: absolute; inset: 0; }

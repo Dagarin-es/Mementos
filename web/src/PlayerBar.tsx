@@ -25,6 +25,7 @@ export function PlayerBar() {
   const nCap = ch ? s.chapters.indexOf(ch) + 1 : 0;
   const capTxt = ch ? `Capítulo ${nCap}/${s.chapters.length}` : "";
   const dur = s.duration || s.episode.duration_sec;
+  const musica = P.esCancion(s.episode);
   return (
     <>
       {open && (
@@ -32,10 +33,10 @@ export function PlayerBar() {
           <button className="icon close" onClick={() => setOpen(false)} title="Cerrar"><Close /></button>
           <div className="np-art"><div className="np-frame glass"><Cover src={img} alt={s.episode.title} /><span className="glass-cover-shine" aria-hidden="true" /></div></div>
           <div className="np-info">
-            <a href={`#/podcast/${s.episode.podcast_id}`} onClick={() => setOpen(false)} className="muted">{s.podcastTitle}</a>
+            {musica ? <span className="muted">{s.podcastTitle}</span> : <a href={`#/podcast/${s.episode.podcast_id}`} onClick={() => setOpen(false)} className="muted">{s.podcastTitle}</a>}
             <h2>{s.episode.title}</h2>
             {ch && <p className="chapter-now">{capTxt}{ch.title ? ` · ${ch.title}` : ""}</p>}
-            {s.chapters.length > 0 ? (
+            {musica ? null : s.chapters.length > 0 ? (
               <ol className="chapters">
                 {s.chapters.map((c, i) => (
                   <li key={i} className={c === ch ? "current" : ""}>
@@ -61,7 +62,10 @@ export function PlayerBar() {
               <>
                 <div className="upnext-head">
                   <h3>A continuación</h3>
-                  <button className="glass-btn glass pill" onClick={P.clearQueue}>Vaciar</button>
+                  <span className="upnext-btns">
+                    <button className="glass-btn glass pill" onClick={P.shuffleQueue} title="Mezclar al azar lo que queda">Mezclar</button>
+                    <button className="glass-btn glass pill" onClick={P.clearQueue}>Vaciar</button>
+                  </span>
                 </div>
                 <ul className="upnext">
                   {s.queue.slice(s.index + 1).map((e, i, todo) => (
@@ -108,8 +112,8 @@ export function PlayerBar() {
           <button className="icon" onClick={s.chapters.length ? P.nextChapter : P.next} title={s.chapters.length ? "Capítulo siguiente" : "Siguiente episodio"}><Next /></button>
         </div>
         <div className="player-extra">
-          <button className={`icon heart ${s.episode.liked ? "on" : ""}`} onClick={P.toggleLike}
-            title={s.episode.liked ? "Quitar el corazón" : "Me gusta"} aria-pressed={!!s.episode.liked}><Heart on={!!s.episode.liked} /></button>
+          {!musica && <button className={`icon heart ${s.episode.liked ? "on" : ""}`} onClick={P.toggleLike}
+            title={s.episode.liked ? "Quitar el corazón" : "Me gusta"} aria-pressed={!!s.episode.liked}><Heart on={!!s.episode.liked} /></button>}
           <select value={s.rate} onChange={(e) => P.setRate(Number(e.target.value))} aria-label="Velocidad">
             {SPEEDS.map((v) => <option key={v} value={v}>{v.toLocaleString("es-ES")}×</option>)}
           </select>
@@ -117,8 +121,8 @@ export function PlayerBar() {
             title={s.sleepLeft !== null ? `Se apaga en ${duracion(s.sleepLeft)}` : "Temporizador para dormir"}>
             <Moon />{s.sleepLeft !== null && <span className="sleep-left">{duracion(s.sleepLeft)}</span>}
           </button>
-          <button className="icon" onClick={() => setInfo(true)} title="Información del episodio"><InfoIcon /></button>
-          {s.episode.has_transcript
+          {!musica && <button className="icon" onClick={() => setInfo(true)} title="Información del episodio"><InfoIcon /></button>}
+          {musica ? null : s.episode.has_transcript
             ? <button className="icon cc-on" onClick={irASubtitulos} title="Ir a los subtítulos"><Subtitles /></button>
             : <button className="icon" disabled title="Este episodio no trae subtítulos"><Subtitles /></button>}
           <button className={`icon ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Capítulos y cola"><Chapters /></button>

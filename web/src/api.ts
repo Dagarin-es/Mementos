@@ -37,6 +37,10 @@ export interface ResultadoPing {
   etiqueta: string; url: string; ok: boolean; servidor?: string; versionApi?: string; versionServidor?: string;
   openSubsonic?: boolean; error?: string; ms: number;
 }
+export interface Cancion { id: string; titulo: string; artista: string; album: string; albumId: string | null; pista: number; anio: number; segundos: number; caratula: string | null }
+export interface AlbumM { id: string; nombre: string; artista: string; artistaId: string | null; anio: number; caratula: string | null; canciones: number; segundos: number }
+export interface ArtistaM { id: string; nombre: string; caratula: string | null; albumes: number }
+export interface ListaM { id: string; nombre: string; canciones: number; segundos: number; caratula: string | null }
 export interface Contadores { novedades: number; listas: Record<number, number>; podcasts: Record<number, number> }
 
 export class ApiError extends Error {
@@ -100,6 +104,14 @@ export const api = {
   estadisticas: () => call<Estadisticas>("GET", "/api/estadisticas"),
   musica: () => call<MusicaCfg & { tienePassword: boolean }>("GET", "/api/musica"),
   guardarMusica: (c: MusicaCfg & { password?: string }) => call<MusicaCfg & { tienePassword: boolean }>("PUT", "/api/musica", c),
+  /** Lectura de la biblioteca de música: el servidor de Mementos pregunta al servidor de música. */
+  sub: async (metodo: string, params: Record<string, string | number> = {}) => {
+    const q = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
+    const r = await call<{ "subsonic-response": Record<string, any> }>("GET", `/api/musica/rest/${metodo}?${q}`);
+    const resp = r["subsonic-response"];
+    if (resp.status !== "ok") throw new Error(resp.error?.message ?? "Error del servidor de música");
+    return resp;
+  },
   probarMusica: (c: MusicaCfg & { password?: string }) => call<ResultadoPing[]>("POST", "/api/musica/probar", c),
 
   listas: () => call<Lista[]>("GET", "/api/listas"),

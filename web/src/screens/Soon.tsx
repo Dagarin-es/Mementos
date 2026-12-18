@@ -20,7 +20,7 @@ export function Soon({ seccion, musicaConfigurada }: { seccion: string; musicaCo
       <div className="soon card">
         <h1>Música</h1>
         <h2>Servidor configurado</h2>
-        <p className="muted">Puedes probar la conexión en Ajustes → Música. La biblioteca llegará en una próxima versión.</p>
+        <p className="muted">Puedes probar la conexión en Ajustes → Música. </p>
         <a className="glass-btn glass pill" href="#/ajustes/musica">Ajustes de música</a>
       </div>
     );

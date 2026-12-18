@@ -32,6 +32,8 @@ data class PlayerUi(
     val hasNext: Boolean = false,
     val hasPrevious: Boolean = false,
     val liked: Boolean = false,
+    val shuffle: Boolean = false,
+    val esMusica: Boolean = false,
 )
 
 /** Un episodio de la cola de reproducción. [index] = su posición en la cola del reproductor. */
@@ -80,7 +82,13 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
 
     private fun refreshQueue(c: Player) {
         val cur = c.currentMediaItemIndex
-        _queue.value = (0 until c.mediaItemCount).filter { it > cur }.map { i ->
+        // Con el modo aleatorio, la cola sigue el orden en que sonará
+        val orden = ArrayList<Int>()
+        if (c.shuffleModeEnabled) {
+            var i = c.currentTimeline.getNextWindowIndex(cur, Player.REPEAT_MODE_OFF, true)
+            while (i != C.INDEX_UNSET && orden.size <= c.mediaItemCount) { orden.add(i); i = c.currentTimeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true) }
+        } else orden.addAll((0 until c.mediaItemCount).filter { it > cur })
+        _queue.value = orden.map { i ->
             val m = c.getMediaItemAt(i)
             val ex = m.mediaMetadata.extras
             QueueEntry(
@@ -93,7 +101,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     }
 
     private fun refresh(c: Player, events: Player.Events? = null) {
-        if (events == null || events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) refreshQueue(c)
+        if (events == null || events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) refreshQueue(c)
         val item = c.currentMediaItem
         val id = item?.mediaId
         val ex = item?.mediaMetadata?.extras
@@ -109,6 +117,8 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
             hasNext = c.hasNextMediaItem(),
             hasPrevious = c.hasPreviousMediaItem(),
             liked = _state.value.liked && _state.value.mediaId == id,
+            shuffle = c.shuffleModeEnabled,
+            esMusica = id?.startsWith("song:") == true,
         )
         if (id != chaptersFor) {
             chaptersFor = id
@@ -128,6 +138,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     fun playEpisode(id: Long, startMs: Long? = null) = withController {
         // El servicio completa el elemento y arma la cola del podcast
         val item = MediaItem.Builder().setMediaId(episodeMediaId(id)).build()
+        it.shuffleModeEnabled = false
         if (startMs != null) it.setMediaItem(item, startMs) else it.setMediaItem(item)
         it.prepare()
         it.play()
@@ -138,12 +149,63 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
      * de esa lista. Con un solo episodio, sigue la cola normal del podcast.
      */
     fun playQueue(ids: List<Long>, id: Long) = withController {
+        it.shuffleModeEnabled = false
         val list = if (id in ids) ids else listOf(id)
         val items = list.map { n -> MediaItem.Builder().setMediaId(episodeMediaId(n)).build() }
         it.setMediaItems(items, list.indexOf(id), C.TIME_UNSET)
         it.prepare()
         it.play()
     }
+
+    // ── Música: canciones sueltas, álbumes o playlists ──
+
+    /** Suena [items] desde [index]; con [aleatorio] se mezcla el orden. */
+    fun playSongs(items: List<MediaItem>, index: Int = 0, aleatorio: Boolean = false) = withController {
+        if (items.isEmpty()) return@withController
+        it.shuffleModeEnabled = aleatorio
+        it.setMediaItems(items, if (aleatorio) kotlin.random.Random.nextInt(items.size) else index.coerceIn(0, items.lastIndex), C.TIME_UNSET)
+        it.prepare()
+        it.play()
+    }
+
+    /** Suena ya, sin perder la cola: se coloca tras lo que suena y se salta a ello. */
+    fun songsNow(items: List<MediaItem>) = withController { c ->
+        if (items.isEmpty()) return@withController
+        if (c.mediaItemCount == 0) { playSongs(items); return@withController }
+        val at = c.currentMediaItemIndex + 1
+        c.addMediaItems(at, items)
+        c.seekTo(at, C.TIME_UNSET)
+        c.play()
+    }
+
+    /** Justo después de lo que suena (por delante del resto de la cola). */
+    fun songsNext(items: List<MediaItem>) = withController { c ->
+        if (items.isEmpty()) return@withController
+        if (c.mediaItemCount == 0) { playSongs(items); return@withController }
+        c.addMediaItems(c.currentMediaItemIndex + 1, items)
+    }
+
+    /** Al final de la cola. */
+    fun songsLast(items: List<MediaItem>) = withController { c ->
+        if (items.isEmpty()) return@withController
+        if (c.mediaItemCount == 0) { playSongs(items); return@withController }
+        c.addMediaItems(items)
+    }
+
+    /** Repartidas a intervalos regulares entre lo que ya hay en la cola. */
+    fun songsMix(items: List<MediaItem>) = withController { c ->
+        if (items.isEmpty()) return@withController
+        if (c.mediaItemCount == 0) { playSongs(items); return@withController }
+        val cur = c.currentMediaItemIndex
+        val m = c.mediaItemCount - cur - 1
+        val k = items.size
+        items.forEachIndexed { j, item ->
+            val p = (Math.round((j + 1).toDouble() * (m + k + 1) / (k + 1)).toInt() - 1).coerceIn(0, c.mediaItemCount - cur - 1)
+            c.addMediaItem(cur + 1 + p, item)
+        }
+    }
+
+    fun toggleShuffle() = withController { it.shuffleModeEnabled = !it.shuffleModeEnabled }
 
     private fun idItem(id: Long) = MediaItem.Builder().setMediaId(episodeMediaId(id)).build()
 

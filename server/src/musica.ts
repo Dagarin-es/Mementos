@@ -205,3 +205,46 @@ export function guardar(cfg: MusicaConfig, pass?: string) {
     else escribir("musica_password", cifrar(pass));
   }
 }
+
+// ---------- Biblioteca: el navegador pide a Mementos y Mementos pide al servidor de música ----------
+// Así la web no conoce ni la dirección ni la contraseña, y no hay problemas de CORS ni de certificado propio.
+export const METODOS_BIBLIOTECA = new Set([
+  "getAlbumList2", "getArtists", "getArtist", "getAlbum", "getPlaylists", "getPlaylist", "getSong", "search3", "getCoverArt", "stream",
+]);
+const PARAMS_PERMITIDOS = ["id", "size", "type", "offset", "fromYear", "toYear", "query", "artistCount", "albumCount", "songCount"];
+
+export interface RespuestaMusica { status: number; headers: Record<string, string>; stream: http.IncomingMessage }
+
+/** Una llamada de biblioteca al servidor de música: prueba primero la dirección de casa y, si no responde, la de fuera. */
+export async function biblioteca(metodo: string, query: Record<string, unknown>, range?: string): Promise<RespuestaMusica> {
+  if (!METODOS_BIBLIOTECA.has(metodo)) throw new Error("Método no permitido");
+  const cfg = config();
+  const pass = password();
+  const bases = [cfg.urlLocal, cfg.urlExterna].filter((b) => b.trim());
+  if (!cfg.usuario || bases.length === 0) throw new Error("Falta configurar el servidor de música");
+  let ultimo: unknown = null;
+  for (const base of bases) {
+    const url = urlLlamada(base, metodo, cfg.usuario, pass);
+    if (!url) continue;
+    for (const k of PARAMS_PERMITIDOS) { const v = query[k]; if (typeof v === "string" && v.length < 200) url.searchParams.set(k, v); }
+    if (metodo === "stream") for (const [k, v] of Object.entries(parametrosCalidad(cfg, true))) url.searchParams.set(k, v);
+    try {
+      return await new Promise<RespuestaMusica>((resolve, reject) => {
+        const mod = url.protocol === "https:" ? https : http;
+        const req = mod.request(url, {
+          method: "GET", timeout: (bases.length > 1 ? Math.min(cfg.timeoutSeg, 8) : cfg.timeoutSeg) * 1000,
+          headers: { ...(range ? { Range: range } : {}) },
+          ...(url.protocol === "https:" ? { rejectUnauthorized: !cfg.certPropio } : {}),
+        }, (res) => {
+          const h: Record<string, string> = {};
+          for (const k of ["content-type", "content-length", "content-range", "accept-ranges"]) { const v = res.headers[k]; if (typeof v === "string") h[k] = v; }
+          resolve({ status: res.statusCode ?? 502, headers: h, stream: res });
+        });
+        req.on("timeout", () => req.destroy(new Error("no responde a tiempo")));
+        req.on("error", reject);
+        req.end();
+      });
+    } catch (e) { ultimo = e; }
+  }
+  throw new Error((ultimo as Error | null)?.message || "No se pudo conectar con el servidor de música");
+}

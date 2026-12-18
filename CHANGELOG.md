@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.11.0 — 18 dic 2026
+- **Música: la biblioteca** (app y web). Sección Música con **Álbumes, Artistas y Playlists**, cada una en **mosaico o en lista** (botón de vista, como en los podcasts), y **búsqueda** por canción, álbum, artista, playlist o año (escribir «1994» encuentra los álbumes de ese año). Detalle de álbum, artista y playlist con **Reproducir**, **Aleatorio** y menú de cola. Se leen las playlists que ya tengas en el servidor (la edición va en la 0.12).
+- **Carátula de playlist: «Montón» (opción A)**: cuatro polaroids con las portadas de sus discos, en ángulos distintos, dentro de un marco de cristal. Se dibuja siempre (también si Navidrome ya genera la suya); si la playlist no tiene portadas, se ve la del servidor. Subirla a Navidrome queda pendiente de comprobar.
+- **Mismo reproductor** que los podcasts (carátula, barra de cristal, cápsula, cola…); en una canción se ocultan lo que no aplica (corazón, Info, CC, capítulos, notas).
+- **Cola** (app y web): menú ⋮ en cada canción, álbum o playlist con **Reproducir ahora** (se coloca tras la que suena y salta a ella sin perder la cola), **Reproducir a continuación**, **Añadir al final** y **Entremezclar** (se reparte a intervalos regulares por la cola). App: interruptor **Aleatorio** en la cola (modo aleatorio real; la cola muestra el orden en que sonará). Web: botón **Mezclar** (mezcla una vez lo que queda).
+- **Android Auto**: carpeta **Música** (después de Corazones) con Playlists, Álbumes y Artistas; tocar una canción sigue con el resto del álbum o la playlist. La línea bajo el título es «artista» y el álbum va en el texto secundario; no hay todavía pestañas Podcasts | Música ni etiqueta de modo (el coche muestra la raíz como carpetas): pendiente de ver en un coche real.
+- **Calidad y red**: el audio se pide con el formato y la tasa de Ajustes → Música (wifi o datos, según la red); la dirección «en casa» se usa con wifi si responde en 3 s, y si no, la de fuera. El «certificado propio» también vale para el audio y las carátulas (solo para ese servidor; el resto de la red sigue con la comprobación normal).
+- **Reproductor, más sitio para la carátula** (pedido por Daniel): play, anterior y siguiente del tamaño del corazón (48 dp), cápsula más baja, fila de cristal más delgada, subtítulos y notas con letra más pequeña y menos espacio entre líneas (app y web).
+- **Servidor**: `GET /api/musica/rest/:metodo` hace de puente (solo lectura: álbumes, artistas, playlists, búsqueda, carátulas y audio con `Range`); la web nunca ve la dirección ni la contraseña del servidor de música. Pruebas nuevas (27 en total).
+- Dependencias (revisión de cada versión): **Media3 1.6.1 → 1.9.4** y **Compose BOM 2025.02.00 → 2026.06.01** (compilan con el AGP actual; Media3 1.11 y BOM 2026.12 siguen pidiendo AGP 9.1). Nueva: `media3-datasource-okhttp`.
+- Sin cambios en la base de datos.
+
 ## 0.10.1 — 18 dic 2026
 - **Reproductor, carátula más pequeña** (app y web): se ajusta al alto de la pantalla para que se vean siempre el título, la barra y todos los botones (corazón, cápsula, dormir y la fila de cristal).
 - **Subtítulos dentro del reproductor** (app y web): debajo de los botones y antes de las notas y los capítulos, con la línea que suena resaltada y sincronizada con el audio; tocar una línea salta a ese punto. El botón CC baja hasta ellos (ya no abre un diálogo). Se mueve solo la caja de subtítulos, no toda la pantalla.
