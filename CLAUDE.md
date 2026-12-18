@@ -49,6 +49,7 @@ Dos entregas por versión, con el mismo número:
   por su cuenta (feeds, descargas, reproducción, listas, OPML, Android Auto). Nada de la app puede depender del servidor.
 
 ## Diseño
+- **Todo cambio de estilo va a la vez en la app y en la web** (decisión de Daniel, 18-dic-2026). Música: mismo diseño y piezas que los podcasts (mismo reproductor).
 - Estilo de Agendario («Liquid Glass»): **sigue `DISENO.md`** (colores, cristal, acento por icono, piezas). No hace falta leer el repo de Agendario.
 
 ## Convenciones de código

@@ -168,10 +168,18 @@
 - [ ] **Menú de 3 puntos siempre arriba a la derecha** en la app, en todas las pantallas; como mínimo con **Ajustes**.
 - [ ] **Ajustes por pestañas, una por sección del menú inferior**: **General** (apariencia, icono, estadísticas…), **Podcasts** (lo que ya había de podcasts) y **Música** (el servidor de la 0.10). Orden y detalles a confirmar al hacerlo.
 
-## Siguiente: música, fase 2
-- [ ] Biblioteca (artistas, álbumes, listas) desde el servidor Subsonic, en app y web.
-- [ ] Reproducción con la calidad elegida según la red (wifi/datos) y scrobble.
-- [ ] Android Auto: carpeta Música.
+## Música (pedido por Daniel el 18-dic-2026, sin generar). Todo muy parecido a los podcasts, con el mismo estilo
+**Regla nueva: cualquier cambio de estilo va a la vez en app y web** (anotada en CLAUDE.md).
+
+Reparto acordado (cada trozo, una versión):
+- **0.11 Biblioteca**: vistas por **álbum, artista y playlist**, cada una en **mosaico y en lista** (como los podcasts); **búsqueda** (canción, álbum, playlist, año, artista…); reproductor **el mismo** de los podcasts (mismo diseño y formato); importar las **playlists** del servidor; lista **Cola**: ver, **aleatoria**, poner una la siguiente o **«ahora»**, y al añadir (canción, álbum o playlist completa) elegir **siguiente / al final / entremezclar**; carátula de playlist generada (ver abajo); Android Auto con pestañas Podcasts | Música.
+- **0.12 Playlists y descargas**: editar playlists (quitar, reordenar, añadir canciones, renombrar, borrar); **descargar** playlist, álbum o canción para escuchar sin conexión; **gestor de descargas de música** como el de podcasts (canciones, discos, playlists).
+- **0.13 Estadísticas y letras**: veces reproducida, última vez, playlists a las que pertenece, tiempo escuchando música **por dispositivo**; **letras**: primero las del servidor (OpenSubsonic `getLyricsBySongId`) y, si faltan, **LRCLIB** (gratis, sin registro ni clave; con letra sincronizada), con la línea que suena resaltada.
+- **0.14 Tags y metadatos**: editar etiquetas con **selección múltiple** (mismo año, álbum…). Subsonic/Navidrome no escriben etiquetas (Navidrome no toca los archivos): **decisión aplazada** (opciones: el servidor Mementos escribe en los archivos montando la carpeta de música, o los cambios solo viven en Mementos). Búsqueda de metadatos sin registro: **MusicBrainz + Cover Art Archive** (sin clave; piden un User-Agent propio y 1 petición por segundo).
+
+**Carátula de playlist sin imagen** (elegido: subirla también a Navidrome): mosaico de polaroids con el estilo Mementos. Maquetas A–D en el lienzo «Mementos: música, carátulas de playlist y Android Auto» (Daniel pidió 4 en un sitio y 3 en otro: se hicieron 4); falta que elija. Navidrome genera su propio mosaico de 4 portadas y desde la **0.61** deja subir carátulas de playlist desde su web; **falta comprobar** si se puede subir por la API Subsonic/nativa y qué versión tiene Daniel; si no, solo se verá en Mementos.
+
+**Android Auto: Podcasts o Música**: pestañas en la raíz, etiqueta «PODCAST» / «MÚSICA» en el reproductor y línea «álbum · artista» (música) frente a «Capítulo n/N · podcast»; el logo de arriba a la izquierda lo pone el coche. Maqueta en el mismo lienzo (pendiente de visto bueno).
 
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.
