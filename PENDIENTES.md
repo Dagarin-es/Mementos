@@ -154,6 +154,9 @@
 - [ ] **Subtítulos (prueba, quizá no se quede)**: recuadro «CC» visible en los episodios que tengan subtítulos/transcripción, en la lista y en el reproductor, para saber cuáles los traen y cuáles no.
 - [ ] **Notas del episodio** (show notes): no se ven en el episodio que está abierto en el reproductor; mostrarlas.
 
+- [ ] **Reproductor con más cristal** (elegido por Daniel 18-dic-2026, maqueta C = ventana de la A con los botones de la B; lienzo «Mementos: maquetas del reproductor glass»): carátula con marco de cristal grande, barra de progreso de píldora de cristal con relleno del acento y tirador blanco; abajo, corazón y dormir en círculos de cristal con una cápsula de cristal en medio (anterior, play del acento, siguiente) y una fila segmentada de cristal (velocidad, Info, CC, Cola; la elegida en «elegido dentro del cristal»). Todos los botones con cristal. Pendiente de confirmar con Daniel si el panel de botones es la cápsula + el segmentado (así está en C).
+- [ ] **Play con descarga**: si hay que esperar porque se está descargando el episodio, dentro del botón de play un anillo que gira y una flecha de descarga que baja y sube; al terminar pasa a pausa. Respetar «reducir movimiento».
+
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.
 - [ ] **Primera sincronización: manda la app** (decisión de Daniel, 18-dic-2026): lo que tenga la app sustituye al servidor la primera vez; después gana el cambio más reciente.
