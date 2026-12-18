@@ -76,14 +76,17 @@ private fun Root() {
                         id = it.arguments!!.getLong("id"),
                         onBack = { nav.popBackStack() },
                         onPlayer = { nav.navigate("player") },
+                        onSettings = { nav.navigate("settings") },
                     )
                 }
                 composable("seccion/{s}") { e ->
                     val s = runCatching { Seccion.valueOf(e.arguments?.getString("s").orEmpty()) }.getOrDefault(Seccion.MUSICA)
-                    SoonScreen(s)
+                    SoonScreen(s, onSettings = { nav.navigate("settings") }, onConfigurarMusica = { nav.navigate("settings?tab=2") })
                 }
-                composable("player") { PlayerScreen(onBack = { nav.popBackStack() }) }
-                composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
+                composable("player") { PlayerScreen(onBack = { nav.popBackStack() }, onSettings = { nav.navigate("settings") }) }
+                composable("settings?tab={tab}", arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) {
+                    SettingsScreen(onBack = { nav.popBackStack() }, pestanaInicial = it.arguments?.getInt("tab") ?: 0)
+                }
             }
             if (state.mediaId != null && route != "player") {
                 MiniPlayer(onOpen = { nav.navigate("player") })
@@ -91,12 +94,12 @@ private fun Root() {
             if (seccion != null) {
                 Dock(
                     current = seccion, badge = counts.sumOf { it.n },
+                    // Pulsar una sección lleva siempre a su página principal (se cierra lo que hubiera abierto dentro de ella)
                     onSelect = { s ->
-                        val target = if (s == Seccion.PODCASTS) "home" else "seccion/${s.name}"
-                        nav.navigate(target) {
-                            popUpTo("home") { saveState = true }
+                        if (s == Seccion.PODCASTS) nav.popBackStack("home", false)
+                        else nav.navigate("seccion/${s.name}") {
+                            popUpTo("home") { inclusive = false }
                             launchSingleTop = true
-                            restoreState = true
                         }
                     },
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),

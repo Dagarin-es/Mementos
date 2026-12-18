@@ -5,7 +5,7 @@ import { PlayerBar } from "./PlayerBar";
 import { Home } from "./screens/Home";
 import { PodcastPage } from "./screens/PodcastPage";
 import { ListsPage } from "./screens/Lists";
-import { Settings } from "./screens/Settings";
+import { Settings, type PestanaAjustes } from "./screens/Settings";
 import { NewsPage } from "./screens/News";
 import { HeartsPage } from "./screens/Hearts";
 import { Soon } from "./screens/Soon";
@@ -57,6 +57,11 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   const counters = useCounters();
   const tema = useTema();
   const [, section, arg] = route.split("/");
+  // Para el aviso de la sección Música: ¿hay servidor configurado? (se vuelve a mirar al entrar en ella)
+  const [musicaOk, setMusicaOk] = useState<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (section === "musica") api.musica().then((m) => setMusicaOk(!!m.usuario && !!(m.urlLocal || m.urlExterna)), () => setMusicaOk(undefined));
+  }, [section]);
   const seccion = ["musica", "series", "peliculas", "ajustes"].includes(section) ? section : "podcasts";
 
   let page;
@@ -64,8 +69,8 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   else if (section === "novedades") page = <NewsPage />;
   else if (section === "corazones") page = <HeartsPage />;
   else if (section === "listas") page = <ListsPage />;
-  else if (section === "ajustes") page = <Settings user={user} onLogout={onLogout} />;
-  else if (seccion !== "podcasts") page = <Soon seccion={SECCIONES.find((s) => s.id === seccion)!.nombre} />;
+  else if (section === "ajustes") page = <Settings user={user} onLogout={onLogout} pestana={(["podcasts", "musica"].includes(arg) ? arg : "general") as PestanaAjustes} />;
+  else if (seccion !== "podcasts") page = <Soon seccion={SECCIONES.find((s) => s.id === seccion)!.nombre} musicaConfigurada={musicaOk} />;
   else page = <Home />;
 
   const sub = (href: string, label: string, active: boolean, badge?: number) => (

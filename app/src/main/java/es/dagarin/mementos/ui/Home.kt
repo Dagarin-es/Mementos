@@ -588,8 +588,33 @@ internal fun EmptyState(text: String, action: String, onAction: () -> Unit) {
 
 // ───────────────────────── Secciones que llegarán más adelante ─────────────────────────
 
+/** Menú de tres puntos que está siempre arriba a la derecha; como mínimo lleva «Ajustes». */
 @Composable
-fun SoonScreen(seccion: Seccion) {
+fun MenuAjustes(onSettings: () -> Unit) {
+    var abierto by remember { mutableStateOf(false) }
+    Box {
+        GlassIconButton(Icons.Default.MoreVert, "Más") { abierto = true }
+        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }, shape = RoundedCornerShape(18.dp)) {
+            DropdownMenuItem(
+                text = { Text("Ajustes") },
+                leadingIcon = { Icon(Icons.Default.Settings, null) },
+                onClick = { abierto = false; onSettings() },
+            )
+        }
+    }
+}
+
+@Composable
+fun SoonScreen(seccion: Seccion, onSettings: () -> Unit = {}, onConfigurarMusica: () -> Unit = {}) {
+    val ajustes = LocalContext.current.app.ajustes
+    // Se vuelve a leer al volver de Ajustes
+    var musica by remember { mutableStateOf(ajustes.musica) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) musica = ajustes.musica }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
     val texto = when (seccion) {
         Seccion.MUSICA -> "Tu biblioteca de música por Subsonic/OpenSubsonic (la misma que lees con Symfonium), con su diario de escuchas."
         Seccion.SERIES -> "El diario de lo que ves: historial y puntuaciones de series."
@@ -597,12 +622,30 @@ fun SoonScreen(seccion: Seccion) {
         Seccion.PODCASTS -> ""
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
-        SectionHeader(seccion.label)
+        SectionHeader(seccion.label) { MenuAjustes(onSettings) }
         Spacer(Modifier.height(16.dp))
-        Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta().padding(20.dp)) {
-            Text("Próximamente", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(6.dp))
-            Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (seccion == Seccion.MUSICA && !musica.configurado) {
+            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Falta configurar el servidor de música", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Para usar la música hay que configurar tu servidor (Subsonic u OpenSubsonic, como Navidrome) en Ajustes → Música. " +
+                        "Si no sabes cómo hacerlo, pronto te lo explicaremos.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(onClick = onConfigurarMusica) { Text("Configurar el servidor") }
+            }
+        } else if (seccion == Seccion.MUSICA) {
+            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Servidor configurado", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text("Usuario ${musica.usuario}. Puedes probar la conexión en Ajustes → Música. La biblioteca llegará en una próxima versión.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = onConfigurarMusica) { Text("Ajustes de música") }
+            }
+        } else {
+            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta().padding(20.dp)) {
+                Text("Próximamente", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

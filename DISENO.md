@@ -69,3 +69,6 @@ Web: `html[data-icono="…"]` en `styles.css`. App: `ACENTOS` en `Theme.kt` (por
 - **Reproductor de cristal** (0.10, `GlassCoverFill`, `GlassSlider`, `GlassCircleButton`; web `.np-frame`): carátula grande con marco de cristal; barra de progreso en píldora de cristal con relleno del acento y tirador blanco; corazón y dormir en círculos de cristal; cápsula de cristal con anterior / play del acento / siguiente; fila segmentada de cristal (velocidad, Info, CC, Cola).
 - **CC** (`CcBadge` / `.cc-badge`): recuadro pequeño con el acento junto a la fecha y duración del episodio que trae subtítulos.
 - **Play con descarga** (`PlayButton(loading)` / `Descargando`): anillo que gira y flecha de descarga que baja y sube dentro del botón mientras se espera; sin movimiento si el sistema pide reducirlo.
+- **Menú ⋮** (`MenuAjustes`): botón de cristal arriba a la derecha en todas las cabeceras, con «Ajustes» como mínimo. **Pestañas de Ajustes** (`Segmented` / `.segmented`): General, Podcasts, Música.
+- **Subtítulos del reproductor** (`TranscriptPanel` / `.np-subs`): tarjeta de cristal con altura fija (300), línea que suena con el acento y fondo suave; se desplaza solo la caja.
+

@@ -506,10 +506,15 @@ button.pill-strong { border-radius: 999px; padding: 0 1.2rem; }
 @keyframes giro { to { transform: rotate(360deg); } }
 @keyframes baja { 0% { transform: translateY(-3px); opacity: .2; } 50% { opacity: 1; } 100% { transform: translateY(4px); opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .descargando-anillo, .descargando-flecha { animation: none; } }
-.np-frame { position: relative; padding: 10px; border-radius: 30px; max-width: 580px; margin: 0 auto; }
+.np-frame { position: relative; padding: 10px; border-radius: 30px; max-width: min(580px, 100%, calc(100vh - var(--player-h) - 200px)); margin: 0 auto; }
 .np-frame .cover { width: 100%; max-width: none; border-radius: 22px; box-shadow: none; margin: 0; }
 .np-frame .glass-cover-shine { inset: 10px; border-radius: 22px; }
 .musica-form label.check { display: flex; align-items: center; gap: .6rem; font-weight: 500; }
 .musica-form label.check input { width: auto; min-height: 0; }
 .musica-form .segmented { margin: .3rem 0; flex-wrap: wrap; }
 .ok-text { color: var(--accent-text); font-weight: 600; }
+.np-subs { padding: .8rem 1rem; border-radius: 22px; margin: 1rem 0; }
+.np-subs-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.np-subs-head h3 { margin: 0; color: var(--accent-text); }
+.np-subs-body { position: relative; max-height: 300px; overflow-y: auto; margin-top: .4rem; }
+.soon .primary { display: inline-block; text-decoration: none; margin-top: .8rem; }

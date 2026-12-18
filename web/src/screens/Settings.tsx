@@ -4,7 +4,9 @@ import { notify } from "../App";
 import { confirmar } from "../ui";
 import { ICONOS, iconoUrl, setIcono, setModo, useTema, type Modo } from "../theme";
 
-export function Settings({ user, onLogout }: { user: string; onLogout: () => void }) {
+export type PestanaAjustes = "general" | "podcasts" | "musica";
+
+export function Settings({ user, onLogout, pestana = "general" }: { user: string; onLogout: () => void; pestana?: PestanaAjustes }) {
   const [actual, setActual] = useState("");
   const [nueva, setNueva] = useState("");
   const [repite, setRepite] = useState("");
@@ -57,6 +59,12 @@ export function Settings({ user, onLogout }: { user: string; onLogout: () => voi
   return (
     <div className="settings">
       <h1 className="large-title">Ajustes</h1>
+      <nav className="segmented glass" aria-label="Secciones de ajustes">
+        {([["general", "General", "#/ajustes"], ["podcasts", "Podcasts", "#/ajustes/podcasts"], ["musica", "Música", "#/ajustes/musica"]] as const).map(([id, nombre, href]) => (
+          <a key={id} href={href} className={`seg${pestana === id ? " is-on" : ""}`} aria-current={pestana === id ? "page" : undefined}>{nombre}</a>
+        ))}
+      </nav>
+      {pestana === "general" && (<>
       <section className="card">
         <h2>Apariencia</h2>
         <div className="segmented glass" role="radiogroup" aria-label="Modo">
@@ -92,7 +100,15 @@ export function Settings({ user, onLogout }: { user: string; onLogout: () => voi
           </>
         ) : <p className="muted">Cargando…</p>}
       </section>
-      <MusicaCard />
+      </>)}
+      {pestana === "musica" && <MusicaCard />}
+      {pestana === "podcasts" && (
+        <section className="card">
+          <h2>Podcasts</h2>
+          <p className="muted">En la web no hay ajustes propios de podcasts por ahora: el servidor busca episodios nuevos cada hora. Las descargas automáticas de Novedades y el espacio de lo descargado están en la app de Android.</p>
+        </section>
+      )}
+      {pestana === "general" && (<>
       <section className="card">
         <h2>Copia de seguridad</h2>
         <p className="muted small">Un solo archivo con tus podcasts, listas, lo que llevas escuchado (con su fecha), corazones, estadísticas y «Mi orden».
@@ -127,6 +143,7 @@ export function Settings({ user, onLogout }: { user: string; onLogout: () => voi
         <p className="muted">En Chrome o Edge, el icono de instalar de la barra de direcciones abre Mementos en su propia ventana, como una app de Windows.</p>
       </section>
       <p className="muted small">Mementos web {__APP_VERSION__}</p>
+      </>)}
     </div>
   );
 }

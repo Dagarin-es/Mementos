@@ -132,35 +132,43 @@ export function InfoModal({ podcastId, episodioId, onClose }: { podcastId: numbe
   );
 }
 
-/** Subtítulos del episodio que suena: la línea actual se resalta y pulsar una línea salta a ese punto. */
-export function TranscriptModal({ episodioId, onClose }: { episodioId: number; onClose: () => void }) {
+/** Subtítulos dentro del reproductor: la línea que suena va resaltada y sigue al audio; pulsar una línea salta a ese punto. */
+export function TranscriptPanel({ episodioId }: { episodioId: number }) {
   const [lineas, setLineas] = useState<LineaTranscripcion[] | null>(null);
   const [seguir, setSeguir] = useState(true);
   const s = usePlayer();
+  const caja = useRef<HTMLDivElement>(null);
   const actual = useRef<HTMLLIElement>(null);
-  useEffect(() => { api.transcripcion(episodioId).then(setLineas, () => setLineas([])); }, [episodioId]);
+  useEffect(() => { setLineas(null); api.transcripcion(episodioId).then(setLineas, () => setLineas([])); }, [episodioId]);
   const conTiempo = !!lineas?.some((l) => l.startMs >= 0);
   const t = s.episode?.id === episodioId ? s.time * 1000 : -1;
   let idx = -1;
   if (conTiempo && t >= 0) lineas!.forEach((l, i) => { if (l.startMs >= 0 && l.startMs <= t) idx = i; });
-  useEffect(() => { if (seguir) actual.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [idx, seguir]);
+  // Se mueve solo la caja de subtítulos, no toda la pantalla
+  useEffect(() => {
+    const c = caja.current, li = actual.current;
+    if (seguir && c && li) c.scrollTo({ top: li.offsetTop - c.clientHeight / 3, behavior: "smooth" });
+  }, [idx, seguir]);
   return (
-    <Modal title="Subtítulos" onClose={onClose} className="info-modal" actions={<>
-      {conTiempo && <button className="glass-btn glass pill" onClick={() => setSeguir(!seguir)} aria-pressed={seguir}>{seguir ? "Siguiendo" : "Seguir la línea"}</button>}
-      <button className="glass-btn glass pill" onClick={onClose}>Cerrar</button>
-    </>}>
-      {lineas === null ? <p className="muted">Descargando…</p> : lineas.length === 0 ? <p className="muted">No se ha podido descargar la transcripción.</p> : (
-        <ol className="transcript">
-          {lineas.map((l, i) => (
-            <li key={i} ref={i === idx ? actual : undefined} className={i === idx ? "on" : ""}>
-              <button onClick={() => l.startMs >= 0 && (setSeguir(true), seek(l.startMs / 1000))} disabled={l.startMs < 0}>
-                {(l.startMs >= 0 || l.speaker) && <span className="muted small">{junta(l.startMs >= 0 && duracion(l.startMs / 1000), l.speaker)}</span>}
-                <span>{l.text}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      )}
-    </Modal>
+    <section className="np-subs glass" id="np-subtitulos" aria-label="Subtítulos">
+      <div className="np-subs-head">
+        <h3>Subtítulos</h3>
+        {conTiempo && <button className="glass-btn glass pill" onClick={() => setSeguir(!seguir)} aria-pressed={seguir}>{seguir ? "Siguiendo" : "Seguir la línea"}</button>}
+      </div>
+      <div className="np-subs-body" ref={caja}>
+        {lineas === null ? <p className="muted">Descargando…</p> : lineas.length === 0 ? <p className="muted">No se ha podido descargar la transcripción.</p> : (
+          <ol className="transcript">
+            {lineas.map((l, i) => (
+              <li key={i} ref={i === idx ? actual : undefined} className={i === idx ? "on" : ""}>
+                <button onClick={() => l.startMs >= 0 && (setSeguir(true), seek(l.startMs / 1000))} disabled={l.startMs < 0}>
+                  {(l.startMs >= 0 || l.speaker) && <span className="muted small">{junta(l.startMs >= 0 && duracion(l.startMs / 1000), l.speaker)}</span>}
+                  <span>{l.text}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </section>
   );
 }

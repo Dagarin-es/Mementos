@@ -259,13 +259,13 @@ fun InfoDialog(podcastId: Long, episodeId: Long?, onDismiss: () -> Unit) {
 
 // ───────────────────────── Subtítulos (transcripción) ─────────────────────────
 
-/** La transcripción del episodio que suena: la línea actual se resalta y tocar una línea salta a ese punto. */
+/** Subtítulos dentro del reproductor: la línea que suena va resaltada y sigue al audio; tocar una línea salta a ese punto. */
 @Composable
-fun TranscriptDialog(episodeId: Long, onDismiss: () -> Unit) {
+fun TranscriptPanel(episodeId: Long, modifier: Modifier = Modifier) {
     val app = LocalContext.current.app
     val player = app.player
-    var lines by remember { mutableStateOf<List<TranscriptLine>?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    var lines by remember(episodeId) { mutableStateOf<List<TranscriptLine>?>(null) }
+    var failed by remember(episodeId) { mutableStateOf(false) }
     LaunchedEffect(episodeId) {
         val r = app.repo.transcript(episodeId)
         if (r == null) failed = true else lines = r
@@ -277,18 +277,20 @@ fun TranscriptDialog(episodeId: Long, onDismiss: () -> Unit) {
     val current = if (timed) l!!.indexOfLast { it.startMs in 0..pos } else -1
     val state = rememberLazyListState()
     var follow by remember { mutableStateOf(true) }
-    LaunchedEffect(current, follow) { if (follow && current >= 0) state.animateScrollToItem(current.coerceAtLeast(0)) }
-    PanelDialog("Subtítulos", onDismiss, actions = {
-        if (timed) IconButton(onClick = { follow = !follow }) {
-            Icon(Icons.Default.MyLocation, if (follow) "Seguir la línea que suena" else "No seguir", tint = if (follow) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurfaceVariant)
+    LaunchedEffect(current, follow) { if (follow && current >= 0) state.animateScrollToItem((current - 1).coerceAtLeast(0)) }
+    Column(modifier.fillMaxWidth().tarjeta().padding(vertical = 12.dp, horizontal = 12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Subtítulos", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current)
+            if (timed) IconButton(onClick = { follow = !follow }, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.MyLocation, if (follow) "Seguir la línea que suena" else "No seguir", tint = if (follow) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-    }) {
         when {
-            failed -> Text("No se ha podido descargar la transcripción.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            l == null -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            failed -> Text("No se ha podido descargar la transcripción.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
+            l == null -> Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("Descargando…")
             }
-            else -> Box(Modifier.fillMaxWidth().height(460.dp)) {
+            else -> Box(Modifier.fillMaxWidth().height(300.dp)) {
                 LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     itemsIndexed(l) { i, line ->
                         val on = i == current

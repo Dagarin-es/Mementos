@@ -3,7 +3,7 @@ import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
 import { Back10, Chapters, Close, Descargando, Down, Fwd30, Heart, InfoIcon, Moon, Next, Pause, Play, Prev, Subtitles, Up } from "./icons";
-import { Enlazado, InfoModal, TranscriptModal } from "./Info";
+import { Enlazado, InfoModal, TranscriptPanel } from "./Info";
 import { Modal } from "./ui";
 
 const SPEEDS = [0.8, 1, 1.1, 1.2, 1.3, 1.5, 1.75, 2];
@@ -14,7 +14,11 @@ export function PlayerBar() {
   const [dormir, setDormir] = useState(false);
   const [propio, setPropio] = useState("");
   const [info, setInfo] = useState(false);
-  const [subs, setSubs] = useState(false);
+  // El botón de subtítulos abre el panel del reproductor y baja hasta ellos
+  const irASubtitulos = () => {
+    setOpen(true);
+    setTimeout(() => document.getElementById("np-subtitulos")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+  };
   if (!s.episode) return null;
   const ch = P.currentChapter(s);
   const img = P.artwork(s);
@@ -46,6 +50,7 @@ export function PlayerBar() {
             ) : (
               <p className="muted">{s.episode.has_chapters ? "Cargando capítulos…" : "Este episodio no tiene capítulos."}</p>
             )}
+            {!!s.episode.has_transcript && <TranscriptPanel episodioId={s.episode.id} />}
             {s.episode.description && (
               <>
                 <h3>Notas del episodio</h3>
@@ -114,13 +119,12 @@ export function PlayerBar() {
           </button>
           <button className="icon" onClick={() => setInfo(true)} title="Información del episodio"><InfoIcon /></button>
           {s.episode.has_transcript
-            ? <button className="icon cc-on" onClick={() => setSubs(true)} title="Subtítulos"><Subtitles /></button>
+            ? <button className="icon cc-on" onClick={irASubtitulos} title="Ir a los subtítulos"><Subtitles /></button>
             : <button className="icon" disabled title="Este episodio no trae subtítulos"><Subtitles /></button>}
           <button className={`icon ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Capítulos y cola"><Chapters /></button>
         </div>
       </footer>
       {info && <InfoModal podcastId={s.episode.podcast_id} episodioId={s.episode.id} onClose={() => setInfo(false)} />}
-      {subs && s.episode.has_transcript ? <TranscriptModal episodioId={s.episode.id} onClose={() => setSubs(false)} /> : null}
       {dormir && (
         <Modal title="Temporizador para dormir" onClose={() => setDormir(false)} className="sleep-dialog" actions={<>
           {s.sleepLeft !== null && <button className="glass-btn glass pill" onClick={() => { P.cancelSleep(); setDormir(false); }}>Quitar el temporizador</button>}

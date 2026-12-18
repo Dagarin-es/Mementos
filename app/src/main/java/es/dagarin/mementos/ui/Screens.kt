@@ -148,7 +148,7 @@ internal fun AddFeedDialog(onDismiss: () -> Unit, onAdded: (Long) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
+fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit, onSettings: () -> Unit = {}) {
     val app = LocalContext.current.app
     val podcast by app.repo.podcast(id).collectAsStateWithLifecycle(null)
     val episodes by app.repo.episodes(id).collectAsStateWithLifecycle(emptyList())
@@ -187,6 +187,7 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
                             if (mosaico) "Episodios en lista" else "Episodios en mosaico",
                         ) { app.ajustes.setEpisodiosEnMosaico(!mosaico) }
                     }
+                    Box(Modifier.padding(end = 12.dp)) { MenuAjustes(onSettings) }
                 },
             )
         },
@@ -519,7 +520,7 @@ private val speeds = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 0.8f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(onBack: () -> Unit) {
+fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}) {
     val player = LocalContext.current.app.player
     val s by player.state.collectAsStateWithLifecycle()
     val chapters by player.chapters.collectAsStateWithLifecycle()
@@ -544,6 +545,7 @@ fun PlayerScreen(onBack: () -> Unit) {
                 colors = clearBar(),
                 title = { Text(s.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { Box(Modifier.padding(start = 12.dp, end = 4.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack)) { AppLogo(size = 36.dp) } },
+                actions = { Box(Modifier.padding(end = 12.dp)) { MenuAjustes(onSettings) } },
             )
         },
     ) { pad ->
@@ -553,15 +555,19 @@ fun PlayerScreen(onBack: () -> Unit) {
         LaunchedEffect(epId) { episodio = epId?.let { repo.dao.episode(it) } }
         val tiene = remember(episodio) { repo.hasTranscript(episodio) }
         var info by remember { mutableStateOf(false) }
-        var subs by remember { mutableStateOf(false) }
         var cola by remember { mutableStateOf(false) }
         var showSleep by remember { mutableStateOf(false) }
         val inCola by player.queue.collectAsStateWithLifecycle()
         val dormir by player.sleepLeft.collectAsStateWithLifecycle()
         val hayCaps = chapters.size > 1
-        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val alPanel = rememberCoroutineScope()
+        // La carátula se ajusta al alto de la pantalla: lo que queda tras reservar sitio a título, barra y botones (~390 dp)
+        BoxWithConstraints(Modifier.padding(pad)) {
+        val lado = minOf(maxWidth - 48.dp, maxHeight - 390.dp).coerceAtLeast(150.dp)
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item {
-                GlassCoverFill(art, s.title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp).fillMaxWidth().aspectRatio(1f))
+                GlassCoverFill(art, s.title, Modifier.padding(vertical = 8.dp).size(lado))
             }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
@@ -625,13 +631,18 @@ fun PlayerScreen(onBack: () -> Unit) {
                         player.setSpeed(speeds[(speeds.indexOf(s.speed).coerceAtLeast(0) + 1) % speeds.size])
                     }
                     SegAccion("Info", Icons.Default.Info, "Información del episodio", enabled = episodio != null) { info = true }
-                    SegAccion("CC", Icons.Default.Subtitles, if (tiene) "Subtítulos" else "Este episodio no trae subtítulos", activo = tiene, enabled = tiene) { subs = true }
+                    SegAccion("CC", Icons.Default.Subtitles, if (tiene) "Ir a los subtítulos" else "Este episodio no trae subtítulos", activo = tiene, enabled = tiene) {
+                        alPanel.launch { listState.animateScrollToItem(5) }
+                    }
                     SegAccion(if (inCola.isNotEmpty()) "Cola ${inCola.size}" else "Cola", Icons.AutoMirrored.Filled.QueueMusic, "Cola") { cola = true }
                 }
                 val ep = episodio
                 if (info && ep != null) InfoDialog(ep.podcastId, ep.id) { info = false }
-                if (subs && epId != null) TranscriptDialog(epId) { subs = false }
                 if (cola) QueueDialog { cola = false }
+            }
+            // Subtítulos: debajo de los botones y antes de los capítulos (índice 5, al que salta el botón CC)
+            item {
+                if (tiene && epId != null) TranscriptPanel(epId, Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) else Spacer(Modifier.height(0.dp))
             }
             item {
                 val notas = episodio?.description
@@ -670,6 +681,7 @@ fun PlayerScreen(onBack: () -> Unit) {
                 }
             }
         }
+        }
     }
 }
 
@@ -700,7 +712,7 @@ private fun Modifier.androidx_semantics(description: String): Modifier =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
     val ctx = LocalContext.current
     val ajustes = ctx.app.ajustes
     val selected by ajustes.icono.collectAsStateWithLifecycle()
@@ -708,6 +720,8 @@ fun SettingsScreen(onBack: () -> Unit) {
     var autoDescarga by remember { mutableStateOf(ajustes.autoDescarga) }
     var soloWifi by remember { mutableStateOf(ajustes.soloWifi) }
     var borrar by remember { mutableStateOf(ajustes.borrarEscuchados) }
+    // Una pestaña por sección del menú inferior: General, Podcasts y Música
+    var pestana by rememberSaveable { mutableIntStateOf(pestanaInicial.coerceIn(0, 2)) }
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = topOnly(),
@@ -717,8 +731,13 @@ fun SettingsScreen(onBack: () -> Unit) {
             })
         },
     ) { pad ->
-        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item {
+        Column(Modifier.padding(pad)) {
+        Segmented(
+            listOf(Segmento("General", 0, Icons.Default.Tune), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("Música", 0, Icons.Default.MusicNote)),
+            pestana, { pestana = it }, Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+        )
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (pestana == 0) item {
                 Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Apariencia", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Segmented(
@@ -747,7 +766,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            item {
+            if (pestana == 1) item {
                 Column(Modifier.fillMaxWidth().tarjeta().padding(vertical = 8.dp)) {
                     Text("Novedades y descargas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
@@ -762,15 +781,16 @@ fun SettingsScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            item { MusicaCard() }
-            item { BackupCard() }
-            item { EstadisticasCard() }
-            item { EspacioCard() }
-            item {
+            if (pestana == 2) item { MusicaCard() }
+            if (pestana == 0) item { BackupCard() }
+            if (pestana == 0) item { EstadisticasCard() }
+            if (pestana == 1) item { EspacioCard() }
+            if (pestana == 0) item {
                 val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
                 Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 8.dp))
             }
+        }
         }
     }
 }

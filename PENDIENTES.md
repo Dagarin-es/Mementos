@@ -154,19 +154,19 @@
 - Decidido: la configuración de música se guarda en cada sitio por separado (móvil / servidor), sin sincronizar.
 - Queda para otra versión: subir Media3 a 1.11 y Compose a 2026.12 (piden AGP 9.1).
 
-## Probar la 0.10 (checklist de Daniel, 18-dic-2026)
-- [x] Reproductor de cristal, play con descarga, CC, notas, Info del episodio, volver al punto de la lista.
-- [x] Ajustes → Música en la app y en la web (probar conexión).
-- [ ] **Sin probar aún (coche, de la 0.8)**: Android Auto con anterior/siguiente de capítulo, carátula y título por capítulo, «Capítulo n/N · podcast», botones atrás 10 s / adelante 30 s / corazón / siguiente, carpetas con icono, Corazones y tarjeta dividida.
-- [ ] **De la 0.9 sin marcar**: ⓘ con Tags 2.0 en un podcast con personas o transcripción; subtítulos (línea resaltada, tocar salta); «Reproducir a continuación» y su cola; fecha «Escuchado el…» solo al terminar entero; copia de seguridad (exportar, borrar un podcast, importar); icono sin recorte en One UI.
-- Formato del checklist en PDF: las casillas sin marcar van **en blanco** (cuadro dibujado, no un carácter que salga negro).
+## Versión 0.10.1 (hecho, 18-dic-2026)
+- [x] Carátula del reproductor más pequeña según la pantalla; subtítulos dentro del reproductor (antes de las notas y los capítulos, sincronizados); menú inferior a la página principal; menú ⋮ arriba a la derecha con Ajustes; Ajustes por pestañas General / Podcasts / Música; aviso en Música sin servidor. App y web (la web con engranaje en vez de ⋮).
 
-## Pedido tras probar la 0.10 (18-dic-2026, sin generar)
-- [ ] **Reproductor, carátula más pequeña** (captura de Daniel: los controles de abajo quedan cortados): reducir la carátula lo justo para que salgan todos los controles (corazón, cápsula, dormir, fila de cristal) y ajustarla al tamaño de la pantalla (alto disponible), no un tamaño fijo.
-- [ ] **Subtítulos dentro del reproductor**: abajo, **antes de los capítulos** si los hay, con la línea que suena resaltada y moviéndose sincronizada con el audio (y tocar una línea salta a ese punto). Sustituye al diálogo actual del botón CC (que pasa a llevar a esa sección).
-- [ ] **Menú inferior**: al pulsar una sección (Podcasts, Música…), ir siempre a su página principal (cerrando lo abierto: ficha de podcast, reproductor, ajustes…), también si ya estás en ella.
-- [ ] **Menú de 3 puntos siempre arriba a la derecha** en la app, en todas las pantallas; como mínimo con **Ajustes**.
-- [ ] **Ajustes por pestañas, una por sección del menú inferior**: **General** (apariencia, icono, estadísticas…), **Podcasts** (lo que ya había de podcasts) y **Música** (el servidor de la 0.10). Orden y detalles a confirmar al hacerlo.
+## Probar la 0.10.1 (lo primero)
+- [ ]  Reproductor: con tu pantalla se ven todos los controles sin tener que bajar; con otro alto de pantalla o en horizontal se ajusta.
+- [ ]  Subtítulos en un episodio que los traiga: aparecen debajo de la fila de cristal, la línea que suena se resalta y sigue al audio; tocar una línea salta; el botón CC baja hasta ellos.
+- [ ]  Menú inferior: desde la ficha de un podcast (o desde Ajustes → Música), pulsar Podcasts / Música lleva a la página principal.
+- [ ]  Menú ⋮ arriba a la derecha con «Ajustes» en Podcasts, ficha del podcast, reproductor y Música.
+- [ ]  Ajustes con pestañas General / Podcasts / Música (la app y la web).
+- [ ]  Música sin servidor: el aviso con el botón «Configurar el servidor»; tras configurarlo y volver, pone «Servidor configurado».
+- [ ]  **Coche (sigue sin probar, de la 0.8)**: Android Auto con anterior/siguiente de capítulo, carátula y título por capítulo, «Capítulo n/N · podcast», botones atrás 10 s / adelante 30 s / corazón / siguiente, carpetas con icono, Corazones y tarjeta dividida.
+- [ ]  **De la 0.9 sin marcar**: ⓘ con Tags 2.0; «Reproducir a continuación» y su cola; fecha «Escuchado el…» solo al terminar entero; copia de seguridad (exportar, borrar un podcast, importar); icono sin recorte en One UI.
+- Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.
 
 ## Música (pedido por Daniel el 18-dic-2026, sin generar). Todo muy parecido a los podcasts, con el mismo estilo
 **Regla nueva: cualquier cambio de estilo va a la vez en app y web** (anotada en CLAUDE.md).
@@ -177,7 +177,7 @@ Reparto acordado (cada trozo, una versión):
 - **0.13 Estadísticas y letras**: veces reproducida, última vez, playlists a las que pertenece, tiempo escuchando música **por dispositivo**; **letras**: primero las del servidor (OpenSubsonic `getLyricsBySongId`) y, si faltan, **LRCLIB** (gratis, sin registro ni clave; con letra sincronizada), con la línea que suena resaltada.
 - **0.14 Tags y metadatos**: editar etiquetas con **selección múltiple** (mismo año, álbum…). Subsonic/Navidrome no escriben etiquetas (Navidrome no toca los archivos): **decisión aplazada** (opciones: el servidor Mementos escribe en los archivos montando la carpeta de música, o los cambios solo viven en Mementos). Búsqueda de metadatos sin registro: **MusicBrainz + Cover Art Archive** (sin clave; piden un User-Agent propio y 1 petición por segundo).
 
-**Carátula de playlist sin imagen** (elegido: subirla también a Navidrome): mosaico de polaroids con el estilo Mementos. Maquetas A–D en el lienzo «Mementos: música, carátulas de playlist y Android Auto» (Daniel pidió 4 en un sitio y 3 en otro: se hicieron 4); falta que elija. Navidrome genera su propio mosaico de 4 portadas y desde la **0.61** deja subir carátulas de playlist desde su web; **falta comprobar** si se puede subir por la API Subsonic/nativa y qué versión tiene Daniel; si no, solo se verá en Mementos.
+**Carátula de playlist sin imagen** (elegida la **A, «Montón»**, 18-dic-2026; subirla también a Navidrome): mosaico de polaroids con el estilo Mementos, hecho por la app y la web con las portadas de sus discos. Maquetas en el lienzo «Mementos: música, carátulas de playlist y Android Auto». Navidrome genera su propio mosaico de 4 portadas y desde la **0.61** deja subir carátulas de playlist desde su web; **falta comprobar** si se puede subir por la API Subsonic/nativa y qué versión tiene Daniel; si no, solo se verá en Mementos.
 
 **Android Auto: Podcasts o Música**: pestañas en la raíz, etiqueta «PODCAST» / «MÚSICA» en el reproductor y línea «álbum · artista» (música) frente a «Capítulo n/N · podcast»; el logo de arriba a la izquierda lo pone el coche. Maqueta en el mismo lienzo (pendiente de visto bueno).
 

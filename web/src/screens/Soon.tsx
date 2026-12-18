@@ -4,7 +4,27 @@ const TEXTO: Record<string, string> = {
   Series: "El diario de lo que ves: historial y puntuaciones de series.",
   Películas: "El diario de lo que ves: historial y puntuaciones de películas.",
 };
-export function Soon({ seccion }: { seccion: string }) {
+export function Soon({ seccion, musicaConfigurada }: { seccion: string; musicaConfigurada?: boolean }) {
+  if (seccion === "Música" && musicaConfigurada === false) {
+    return (
+      <div className="soon card">
+        <h1>Música</h1>
+        <h2>Falta configurar el servidor de música</h2>
+        <p className="muted">Para usar la música hay que configurar tu servidor (Subsonic u OpenSubsonic, como Navidrome) en Ajustes → Música. Si no sabes cómo hacerlo, pronto te lo explicaremos.</p>
+        <a className="primary pill-strong" href="#/ajustes/musica">Configurar el servidor</a>
+      </div>
+    );
+  }
+  if (seccion === "Música" && musicaConfigurada) {
+    return (
+      <div className="soon card">
+        <h1>Música</h1>
+        <h2>Servidor configurado</h2>
+        <p className="muted">Puedes probar la conexión en Ajustes → Música. La biblioteca llegará en una próxima versión.</p>
+        <a className="glass-btn glass pill" href="#/ajustes/musica">Ajustes de música</a>
+      </div>
+    );
+  }
   return (
     <div className="soon card">
       <h1>{seccion}</h1>

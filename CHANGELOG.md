@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.10.1 — 18 dic 2026
+- **Reproductor, carátula más pequeña** (app y web): se ajusta al alto de la pantalla para que se vean siempre el título, la barra y todos los botones (corazón, cápsula, dormir y la fila de cristal).
+- **Subtítulos dentro del reproductor** (app y web): debajo de los botones y antes de las notas y los capítulos, con la línea que suena resaltada y sincronizada con el audio; tocar una línea salta a ese punto. El botón CC baja hasta ellos (ya no abre un diálogo). Se mueve solo la caja de subtítulos, no toda la pantalla.
+- **Menú inferior** (app): pulsar una sección lleva siempre a su página principal y cierra lo que hubiera abierto dentro (ficha de podcast…), en vez de volver a donde estabas.
+- **Menú de 3 puntos arriba a la derecha** (app): ahora en todas las pantallas con cabecera (Podcasts, ficha del podcast, reproductor, Música…), con «Ajustes» como mínimo. En la web el acceso a Ajustes sigue siendo el engranaje de la barra de arriba.
+- **Ajustes por pestañas** (app y web), una por sección del menú inferior: **General** (apariencia, icono, copia de seguridad, estadísticas, y en la web sesión y contraseña), **Podcasts** (novedades y descargas, espacio) y **Música** (el servidor).
+- **Sección Música** (app y web): si no hay servidor configurado, avisa de que hay que configurarlo en Ajustes → Música y de que, si no sabes cómo, pronto lo explicaremos; con botón directo a esos ajustes. Con servidor configurado lo dice y enlaza a sus ajustes.
+- Elegida la carátula **A (montón de polaroids)** para las playlists sin imagen; se hará con la biblioteca de música.
+- Sin cambios en la base de datos ni en el servidor.
+
 ## 0.10.0 — 18 dic 2026
 - **Música: servidor Subsonic / OpenSubsonic (solo conexión)**. Ajustes → Música, en la app y en la web: dirección en casa (wifi) y fuera de casa, usuario y contraseña, **calidad de streaming** (formato original/MP3/Opus/AAC y tasa máxima, por separado con wifi y con datos), certificado propio (autofirmado), tiempo de espera y scrobble. Botón **Probar conexión**: prueba cada dirección y dice servidor, versión de la API, si es OpenSubsonic y cuánto tarda. La sección Música sigue en «próximamente»; biblioteca y reproducción vienen en las siguientes versiones.
 - Cada sitio guarda lo suyo, sin sincronizar: la app en el móvil (contraseña cifrada con el Keystore de Android, fuera de la copia de seguridad) y el servidor de Mementos para la web (contraseña cifrada con AES-256-GCM; la clave se crea sola en `DATA_DIR/secreto.key`). La contraseña nunca viaja: se usa el token de Subsonic (md5 con sal).

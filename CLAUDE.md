@@ -70,3 +70,9 @@ Dos entregas por versión, con el mismo número:
 - Dependencias: Media3 1.6.1, Compose BOM 2025.02.00 (AGP 8.7.3, Kotlin 2.0.21). Subir a Media3 1.11 / Compose 2026.12 exige AGP 9.1: versión propia.
 - `server/data/` está en `.gitignore`: nunca al repo ni al zip.
 
+## Hecho en la 0.10.1 (decisiones)
+- Reproductor de la app: la carátula mide `min(ancho-48, alto-390 dp)` (mín. 150 dp) para que quepan todos los controles. Subtítulos dentro (`TranscriptPanel`, item 5 de la lista del reproductor, al que salta el botón CC), antes de notas y capítulos; sustituye al diálogo. Web: `TranscriptPanel` en `Info.tsx`.
+- Navegación de la app: pulsar el menú inferior = página principal de la sección (sin `saveState/restoreState`). `MenuAjustes` (⋮ con «Ajustes») en todas las cabeceras salvo Ajustes. Ajustes = pestañas General / Podcasts / Música (ruta `settings?tab=N`; en la web `#/ajustes/podcasts|musica`).
+- Sección Música sin servidor: aviso «hay que configurarlo… si no sabes cómo hacerlo, pronto te lo explicaremos» con botón a Ajustes → Música (app y web).
+- Música: carátula de playlist sin imagen = **A, montón de polaroids** (4 portadas, ángulos distintos, marco de cristal), para la 0.11.
+- Plan de música por versiones (detalle en `PENDIENTES.md`): 0.11 biblioteca, cola y reproductor · 0.12 editar playlists y descargas · 0.13 estadísticas y letras · 0.14 tags y metadatos.
