@@ -90,6 +90,7 @@
 - [ ] Título de la sección donde estás: subirlo a la línea de los menús de arriba, con el icono a la izquierda y el texto centrado.
 - [ ] Botón «+ Lista» desalineado: alinearlo con el resto.
 - [ ] Botón **+**: además de pegar el feed, escribir un título y **buscar el podcast** en índices públicos (resultados con carátula, nombre y autor; tocar = suscribirse). Índices sin clave: Apple Podcasts (iTunes Search API) y fyyd; se juntan y se quitan repetidos por feed. App y web; la app busca por su cuenta, sin servidor.
+- [ ] **Temporizador para dormir** (app y web): en el reproductor, de 15 en 15 minutos (15, 30, 45, 60…) o personalizado; muestra lo que queda; al acabar se pausa y se apaga el reproductor.
 - Cambio de decisión: antes era «sin buscador»; Daniel lo pide ahora expresamente (solo búsqueda por título, sin directorio ni recomendaciones).
 
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
