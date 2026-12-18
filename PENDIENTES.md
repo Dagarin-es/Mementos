@@ -83,6 +83,15 @@
 - [ ] Quitar de Novedades un episodio descargado solo → desaparece su descarga (Ajustes → espacio).
 - [ ] Vista en lista y mosaico de episodios en la app y en la web.
 
+## Versión 0.7 (pedido 18-dic-2026, sin generar)
+- [ ] **Novedades reordenable**: asa (los cuadraditos/rayas) en cada episodio para arrastrarlo arriba o abajo. El orden elegido se guarda (app y web).
+- [ ] **Ordenar** desde la cabecera (junto a Actualizar, ⋮ y el tipo de vista): más nuevo primero, más antiguo primero, alfabético y por duración. En Novedades, además, «Manual» (el del arrastre).
+- [ ] App, modo oscuro: hay títulos en negro que no se ven sobre el fondo oscuro. Revisar todos los colores de texto (títulos de sección, cabeceras, tarjetas) para que salgan claros.
+- [ ] Título de la sección donde estás: subirlo a la línea de los menús de arriba, con el icono a la izquierda y el texto centrado.
+- [ ] Botón «+ Lista» desalineado: alinearlo con el resto.
+- [ ] Botón **+**: además de pegar el feed, escribir un título y **buscar el podcast** en índices públicos (resultados con carátula, nombre y autor; tocar = suscribirse). Índices sin clave: Apple Podcasts (iTunes Search API) y fyyd; se juntan y se quitan repetidos por feed. App y web; la app busca por su cuenta, sin servidor.
+- Cambio de decisión: antes era «sin buscador»; Daniel lo pide ahora expresamente (solo búsqueda por título, sin directorio ni recomendaciones).
+
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.
 - [ ] Sincronizar suscripciones, listas, posición y escuchados (gana el cambio más reciente).

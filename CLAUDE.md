@@ -24,7 +24,7 @@ Dos entregas por versión, con el mismo número:
 
 ## Decisiones tomadas
 - Nombre: **Mementos** (id `es.dagarin.mementos`). Icono por defecto: «2» (ámbar). Otros: 1, 2A, 2B, 2C (índigo con la paleta de Agendario). Todos con la misma «M» gruesa y redondeada.
-- Sin directorios ni buscador: solo feeds que el usuario pega.
+- Sin directorios: feeds que el usuario pega o, desde la 0.7, que busca por título en índices públicos sin clave (Apple Podcasts y fyyd), a petición suya.
 - Carátula por episodio (`itunes:image` del item) y capítulos con imagen (`podcast:chapters`) son requisitos clave.
 - Android Auto obligatorio (`PlaybackService` es un `MediaLibraryService`; raíz → podcasts → episodios).
 - Cola de reproducción = episodios del podcast en orden cronológico desde el elegido (siguiente = más nuevo).
