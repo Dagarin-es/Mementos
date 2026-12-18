@@ -100,6 +100,10 @@
 - [ ] Botón +: escribir un título (p. ej. «hoy por hoy») y añadir uno de los resultados (app y web). (Los dos índices respondieron bien en una prueba desde aquí y sus datos se leen correctamente.)
 - [ ] Temporizador: 15 min o el tuyo; al acabar se apaga el reproductor.
 
+## Versión 0.8 (pedido 18-dic-2026, sin generar)
+- [ ] **Novedades como cola**: al terminar un episodio que empezaste desde Novedades, empieza el siguiente de esa lista, en el orden que estés viendo (nuevo, antiguo, alfabético, «Mi orden»…; y si estás en una lista, solo los de esa lista). Ahora sigue el siguiente del podcast. App (y Android Auto: carpeta Novedades) y web.
+- Daniel: lo de la pantalla (tamaño/disposición), «si es lo que hay, es lo que hay»: no se toca.
+
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.
 - [ ] Sincronizar suscripciones, listas, posición y escuchados (gana el cambio más reciente).
