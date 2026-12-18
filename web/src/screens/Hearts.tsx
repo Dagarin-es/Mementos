@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { api, duracionLarga, fecha, type Episode } from "../api";
 import { notify } from "../App";
 import { Cover } from "../ui";
-import { onProgressSaved, playQueue, toggle, usePlayer } from "../player";
-import { Heart, Pause, Play } from "../icons";
+import { addToQueue, onProgressSaved, playNext, playQueue, toggle, usePlayer } from "../player";
+import { InfoModal } from "../Info";
+import { Heart, InfoIcon, Pause, Play, QueueNext } from "../icons";
 
 /** Corazones: los episodios que te han gustado. Lo que empieces aquí sigue con el resto de la lista. */
 export function HeartsPage() {
   const [eps, setEps] = useState<Episode[] | null>(null);
+  const [info, setInfo] = useState<Episode | null>(null);
   const player = usePlayer();
   const load = () => api.corazones().then(setEps, (e) => notify(e.message));
   useEffect(() => { load(); return onProgressSaved(load); }, []);
@@ -36,13 +38,16 @@ export function HeartsPage() {
                 <div className="ep-main">
                   <a href={`#/podcast/${e.podcast_id}`} className="muted small ep-podcast">{e.podcast_title}</a>
                   <strong className="ep-title-text">{e.title}</strong>
-                  <div className="muted small">{fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}</div>
+                  <div className="muted small">{fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}
+                    {e.played ? (e.listened_at ? ` · Escuchado el ${fecha(e.listened_at)}` : " · Escuchado") : ""}</div>
                 </div>
                 <div className="ep-actions">
                   <button className="icon play-sm" title={current && player.playing ? "Pausa" : "Reproducir"}
                     onClick={() => (current ? toggle() : playQueue(e, eps))}>
                     {current && player.playing ? <Pause size={18} /> : <Play size={18} />}
                   </button>
+                  <button className="icon" title="Reproducir a continuación (Mayús: al final de la cola)" onClick={(ev) => { ev.shiftKey ? addToQueue(e) : playNext(e); notify("Añadido a la cola"); }}><QueueNext /></button>
+                  <button className="icon" title="Información" onClick={() => setInfo(e)}><InfoIcon /></button>
                   <button className="icon heart on" title="Quitar el corazón" onClick={() => quitar(e)}><Heart on /></button>
                 </div>
               </li>
@@ -50,6 +55,7 @@ export function HeartsPage() {
           })}
         </ul>
       )}
+      {info && <InfoModal podcastId={info.podcast_id} episodioId={info.id} onClose={() => setInfo(null)} />}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -39,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.dagarin.mementos.app
 import es.dagarin.mementos.data.Episode
 import es.dagarin.mementos.data.Modo
+import es.dagarin.mementos.playback.episodeIdOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -154,6 +156,7 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
     var confirmRemove by remember { mutableStateOf(false) }
     var showLists by remember { mutableStateOf(false) }
     var confirmAllPlayed by remember { mutableStateOf(false) }
+    var showInfo by remember { mutableStateOf(false) }
     val ocultar by app.ajustes.ocultarEscuchados.collectAsStateWithLifecycle()
     val mosaico by app.ajustes.episodiosEnMosaico.collectAsStateWithLifecycle()
     val playingId by app.player.state.collectAsStateWithLifecycle()
@@ -166,8 +169,16 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
             TopAppBar(
                 colors = clearBar(),
                 title = {},
-                navigationIcon = { Box(Modifier.padding(start = 8.dp)) { GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Volver", onBack) } },
+                // Icono de Mementos (vuelve atrás) › carátula del podcast
+                navigationIcon = {
+                    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack)) { AppLogo(size = 36.dp) }
+                        Icon(Icons.Default.ChevronRight, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Cover(podcast?.imageUrl, podcast?.title.orEmpty(), Modifier.size(36.dp), corner = 9.dp)
+                    }
+                },
                 actions = {
+                    Box(Modifier.padding(end = 4.dp)) { GlassIconButton(Icons.Default.Info, "Información del podcast") { showInfo = true } }
                     Box(Modifier.padding(end = 8.dp)) {
                         GlassIconButton(
                             if (mosaico) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
@@ -195,7 +206,9 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
             Text("No hay episodios que mostrar.", color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().tarjeta().padding(20.dp))
         }
+        val listo = podcast != null && episodes.isNotEmpty()
         if (mosaico) LazyVerticalGrid(
+            state = rememberRestoredGridState("podcast-$id-mosaico", listo),
             columns = GridCells.Adaptive(150.dp),
             modifier = Modifier.padding(pad),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
@@ -210,7 +223,7 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
             items(shown, key = { it.id }) { ep ->
                 EpisodeTile(ep, podcast?.imageUrl, onPlay = { app.player.playEpisode(ep.id); onPlayer() })
             }
-        } else LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(bottom = 16.dp)) {
+        } else LazyColumn(Modifier.padding(pad), state = rememberRestoredListState("podcast-$id-lista", listo), contentPadding = PaddingValues(bottom = 16.dp)) {
             item { header() }
             if (shown.isEmpty() && podcast != null) item { empty() }
             // Los episodios en una tarjeta opaca (cada fila es un trozo de ella, para que la lista siga siendo perezosa)
@@ -232,6 +245,7 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit) {
     }
 
     if (showLists) PodcastListsDialog(id) { showLists = false }
+    if (showInfo) InfoDialog(id, null) { showInfo = false }
     if (confirmAllPlayed) ConfirmDialog(
         title = "¿Marcar todo como escuchado?",
         text = "Todos los episodios de este podcast quedan como escuchados y salen de Novedades.",
@@ -306,6 +320,8 @@ private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit) 
     val s by app.player.state.collectAsStateWithLifecycle()
     val playingThis = s.mediaId == es.dagarin.mementos.playback.episodeMediaId(ep.id)
     var more by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf(false) }
+    if (info) InfoDialog(ep.podcastId, ep.id) { info = false }
     Column(Modifier.clip(RoundedCornerShape(16.dp)).combinedClickable(onClick = onPlay, onLongClick = { more = true })) {
         Box {
             GlassTile(ep.imageUrl ?: podcastImage, ep.title,
@@ -324,9 +340,15 @@ private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit) 
                 PlayButton(playingThis && s.isPlaying, onClick = { if (playingThis) app.player.togglePlay() else onPlay() }, size = 36.dp)
             }
             DropdownMenu(expanded = more, onDismissRequest = { more = false }, shape = RoundedCornerShape(18.dp)) {
+                DropdownMenuItem(text = { Text("Reproducir a continuación") }, leadingIcon = { Icon(Icons.Default.QueuePlayNext, null) },
+                    onClick = { more = false; app.player.playNext(ep.id) })
+                DropdownMenuItem(text = { Text("Añadir al final de la cola") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
+                    onClick = { more = false; app.player.addToQueue(ep.id) })
+                DropdownMenuItem(text = { Text("Información") }, leadingIcon = { Icon(Icons.Default.Info, null) },
+                    onClick = { more = false; info = true })
                 DropdownMenuItem(
                     text = { Text(if (ep.played) "Marcar como no escuchado" else "Marcar como escuchado") },
-                    leadingIcon = { Icon(Icons.Default.Done, null) },
+                    leadingIcon = { Icon(if (ep.played) Icons.Default.Undo else Icons.Default.Done, null) },
                     onClick = { more = false; scope.launch { app.repo.setPlayed(ep.id, !ep.played) } },
                 )
                 when {
@@ -349,7 +371,7 @@ private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit) 
         val parts = listOfNotNull(
             formatDate(ep.pubDate).ifEmpty { null },
             if (ep.durationSec > 0) "${ep.durationSec / 60} min" else null,
-            if (ep.played) "Escuchado" else if (ep.positionMs > 0) "En curso" else null,
+            if (ep.played) (if (ep.listenedAt > 0) "Escuchado el ${formatDate(ep.listenedAt)}" else "Escuchado") else if (ep.positionMs > 0) "En curso" else null,
         )
         Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
@@ -363,6 +385,8 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
     val s by app.player.state.collectAsStateWithLifecycle()
     val playingThis = s.mediaId == es.dagarin.mementos.playback.episodeMediaId(ep.id)
     var more by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf(false) }
+    if (info) InfoDialog(ep.podcastId, ep.id) { info = false }
     var capsOpen by rememberSaveable(ep.id) { mutableStateOf(false) }
     var caps by remember(ep.id) { mutableStateOf<List<es.dagarin.mementos.data.Chapter>?>(null) }
     LaunchedEffect(capsOpen) { if (capsOpen && caps == null) caps = app.repo.chapters(ep) }
@@ -388,7 +412,7 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
                 val parts = listOfNotNull(
                     formatDate(ep.pubDate).ifEmpty { null },
                     if (ep.durationSec > 0) "${ep.durationSec / 60} min" else null,
-                    if (ep.played) "Escuchado" else if (ep.positionMs > 0) "En curso" else null,
+                    if (ep.played) (if (ep.listenedAt > 0) "Escuchado el ${formatDate(ep.listenedAt)}" else "Escuchado") else if (ep.positionMs > 0) "En curso" else null,
                 )
                 Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -425,9 +449,15 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
         Box {
             IconButton(onClick = { more = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.MoreVert, "Más") }
             DropdownMenu(expanded = more, onDismissRequest = { more = false }, shape = RoundedCornerShape(18.dp)) {
+                DropdownMenuItem(text = { Text("Reproducir a continuación") }, leadingIcon = { Icon(Icons.Default.QueuePlayNext, null) },
+                    onClick = { more = false; app.player.playNext(ep.id) })
+                DropdownMenuItem(text = { Text("Añadir al final de la cola") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
+                    onClick = { more = false; app.player.addToQueue(ep.id) })
+                DropdownMenuItem(text = { Text("Información") }, leadingIcon = { Icon(Icons.Default.Info, null) },
+                    onClick = { more = false; info = true })
                 DropdownMenuItem(
                     text = { Text(if (ep.played) "Marcar como no escuchado" else "Marcar como escuchado") },
-                    leadingIcon = { Icon(Icons.Default.Done, null) },
+                    leadingIcon = { Icon(if (ep.played) Icons.Default.Undo else Icons.Default.Done, null) },
                     onClick = { more = false; scope.launch { app.repo.setPlayed(ep.id, !ep.played) } },
                 )
                 if (ep.isNew && !ep.played) DropdownMenuItem(
@@ -509,7 +539,7 @@ fun PlayerScreen(onBack: () -> Unit) {
             TopAppBar(
                 colors = clearBar(),
                 title = { Text(s.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
+                navigationIcon = { Box(Modifier.padding(start = 12.dp, end = 4.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack)) { AppLogo(size = 36.dp) } },
             )
         },
     ) { pad ->
@@ -529,6 +559,7 @@ fun PlayerScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(horizontal = 24.dp)) {
                     val dur = s.durationMs.coerceAtLeast(1)
                     Slider(
+                        modifier = Modifier.height(24.dp),
                         value = dragging ?: (pos.toFloat() / dur).coerceIn(0f, 1f),
                         onValueChange = { dragging = it },
                         onValueChangeFinished = { dragging?.let { player.seekTo((it * dur).toLong()); pos = (it * dur).toLong() }; dragging = null },
@@ -541,38 +572,53 @@ fun PlayerScreen(onBack: () -> Unit) {
             }
             item {
                 val hayCaps = chapters.size > 1
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                    IconButton(enabled = s.hasPrevious, onClick = { player.previous() }) { Icon(Icons.Default.SkipPrevious, "Episodio anterior", Modifier.size(28.dp)) }
-                    if (hayCaps) IconButton(onClick = { player.chapterPrevious() }) { Icon(Icons.Default.FastRewind, "Capítulo anterior", Modifier.size(28.dp)) }
-                    IconButton(onClick = { player.seekBack() }) { Icon(Icons.Default.Replay10, "Retroceder 10 segundos", Modifier.size(28.dp)) }
-                    PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 72.dp)
-                    IconButton(onClick = { player.seekForward() }) { Icon(Icons.Default.Forward30, "Adelantar 30 segundos", Modifier.size(28.dp)) }
-                    if (hayCaps) IconButton(onClick = { player.chapterNext() }) { Icon(Icons.Default.FastForward, "Capítulo siguiente", Modifier.size(28.dp)) }
-                    IconButton(enabled = s.hasNext, onClick = { player.next() }) { Icon(Icons.Default.SkipNext, "Episodio siguiente", Modifier.size(28.dp)) }
-                }
-            }
-            item {
-                TextButton(onClick = { player.toggleLike() }) {
-                    Icon(if (s.liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, Modifier.size(18.dp), tint = if (s.liked) LocalAcentoTexto.current else LocalContentColor.current)
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (s.liked) "Te gusta" else "Me gusta")
-                }
-            }
-            item {
                 val dormir by player.sleepLeft.collectAsStateWithLifecycle()
                 var showSleep by remember { mutableStateOf(false) }
-                TextButton(onClick = { showSleep = true }) {
-                    Icon(Icons.Default.Bedtime, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(dormir?.let { "Dormir · ${formatTime(it)}" } ?: "Temporizador para dormir")
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    IconButton(onClick = { player.toggleLike() }) {
+                        Icon(if (s.liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (s.liked) "Quitar el corazón" else "Me gusta",
+                            Modifier.size(26.dp), tint = if (s.liked) LocalAcentoTexto.current else LocalContentColor.current)
+                    }
+                    IconButton(enabled = s.hasPrevious, onClick = { player.previous() }) { Icon(Icons.Default.SkipPrevious, "Episodio anterior", Modifier.size(26.dp)) }
+                    if (hayCaps) IconButton(onClick = { player.chapterPrevious() }) { Icon(Icons.Default.FastRewind, "Capítulo anterior", Modifier.size(26.dp)) }
+                    PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 56.dp)
+                    if (hayCaps) IconButton(onClick = { player.chapterNext() }) { Icon(Icons.Default.FastForward, "Capítulo siguiente", Modifier.size(26.dp)) }
+                    IconButton(enabled = s.hasNext, onClick = { player.next() }) { Icon(Icons.Default.SkipNext, "Episodio siguiente", Modifier.size(26.dp)) }
+                    IconButton(onClick = { showSleep = true }) {
+                        Icon(Icons.Default.Bedtime, dormir?.let { "Dormir en ${formatTime(it)}" } ?: "Temporizador para dormir", Modifier.size(26.dp),
+                            tint = if (dormir != null) LocalAcentoTexto.current else LocalContentColor.current)
+                    }
                 }
+                if (dormir != null) Text("Se detiene en ${formatTime(dormir!!)}", style = MaterialTheme.typography.bodySmall, color = LocalAcentoTexto.current)
                 if (showSleep) SleepDialog(activo = dormir != null, onDismiss = { showSleep = false }, onSet = { player.setSleep(it); showSleep = false }, onCancel = { player.cancelSleep(); showSleep = false })
             }
             item {
-                TextButton(onClick = {
-                    val next = speeds[(speeds.indexOf(s.speed).coerceAtLeast(0) + 1) % speeds.size]
-                    player.setSpeed(next)
-                }) { Text("Velocidad ${s.speed}×") }
+                val repo = LocalContext.current.app.repo
+                val epId = s.mediaId?.episodeIdOrNull()
+                var tiene by remember(epId) { mutableStateOf(false) }
+                LaunchedEffect(epId) { tiene = epId?.let { repo.hasTranscript(repo.dao.episode(it)) } == true }
+                var info by remember { mutableStateOf(false) }
+                var subs by remember { mutableStateOf(false) }
+                var cola by remember { mutableStateOf(false) }
+                val inCola by player.queue.collectAsStateWithLifecycle()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    TextButton(onClick = {
+                        val next = speeds[(speeds.indexOf(s.speed).coerceAtLeast(0) + 1) % speeds.size]
+                        player.setSpeed(next)
+                    }) { Text("${s.speed}×", fontWeight = FontWeight.SemiBold) }
+                    if (epId != null) IconButton(onClick = { info = true }) { Icon(Icons.Default.Info, "Información del episodio") }
+                    if (tiene) IconButton(onClick = { subs = true }) { Icon(Icons.Default.Subtitles, "Subtítulos") }
+                    IconButton(onClick = { cola = true }) {
+                        BadgedBox(badge = { if (inCola.isNotEmpty()) Badge { Text("${inCola.size}") } }) { Icon(Icons.AutoMirrored.Filled.QueueMusic, "Cola") }
+                    }
+                }
+                if (info && epId != null) {
+                    var pid by remember(epId) { mutableStateOf<Long?>(null) }
+                    LaunchedEffect(epId) { pid = repo.dao.episode(epId)?.podcastId }
+                    pid?.let { InfoDialog(it, epId) { info = false } } ?: run { info = false }
+                }
+                if (subs && epId != null) TranscriptDialog(epId) { subs = false }
+                if (cola) QueueDialog { cola = false }
             }
             if (chapters.isNotEmpty()) {
                 item {
@@ -617,7 +663,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         contentWindowInsets = topOnly(),
         topBar = {
             TopAppBar(colors = clearBar(), title = { Text("Ajustes") }, navigationIcon = {
-                IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") }
+                Box(Modifier.padding(start = 12.dp, end = 4.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack)) { AppLogo(size = 36.dp) }
             })
         },
     ) { pad ->
@@ -666,6 +712,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            item { BackupCard() }
             item { EstadisticasCard() }
             item { EspacioCard() }
             item {
@@ -689,6 +736,65 @@ private fun tamano(bytes: Long): String = when {
 }
 
 /** Lo que llevas escuchado de verdad (no cuenta lo marcado a mano). */
+/** Copia de seguridad en un archivo: tú eliges dónde se guarda (Descargas, el NAS, Nextcloud…) y de dónde se restaura. */
+@Composable
+private fun BackupCard() {
+    val ctx = LocalContext.current
+    val app = ctx.app
+    val scope = rememberCoroutineScope()
+    var estado by remember { mutableStateOf<String?>(null) }
+    var trabajando by remember { mutableStateOf(false) }
+    var confirmar by remember { mutableStateOf<android.net.Uri?>(null) }
+    val guardar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        trabajando = true; estado = "Guardando…"
+        scope.launch {
+            estado = runCatching {
+                val n = es.dagarin.mementos.data.Backup.export(app.repo, ctx.contentResolver.openOutputStream(uri) ?: error("No se pudo escribir"))
+                "Copia guardada: $n podcasts, con sus posiciones, listas, corazones y estadísticas."
+            }.getOrElse { "No se pudo guardar: ${it.message}" }
+            trabajando = false
+        }
+    }
+    val abrir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) confirmar = uri }
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Copia de seguridad", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Un solo archivo con tus podcasts, listas, lo que llevas escuchado (con su fecha), corazones, «Mi orden», estadísticas y ajustes. " +
+            "Guárdalo donde quieras: Descargas, el NAS, Nextcloud… Los episodios descargados no van dentro.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(enabled = !trabajando, onClick = {
+                val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                guardar.launch("mementos-copia-$f.json")
+            }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.SaveAlt, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Exportar copia") }
+            OutlinedButton(enabled = !trabajando, onClick = { abrir.launch(arrayOf("application/json", "*/*")) }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Importar copia")
+            }
+        }
+        if (trabajando) LinearProgressIndicator(Modifier.fillMaxWidth())
+        estado?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
+    confirmar?.let { uri ->
+        ConfirmDialog(
+            title = "¿Importar esta copia?",
+            text = "Se vuelven a seguir los podcasts que falten (hace falta conexión) y cada episodio queda como en la copia: posición, escuchado y corazón.",
+            confirm = "Importar",
+            onDismiss = { confirmar = null },
+            onConfirm = {
+                confirmar = null; trabajando = true; estado = "Importando…"
+                scope.launch {
+                    estado = runCatching {
+                        val r = es.dagarin.mementos.data.Backup.import(app.repo, ctx.contentResolver.openInputStream(uri) ?: error("No se pudo abrir")) { i, n -> estado = "Importando… podcast $i de $n" }
+                        "Importado: ${r.podcasts} podcasts, ${r.episodes} episodios y ${r.lists} listas." +
+                            if (r.failed.isNotEmpty()) " No se pudieron seguir: ${r.failed.joinToString(", ")}." else ""
+                    }.getOrElse { "No se pudo importar: ${it.message}" }
+                    trabajando = false
+                }
+            },
+        )
+    }
+}
+
 @Composable
 private fun EstadisticasCard() {
     val repo = LocalContext.current.app.repo

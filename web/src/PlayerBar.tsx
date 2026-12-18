@@ -2,7 +2,8 @@ import { useState } from "react";
 import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
-import { Back10, Chapters, Close, Fwd30, Heart, Moon, Next, Pause, Play, Prev } from "./icons";
+import { Back10, Chapters, Close, Down, Fwd30, Heart, InfoIcon, Moon, Next, Pause, Play, Prev, Subtitles, Up } from "./icons";
+import { InfoModal, TranscriptModal } from "./Info";
 import { Modal } from "./ui";
 
 const SPEEDS = [0.8, 1, 1.1, 1.2, 1.3, 1.5, 1.75, 2];
@@ -12,6 +13,8 @@ export function PlayerBar() {
   const [open, setOpen] = useState(false);
   const [dormir, setDormir] = useState(false);
   const [propio, setPropio] = useState("");
+  const [info, setInfo] = useState(false);
+  const [subs, setSubs] = useState(false);
   if (!s.episode) return null;
   const ch = P.currentChapter(s);
   const img = P.artwork(s);
@@ -45,9 +48,22 @@ export function PlayerBar() {
             )}
             {s.queue.length > s.index + 1 && (
               <>
-                <h3>A continuación</h3>
+                <div className="upnext-head">
+                  <h3>A continuación</h3>
+                  <button className="glass-btn glass pill" onClick={P.clearQueue}>Vaciar</button>
+                </div>
                 <ul className="upnext">
-                  {s.queue.slice(s.index + 1, s.index + 6).map((e) => <li key={e.id}>{e.title}</li>)}
+                  {s.queue.slice(s.index + 1).map((e, i, todo) => (
+                    <li key={e.id}>
+                      <button className="upnext-play" onClick={() => P.playQueueAt(i)} title="Reproducir ahora">
+                        <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={36} />
+                        <span><strong>{e.title}</strong><span className="muted small">{e.podcast_title}</span></span>
+                      </button>
+                      <button className="icon" disabled={i === 0} onClick={() => P.moveInQueue(i, -1)} title="Subir"><Up /></button>
+                      <button className="icon" disabled={i === todo.length - 1} onClick={() => P.moveInQueue(i, 1)} title="Bajar"><Down /></button>
+                      <button className="icon" onClick={() => P.removeFromQueue(i)} title="Quitar de la cola"><Close /></button>
+                    </li>
+                  ))}
                 </ul>
               </>
             )}
@@ -90,13 +106,17 @@ export function PlayerBar() {
             title={s.sleepLeft !== null ? `Se apaga en ${duracion(s.sleepLeft)}` : "Temporizador para dormir"}>
             <Moon />{s.sleepLeft !== null && <span className="sleep-left">{duracion(s.sleepLeft)}</span>}
           </button>
-          <button className={`icon ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Capítulos"><Chapters /></button>
+          <button className="icon" onClick={() => setInfo(true)} title="Información del episodio"><InfoIcon /></button>
+          {!!s.episode.has_transcript && <button className="icon" onClick={() => setSubs(true)} title="Subtítulos"><Subtitles /></button>}
+          <button className={`icon ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Capítulos y cola"><Chapters /></button>
         </div>
       </footer>
+      {info && <InfoModal podcastId={s.episode.podcast_id} episodioId={s.episode.id} onClose={() => setInfo(false)} />}
+      {subs && s.episode.has_transcript ? <TranscriptModal episodioId={s.episode.id} onClose={() => setSubs(false)} /> : null}
       {dormir && (
         <Modal title="Temporizador para dormir" onClose={() => setDormir(false)} className="sleep-dialog" actions={<>
-          {s.sleepLeft !== null && <button onClick={() => { P.cancelSleep(); setDormir(false); }}>Quitar el temporizador</button>}
-          <button onClick={() => setDormir(false)}>Cerrar</button>
+          {s.sleepLeft !== null && <button className="glass-btn glass pill" onClick={() => { P.cancelSleep(); setDormir(false); }}>Quitar el temporizador</button>}
+          <button className="glass-btn glass pill" onClick={() => setDormir(false)}>Cerrar</button>
         </>}>
           <p className="muted">Al acabar el tiempo se baja el volumen, se pausa y se apaga el reproductor.</p>
           <div className="sleep-grid">
@@ -112,7 +132,7 @@ export function PlayerBar() {
             if (m >= 1 && m <= 720) { P.setSleep(m); setPropio(""); setDormir(false); }
           }}>
             <input type="number" min={1} max={720} inputMode="numeric" placeholder="Otro tiempo (minutos)" value={propio} onChange={(e) => setPropio(e.target.value)} aria-label="Minutos" />
-            <button className="primary" disabled={!(Number(propio) >= 1 && Number(propio) <= 720)}>Apagar</button>
+            <button className="primary pill-strong" disabled={!(Number(propio) >= 1 && Number(propio) <= 720)}>Apagar</button>
           </form>
         </Modal>
       )}

@@ -1,5 +1,6 @@
 package es.dagarin.mementos.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
@@ -16,6 +17,8 @@ data class ParsedEpisode(
     val imageUrl: String?,
     val durationSec: Int,
     val chaptersUrl: String?,
+    /** Etiquetas Podcasting 2.0 y otros datos del episodio, en JSON (ver [Tags]). */
+    val tagsJson: String? = null,
 )
 
 data class ParsedFeed(
@@ -24,6 +27,8 @@ data class ParsedFeed(
     val imageUrl: String?,
     val description: String?,
     val episodes: List<ParsedEpisode>,
+    /** Etiquetas Podcasting 2.0 y otros datos del canal, en JSON (ver [Tags]). */
+    val tagsJson: String? = null,
 )
 
 /** Capítulo interno de un episodio (Podcasting 2.0 JSON). */
@@ -82,6 +87,36 @@ object RssParser {
         }
     }
 
+    /** Lee un elemento entero (con sus hijos) como JSON: nombre, atributos, texto e hijos. Deja el lector en su etiqueta de cierre. */
+    private fun readNode(p: XmlPullParser): JSONObject {
+        val o = JSONObject().put("name", p.name)
+        val attrs = JSONObject()
+        for (i in 0 until p.attributeCount) attrs.put(p.getAttributeName(i), p.getAttributeValue(i))
+        if (attrs.length() > 0) o.put("attrs", attrs)
+        val text = StringBuilder()
+        val kids = JSONArray()
+        loop@ while (true) {
+            when (p.next()) {
+                XmlPullParser.TEXT, XmlPullParser.CDSECT -> if (text.length < 4000) text.append(p.text)
+                XmlPullParser.START_TAG -> kids.put(readNode(p))
+                XmlPullParser.END_TAG, XmlPullParser.END_DOCUMENT -> break@loop
+            }
+        }
+        val t = text.toString().trim()
+        if (t.isNotEmpty()) o.put("text", t)
+        if (kids.length() > 0) o.put("children", kids)
+        return o
+    }
+
+    private fun addInfo(o: JSONObject, key: String, value: String?) {
+        val v = value?.trim()
+        if (!v.isNullOrEmpty()) o.put(key, v)
+    }
+
+    private fun packTags(tags: JSONArray, info: JSONObject): String? =
+        if (tags.length() == 0 && info.length() == 0) null
+        else JSONObject().put("tags", tags).put("info", info).toString()
+
     fun parse(input: InputStream): ParsedFeed {
         val factory = XmlPullParserFactory.newInstance()
         factory.isNamespaceAware = true
@@ -103,6 +138,9 @@ object RssParser {
         var iImg: String? = null
         var iDur = 0
         var iChap: String? = null
+        // Etiquetas Podcasting 2.0 y datos de interés (canal y episodio)
+        val cTags = JSONArray(); val cInfo = JSONObject(); val cCats = JSONArray()
+        var iTags = JSONArray(); var iInfo = JSONObject()
 
         var ev = p.eventType
         while (ev != XmlPullParser.END_DOCUMENT) {
@@ -110,13 +148,34 @@ object RssParser {
                 val n = p.name
                 val ns = p.namespace ?: ""
                 val itunes = ns.contains("itunes")
-                val pod = ns.contains("podcastindex")
+                val pod = ns.contains("podcastindex") || ns.contains("podcast-namespace")
+                if (pod) {
+                    // Podcasting 2.0: se guardan todas las etiquetas tal cual (las desconocidas también)
+                    val node = readNode(p)
+                    if (inItem) {
+                        iTags.put(node)
+                        if (n == "chapters") iChap = node.optJSONObject("attrs")?.optString("url")?.ifBlank { null }
+                    } else cTags.put(node)
+                    ev = p.next()
+                    continue
+                }
                 when {
                     n == "item" && ns.isEmpty() -> {
                         inItem = true
                         iTitle = ""; iGuid = null; iDate = 0; iDesc = null
                         iAudio = null; iImg = null; iDur = 0; iChap = null
+                        iTags = JSONArray(); iInfo = JSONObject()
                     }
+                    n == "link" && ns.isEmpty() -> { val t = p.nextText(); if (inItem) addInfo(iInfo, "link", t) else if (!cInfo.has("link")) addInfo(cInfo, "link", t) }
+                    n == "language" && ns.isEmpty() && !inItem -> addInfo(cInfo, "language", p.nextText())
+                    n == "copyright" && ns.isEmpty() && !inItem -> addInfo(cInfo, "copyright", p.nextText())
+                    n == "explicit" && itunes -> { val t = p.nextText(); if (inItem) addInfo(iInfo, "explicit", t) else addInfo(cInfo, "explicit", t) }
+                    n == "type" && itunes && !inItem -> addInfo(cInfo, "type", p.nextText())
+                    n == "season" && itunes && inItem -> addInfo(iInfo, "season", p.nextText())
+                    n == "episode" && itunes && inItem -> addInfo(iInfo, "episode", p.nextText())
+                    n == "episodeType" && itunes && inItem -> addInfo(iInfo, "episodeType", p.nextText())
+                    n == "keywords" && itunes -> { val t = p.nextText(); if (inItem) addInfo(iInfo, "keywords", t) else addInfo(cInfo, "keywords", t) }
+                    n == "category" && itunes && !inItem -> p.getAttributeValue(null, "text")?.let { cCats.put(it) }
                     n == "title" && ns.isEmpty() -> {
                         val t = p.nextText().trim()
                         if (inItem) iTitle = t else if (title.isEmpty()) title = t
@@ -147,9 +206,12 @@ object RssParser {
                             } else if (ev == XmlPullParser.END_TAG) depth--
                         }
                     }
-                    n == "enclosure" && ns.isEmpty() && inItem -> if (iAudio == null) iAudio = p.getAttributeValue(null, "url")
+                    n == "enclosure" && ns.isEmpty() && inItem -> if (iAudio == null) {
+                        iAudio = p.getAttributeValue(null, "url")
+                        addInfo(iInfo, "enclosureType", p.getAttributeValue(null, "type"))
+                        addInfo(iInfo, "enclosureLength", p.getAttributeValue(null, "length"))
+                    }
                     n == "duration" && itunes && inItem -> iDur = parseDuration(p.nextText())
-                    n == "chapters" && pod && inItem -> iChap = p.getAttributeValue(null, "url")
                 }
             } else if (ev == XmlPullParser.END_TAG && p.name == "item" && (p.namespace ?: "").isEmpty()) {
                 inItem = false
@@ -164,12 +226,14 @@ object RssParser {
                         imageUrl = iImg,
                         durationSec = iDur,
                         chaptersUrl = iChap,
+                        tagsJson = packTags(iTags, iInfo),
                     )
                 }
             }
             ev = p.next()
         }
         if (title.isEmpty()) throw IllegalArgumentException("No parece un feed de podcast")
-        return ParsedFeed(title, author, image, desc, episodes)
+        if (cCats.length() > 0) cInfo.put("categories", cCats)
+        return ParsedFeed(title, author, image, desc, episodes, packTags(cTags, cInfo))
     }
 }

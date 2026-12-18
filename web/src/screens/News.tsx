@@ -3,9 +3,10 @@ import { api, duracion, duracionLarga, fecha, type Episode, type Lista } from ".
 import { notify } from "../App";
 import { confirmar, Cover, SortMenu } from "../ui";
 import { fusionar, guardarManual, leerGuardado, leerManual, ordenarNovedades, ORDENES_NOVEDADES, useArrastrar, type Orden } from "../orden";
-import { onProgressSaved, playQueue, toggle, usePlayer } from "../player";
+import { addToQueue, onProgressSaved, playNext, playQueue, toggle, usePlayer } from "../player";
+import { InfoModal } from "../Info";
 import { refreshCounters, useCounters } from "../counters";
-import { Check, Close, DoneAll, Grip, Pause, Play, Refresh } from "../icons";
+import { Check, Close, DoneAll, Grip, InfoIcon, Pause, Play, QueueNext, Refresh } from "../icons";
 
 /** Novedades: los episodios nuevos de los podcasts que sigues (los que tienen «Añadir a Novedades»). */
 export function NewsPage() {
@@ -13,6 +14,7 @@ export function NewsPage() {
   const [lista, setLista] = useState<number>(Number(localStorage.getItem("listaNovedades") ?? 0));
   const [eps, setEps] = useState<Episode[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState<Episode | null>(null);
   const counters = useCounters();
   const player = usePlayer();
   const [orden, setOrden] = useState<Orden>(() => leerGuardado("ordenNovedades", ORDENES_NOVEDADES, "nuevo"));
@@ -101,7 +103,7 @@ export function NewsPage() {
             const current = player.episode?.id === e.id;
             const pos = current ? player.time : e.position_ms / 1000;
             return (
-              <li key={e.id} className={`${current ? "current" : ""}${arrastre.activo === e.id ? " dragging" : ""}`}>
+              <li key={e.id} data-id={e.id} className={`${current ? "current" : ""}${arrastre.activo === e.id ? " dragging" : ""}`}>
                 <span className="grip" title="Arrastrar para cambiar el orden" aria-label="Arrastrar para cambiar el orden" {...arrastre.asa(e.id)}><Grip /></span>
                 <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={72} />
                 <div className="ep-main">
@@ -118,6 +120,8 @@ export function NewsPage() {
                     onClick={() => (current ? toggle() : playEpisode(e))}>
                     {current && player.playing ? <Pause size={18} /> : <Play size={18} />}
                   </button>
+                  <button className="icon" title="Reproducir a continuación (Mayús: al final de la cola)" onClick={(ev) => { ev.shiftKey ? addToQueue(e) : playNext(e); notify("Añadido a la cola"); }}><QueueNext /></button>
+                  <button className="icon" title="Información" onClick={() => setInfo(e)}><InfoIcon /></button>
                   <button className="icon" title="Marcar como escuchado" onClick={() => markPlayed(e)}><Check /></button>
                   <button className="icon" title="Quitar de Novedades (sin marcarlo como escuchado)" onClick={() => dismiss(e)}><Close /></button>
                 </div>
@@ -126,6 +130,7 @@ export function NewsPage() {
           })}
         </ul>
       )}
+      {info && <InfoModal podcastId={info.podcast_id} episodioId={info.id} onClose={() => setInfo(null)} />}
     </div>
   );
 }

@@ -11,8 +11,19 @@ export interface Episode {
   id: number; podcast_id: number; title: string; description: string | null; pub_date: number;
   audio_url: string; image_url: string | null; duration_sec: number; has_chapters: number;
   position_ms: number; played: number; liked?: number; updated_at: number; is_new: number;
+  /** Cuándo se escuchó entero (0 = no consta; marcar a mano no la guarda). */
+  listened_at?: number; has_transcript?: number;
   podcast_title?: string; podcast_image?: string | null;
 }
+export interface InfoEpisodio {
+  id: number; podcast_id: number; title: string; description: string | null; pub_date: number; duration_sec: number;
+  listened_at: number; played: number; tags_json: string | null; podcast_title: string; podcast_author: string | null;
+  podcast_description: string | null; feed_url: string; podcast_tags: string | null;
+}
+export interface InfoPodcast { id: number; title: string; author: string | null; description: string | null; feed_url: string; link: string | null; tags_json: string | null }
+export interface Etiqueta { name: string; attrs: Record<string, string>; text: string; children: Etiqueta[] }
+export interface Tags2 { tags: Etiqueta[]; info: Record<string, string | string[]> }
+export interface LineaTranscripcion { startMs: number; speaker: string | null; text: string }
 export interface Chapter { startMs: number; title: string; imageUrl: string | null; url: string | null }
 export interface Hallazgo { title: string; author: string | null; feedUrl: string; imageUrl: string | null; fuente: string }
 export interface Lista { id: number; name: string; podcasts: number[] }
@@ -69,6 +80,11 @@ export const api = {
   corazones: () => call<Episode[]>("GET", "/api/corazones"),
   corazon: (id: number, si: boolean) => call("PUT", `/api/episodios/${id}/corazon`, { si }),
   continuar: () => call<Episode[]>("GET", "/api/continuar"),
+  infoEpisodio: (id: number) => call<InfoEpisodio>("GET", `/api/episodios/${id}/info`),
+  infoPodcast: (id: number) => call<InfoPodcast>("GET", `/api/podcasts/${id}/info`),
+  transcripcion: (id: number) => call<LineaTranscripcion[]>("GET", `/api/episodios/${id}/transcripcion`),
+  copia: () => call<Record<string, unknown>>("GET", "/api/copia"),
+  importarCopia: (copia: unknown) => call<{ podcasts: number; episodios: number; fallidos: string[] }>("POST", "/api/copia", copia),
   capitulos: (id: number) => call<Chapter[]>("GET", `/api/episodios/${id}/capitulos`),
   progreso: (id: number, posicion_ms: number, escuchado?: boolean, keepalive = false, extra: { escuchado_ms?: number; terminado?: boolean } = {}) =>
     call("PUT", `/api/episodios/${id}/progreso`, { posicion_ms, escuchado, ...extra }, { keepalive }),

@@ -1,5 +1,5 @@
 // Ordenar Novedades y Podcasts, y el orden que deja el usuario al arrastrar (se guarda en este navegador).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Episode, Podcast } from "./api";
 
 export type Orden = "nuevo" | "antiguo" | "az" | "za" | "largo" | "corto" | "manual";
@@ -58,8 +58,9 @@ export const leerManual = (): number[] => {
 export const guardarManual = (ids: number[]) => localStorage.setItem("ordenManual", JSON.stringify(ids));
 
 /**
- * Arrastrar filas por su asa (ratón o dedo): mientras arrastras, el orden de `items` cambia en directo;
- * al soltar se llama a `alSoltar` con los ids ya ordenados.
+ * Arrastrar filas por su asa (ratón o dedo): mientras arrastras, la fila «flota» (levantada, con sombra) y sigue al
+ * puntero, y las demás se apartan con una animación suave; el orden de `items` cambia en directo.
+ * Al soltar se llama a `alSoltar` con los ids ya ordenados. Las filas deben llevar `data-id`.
  */
 export function useArrastrar<T extends { id: number }>(items: T[], alSoltar: (ids: number[]) => void) {
   const [trabajo, setTrabajo] = useState<T[] | null>(null);
@@ -68,38 +69,93 @@ export function useArrastrar<T extends { id: number }>(items: T[], alSoltar: (id
   const ul = useRef<HTMLElement | null>(null);
   const fin = useRef(alSoltar);
   fin.current = alSoltar;
+  const puntero = useRef(0);        // y del puntero
+  const agarre = useRef(0);         // distancia entre el puntero y el borde de arriba de la fila al agarrarla
+  const tops = useRef(new Map<number, number>()); // posición de cada fila antes del último cambio de orden
+
+  const filas = () => ([...(ul.current?.children ?? [])] as HTMLElement[]);
+  const medir = () => { tops.current = new Map(filas().map((f) => [Number(f.dataset.id), f.getBoundingClientRect().top])); };
+
+  /** La fila agarrada sigue al puntero, levantada. */
+  const seguir = (id: number) => {
+    const f = filas().find((x) => Number(x.dataset.id) === id);
+    if (!f) return;
+    f.style.transition = "none";
+    f.style.transform = "";
+    const natural = f.getBoundingClientRect().top;
+    f.style.transform = `translateY(${puntero.current - agarre.current - natural}px) scale(1.02)`;
+  };
 
   const empezar = useCallback((id: number, ev: React.PointerEvent<HTMLElement>) => {
     const lista = ev.currentTarget.closest("ul");
-    if (!lista) return;
+    const fila = ev.currentTarget.closest("li");
+    if (!lista || !fila) return;
     ev.preventDefault();
     ul.current = lista;
     ref.current = items;
+    puntero.current = ev.clientY;
+    agarre.current = ev.clientY - fila.getBoundingClientRect().top;
+    medir();
     setTrabajo(items);
     setActivo(id);
   }, [items]);
+
+  // Tras cada cambio de orden: las demás filas deslizan desde donde estaban hasta su sitio nuevo (FLIP)
+  useLayoutEffect(() => {
+    if (activo === null || !ul.current) return;
+    const nuevos = new Map<number, number>();
+    for (const f of filas()) {
+      const fid = Number(f.dataset.id);
+      const top = f.getBoundingClientRect().top;
+      nuevos.set(fid, top);
+      if (fid === activo) continue;
+      const antes = tops.current.get(fid);
+      if (antes !== undefined && Math.abs(antes - top) > 1) {
+        f.style.transition = "none";
+        f.style.transform = `translateY(${antes - top}px)`;
+        void f.offsetHeight;
+        f.style.transition = "transform .2s ease";
+        f.style.transform = "";
+      }
+    }
+    tops.current = nuevos;
+    seguir(activo);
+  }, [trabajo, activo]);
 
   // Mientras se arrastra se escucha en la ventana: al recolocar las filas el navegador puede soltar el puntero del asa
   useEffect(() => {
     if (activo === null) return;
     const mover = (ev: PointerEvent) => {
       if (!ref.current || !ul.current) return;
-      const filas = [...ul.current.children] as HTMLElement[];
+      puntero.current = ev.clientY;
+      const lis = filas();
       const actual = ref.current.findIndex((e) => e.id === activo);
       const y = ev.clientY;
-      let destino = filas.findIndex((f) => { const r = f.getBoundingClientRect(); return y >= r.top && y < r.bottom; });
-      if (destino < 0) destino = y < filas[0].getBoundingClientRect().top ? 0 : filas.length - 1;
+      // Se decide con el centro de la fila agarrada, comparado con el sitio natural de las demás
+      const centro = y - agarre.current + (lis[actual]?.offsetHeight ?? 0) / 2;
+      let destino = actual;
+      lis.forEach((f, i) => {
+        if (i === actual) return;
+        const r = f.getBoundingClientRect();
+        const mitad = r.top + r.height / 2;
+        if (i > actual && centro > mitad) destino = Math.max(destino, i);
+        if (i < actual && centro < mitad) destino = Math.min(destino, i);
+      });
       if (destino !== actual) {
         const nuevo = [...ref.current];
         nuevo.splice(destino, 0, nuevo.splice(actual, 1)[0]);
         ref.current = nuevo;
         setTrabajo(nuevo);
-      }
+      } else seguir(activo);
       if (y < 80) window.scrollBy(0, -14);
       else if (y > window.innerHeight - 160) window.scrollBy(0, 14);
     };
     const soltar = () => {
       const ids = ref.current?.map((e) => e.id);
+      // La fila se posa en su sitio con una transición corta
+      for (const f of filas()) { f.style.transition = "transform .18s ease"; f.style.transform = ""; }
+      const lista = ul.current;
+      setTimeout(() => lista && ([...lista.children] as HTMLElement[]).forEach((f) => { f.style.transition = ""; }), 220);
       ref.current = null; ul.current = null;
       setActivo(null); setTrabajo(null);
       if (ids) fin.current(ids);

@@ -102,7 +102,7 @@ fun GlassIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, descr
 }
 
 /** Una pestaña del control segmentado de cristal. */
-data class Segmento(val label: String, val count: Int = 0)
+data class Segmento(val label: String, val count: Int = 0, val icon: androidx.compose.ui.graphics.vector.ImageVector? = null)
 
 /** Control segmentado de cristal (pestañas internas, como en Agendario). */
 @androidx.compose.runtime.Composable
@@ -112,19 +112,24 @@ fun Segmented(options: List<Segmento>, selected: Int, onSelect: (Int) -> Unit, m
         options.forEachIndexed { i, o ->
             val on = i == selected
             androidx.compose.foundation.layout.Row(
-                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(50))
+                Modifier.weight(if (o.label.isEmpty()) .55f else 1f).height(40.dp).clip(RoundedCornerShape(50))
                     .background(if (on) c.activo else androidx.compose.ui.graphics.Color.Transparent)
                     .clickable { onSelect(i) }.padding(horizontal = 12.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
-                androidx.compose.material3.Text(
+                o.icon?.let {
+                    androidx.compose.material3.Icon(it, o.label.ifEmpty { null }, Modifier.size(20.dp),
+                        tint = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
+                    if (o.label.isNotEmpty()) androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+                }
+                if (o.label.isNotEmpty()) androidx.compose.material3.Text(
                     o.label, maxLines = 1,
                     color = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface,
                     fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
                     style = MaterialTheme.typography.labelLarge,
                 )
-                if (o.count > 0) { androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp)); CountBadge(o.count) }
+                if (o.count > 0 && o.label.isNotEmpty()) { androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp)); CountBadge(o.count) }
             }
         }
     }

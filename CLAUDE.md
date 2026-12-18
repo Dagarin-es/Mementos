@@ -30,8 +30,8 @@ Dos entregas por versión, con el mismo número:
   Carpetas con icono propio (`res/raw/carpeta_*.png` vía `setArtworkData`). Línea bajo el título: «Capítulo n/N · podcast».
   Lo que se toque dentro de Novedades o Corazones sigue con el resto de esa carpeta (`lastBrowsed`/`browsedQueue`).
   El logo de la app en el reproductor lo pone el coche; la app no lo coloca.
-- Corazón (0.8): `liked` en Room (v5) y en el servidor; carpeta **Corazones** en Android Auto y pestaña en la web (la app lleva el botón en el reproductor).
-- Novedades como cola (0.8): en app y web la cola es la lista tal como se ve; no se mezcla con «cola propia».
+- Corazón (0.8): `liked` en Room (v5) y en el servidor; carpeta **Corazones** en Android Auto y pestaña en la web (solo icono); en la app (0.9) pestaña Corazones solo icono, con cola.
+- Novedades como cola (0.8): en app y web la cola es la lista tal como se ve. Desde la 0.9 hay además «Reproducir a continuación» (playlist de Media3 / `player.ts`): va por delante de esa cola, se ve en un diálogo (app) o en «Capítulos y cola» (web), y no sale en Android Auto.
 - Cola de reproducción = episodios del podcast en orden cronológico desde el elegido (siguiente = más nuevo).
 - Música (fase 2): biblioteca por **Subsonic/OpenSubsonic** (la lee hoy con Symfonium).
 - Diario de escuchas (fase 3): historial y puntuaciones de música, podcasts, y más adelante series/películas.
@@ -42,7 +42,7 @@ Dos entregas por versión, con el mismo número:
   tras Nginx Proxy Manager. En cada «genera» se entrega `mementos-X.Y.Z.zip` (mismo número que la APK) + `actualizar-mementos.sh`.
 
 - Sincronización app ↔ servidor: en la **primera** sincronización manda la app (decisión dic-2026); después gana el cambio más reciente.
-- Podcasting 2.0: se leen todas las etiquetas `podcast:`; botón ⓘ con «Tags 2.0» y notas con enlaces; el botón de transcripción solo existe si el episodio la trae, y se borra con el episodio. Fecha de escucha guardada aparte (no al marcar como escuchado). Saltar silencios y velocidad por podcast: descartados.
+- Podcasting 2.0 (0.9): se leen todas las etiquetas `podcast:` (`tagsJson`, Room v6 y `tags_json` en el servidor; las desconocidas en bruto); botón ⓘ con «Tags 2.0» y notas con enlaces; el botón de transcripción solo existe si el episodio la trae, y se borra con el episodio. Fecha de escucha guardada aparte (no al marcar como escuchado). Saltar silencios y velocidad por podcast: descartados.
 
 ## Regla fija
 - **La app de Android funciona totalmente sola.** El servidor es opcional: si existe, sincroniza con él; si no, la app hace todo
@@ -54,3 +54,10 @@ Dos entregas por versión, con el mismo número:
 ## Convenciones de código
 - Capa de datos detrás de `Repository` (para poder añadir sincronización sin tocar la interfaz).
 - Textos de interfaz en castellano. Sin dependencias pesadas si no hacen falta.
+
+## Hecho en la 0.9 (decisiones)
+- Cabecera de la app: logo (icono elegido) arriba a la izquierda y de «volver»; iconos de sección dentro de las pestañas; en un podcast: logo › carátula. Reproductor: una fila (corazón, anterior, play 56 dp, siguiente, dormir), sin saltos de 10/30 s en la app (la web los conserva).
+- Posición de las listas: `ScrollMemory` (`ui/Scroll.kt`) guarda y restaura índice+desplazamiento cuando ya hay datos.
+- Fecha de escucha (`listenedAt` / `listened_at`): solo al escuchar entero; marcar a mano no la guarda; desmarcar la borra. Transcripciones: guardadas (`filesDir/transcripts` / columna `transcript_json`) y borradas al escuchar entero, al marcar escuchado, al borrar la descarga o el podcast.
+- Copia de seguridad: un `.json` (`mementos:1`) con claves feed+guid; mismo formato en `data/Backup.kt` y `/api/copia` del servidor. La app deja elegir dónde guardarla.
+- Pendiente para la siguiente versión: sincronización app ↔ servidor; estadísticas unidas guardando aparte el origen de cada escucha.

@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { api, duracion, duracionLarga, fecha, type Chapter, type Episode, type Lista, type PodcastDetail } from "../api";
 import { notify } from "../App";
 import { confirmar, Cover, GlassCover, Modal } from "../ui";
-import { onProgressSaved, play, seek, toggle, usePlayer } from "../player";
-import { Back, Chapters, Check, ChevronDown, DoneAll, EyeOff, Grid, ListPlus, Pause, Play, Refresh, Rows, Sparkle, Trash } from "../icons";
+import { addToQueue, onProgressSaved, play, playNext, seek, toggle, usePlayer } from "../player";
+import { InfoModal } from "../Info";
+import { Back, Chapters, Check, ChevronDown, DoneAll, EyeOff, Grid, InfoIcon, ListPlus, Pause, Play, QueueNext, Refresh, Rows, Sparkle, Trash } from "../icons";
 import { refreshCounters } from "../counters";
 
 export function PodcastPage({ id }: { id: number }) {
@@ -14,6 +15,7 @@ export function PodcastPage({ id }: { id: number }) {
   const [listas, setListas] = useState<Lista[] | null>(null);
   const [sel, setSel] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState<{ ep?: number } | null>(null);
   const [caps, setCaps] = useState<{ id: number; list: Chapter[] | null } | null>(null);
   const [mosaico, setMosaico] = useState(localStorage.getItem("episodiosEnMosaico") === "1");
   const player = usePlayer();
@@ -112,6 +114,7 @@ export function PodcastPage({ id }: { id: number }) {
               <button className="act" onClick={refresh} disabled={busy}><Refresh /><span>{busy ? "Actualizando…" : "Actualizar"}</span></button>
               <button className="act" onClick={allPlayed} title="Marcar todo como escuchado"><DoneAll /><span>Todo escuchado</span></button>
               <button className="act" onClick={openLists}><ListPlus /><span>Listas</span></button>
+              <button className="act" onClick={() => setInfo({})} title="Información y Tags 2.0"><InfoIcon /><span>Info</span></button>
               <button className="act act-danger" onClick={remove}><Trash /><span>Quitar</span></button>
             </nav>
             <nav className="action-pill glass" aria-label="Opciones del podcast">
@@ -138,7 +141,9 @@ export function PodcastPage({ id }: { id: number }) {
                 {e.is_new ? <span className="badge left" title="En Novedades">nuevo</span> : null}
                 <span className="tile-title">{e.title}</span>
                 <span className="muted small ep-tile-meta">
-                  <span>{fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}{e.played ? " · Escuchado" : ""}</span>
+                  <span>{fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}{e.played ? (e.listened_at ? ` · Escuchado el ${fecha(e.listened_at)}` : " · Escuchado") : ""}</span>
+                  <button className="icon mini" title="Reproducir a continuación" onClick={() => playNext(e, p.title, p.image_url)}><QueueNext /></button>
+                  <button className="icon mini" title="Información" onClick={() => setInfo({ ep: e.id })}><InfoIcon /></button>
                   <button className={`icon mini ${e.played ? "on" : ""}`} title={e.played ? "Marcar como no escuchado" : "Marcar como escuchado"}
                     onClick={() => togglePlayed(e)}><Check /></button>
                 </span>
@@ -164,7 +169,7 @@ export function PodcastPage({ id }: { id: number }) {
                       <button className={`tag tag-btn${caps?.id === e.id ? " is-open" : ""}`} aria-expanded={caps?.id === e.id}
                         onClick={() => showChapters(e)} title="Ver los capítulos"><Chapters /> capítulos <ChevronDown /></button>
                     ) : null}
-                    {e.played ? " · Escuchado" : pos > 0 && e.duration_sec ? ` · Quedan ${duracion(e.duration_sec - pos)}` : ""}
+                    {e.played ? (e.listened_at ? ` · Escuchado el ${fecha(e.listened_at)}` : " · Escuchado") : pos > 0 && e.duration_sec ? ` · Quedan ${duracion(e.duration_sec - pos)}` : ""}
                   </div>
                   {!e.played && pos > 0 && e.duration_sec > 0 && <progress max={e.duration_sec} value={pos} />}
                   {openId === e.id && e.description && <p className="desc">{e.description}</p>}
@@ -191,6 +196,8 @@ export function PodcastPage({ id }: { id: number }) {
                     onClick={() => (current ? toggle() : play(e, eps, p.title, p.image_url))}>
                     {current && player.playing ? <Pause size={18} /> : <Play size={18} />}
                   </button>
+                  <button className="icon" title="Reproducir a continuación (Mayús: al final de la cola)" onClick={(ev) => { ev.shiftKey ? addToQueue(e, p.title, p.image_url) : playNext(e, p.title, p.image_url); notify("Añadido a la cola"); }}><QueueNext /></button>
+                  <button className="icon" title="Información" onClick={() => setInfo({ ep: e.id })}><InfoIcon /></button>
                   <button className={`icon ${e.played ? "on" : ""}`} title={e.played ? "Marcar como no escuchado" : "Marcar como escuchado"} onClick={() => togglePlayed(e)}>
                     <Check />
                   </button>
@@ -202,6 +209,7 @@ export function PodcastPage({ id }: { id: number }) {
         </ul>
       )}
 
+      {info && <InfoModal podcastId={id} episodioId={info.ep} onClose={() => setInfo(null)} />}
       {listas && (
         <Modal title="Listas de este podcast" onClose={() => setListas(null)} actions={<>
           <button onClick={() => setListas(null)}>Cancelar</button>

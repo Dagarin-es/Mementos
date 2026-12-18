@@ -201,8 +201,36 @@ app.put("/api/episodios/:id/progreso", async (req) => {
   const ms = Number(b.escuchado_ms ?? 0);
   if (Number.isFinite(ms) && ms > 0) store.addListening(id(req), Math.min(ms, 300_000));
   if (b.terminado === true) store.addCompletion(id(req));
-  store.setProgress(id(req), pos, typeof b.escuchado === "boolean" ? b.escuchado : undefined);
+  store.setProgress(id(req), pos, typeof b.escuchado === "boolean" ? b.escuchado : undefined, b.terminado === true);
   return { ok: true };
+});
+app.get("/api/episodios/:id/info", async (req) => {
+  const e = store.info(id(req));
+  if (!e) throw new HttpError(404, "No existe ese episodio");
+  return e;
+});
+app.get("/api/podcasts/:id/info", async (req) => {
+  const p = store.podcastInfo(id(req));
+  if (!p) throw new HttpError(404, "No existe ese podcast");
+  return p;
+});
+app.get("/api/episodios/:id/transcripcion", async (req) => {
+  try {
+    return (await store.transcript(id(req))) ?? [];
+  } catch {
+    return [];
+  }
+});
+app.get("/api/copia", async (_req, reply) => {
+  reply.header("Content-Disposition", `attachment; filename="mementos-copia-${new Date().toISOString().slice(0, 10)}.json"`);
+  return store.exportBackup();
+});
+app.post("/api/copia", async (req) => {
+  try {
+    return await store.importBackup(body<Record<string, unknown>>(req));
+  } catch (e) {
+    throw new HttpError(400, (e as Error).message);
+  }
 });
 app.get("/api/estadisticas", async () => store.stats());
 

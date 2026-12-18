@@ -34,6 +34,9 @@ data class PlayerUi(
     val liked: Boolean = false,
 )
 
+/** Un episodio de la cola de reproducción. [index] = su posición en la cola del reproductor. */
+data class QueueEntry(val index: Int, val mediaId: String, val title: String, val podcast: String, val artwork: String?)
+
 /** Puente entre la interfaz y el servicio de reproducción (a través de un MediaController). */
 class PlayerHolder(private val context: Context, private val repo: Repository) {
 
@@ -47,9 +50,12 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     val state: StateFlow<PlayerUi> = _state
     private val _chapters = MutableStateFlow<List<Chapter>>(emptyList())
     val chapters: StateFlow<List<Chapter>> = _chapters
+    private val _queue = MutableStateFlow<List<QueueEntry>>(emptyList())
+    /** Lo que viene después del episodio que suena (la cola completa del reproductor, sin el actual). */
+    val queue: StateFlow<List<QueueEntry>> = _queue
 
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = refresh(player)
+        override fun onEvents(player: Player, events: Player.Events) = refresh(player, events)
     }
 
     fun connect() {
@@ -72,7 +78,22 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         f.addListener({ runCatching { f.get() }.onSuccess(block) }, ContextCompat.getMainExecutor(context))
     }
 
-    private fun refresh(c: Player) {
+    private fun refreshQueue(c: Player) {
+        val cur = c.currentMediaItemIndex
+        _queue.value = (0 until c.mediaItemCount).filter { it > cur }.map { i ->
+            val m = c.getMediaItemAt(i)
+            val ex = m.mediaMetadata.extras
+            QueueEntry(
+                i, m.mediaId,
+                ex?.getString(EX_TITLE) ?: m.mediaMetadata.title?.toString().orEmpty(),
+                ex?.getString(EX_PODCAST) ?: m.mediaMetadata.artist?.toString().orEmpty(),
+                ex?.getString(EX_ART) ?: m.mediaMetadata.artworkUri?.toString(),
+            )
+        }
+    }
+
+    private fun refresh(c: Player, events: Player.Events? = null) {
+        if (events == null || events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) refreshQueue(c)
         val item = c.currentMediaItem
         val id = item?.mediaId
         val ex = item?.mediaMetadata?.extras
@@ -124,11 +145,43 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         it.play()
     }
 
+    private fun idItem(id: Long) = MediaItem.Builder().setMediaId(episodeMediaId(id)).build()
+
+    /** «Reproducir a continuación»: el episodio suena justo después del actual, por delante del resto de la cola. */
+    fun playNext(id: Long) = withController { c ->
+        if (c.mediaItemCount == 0) { playEpisode(id); return@withController }
+        val mid = episodeMediaId(id)
+        // Si ya estaba en la cola (y no es el que suena), se mueve en lugar de repetirse
+        val cur = c.currentMediaItemIndex
+        if (c.currentMediaItem?.mediaId == mid) return@withController
+        val dup = (0 until c.mediaItemCount).firstOrNull { it != cur && c.getMediaItemAt(it).mediaId == mid }
+        if (dup != null) {
+            val to = if (dup > cur) cur + 1 else cur
+            c.moveMediaItem(dup, to)
+        } else c.addMediaItem(cur + 1, idItem(id))
+    }
+
+    /** Lo añade al final de la cola. */
+    fun addToQueue(id: Long) = withController { c ->
+        if (c.mediaItemCount == 0) { playEpisode(id); return@withController }
+        if ((0 until c.mediaItemCount).none { c.getMediaItemAt(it).mediaId == episodeMediaId(id) }) c.addMediaItem(idItem(id))
+    }
+
+    fun removeFromQueue(index: Int) = withController { if (index in 0 until it.mediaItemCount && index != it.currentMediaItemIndex) it.removeMediaItem(index) }
+    fun moveInQueue(from: Int, to: Int) = withController {
+        if (from in 0 until it.mediaItemCount && to in 0 until it.mediaItemCount && from != it.currentMediaItemIndex) it.moveMediaItem(from, to)
+    }
+    /** Quita todo lo que venía después del episodio que suena. */
+    fun clearQueue() = withController { c ->
+        val cur = c.currentMediaItemIndex
+        if (cur + 1 < c.mediaItemCount) c.removeMediaItems(cur + 1, c.mediaItemCount)
+    }
+    /** Salta ahora a ese punto de la cola. */
+    fun playQueueIndex(index: Int) = withController { if (index in 0 until it.mediaItemCount) { it.seekTo(index, C.TIME_UNSET); it.play() } }
+
     fun position(): Long = controller?.currentPosition ?: 0L
     fun togglePlay() = withController { if (it.isPlaying) it.pause() else it.play() }
     fun seekTo(ms: Long) = withController { it.seekTo(ms) }
-    fun seekBack() = withController { it.seekBack() }
-    fun seekForward() = withController { it.seekForward() }
     fun next() = withController { it.seekToNextMediaItem() }
     fun previous() = withController { it.seekToPreviousMediaItem() }
     /** Capítulo siguiente/anterior (al pasar del último o del primero, cambia de episodio). */

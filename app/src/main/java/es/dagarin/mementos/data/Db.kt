@@ -14,6 +14,8 @@ data class Podcast(
     val lastRefresh: Long = 0,
     /** Si sus episodios nuevos entran en Novedades (y se descargan solos). */
     @ColumnInfo(defaultValue = "1") val inNews: Boolean = true,
+    /** Etiquetas Podcasting 2.0 y otros datos del canal (JSON, ver [Tags]). */
+    val tagsJson: String? = null,
 )
 
 /** downloadProgress: -1 = no descargado, 0..99 = descargando, 100 = descargado (localPath relleno). */
@@ -43,6 +45,12 @@ data class Episode(
     @ColumnInfo(defaultValue = "0") val autoDl: Boolean = false,
     /** Corazón: te gustó este episodio. */
     @ColumnInfo(defaultValue = "0") val liked: Boolean = false,
+    /** Etiquetas Podcasting 2.0 y otros datos del episodio (JSON, ver [Tags]). */
+    val tagsJson: String? = null,
+    /** Cuándo lo escuchaste (al llegar al final); 0 = nunca o marcado a mano. No cambia al pulsar «escuchado». */
+    @ColumnInfo(defaultValue = "0") val listenedAt: Long = 0,
+    /** Transcripción descargada (JSON con las líneas); se borra al terminar el episodio. */
+    val transcriptPath: String? = null,
 )
 
 /** Tiempo escuchado de verdad (reproduciendo), por día y episodio. `day` = días desde 1970 en hora local. */
@@ -141,8 +149,49 @@ interface MementosDao {
     @Query("UPDATE episodes SET positionMs = :pos, played = (played OR :played), isNew = CASE WHEN :played THEN 0 ELSE isNew END WHERE id = :id")
     suspend fun savePosition(id: Long, pos: Long, played: Boolean)
 
-    @Query("UPDATE episodes SET played = :played, positionMs = 0, isNew = 0 WHERE id = :id")
+    @Query("UPDATE episodes SET played = :played, positionMs = 0, isNew = 0, listenedAt = CASE WHEN :played THEN listenedAt ELSE 0 END WHERE id = :id")
     suspend fun setPlayed(id: Long, played: Boolean)
+
+    @Query("UPDATE episodes SET listenedAt = :at WHERE id = :id")
+    suspend fun setListenedAt(id: Long, at: Long)
+
+    @Query("UPDATE episodes SET transcriptPath = :path WHERE id = :id")
+    suspend fun setTranscript(id: Long, path: String?)
+
+    @Query("UPDATE episodes SET tagsJson = :json WHERE podcastId = :podcastId AND guid = :guid AND (tagsJson IS NULL OR tagsJson != :json)")
+    suspend fun updateEpisodeTags(podcastId: Long, guid: String, json: String)
+
+    @Query("SELECT * FROM episodes WHERE podcastId = :podcastId AND guid = :guid")
+    suspend fun episodeByGuid(podcastId: Long, guid: String): Episode?
+
+    @Query("SELECT * FROM episodes WHERE transcriptPath IS NOT NULL")
+    suspend fun episodesWithTranscript(): List<Episode>
+
+    /** Episodios con corazón, para la sección Corazones. */
+    @Query("SELECT e.*, p.title AS podcastTitle, p.imageUrl AS podcastImage FROM episodes e JOIN podcasts p ON p.id = e.podcastId WHERE e.liked = 1 ORDER BY e.pubDate DESC, e.id DESC")
+    fun likedList(): Flow<List<NewsItem>>
+
+    // ── Copia de seguridad ──
+    @Query("SELECT * FROM episodes WHERE played = 1 OR liked = 1 OR positionMs > 0 OR isNew = 1")
+    suspend fun episodesWithState(): List<Episode>
+
+    @Query("SELECT * FROM listen_time")
+    suspend fun allListenTime(): List<ListenTime>
+
+    @Query("SELECT * FROM completions")
+    suspend fun allCompletions(): List<Completion>
+
+    @Query("SELECT * FROM list_podcasts")
+    suspend fun allListPodcasts(): List<ListPodcast>
+
+    @Query("UPDATE episodes SET positionMs = :pos, played = :played, liked = :liked, isNew = :isNew, listenedAt = :at WHERE id = :id")
+    suspend fun restoreState(id: Long, pos: Long, played: Boolean, liked: Boolean, isNew: Boolean, at: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putListenTime(t: ListenTime)
+
+    @Query("SELECT COUNT(*) FROM completions WHERE episodeId = :episodeId AND at = :at")
+    suspend fun completionExists(episodeId: Long, at: Long): Int
 
     /** Episodios con corazón (carpeta «Corazones» de Android Auto), los más nuevos primero. */
     @Query("SELECT e.*, p.title AS podcastTitle, p.imageUrl AS podcastImage FROM episodes e JOIN podcasts p ON p.id = e.podcastId WHERE e.liked = 1 ORDER BY e.pubDate DESC, e.id DESC")
@@ -269,7 +318,7 @@ interface MementosDao {
     fun listsOf(podcastId: Long): Flow<List<Long>>
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class], version = 5, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class], version = 6, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -300,6 +349,18 @@ abstract class MementosDb : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_listen_time_podcastId` ON `listen_time` (`podcastId`)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `completions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `episodeId` INTEGER NOT NULL, `podcastId` INTEGER NOT NULL, `at` INTEGER NOT NULL)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_completions_podcastId` ON `completions` (`podcastId`)")
+            }
+        }
+
+        /** 0.8 → 0.9: etiquetas Podcasting 2.0, fecha de escucha y transcripción. */
+        val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `podcasts` ADD COLUMN `tagsJson` TEXT")
+                db.execSQL("ALTER TABLE `episodes` ADD COLUMN `tagsJson` TEXT")
+                db.execSQL("ALTER TABLE `episodes` ADD COLUMN `listenedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `episodes` ADD COLUMN `transcriptPath` TEXT")
+                // Lo que ya estaba escuchado entero conserva su fecha
+                db.execSQL("UPDATE `episodes` SET `listenedAt` = (SELECT MAX(`at`) FROM `completions` c WHERE c.`episodeId` = `episodes`.`id`) WHERE `played` = 1 AND EXISTS (SELECT 1 FROM `completions` c WHERE c.`episodeId` = `episodes`.`id`)")
             }
         }
 

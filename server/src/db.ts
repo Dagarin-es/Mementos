@@ -42,6 +42,12 @@ const MIGRATIONS: string[] = [
    CREATE TABLE completions (id INTEGER PRIMARY KEY, episode_id INTEGER NOT NULL, podcast_id INTEGER NOT NULL, at INTEGER NOT NULL);`,
   // 0.8: corazón (episodios que te gustan)
   `ALTER TABLE episodes ADD COLUMN liked INTEGER NOT NULL DEFAULT 0;`,
+  // 0.9: etiquetas Podcasting 2.0 y datos del feed (JSON), fecha de escucha (solo si se escucha de verdad) y transcripción guardada.
+  `ALTER TABLE podcasts ADD COLUMN tags_json TEXT;
+   ALTER TABLE episodes ADD COLUMN tags_json TEXT;
+   ALTER TABLE episodes ADD COLUMN listened_at INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE episodes ADD COLUMN transcript_json TEXT;
+   UPDATE episodes SET listened_at = COALESCE((SELECT MAX(at) FROM completions c WHERE c.episode_id = episodes.id), 0) WHERE played = 1;`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

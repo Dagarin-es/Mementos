@@ -117,28 +117,35 @@
 - [x] De 0.4–0.7: Android Auto básico (árbol, Novedades, reproducir y pasar al siguiente), estadísticas, descargas automáticas, buscador de podcasts, temporizador, modo oscuro y Release v0.8.0 con la APK firmada.
 - [ ] **Sin probar aún (coche): lo nuevo de Android Auto 0.8**: saltar de capítulo con anterior/siguiente; carátula y título por capítulo, con «Capítulo n/N · podcast»; botones atrás 10 s / adelante 30 s / corazón / siguiente episodio; carpetas con icono (Novedades, Corazones, listas); episodio con corazón en la carpeta Corazones; seguir con el resto de la carpeta desde Novedades o Corazones; tarjeta dividida y panel ancho.
 
-## Versión 0.9 (pedido 18-dic-2026, sin generar)
-- [ ] Web, mosaico de Podcasts: el título del podcast **centrado** bajo la carátula.
-- [ ] Web, Novedades: al arrastrar un episodio la animación es tosca. Que sea como en la APK: el episodio que mueves **flota** sobre los demás (sombra, ligeramente levantado) hasta que lo sueltas en su sitio, y los demás se apartan con suavidad.
-- [ ] **Icono de la app en el móvil** (captura de Daniel, One UI): el dibujo sale demasiado grande y se recorta, no se ve el borde de la polaroid. Causa: en la 0.8 el primer plano del icono adaptable quedó a escala 0.9 (era 0.68 hasta la 0.7); `ic_fg_*.xml` y `tools/gen_icons.py` no coinciden. Volver a la escala 0.68 (zona segura) en los 5 iconos, regenerar con el script y comparar con el original (`web/public/iconos/2.svg`: polaroid completa con su margen sobre ámbar).
-- [ ] App, reproductor: botón de **temporizador para dormir solo con el icono** (sin texto); el de **me gusta** igual. Botón de play un poco más pequeño; barra de tiempo menos alta; temporizador y corazón **en la misma fila** que anterior / play / siguiente. **Quitar** los botones de adelantar 30 s y retroceder 10 s (el desplazamiento se hace con la barra). (Solo en la app, confirmado por Daniel: en la web se quedan, hay espacio de sobra.)
-- [ ] App, cabecera: el **logo de Mementos siempre arriba a la izquierda**. Los iconos de cada sección van en sus botones, no en la cabecera.
-- [ ] App, dentro de un podcast: arriba siempre el icono de Mementos, a su derecha una flecha («>») y la carátula del podcast.
-- [ ] Web, «Temporizador para dormir»: quitar el borde general raro de la ventana y dar efecto cristal a los botones de tiempo (como los demás botones de cristal).
-- [ ] Web: la sección **Corazones** solo con el icono del corazón, sin texto. **Añadir Corazones también a la app** (lista de episodios con corazón, con cola como en la web).
-- [ ] Estadísticas: con web y app, lo escuchado en un dispositivo y en otro se verá **todo junto** (sincronizado con el servidor, depende de la sincronización app ↔ servidor). Guardar aparte el origen (dispositivo/app/web) de cada escucha para poder sacar estadísticas de dónde se escucha más, sin mezclarlo en la vista normal.
-- Preguntas de Daniel (18-dic): ¿Spotify como fuente de búsqueda? ¿compatibilidad con Podcasting 2.0? ¿qué falta? Respondidas en el chat. Ideas que él propone: **comentarios/notas del episodio con sus enlaces** y **subtítulos (transcripciones)**.
-- [ ] **App: volver a la misma posición** (18-dic-2026): al entrar en un podcast y salir, la lista/rejilla de Podcasts (y Novedades, Listas, Corazones) debe volver **exactamente al punto donde estaba**, no saltar a otro sitio. Guardar la posición del scroll (y la vista lista/mosaico) al salir y restaurarla al volver; también tras girar la pantalla o recomponer. En la web ya existe «Volver» a la misma altura (0.6): comprobar que sigue igual.
-- [ ] **Etiquetas Podcasting 2.0 + botón Info (ⓘ)** (pedido 18-dic-2026): leer **todas** las etiquetas del espacio de nombres `podcast:` (de canal y de episodio) y guardarlas (transcript, chapters, soundbite, person, location, season, episode, trailer, license, alternateEnclosure, guid, value, medium, images, funding, locked, liveItem, txt, updateFrequency, podroll, socialInteract, publisher, y las que vayan saliendo; las desconocidas se guardan en bruto). Botón **ⓘ** (la i en un círculo) en el episodio y en el podcast que abre una ventana con arriba la sección **«Tags 2.0»** y debajo todo lo de interés: notas del episodio con **enlaces pulsables**, personas (presentadores, invitados con su rol y foto), temporada y número, ubicación, licencia, enlaces de apoyo, soundbites, tráiler, medio, bloqueado, etc. Solo se muestra lo que el feed trae. App y web.
-- [ ] **Notas de cada capítulo** con sus enlaces (si el feed las trae en el JSON de capítulos: `url`, `img`, etc.) dentro de la misma ventana o en la lista de capítulos.
-- [ ] **Subtítulos / transcripciones** (`podcast:transcript`: SRT, VTT, JSON, HTML o texto): el botón **solo aparece si el episodio tiene transcripción** (si no, ni se muestra). Al abrirlo se descarga y se guarda; se muestra el texto y tocar una línea salta a ese punto del audio, resaltando la línea que suena. **Se borra la transcripción al terminar de escuchar el episodio o si lo marcas como escuchado sin haberlo terminado** (decisión de Daniel, 18-dic-2026); también si borras el episodio. App y web (en la web, el servidor la guarda y la limpia igual).
-- [ ] **Botón «Descargar» manual** en cada episodio (app) para dejarlo guardado para luego, sin esperar a Novedades. Las descargas manuales se respetan: no se borran solas (ya es la regla de la 0.6). Poder quitar la descarga a mano.
-- [ ] **Fecha en que escuchaste** cada episodio: se guarda al escucharlo (al llegar al final o al dejarlo escuchado por reproducción), **no** cuando se pulsa el botón «Marcar como escuchado». Sirve para estadísticas y, en las listas con «mostrar escuchados», cada episodio escuchado enseña **esa fecha** («Escuchado el 18 dic»). App y web; en la base de datos (Room y servidor) y en las estadísticas.
-- [ ] **Cola «Reproducir a continuación»** (18-dic-2026, aprobada): añadir un episodio suelto a la cola desde cualquier lista (también de podcasts que no entran en Novedades). Va por delante de la cola automática de Novedades/Corazones; se puede ver, reordenar y vaciar. App, web y Android Auto (si el coche deja mostrar la cola).
-- [ ] **Marcar como no escuchado** (aprobada): en cada episodio, para recuperar uno marcado por error (vuelve a la posición 0 y no cuenta en estadísticas). Comprobar si la app ya lo tiene; la web sí.
-- Descartado por Daniel (18-dic-2026): nivelar el volumen.
-- Descartado por Daniel (18-dic-2026): saltar silencios y velocidad por podcast. Capítulos incrustados en el MP3: no pedidos por ahora.
-- Con esto la parte de **reproducción de podcasts** queda completa por ahora; lo siguiente es sincronizar con el servidor (opcional).
+## Versión 0.9 (hecho, 18-dic-2026)
+- [x] Web: título del podcast centrado; arrastre flotante en Novedades; diálogo de dormir con cristal y sin borde raro; Corazones solo con el icono.
+- [x] Icono del móvil: escala 0.68 en los 5 iconos (regenerados con `tools/gen_icons.py`).
+- [x] App, reproductor: dormir y corazón solo icono en la misma fila que anterior/play/siguiente, play más pequeño, barra más fina, sin saltos de 10/30 s (solo en la app).
+- [x] App, cabecera: logo de Mementos arriba a la izquierda; iconos de sección en las pestañas; en un podcast: logo › carátula.
+- [x] Corazones en la app (pestaña solo icono, con cola); «Marcar como no escuchado» y «Descargar» también en los menús de Novedades y Corazones.
+- [x] App: vuelve al punto exacto de la lista/rejilla (Podcasts, Novedades, Corazones y ficha del podcast).
+- [x] Etiquetas Podcasting 2.0 + botón ⓘ (app y web) con «Tags 2.0» arriba, notas con enlaces y enlaces de capítulos.
+- [x] Subtítulos (solo si el episodio los trae), guardados y borrados al terminar / marcar escuchado / borrar.
+- [x] Fecha de escucha (no al marcar a mano) en listas y base de datos (Room v6 y servidor).
+- [x] Cola «Reproducir a continuación» (app y web).
+- [x] Copia de seguridad (app: Exportar/Importar en Ajustes; servidor: `/api/copia`; web: botones en Ajustes). Mismo formato.
+- No hecho en la 0.9: **estadísticas unidas con el origen de la escucha** (dependen de la sincronización app ↔ servidor, versión siguiente). La cola «a continuación» no se muestra en Android Auto.
+- Descartado por Daniel: nivelar volumen, saltar silencios, velocidad por podcast; capítulos incrustados en MP3 no pedidos.
+- Con esto la parte de **reproducción de podcasts** queda completa por ahora.
+
+## Probar la 0.9 (lo primero)
+- [ ] Instalar la APK de la Release v0.9.0 (la migración de la base de datos es automática) y ver que el icono ya no se recorta.
+- [ ] Reproductor: una sola fila (corazón, anterior, play, siguiente, dormir); sin saltos de 10/30 s; velocidad, ⓘ, subtítulos y cola debajo.
+- [ ] Logo arriba a la izquierda en todas las pantallas; en un podcast: logo › carátula; el logo vuelve atrás.
+- [ ] Entrar en un podcast y salir: la lista (Podcasts en lista y mosaico, Novedades, Corazones, episodios del podcast) vuelve al mismo punto.
+- [ ] ⓘ de un podcast y de un episodio con Podcasting 2.0 (p. ej. de un podcast que use personas, transcripción o apoyo): «Tags 2.0» arriba, enlaces pulsables.
+- [ ] Subtítulos en un episodio que los traiga (el botón no sale si no): línea resaltada, tocar una línea salta; se borran al terminarlo o marcarlo escuchado.
+- [ ] «Reproducir a continuación» desde Novedades y desde un podcast que no entra en Novedades: sale en la cola del reproductor, se reordena y se vacía.
+- [ ] Fecha «Escuchado el …» tras escuchar un episodio entero; no sale (ni se guarda) al marcarlo a mano.
+- [ ] Pestaña Corazones en la app (solo icono) y «Quitar el corazón».
+- [ ] Copia de seguridad: Exportar en Ajustes y guardarla en Descargas/NAS; luego Importar (idealmente tras borrar un podcast) y ver que vuelve todo.
+- [ ] Web (Docker): `bash /opt/actualizar-mementos.sh`; título centrado, arrastre flotante, dormir, ⓘ, subtítulos, cola en «Capítulos y cola», Corazones solo con el icono, copia en Ajustes.
+- [ ] **Coche (sigue sin probar, de la 0.8)**: Android Auto: capítulos con anterior/siguiente, carátula y título por capítulo, botones, carpetas con icono y Corazones.
 
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.

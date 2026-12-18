@@ -18,6 +18,8 @@ export function Modal({ title, onClose, children, actions, className }: { title:
   useEffect(() => {
     const d = ref.current!;
     d.showModal();
+    // Sin anillo de enfoque en el primer botón (la confirmación sí enfoca el suyo)
+    if (!d.classList.contains("confirm")) (document.activeElement as HTMLElement | null)?.blur();
     return () => d.close();
   }, []);
   return (

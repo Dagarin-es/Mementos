@@ -116,6 +116,47 @@ function load(queue: Episode[], index: number, podcastTitle: string, podcastImag
   updateMediaSession();
 }
 
+/** «Reproducir a continuación»: el episodio suena justo después del actual, por delante del resto de la cola. */
+export function playNext(ep: Episode, podcastTitle?: string, podcastImage?: string | null) {
+  const e = { ...ep, podcast_title: ep.podcast_title ?? podcastTitle, podcast_image: ep.podcast_image ?? podcastImage };
+  if (!state.episode) return void load([e], 0, e.podcast_title ?? "", e.podcast_image ?? null, true);
+  if (state.episode.id === ep.id) return;
+  const rest = state.queue.filter((x, i) => i <= state.index || x.id !== ep.id);
+  const index = rest.findIndex((x) => x.id === state.episode!.id);
+  rest.splice(index + 1, 0, e);
+  set({ queue: rest, index });
+}
+/** Lo añade al final de la cola. */
+export function addToQueue(ep: Episode, podcastTitle?: string, podcastImage?: string | null) {
+  const e = { ...ep, podcast_title: ep.podcast_title ?? podcastTitle, podcast_image: ep.podcast_image ?? podcastImage };
+  if (!state.episode) return void load([e], 0, e.podcast_title ?? "", e.podcast_image ?? null, true);
+  if (state.queue.some((x) => x.id === ep.id)) return;
+  set({ queue: [...state.queue, e] });
+}
+/** Quita de la cola lo que viene después del que suena (posición `i` dentro de «a continuación»). */
+export function removeFromQueue(i: number) {
+  const k = state.index + 1 + i;
+  if (k <= state.index || k >= state.queue.length) return;
+  set({ queue: state.queue.filter((_, j) => j !== k) });
+}
+export function moveInQueue(i: number, dir: -1 | 1) {
+  const a = state.index + 1 + i, b = a + dir;
+  if (a <= state.index || b <= state.index || b >= state.queue.length) return;
+  const q = [...state.queue];
+  [q[a], q[b]] = [q[b], q[a]];
+  set({ queue: q });
+}
+export function clearQueue() {
+  set({ queue: state.queue.slice(0, state.index + 1) });
+}
+/** Salta ahora a un punto de la cola (posición dentro de «a continuación»). */
+export function playQueueAt(i: number) {
+  const k = state.index + 1 + i;
+  if (k <= state.index || k >= state.queue.length) return;
+  save(true);
+  load(state.queue, k, state.podcastTitle, state.podcastImage, true);
+}
+
 export const toggle = () => (audio.paused ? audio.play().catch(() => {}) : audio.pause());
 export const seek = (sec: number) => {
   audio.currentTime = Math.max(0, Math.min(sec, audio.duration || sec));

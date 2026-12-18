@@ -435,6 +435,21 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
+        // Añadir a la cola desde la app (solo viene el id): se completa con los datos del episodio
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> = scope.future {
+            mediaItems.map { mi ->
+                mi.mediaId.episodeIdOrNull()?.let { id ->
+                    val ep = repo.dao.episode(id)
+                    val p = ep?.let { repo.dao.podcastNow(it.podcastId) }
+                    if (ep != null && p != null) ep.toMediaItem(p) else null
+                } ?: mi
+            }.toMutableList()
+        }
+
         override fun onSetMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,

@@ -12,7 +12,7 @@ import { Soon } from "./screens/Soon";
 import { stop } from "./player";
 import { useCounters } from "./counters";
 import { useTema, iconoUrl } from "./theme";
-import { Film, Gear, Mic, Music, Tv } from "./icons";
+import { Film, Gear, Heart, Mic, Music, Tv } from "./icons";
 
 // Avisos breves en la parte de abajo.
 let toastListener: (t: string) => void = () => {};
@@ -85,7 +85,8 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
             {sub("#/novedades", "Novedades", section === "novedades", counters.novedades)}
             {sub("#/", "Podcasts", !section)}
             {sub("#/listas", "Listas", section === "listas")}
-            {sub("#/corazones", "Corazones", section === "corazones")}
+            <a href="#/corazones" className={`seg seg-icon${section === "corazones" ? " is-on" : ""}`} title="Corazones" aria-label="Corazones"
+              aria-current={section === "corazones" ? "page" : undefined}><Heart on={section === "corazones"} /></a>
           </nav>
         )}
         {page}

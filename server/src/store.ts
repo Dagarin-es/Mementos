@@ -2,6 +2,7 @@
 import { db, tx } from "./db.js";
 import { parseFeed, parseChapters, type Chapter, type ParsedFeed } from "./feed.js";
 import { fetchText } from "./net.js";
+import { parseTranscript, rankTranscripts, type TranscriptLine, type TranscriptSrc } from "./transcript.js";
 
 export interface PodcastRow {
   id: number; feed_url: string; title: string; author: string | null; description: string | null;
@@ -15,7 +16,8 @@ const NEW_EP = "e.is_new = 1 AND e.played = 0";
 const NEW_MAX_AGE = 30 * 86400_000;
 
 const EPISODE_COLS = `e.id, e.podcast_id, e.title, e.description, e.pub_date, e.audio_url, e.image_url, e.duration_sec,
-  e.chapters_url IS NOT NULL AS has_chapters, e.position_ms, e.played, e.liked, e.updated_at, (${NEW_EP}) AS is_new`;
+  e.chapters_url IS NOT NULL AS has_chapters, e.position_ms, e.played, e.liked, e.listened_at, e.updated_at,
+  (e.transcript_json IS NOT NULL OR e.tags_json LIKE '%"name":"transcript"%') AS has_transcript, (${NEW_EP}) AS is_new`;
 
 /** markNew: los episodios que entren ahora van a Novedades (no al suscribirse: el archivo antiguo no es nuevo). */
 export function savePodcast(id: number, f: ParsedFeed, markNew = false): void {
@@ -24,17 +26,17 @@ export function savePodcast(id: number, f: ParsedFeed, markNew = false): void {
   const nuevo = (pub: number) => (markNew && p?.in_news && (!pub || pub > now - NEW_MAX_AGE) ? 1 : 0);
   tx(() => {
     db.prepare(
-      "UPDATE podcasts SET title=?, author=?, description=?, image_url=?, link=?, refreshed_at=?, last_error=NULL WHERE id=?",
-    ).run(f.title, f.author, f.description, f.imageUrl, f.link, now, id);
-    const up = db.prepare(`INSERT INTO episodes (podcast_id, guid, title, description, pub_date, audio_url, image_url, duration_sec, chapters_url, updated_at, is_new)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      "UPDATE podcasts SET title=?, author=?, description=?, image_url=?, link=?, tags_json=?, refreshed_at=?, last_error=NULL WHERE id=?",
+    ).run(f.title, f.author, f.description, f.imageUrl, f.link, f.tagsJson ?? null, now, id);
+    const up = db.prepare(`INSERT INTO episodes (podcast_id, guid, title, description, pub_date, audio_url, image_url, duration_sec, chapters_url, updated_at, is_new, tags_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (podcast_id, guid) DO UPDATE SET title=excluded.title, description=excluded.description,
         pub_date=excluded.pub_date, audio_url=excluded.audio_url, image_url=excluded.image_url,
-        duration_sec=excluded.duration_sec,
+        duration_sec=excluded.duration_sec, tags_json=excluded.tags_json,
         chapters_json = CASE WHEN episodes.chapters_url IS excluded.chapters_url THEN episodes.chapters_json ELSE NULL END,
         chapters_url=excluded.chapters_url`);
     for (const e of f.episodes) {
-      up.run(id, e.guid, e.title, e.description, e.pubDate, e.audioUrl, e.imageUrl, e.durationSec, e.chaptersUrl, now, nuevo(e.pubDate));
+      up.run(id, e.guid, e.title, e.description, e.pubDate, e.audioUrl, e.imageUrl, e.durationSec, e.chaptersUrl, now, nuevo(e.pubDate), e.tagsJson ?? null);
     }
   });
 }
@@ -129,14 +131,57 @@ export function inProgress() {
     WHERE e.position_ms > 0 AND e.played = 0 ORDER BY e.updated_at DESC LIMIT 12`).all();
 }
 
-export function setProgress(id: number, positionMs: number, played?: boolean): void {
+/**
+ * Guarda la posición y, si se indica, el estado de escuchado. `natural`: llegó al final escuchándolo (guarda la fecha de
+ * escucha); marcarlo a mano no la guarda. Al quedar escuchado se borra la transcripción guardada.
+ */
+export function setProgress(id: number, positionMs: number, played?: boolean, natural = false): void {
   if (played === undefined) {
     db.prepare("UPDATE episodes SET position_ms = ?, updated_at = ? WHERE id = ?").run(Math.max(0, Math.round(positionMs)), Date.now(), id);
   } else {
     // Escuchado (o desmarcado a mano): en ambos casos deja de estar en Novedades
-    db.prepare("UPDATE episodes SET position_ms = ?, played = ?, is_new = 0, updated_at = ? WHERE id = ?")
-      .run(Math.max(0, Math.round(positionMs)), played ? 1 : 0, Date.now(), id);
+    db.prepare(`UPDATE episodes SET position_ms = ?, played = ?, is_new = 0, updated_at = ?,
+        listened_at = CASE WHEN ? = 0 THEN 0 WHEN ? = 1 THEN ? ELSE listened_at END,
+        transcript_json = CASE WHEN ? = 1 THEN NULL ELSE transcript_json END WHERE id = ?`)
+      .run(Math.max(0, Math.round(positionMs)), played ? 1 : 0, Date.now(), played ? 1 : 0, natural ? 1 : 0, Date.now(), played ? 1 : 0, id);
   }
+}
+
+// ---------- Información (Tags 2.0) y transcripción ----------
+export function info(id: number) {
+  const e = db.prepare(`SELECT e.id, e.podcast_id, e.title, e.description, e.pub_date, e.duration_sec, e.listened_at, e.played, e.tags_json,
+      p.title AS podcast_title, p.author AS podcast_author, p.description AS podcast_description, p.feed_url, p.tags_json AS podcast_tags
+    FROM episodes e JOIN podcasts p ON p.id = e.podcast_id WHERE e.id = ?`).get(id) as Record<string, unknown> | undefined;
+  return e;
+}
+export function podcastInfo(id: number) {
+  return db.prepare("SELECT id, title, author, description, feed_url, link, tags_json FROM podcasts WHERE id = ?").get(id);
+}
+
+/** La transcripción del episodio: la guardada o, si no, se descarga del feed y se guarda. */
+export async function transcript(id: number): Promise<TranscriptLine[] | null> {
+  const e = db.prepare("SELECT tags_json, transcript_json FROM episodes WHERE id = ?").get(id) as
+    | { tags_json: string | null; transcript_json: string | null } | undefined;
+  if (!e) return null;
+  if (e.transcript_json) {
+    try { return JSON.parse(e.transcript_json) as TranscriptLine[]; } catch { /* se vuelve a descargar */ }
+  }
+  let srcs: TranscriptSrc[] = [];
+  try {
+    const tags = (JSON.parse(e.tags_json ?? "{}") as { tags?: { name: string; attrs: Record<string, string> }[] }).tags ?? [];
+    srcs = tags.filter((t) => t.name.toLowerCase() === "transcript" && t.attrs.url)
+      .map((t) => ({ url: t.attrs.url, type: t.attrs.type ?? "", language: t.attrs.language ?? null }));
+  } catch { /* sin etiquetas */ }
+  for (const s of rankTranscripts(srcs)) {
+    try {
+      const lines = parseTranscript(await fetchText(s.url, 20_000), s.type);
+      if (lines.length) {
+        db.prepare("UPDATE episodes SET transcript_json = ? WHERE id = ?").run(JSON.stringify(lines), id);
+        return lines;
+      }
+    } catch { /* prueba la siguiente */ }
+  }
+  return null;
 }
 
 // ---------- Estadísticas de escucha ----------
@@ -213,7 +258,7 @@ export function dismissAllNew(listId?: number): void {
 
 /** «Marcar todo como escuchado» de un podcast. */
 export function markPodcastPlayed(podcastId: number): void {
-  db.prepare("UPDATE episodes SET played = 1, is_new = 0, position_ms = 0, updated_at = ? WHERE podcast_id = ? AND (played = 0 OR is_new = 1)")
+  db.prepare("UPDATE episodes SET played = 1, is_new = 0, position_ms = 0, transcript_json = NULL, updated_at = ? WHERE podcast_id = ? AND (played = 0 OR is_new = 1)")
     .run(Date.now(), podcastId);
 }
 
@@ -275,4 +320,78 @@ export function setPodcastLists(podcastId: number, listIds: number[]): void {
 export function addToList(listId: number, podcastIds: number[]): void {
   const ins = db.prepare("INSERT OR IGNORE INTO list_podcasts (list_id, podcast_id) VALUES (?, ?)");
   tx(() => podcastIds.forEach((p) => ins.run(listId, p)));
+}
+
+// ---------- Copia de seguridad (mismo formato que la de la app) ----------
+export function exportBackup() {
+  const pods = db.prepare("SELECT id, feed_url, title, in_news FROM podcasts").all() as { id: number; feed_url: string; title: string; in_news: number }[];
+  const feedOf = new Map(pods.map((p) => [p.id, p.feed_url]));
+  const eps = db.prepare("SELECT id, podcast_id, guid FROM episodes").all() as { id: number; podcast_id: number; guid: string }[];
+  const key = new Map(eps.map((e) => [e.id, { feed: feedOf.get(e.podcast_id) ?? "", guid: e.guid }]));
+  const lists = lists_();
+  return {
+    mementos: 1,
+    fecha: Date.now(),
+    podcasts: pods.map((p) => ({ feed: p.feed_url, title: p.title, inNews: !!p.in_news })),
+    listas: lists.map((l) => ({ nombre: l.name, feeds: l.podcasts.map((id) => feedOf.get(id)).filter(Boolean) })),
+    episodios: (db.prepare(
+      "SELECT id, position_ms, played, liked, is_new, listened_at FROM episodes WHERE position_ms > 0 OR played = 1 OR liked = 1 OR is_new = 1",
+    ).all() as Record<string, number>[]).map((e) => ({
+      ...key.get(e.id), pos: e.position_ms, played: !!e.played, liked: !!e.liked, isNew: !!e.is_new, listenedAt: e.listened_at,
+    })),
+    escucha: (db.prepare("SELECT day, episode_id, ms FROM listen_time").all() as { day: string; episode_id: number; ms: number }[])
+      .filter((t) => key.has(t.episode_id)).map((t) => ({ ...key.get(t.episode_id), day: t.day, ms: t.ms })),
+    terminados: (db.prepare("SELECT episode_id, at FROM completions").all() as { episode_id: number; at: number }[])
+      .filter((t) => key.has(t.episode_id)).map((t) => ({ ...key.get(t.episode_id), at: t.at })),
+  };
+}
+const lists_ = lists;
+
+/** Aplica una copia: sigue los podcasts que falten (con red) y deja cada episodio como estaba. */
+export async function importBackup(b: ReturnType<typeof exportBackup> | Record<string, unknown>) {
+  const o = b as Record<string, unknown[]> & { mementos?: number };
+  if (!o || !o.mementos) throw new Error("No parece una copia de Mementos");
+  const ids = new Map<string, number>();
+  const failed: string[] = [];
+  for (const p of (o.podcasts ?? []) as { feed: string; title?: string; inNews?: boolean }[]) {
+    try {
+      const row = await addPodcast(p.feed);
+      ids.set(p.feed, row.id);
+      db.prepare("UPDATE podcasts SET in_news = ? WHERE id = ?").run(p.inNews === false ? 0 : 1, row.id);
+    } catch {
+      failed.push(p.title ?? p.feed);
+    }
+  }
+  const epId = (k: { feed: string; guid: string }) => {
+    const pid = ids.get(k.feed);
+    if (!pid) return undefined;
+    return (db.prepare("SELECT id FROM episodes WHERE podcast_id = ? AND guid = ?").get(pid, k.guid) as { id: number } | undefined)?.id;
+  };
+  let restored = 0;
+  tx(() => {
+    const existing = lists();
+    for (const l of (o.listas ?? []) as { nombre: string; feeds: string[] }[]) {
+      const id = existing.find((x) => x.name === l.nombre)?.id ?? createList(l.nombre);
+      addToList(id, l.feeds.map((f) => ids.get(f)).filter((x): x is number => !!x));
+    }
+    for (const e of (o.episodios ?? []) as { feed: string; guid: string; pos: number; played: boolean; liked: boolean; isNew: boolean; listenedAt: number }[]) {
+      const id = epId(e);
+      if (!id) continue;
+      db.prepare("UPDATE episodes SET position_ms=?, played=?, liked=?, is_new=?, listened_at=? WHERE id=?")
+        .run(e.pos ?? 0, e.played ? 1 : 0, e.liked ? 1 : 0, e.isNew ? 1 : 0, e.listenedAt ?? 0, id);
+      restored++;
+    }
+    for (const t of (o.escucha ?? []) as { feed: string; guid: string; day: string; ms: number }[]) {
+      const id = epId(t);
+      if (id) db.prepare(`INSERT INTO listen_time (day, episode_id, podcast_id, ms) SELECT ?, ?, podcast_id, ? FROM episodes WHERE id = ?
+        ON CONFLICT (day, episode_id) DO UPDATE SET ms = MAX(ms, excluded.ms)`).run(t.day, id, t.ms, id);
+    }
+    for (const t of (o.terminados ?? []) as { feed: string; guid: string; at: number }[]) {
+      const id = epId(t);
+      if (id && !db.prepare("SELECT 1 FROM completions WHERE episode_id = ? AND at = ?").get(id, t.at)) {
+        db.prepare("INSERT INTO completions (episode_id, podcast_id, at) SELECT id, podcast_id, ? FROM episodes WHERE id = ?").run(t.at, id);
+      }
+    }
+  });
+  return { podcasts: ids.size, episodios: restored, fallidos: failed };
 }

@@ -1,0 +1,138 @@
+package es.dagarin.mementos.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.InputStream
+import java.io.OutputStream
+
+/** Resultado de importar una copia de seguridad. */
+data class BackupResult(val podcasts: Int, val failed: List<String>, val episodes: Int, val lists: Int)
+
+/**
+ * Copia de seguridad en un solo archivo JSON: suscripciones, listas, posiciones, escuchados (con su fecha), corazones,
+ * estadísticas, orden «Mi orden» y ajustes. Los episodios se identifican por la dirección del feed y su guid, no por
+ * números internos, para poder restaurarla en otro móvil.
+ */
+object Backup {
+    private const val VERSION = 1
+
+    suspend fun export(repo: Repository, out: OutputStream): Int = withContext(Dispatchers.IO) {
+        val dao = repo.dao
+        val pods = dao.podcastsNow()
+        val byId = pods.associateBy { it.id }
+        val lists = dao.listsNow()
+        val members = dao.allListPodcasts()
+        val states = dao.episodesWithState()
+        val a = repo.ajustes
+
+        fun key(podcastId: Long, guid: String) = JSONObject().put("feed", byId[podcastId]?.feedUrl ?: "").put("guid", guid)
+
+        val root = JSONObject()
+            .put("mementos", VERSION)
+            .put("fecha", System.currentTimeMillis())
+            .put("podcasts", JSONArray(pods.map { JSONObject().put("feed", it.feedUrl).put("title", it.title).put("inNews", it.inNews) }))
+            .put("listas", JSONArray(lists.map { l ->
+                JSONObject().put("nombre", l.name).put("feeds", JSONArray(members.filter { it.listId == l.id }.mapNotNull { byId[it.podcastId]?.feedUrl }))
+            }))
+            .put("episodios", JSONArray(states.filter { byId.containsKey(it.podcastId) }.map { e ->
+                key(e.podcastId, e.guid).put("pos", e.positionMs).put("played", e.played).put("liked", e.liked)
+                    .put("isNew", e.isNew).put("listenedAt", e.listenedAt)
+            }))
+            .put("escucha", JSONArray(dao.allListenTime().mapNotNull { t ->
+                val ep = dao.episode(t.episodeId) ?: return@mapNotNull null
+                key(ep.podcastId, ep.guid).put("day", t.day).put("ms", t.ms)
+            }))
+            .put("terminados", JSONArray(dao.allCompletions().mapNotNull { c ->
+                val ep = dao.episode(c.episodeId) ?: return@mapNotNull null
+                key(ep.podcastId, ep.guid).put("at", c.at)
+            }))
+            .put("miOrden", JSONArray(a.ordenManual.value.mapNotNull { id ->
+                val ep = dao.episode(id) ?: return@mapNotNull null
+                key(ep.podcastId, ep.guid)
+            }))
+            .put("ajustes", JSONObject()
+                .put("modo", a.modo.value.name).put("icono", a.icono.value)
+                .put("autoDescarga", a.autoDescarga).put("soloWifi", a.soloWifi).put("borrarEscuchados", a.borrarEscuchados)
+                .put("ocultarEscuchados", a.ocultarEscuchados.value).put("podcastsEnLista", a.podcastsEnLista.value)
+                .put("episodiosEnMosaico", a.episodiosEnMosaico.value)
+                .put("ordenNovedades", a.ordenNovedades.value.name).put("ordenPodcasts", a.ordenPodcasts.value.name))
+        out.use { it.write(root.toString(1).toByteArray(Charsets.UTF_8)) }
+        pods.size
+    }
+
+    /** Lee la copia y la aplica: vuelve a seguir los podcasts (necesita red) y pone cada episodio como estaba. */
+    suspend fun import(repo: Repository, input: InputStream, onProgress: (Int, Int) -> Unit = { _, _ -> }): BackupResult = withContext(Dispatchers.IO) {
+        val root = JSONObject(input.use { it.readBytes().toString(Charsets.UTF_8) })
+        require(root.has("mementos")) { "No parece una copia de Mementos" }
+        val dao = repo.dao
+        val pods = root.optJSONArray("podcasts") ?: JSONArray()
+        val feeds = (0 until pods.length()).map { pods.getJSONObject(it) }
+
+        // 1) Los podcasts: los que no sigues se vuelven a añadir desde su feed
+        val ids = HashMap<String, Long>()
+        val failed = ArrayList<String>()
+        feeds.forEachIndexed { i, f ->
+            val url = f.getString("feed")
+            val id = runCatching { repo.addFeed(url) }.getOrNull()
+            if (id == null) failed += f.optString("title", url) else {
+                ids[url] = id
+                dao.setInNews(id, f.optBoolean("inNews", true))
+            }
+            onProgress(i + 1, feeds.size)
+        }
+        suspend fun ep(o: JSONObject): Episode? = ids[o.optString("feed")]?.let { dao.episodeByGuid(it, o.optString("guid")) }
+
+        // 2) Las listas
+        val ls = root.optJSONArray("listas") ?: JSONArray()
+        val existing = dao.listsNow().associateBy { it.name }
+        for (i in 0 until ls.length()) {
+            val o = ls.getJSONObject(i)
+            val name = o.getString("nombre")
+            val listId = existing[name]?.id ?: repo.createList(name)
+            val fs = o.optJSONArray("feeds") ?: JSONArray()
+            dao.addToList((0 until fs.length()).mapNotNull { ids[fs.getString(it)] }.map { ListPodcast(listId, it) })
+        }
+
+        // 3) El estado de cada episodio (la copia manda)
+        var restored = 0
+        val es = root.optJSONArray("episodios") ?: JSONArray()
+        for (i in 0 until es.length()) {
+            val o = es.getJSONObject(i)
+            val e = ep(o) ?: continue
+            dao.restoreState(e.id, o.optLong("pos"), o.optBoolean("played"), o.optBoolean("liked"), o.optBoolean("isNew"), o.optLong("listenedAt"))
+            restored++
+        }
+        // 4) Estadísticas
+        val st = root.optJSONArray("escucha") ?: JSONArray()
+        for (i in 0 until st.length()) {
+            val o = st.getJSONObject(i)
+            val e = ep(o) ?: continue
+            dao.putListenTime(ListenTime(o.optLong("day"), e.id, e.podcastId, o.optLong("ms")))
+        }
+        val cs = root.optJSONArray("terminados") ?: JSONArray()
+        for (i in 0 until cs.length()) {
+            val o = cs.getJSONObject(i)
+            val e = ep(o) ?: continue
+            val at = o.optLong("at")
+            if (dao.completionExists(e.id, at) == 0) dao.insertCompletion(Completion(episodeId = e.id, podcastId = e.podcastId, at = at))
+        }
+        // 5) «Mi orden» y ajustes
+        val mo = root.optJSONArray("miOrden")
+        if (mo != null && mo.length() > 0) repo.ajustes.setOrdenManual((0 until mo.length()).mapNotNull { i -> ep(mo.getJSONObject(i))?.id })
+        root.optJSONObject("ajustes")?.let { a ->
+            val aj = repo.ajustes
+            runCatching { aj.setModo(Modo.valueOf(a.getString("modo"))) }
+            if (a.has("autoDescarga")) aj.autoDescarga = a.getBoolean("autoDescarga")
+            if (a.has("soloWifi")) aj.soloWifi = a.getBoolean("soloWifi")
+            if (a.has("borrarEscuchados")) aj.borrarEscuchados = a.getBoolean("borrarEscuchados")
+            if (a.has("ocultarEscuchados")) aj.setOcultarEscuchados(a.getBoolean("ocultarEscuchados"))
+            if (a.has("podcastsEnLista")) aj.setPodcastsEnLista(a.getBoolean("podcastsEnLista"))
+            if (a.has("episodiosEnMosaico")) aj.setEpisodiosEnMosaico(a.getBoolean("episodiosEnMosaico"))
+            runCatching { aj.setOrdenNovedades(Orden.valueOf(a.getString("ordenNovedades"))) }
+            runCatching { aj.setOrdenPodcasts(Orden.valueOf(a.getString("ordenPodcasts"))) }
+        }
+        BackupResult(ids.size, failed, restored, ls.length())
+    }
+}

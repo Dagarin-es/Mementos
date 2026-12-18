@@ -50,9 +50,9 @@ internal fun topOnlyInsets() = WindowInsets.systemBars.only(WindowInsetsSides.To
 
 /** Título de la sección en la línea de los menús: icono a la izquierda, texto centrado y los botones a la derecha. */
 @Composable
-fun SectionHeader(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, actions: @Composable RowScope.() -> Unit = {}) {
+fun SectionHeader(title: String, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.padding(start = 6.dp).size(28.dp), tint = LocalAcentoTexto.current)
+        AppLogo(Modifier.padding(start = 4.dp), 36.dp)
         Text(
             title, Modifier.weight(1f).padding(horizontal = 6.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -164,11 +164,10 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
         Column(Modifier.padding(pad)) {
             // Cabecera: icono y título de la sección, y los botones redondos de cristal
             SectionHeader(
-                if (tab == 0) Icons.Default.AutoAwesome else Icons.Default.Podcasts,
-                if (tab == 0) "Novedades" else "Podcasts",
+                when (tab) { 0 -> "Novedades"; 1 -> "Podcasts"; else -> "Corazones" },
             ) {
                 if (tab == 0) SortButton(ORDENES_NOVEDADES, ordenNov) { app.ajustes.setOrdenNovedades(it) }
-                else SortButton(ORDENES_PODCASTS, ordenPod) { app.ajustes.setOrdenPodcasts(it) }
+                else if (tab == 1) SortButton(ORDENES_PODCASTS, ordenPod) { app.ajustes.setOrdenPodcasts(it) }
                 if (tab == 1) {
                     GlassIconButton(
                         if (enLista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList,
@@ -240,11 +239,11 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
             }
             Spacer(Modifier.height(2.dp))
             Segmented(
-                listOf(Segmento("Novedades", total), Segmento("Podcasts")), tab, { tab = it },
+                listOf(Segmento("Novedades", total, Icons.Default.AutoAwesome), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("", 0, Icons.Default.Favorite)), tab, { tab = it },
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
             )
             if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
-            if (lists.isNotEmpty()) {
+            if (lists.isNotEmpty() && tab != 2) {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -259,14 +258,19 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                 }
             } else Spacer(Modifier.height(10.dp))
 
-            if (tab == 0) {
+            if (tab == 2) {
+                val liked by app.repo.dao.likedList().collectAsStateWithLifecycle(emptyList())
+                if (liked.isEmpty()) EmptyState(
+                    "Todavía no has marcado ningún corazón.\nPulsa el corazón en el reproductor para guardar aquí un episodio.", "Ir a Novedades",
+                ) { tab = 0 } else NewsList(liked, onOpen, onPlayer, onReorder = {}, corazones = true, stateKey = "corazones")
+            } else if (tab == 0) {
                 if (news.isEmpty()) EmptyState(
                     if (podcasts.isEmpty() && current == null) "Todavía no sigues ningún podcast."
                     else "No hay nada nuevo.\nAquí aparecen los episodios que van llegando de los podcasts que sigues. " +
                         "Salen al escucharlos, al marcarlos como escuchados o al quitarlos.",
                     "Buscar nuevos", refreshAll,
                 ) else NewsList(
-                    news, onOpen, onPlayer,
+                    news, onOpen, onPlayer, stateKey = "novedades-$selected",
                     onReorder = { visibles ->
                         app.ajustes.setOrdenManual(Ordenar.fusionar(manual, visibles))
                         app.ajustes.setOrdenNovedades(Orden.MANUAL)
@@ -281,7 +285,7 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                     "Todavía no sigues ningún podcast.\nPulsa + y pega la dirección de su feed RSS, o importa un OPML (por ejemplo, el que exporta Pocket Casts).",
                     "Importar OPML",
                 ) { pickOpml.launch(arrayOf("*/*")) }
-                enLista -> LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp)) {
+                enLista -> LazyColumn(state = rememberRestoredListState("podcasts-lista-$selected", podcasts.isNotEmpty()), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp)) {
                     items(podcasts, key = { it.id }) { p ->
                         PodcastRow(
                             p, statsById[p.id], onOpen = { onOpen(p.id) },
@@ -290,6 +294,7 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                     }
                 }
                 else -> LazyVerticalGrid(
+                    state = rememberRestoredGridState("podcasts-rejilla-$selected", podcasts.isNotEmpty()),
                     columns = GridCells.Adaptive(150.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -429,12 +434,16 @@ private fun AddChip(label: String, onClick: () -> Unit) {
  * episodio arriba o abajo; al soltar, el orden queda guardado como «Mi orden».
  */
 @Composable
-private fun NewsList(news: List<NewsItem>, onOpen: (Long) -> Unit, onPlayer: () -> Unit, onReorder: (List<Long>) -> Unit) {
+private fun NewsList(
+    news: List<NewsItem>, onOpen: (Long) -> Unit, onPlayer: () -> Unit, onReorder: (List<Long>) -> Unit,
+    corazones: Boolean = false, stateKey: String = "novedades",
+) {
     val app = LocalContext.current.app
     val player = app.player
     val s by player.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
+    val listState = rememberRestoredListState(stateKey, news.isNotEmpty())
+    var info by remember { mutableStateOf<Episode?>(null) }
 
     // Mientras arrastras se trabaja con una copia; al soltar se guarda
     var working by remember { mutableStateOf<List<NewsItem>?>(null) }
@@ -482,8 +491,8 @@ private fun NewsList(news: List<NewsItem>, onOpen: (Long) -> Unit, onPlayer: () 
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Asa para arrastrar
-                Box(
+                // Asa para arrastrar (en Corazones no se reordena)
+                if (corazones) Spacer(Modifier.width(8.dp)) else Box(
                     Modifier.size(width = 32.dp, height = 56.dp).pointerInput(ep.id) {
                         detectDragGestures(
                             onDragStart = { working = news; dragKey = ep.id; dragOffset = 0f },
@@ -502,6 +511,7 @@ private fun NewsList(news: List<NewsItem>, onOpen: (Long) -> Unit, onPlayer: () 
                     val parts = listOfNotNull(
                         formatDate(ep.pubDate).ifEmpty { null },
                         if (ep.durationSec > 0) "${ep.durationSec / 60} min" else null,
+                        if (ep.played && ep.listenedAt > 0) "Escuchado el ${formatDate(ep.listenedAt)}" else if (ep.played) "Escuchado" else null,
                         when { ep.downloadProgress == 100 -> "Descargado"; ep.downloadProgress in 0..99 -> "Descargando ${ep.downloadProgress} %"; else -> null },
                     )
                     Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -512,9 +522,28 @@ private fun NewsList(news: List<NewsItem>, onOpen: (Long) -> Unit, onPlayer: () 
                 Box {
                     IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, "Más") }
                     DropdownMenu(expanded = more, onDismissRequest = { more = false }, shape = RoundedCornerShape(18.dp)) {
-                        DropdownMenuItem(text = { Text("Marcar como escuchado") }, leadingIcon = { Icon(Icons.Default.Done, null) },
+                        DropdownMenuItem(text = { Text("Reproducir a continuación") }, leadingIcon = { Icon(Icons.Default.QueuePlayNext, null) },
+                            onClick = { more = false; player.playNext(ep.id) })
+                        DropdownMenuItem(text = { Text("Añadir al final de la cola") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
+                            onClick = { more = false; player.addToQueue(ep.id) })
+                        HorizontalDivider()
+                        if (ep.played) DropdownMenuItem(text = { Text("Marcar como no escuchado") }, leadingIcon = { Icon(Icons.Default.Undo, null) },
+                            onClick = { more = false; scope.launch { app.repo.setPlayed(ep.id, false) } })
+                        else DropdownMenuItem(text = { Text("Marcar como escuchado") }, leadingIcon = { Icon(Icons.Default.Done, null) },
                             onClick = { more = false; scope.launch { app.repo.setPlayed(ep.id, true) } })
-                        DropdownMenuItem(text = { Text("Quitar de Novedades") }, leadingIcon = { Icon(Icons.Default.Close, null) },
+                        when {
+                            ep.downloadProgress == 100 -> DropdownMenuItem(text = { Text("Borrar descarga") }, leadingIcon = { Icon(Icons.Default.DownloadDone, null) },
+                                onClick = { more = false; scope.launch { app.repo.deleteDownload(ep) } })
+                            ep.downloadProgress in 0..99 -> DropdownMenuItem(text = { Text("Cancelar descarga") }, leadingIcon = { Icon(Icons.Default.Close, null) },
+                                onClick = { more = false; scope.launch { app.repo.cancelDownload(ep.id) } })
+                            else -> DropdownMenuItem(text = { Text("Descargar") }, leadingIcon = { Icon(Icons.Default.Download, null) },
+                                onClick = { more = false; scope.launch { app.repo.startDownload(ep.id) } })
+                        }
+                        DropdownMenuItem(text = { Text("Información") }, leadingIcon = { Icon(Icons.Default.Info, null) },
+                            onClick = { more = false; info = ep })
+                        if (corazones) DropdownMenuItem(text = { Text("Quitar el corazón") }, leadingIcon = { Icon(Icons.Default.FavoriteBorder, null) },
+                            onClick = { more = false; scope.launch { app.repo.toggleLike(ep.id) } })
+                        else DropdownMenuItem(text = { Text("Quitar de Novedades") }, leadingIcon = { Icon(Icons.Default.Close, null) },
                             onClick = { more = false; scope.launch { app.repo.dismissNew(ep.id) } })
                         DropdownMenuItem(text = { Text("Ir al podcast") }, leadingIcon = { Icon(Icons.Default.Podcasts, null) },
                             onClick = { more = false; onOpen(ep.podcastId) })
@@ -523,6 +552,7 @@ private fun NewsList(news: List<NewsItem>, onOpen: (Long) -> Unit, onPlayer: () 
             }
         }
     }
+    info?.let { InfoDialog(it.podcastId, it.id) { info = null } }
 }
 
 @Composable
@@ -549,7 +579,7 @@ fun SoonScreen(seccion: Seccion) {
         Seccion.PODCASTS -> ""
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
-        SectionHeader(seccion.icon, seccion.label)
+        SectionHeader(seccion.label)
         Spacer(Modifier.height(16.dp))
         Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta().padding(20.dp)) {
             Text("Próximamente", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)

@@ -1,0 +1,344 @@
+package es.dagarin.mementos.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.dagarin.mementos.app
+import es.dagarin.mementos.data.*
+import es.dagarin.mementos.playback.episodeIdOrNull
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+// ───────────────────────── Texto con enlaces ─────────────────────────
+
+private val urlRegex = Regex("https?://[^\\s<>\"')\\]]+[^\\s<>\"')\\].,;:!?]")
+
+/** HTML a texto con los enlaces pulsables (los de `<a>` y las direcciones sueltas). */
+@Composable
+fun htmlAnotado(html: String?): AnnotatedString {
+    val color = LocalAcentoTexto.current
+    return remember(html, color) {
+        if (html.isNullOrBlank()) AnnotatedString("") else {
+            val sp = androidx.core.text.HtmlCompat.fromHtml(html, androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT)
+            val raw = sp.toString()
+            val lead = raw.length - raw.trimStart().length
+            val text = raw.trim()
+            val style = TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.Underline))
+            buildAnnotatedString {
+                append(text)
+                val used = ArrayList<IntRange>()
+                for (u in sp.getSpans(0, sp.length, android.text.style.URLSpan::class.java)) {
+                    val s = sp.getSpanStart(u) - lead
+                    val e = sp.getSpanEnd(u) - lead
+                    if (s >= 0 && e <= text.length && e > s && u.url.startsWith("http")) {
+                        addLink(LinkAnnotation.Url(u.url, style), s, e); used += s until e
+                    }
+                }
+                for (m in urlRegex.findAll(text)) if (used.none { it.first <= m.range.last && m.range.first <= it.last }) {
+                    addLink(LinkAnnotation.Url(m.value, style), m.range.first, m.range.last + 1)
+                }
+            }
+        }
+    }
+}
+
+/** Una dirección como texto pulsable (se abre en el navegador). */
+@Composable
+private fun enlace(url: String, texto: String = url): AnnotatedString {
+    val color = LocalAcentoTexto.current
+    return remember(url, texto, color) {
+        buildAnnotatedString {
+            append(texto)
+            if (url.startsWith("http")) addLink(
+                LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = color, textDecoration = TextDecoration.Underline))), 0, texto.length,
+            )
+        }
+    }
+}
+
+// ───────────────────────── Ventana con desplazamiento ─────────────────────────
+
+/** Ventana alta con el estilo de la app, con desplazamiento y un botón de cerrar. */
+@Composable
+fun PanelDialog(title: String, onDismiss: () -> Unit, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val c = LocalCristal.current
+    val shape = RoundedCornerShape(28.dp)
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 640.dp)
+                .shadow(24.dp, shape, ambientColor = c.sombra, spotColor = c.sombra)
+                .clip(shape).background(cs.surfaceContainer)
+                .background(Brush.verticalGradient(listOf(cs.primary.copy(alpha = if (c.oscuro) .10f else .07f), Color.Transparent)))
+                .border(1.dp, Brush.linearGradient(listOf(c.canto, c.canto.copy(alpha = c.canto.alpha * .3f), c.canto)), shape)
+                .padding(top = 18.dp, bottom = 12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                actions()
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Cerrar") }
+            }
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp), content = content)
+        }
+    }
+}
+
+// ───────────────────────── Información: Tags 2.0 y más ─────────────────────────
+
+private data class Fila(val etiqueta: String, val valor: String, val url: String? = null, val img: String? = null)
+
+private fun atributos(t: Tag, vararg claves: String) =
+    claves.mapNotNull { k -> t.attr(k)?.let { "$k: $it" } }.joinToString(" · ")
+
+/** Una etiqueta `podcast:` como una o más filas legibles. Las desconocidas salen tal cual, para no perder nada. */
+private fun describir(t: Tag): List<Fila> {
+    val txt = t.text.trim()
+    return when (t.name.lowercase()) {
+        "person" -> listOf(Fila("Persona", listOfNotNull(txt.ifEmpty { null }, t.attr("role"), t.attr("group")?.takeIf { it != "cast" }).joinToString(" · "), t.attr("href"), t.attr("img")))
+        "season" -> listOf(Fila("Temporada", listOfNotNull(txt.ifEmpty { null }, t.attr("name")).joinToString(" · ")))
+        "episode" -> listOf(Fila("Episodio", listOfNotNull(txt.ifEmpty { null }, t.attr("display")).joinToString(" · ")))
+        "location" -> listOf(Fila("Ubicación", listOfNotNull(txt.ifEmpty { null }, t.attr("geo")).joinToString(" · "),
+            t.attr("osm")?.let { "https://www.openstreetmap.org/${it.let { o -> when { o.startsWith("N") -> "node/" + o.drop(1); o.startsWith("W") -> "way/" + o.drop(1); o.startsWith("R") -> "relation/" + o.drop(1); else -> o } }}" }))
+        "license" -> listOf(Fila("Licencia", txt, t.attr("url")))
+        "funding" -> listOf(Fila("Apoyar", txt.ifEmpty { t.attr("url").orEmpty() }, t.attr("url")))
+        "trailer" -> listOf(Fila("Tráiler", txt, t.attr("url")))
+        "soundbite" -> listOf(Fila("Fragmento", listOfNotNull(txt.ifEmpty { null }, t.attr("startTime")?.let { "desde ${it}s" }, t.attr("duration")?.let { "${it}s" }).joinToString(" · ")))
+        "transcript" -> listOf(Fila("Transcripción", listOfNotNull(t.attr("type"), t.attr("language"), t.attr("rel")).joinToString(" · "), t.attr("url")))
+        "chapters" -> listOf(Fila("Capítulos", t.attr("type") ?: "", t.attr("url")))
+        "medium" -> listOf(Fila("Tipo de medio", txt))
+        "locked" -> listOf(Fila("Bloqueado", listOfNotNull(txt.ifEmpty { null }, t.attr("owner")?.let { "dueño: $it" }).joinToString(" · ")))
+        "guid" -> listOf(Fila("Identificador del podcast", txt))
+        "value" -> listOf(Fila("Valor por valor", listOfNotNull(atributos(t, "type", "method", "suggested").ifEmpty { null }, "${t.children.count { it.name == "valueRecipient" }} destinatarios").joinToString(" · ")))
+        "images" -> listOf(Fila("Imágenes", t.attr("srcset")?.take(160) ?: ""))
+        "txt" -> listOf(Fila("Nota${t.attr("purpose")?.let { " ($it)" } ?: ""}", txt))
+        "updatefrequency" -> listOf(Fila("Frecuencia", listOfNotNull(txt.ifEmpty { null }, t.attr("rrule"), if (t.attr("complete") == "true") "terminado" else null).joinToString(" · ")))
+        "socialinteract" -> listOf(Fila("Comentarios (${t.attr("protocol") ?: "social"})", t.attr("accountId") ?: t.attr("uri").orEmpty(), t.attr("uri")))
+        "podroll", "publisher" -> listOf(Fila(if (t.name.equals("podroll", true)) "Recomienda" else "Editor", t.children.joinToString(", ") { it.attr("title") ?: it.attr("feedTitle") ?: it.attr("feedGuid").orEmpty() }))
+        "chat" -> listOf(Fila("Chat", t.attr("server") ?: txt, t.attr("url")))
+        "alternateenclosure" -> listOf(Fila("Versión alternativa", listOfNotNull(t.attr("type"), t.attr("title"), t.attr("length")?.toLongOrNull()?.let { "${it / 1_048_576} MB" }).joinToString(" · "),
+            t.children.firstOrNull { it.name == "source" }?.attr("uri")))
+        "liveitem" -> listOf(Fila("Directo", listOfNotNull(t.attr("status"), t.attr("start")).joinToString(" · ")))
+        "block" -> listOf(Fila("Bloqueado en plataformas", listOfNotNull(txt.ifEmpty { null }, t.attr("id")).joinToString(" · ")))
+        "remoteitem" -> listOf(Fila("Enlace a otro podcast", t.attr("feedGuid") ?: t.attr("feedUrl").orEmpty(), t.attr("feedUrl")))
+        else -> listOf(Fila(t.name, listOfNotNull(txt.ifEmpty { null }, atributos(t, *t.attrs.keys.toTypedArray()).ifEmpty { null }).joinToString(" · ")))
+    }
+}
+
+@Composable
+private fun Seccion(titulo: String, content: @Composable ColumnScope.() -> Unit) {
+    Spacer(Modifier.height(10.dp))
+    Text(titulo, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current)
+    Spacer(Modifier.height(4.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+}
+
+@Composable
+private fun FilaUi(f: Fila) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (f.img != null) Cover(f.img, f.valor, Modifier.size(36.dp), corner = 18.dp)
+        Column(Modifier.weight(1f)) {
+            Text(f.etiqueta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val v = if (f.url != null) enlace(f.url, f.valor.ifBlank { f.url }) else AnnotatedString(f.valor)
+            Text(v, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+private fun tamanoMb(bytes: String?): String? = bytes?.toLongOrNull()?.takeIf { it > 0 }?.let { "%.1f MB".format(it / 1_048_576.0) }
+
+/**
+ * Información de un podcast o de un episodio: arriba «Tags 2.0» (todas las etiquetas Podcasting 2.0 del feed),
+ * y debajo lo demás que traiga el feed (datos, notas con enlaces, enlaces de los capítulos). Solo sale lo que existe.
+ */
+@Composable
+fun InfoDialog(podcastId: Long, episodeId: Long?, onDismiss: () -> Unit) {
+    val app = LocalContext.current.app
+    var podcast by remember { mutableStateOf<Podcast?>(null) }
+    var episode by remember { mutableStateOf<Episode?>(null) }
+    var caps by remember { mutableStateOf<List<Chapter>>(emptyList()) }
+    LaunchedEffect(podcastId, episodeId) {
+        podcast = app.repo.dao.podcastNow(podcastId)
+        episode = episodeId?.let { app.repo.dao.episode(it) }
+        episode?.let { caps = app.repo.chapters(it) }
+    }
+    val pTags = remember(podcast?.tagsJson) { Tags.parse(podcast?.tagsJson) }
+    val eTags = remember(episode?.tagsJson) { Tags.parse(episode?.tagsJson) }
+    val ep = episode
+    val p = podcast
+    PanelDialog(if (ep != null) "Información del episodio" else "Información del podcast", onDismiss) {
+        if (p == null) { Text("Cargando…"); return@PanelDialog }
+        Text(ep?.title ?: p.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (ep != null) Text(p.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        // 1) Tags 2.0
+        Seccion("Tags 2.0") {
+            val filas = (if (ep != null) eTags.tags.flatMap(::describir) else emptyList()) +
+                pTags.tags.flatMap(::describir).map { if (ep != null) it.copy(etiqueta = "${it.etiqueta} · podcast") else it }
+            if (filas.isEmpty()) Text(
+                if (ep != null) "Este episodio no trae etiquetas Podcasting 2.0." else "Este podcast no trae etiquetas Podcasting 2.0.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            ) else filas.forEach { FilaUi(it) }
+        }
+
+        // 2) Datos de interés
+        Seccion("Datos") {
+            val info = ArrayList<Fila>()
+            val ei = eTags.info; val pi = pTags.info
+            ep?.let {
+                if (it.pubDate > 0) info += Fila("Publicado", formatDate(it.pubDate))
+                if (it.durationSec > 0) info += Fila("Duración", formatTime(it.durationSec * 1000L))
+                if (it.played && it.listenedAt > 0) info += Fila("Escuchado el", formatDate(it.listenedAt))
+                ei["season"]?.let { v -> info += Fila("Temporada (iTunes)", v) }
+                ei["episode"]?.let { v -> info += Fila("Número (iTunes)", v) }
+                ei["episodeType"]?.let { v -> info += Fila("Tipo de episodio", v) }
+                ei["enclosureType"]?.let { v -> info += Fila("Formato de audio", listOfNotNull(v, tamanoMb(ei["enclosureLength"])).joinToString(" · ")) }
+                ei["explicit"]?.let { v -> info += Fila("Explícito", v) }
+                ei["keywords"]?.let { v -> info += Fila("Palabras clave", v) }
+                ei["link"]?.let { v -> info += Fila("Enlace", v, v) }
+            }
+            p.author?.let { info += Fila("Autor", it) }
+            pi["link"]?.let { info += Fila("Web del podcast", it, it) }
+            info += Fila("Feed", p.feedUrl, p.feedUrl)
+            pi["language"]?.let { info += Fila("Idioma", it) }
+            pi["type"]?.let { info += Fila("Tipo de podcast", it) }
+            if (pTags.categories.isNotEmpty()) info += Fila("Categorías", pTags.categories.joinToString(", "))
+            pi["explicit"]?.let { info += Fila("Explícito (podcast)", it) }
+            pi["copyright"]?.let { info += Fila("Copyright", it) }
+            info.forEach { FilaUi(it) }
+        }
+
+        // 3) Notas con enlaces
+        val notas = ep?.description ?: p.description
+        if (!notas.isNullOrBlank()) Seccion(if (ep != null) "Notas del episodio" else "Descripción") {
+            androidx.compose.foundation.text.selection.SelectionContainer { Text(htmlAnotado(notas), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
+        }
+
+        // 4) Enlaces de los capítulos
+        val conEnlace = caps.filter { !it.url.isNullOrBlank() }
+        if (conEnlace.isNotEmpty()) Seccion("Enlaces de los capítulos") {
+            conEnlace.forEach { c ->
+                Column {
+                    Text("${formatTime(c.startMs)} · ${c.title}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(enlace(c.url!!), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+// ───────────────────────── Subtítulos (transcripción) ─────────────────────────
+
+/** La transcripción del episodio que suena: la línea actual se resalta y tocar una línea salta a ese punto. */
+@Composable
+fun TranscriptDialog(episodeId: Long, onDismiss: () -> Unit) {
+    val app = LocalContext.current.app
+    val player = app.player
+    var lines by remember { mutableStateOf<List<TranscriptLine>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(episodeId) {
+        val r = app.repo.transcript(episodeId)
+        if (r == null) failed = true else lines = r
+    }
+    var pos by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) { while (true) { pos = player.position(); delay(500) } }
+    val l = lines
+    val timed = l?.any { it.startMs >= 0 } == true
+    val current = if (timed) l!!.indexOfLast { it.startMs in 0..pos } else -1
+    val state = rememberLazyListState()
+    var follow by remember { mutableStateOf(true) }
+    LaunchedEffect(current, follow) { if (follow && current >= 0) state.animateScrollToItem(current.coerceAtLeast(0)) }
+    PanelDialog("Subtítulos", onDismiss, actions = {
+        if (timed) IconButton(onClick = { follow = !follow }) {
+            Icon(Icons.Default.MyLocation, if (follow) "Seguir la línea que suena" else "No seguir", tint = if (follow) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }) {
+        when {
+            failed -> Text("No se ha podido descargar la transcripción.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            l == null -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("Descargando…")
+            }
+            else -> Box(Modifier.fillMaxWidth().height(460.dp)) {
+                LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    itemsIndexed(l) { i, line ->
+                        val on = i == current
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = .16f) else Color.Transparent)
+                                .then(if (line.startMs >= 0) Modifier.clickable { follow = true; player.seekTo(line.startMs) } else Modifier)
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                        ) {
+                            if (line.startMs >= 0 || line.speaker != null) Text(
+                                listOfNotNull(if (line.startMs >= 0) formatTime(line.startMs) else null, line.speaker).joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(line.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ───────────────────────── Cola de reproducción ─────────────────────────
+
+/** Lo que viene después del episodio que suena: tocar salta ahí, flechas para ordenar, X para quitar. */
+@Composable
+fun QueueDialog(onDismiss: () -> Unit) {
+    val player = LocalContext.current.app.player
+    val queue by player.queue.collectAsStateWithLifecycle()
+    PanelDialog("Cola", onDismiss, actions = {
+        if (queue.isNotEmpty()) TextButton(onClick = { player.clearQueue() }) { Text("Vaciar") }
+    }) {
+        if (queue.isEmpty()) Text("No hay nada después de lo que suena.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        queue.forEachIndexed { i, q ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { player.playQueueIndex(q.index) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Cover(q.artwork, q.title, Modifier.size(44.dp), corner = 8.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(q.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        Text(q.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Column {
+                    IconButton(enabled = i > 0, onClick = { player.moveInQueue(q.index, q.index - 1) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Subir") }
+                    IconButton(enabled = i < queue.lastIndex, onClick = { player.moveInQueue(q.index, q.index + 1) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Bajar") }
+                }
+                IconButton(onClick = { player.removeFromQueue(q.index) }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.Close, "Quitar de la cola") }
+            }
+        }
+    }
+}

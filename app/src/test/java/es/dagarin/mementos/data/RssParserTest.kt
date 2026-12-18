@@ -75,4 +75,59 @@ class RssParserTest {
         assertEquals(65500L, c[1].startMs)
         assertEquals("https://ejemplo.es/c1.jpg", c[1].imageUrl)
     }
+
+    private val feedP2 = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <title>P2</title>
+    <link>https://ejemplo.es</link>
+    <language>es</language>
+    <podcast:locked owner="a@b.es">yes</podcast:locked>
+    <podcast:funding url="https://ejemplo.es/apoyo">Apóyanos</podcast:funding>
+    <podcast:etiquetaNueva foo="bar">raro</podcast:etiquetaNueva>
+    <item>
+      <title>Con todo</title>
+      <guid>g1</guid>
+      <enclosure url="https://ejemplo.es/a.mp3" type="audio/mpeg"/>
+      <podcast:transcript url="https://ejemplo.es/a.vtt" type="text/vtt" language="es"/>
+      <podcast:transcript url="https://ejemplo.es/a.json" type="application/json"/>
+      <podcast:person role="host" img="https://ejemplo.es/d.jpg" href="https://ejemplo.es/d">Dani</podcast:person>
+      <podcast:season name="Primera">1</podcast:season>
+    </item>
+  </channel>
+</rss>"""
+
+    @Test
+    fun readsAllPodcastTags() {
+        val f = RssParser.parse(feedP2.byteInputStream())
+        val ch = Tags.parse(f.tagsJson)
+        assertEquals("yes", ch.first("locked")?.text)
+        assertEquals("https://ejemplo.es/apoyo", ch.first("funding")?.attr("url"))
+        // Las etiquetas desconocidas también se guardan
+        assertEquals("bar", ch.first("etiquetaNueva")?.attr("foo"))
+        val ep = Tags.parse(f.episodes[0].tagsJson)
+        assertEquals("Dani", ep.first("person")?.text)
+        assertEquals("host", ep.first("person")?.attr("role"))
+        assertEquals("Primera", ep.first("season")?.attr("name"))
+        // Entre varias transcripciones se prefiere la de JSON
+        assertEquals("https://ejemplo.es/a.json", ep.transcripts().first().url)
+        assertEquals(2, ep.transcripts().size)
+    }
+
+    @Test
+    fun parsesTranscriptFormats() {
+        val vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n<v Ana>Hola a todos\n\n00:00:04.500 --> 00:00:06.000\nSegunda línea\n"
+        val l = TranscriptParser.parse(vtt, "text/vtt")
+        assertEquals(2, l.size)
+        assertEquals(1000L, l[0].startMs)
+        assertEquals("Hola a todos", l[0].text)
+        val srt = "1\n00:00:02,000 --> 00:00:03,000\nUna\n\n2\n00:01:00,500 --> 00:01:02,000\nDos\n"
+        val s = TranscriptParser.parse(srt, "application/x-subrip")
+        assertEquals(60500L, s[1].startMs)
+        val j = TranscriptParser.parse("""{"segments":[{"startTime":1.5,"speaker":"Ana","body":"Hola"}]}""", "application/json")
+        assertEquals(1500L, j[0].startMs)
+        assertEquals("Ana", j[0].speaker)
+        // Ida y vuelta al guardarlas
+        assertEquals(l, TranscriptParser.fromJson(TranscriptParser.toJson(l)))
+    }
 }

@@ -10,6 +10,7 @@ export interface ParsedEpisode {
   imageUrl: string | null;
   durationSec: number;
   chaptersUrl: string | null;
+  tagsJson: string | null;
 }
 
 export interface ParsedFeed {
@@ -18,6 +19,7 @@ export interface ParsedFeed {
   imageUrl: string | null;
   description: string | null;
   link: string | null;
+  tagsJson: string | null;
   episodes: ParsedEpisode[];
 }
 
@@ -126,6 +128,35 @@ function prefixFor(root: Node, needle: string, fallback: string): string {
   return fallback;
 }
 
+/** Una etiqueta como la guarda también la app: nombre (sin prefijo), atributos, texto y etiquetas hijas. */
+export interface Tag { name: string; attrs: Record<string, string>; text: string; children: Tag[] }
+
+function toTags(name: string, v: unknown): Tag[] {
+  return arr(v as unknown).map((n): Tag => {
+    if (n === null || typeof n !== "object") return { name, attrs: {}, text: n === undefined || n === null ? "" : String(n), children: [] };
+    const o = n as Node;
+    const attrs: Record<string, string> = {};
+    const children: Tag[] = [];
+    for (const [k, val] of Object.entries(o)) {
+      if (k.startsWith("@_")) attrs[k.slice(2)] = String(val);
+      else if (k !== "#text") children.push(...toTags(k.includes(":") ? k.split(":").pop()! : k, val));
+    }
+    return { name, attrs, text: typeof o["#text"] === "string" ? (o["#text"] as string).trim() : "", children };
+  });
+}
+
+/** Todas las etiquetas del espacio de nombres Podcasting 2.0 de un nodo (canal o episodio), también las que no conocemos. */
+function podTags(node: Node, pod: string): Tag[] {
+  const out: Tag[] = [];
+  for (const [k, v] of Object.entries(node)) if (k.startsWith(pod + ":")) out.push(...toTags(k.slice(pod.length + 1), v));
+  return out;
+}
+
+const pack = (tags: Tag[], info: Record<string, string | string[]>) => {
+  const i = Object.fromEntries(Object.entries(info).filter(([, v]) => (Array.isArray(v) ? v.length > 0 : v !== "" && v != null)));
+  return tags.length || Object.keys(i).length ? JSON.stringify({ tags, info: i }) : null;
+};
+
 export function parseFeed(body: string): ParsedFeed {
   let doc: Node;
   try {
@@ -153,6 +184,11 @@ export function parseFeed(body: string): ParsedFeed {
     const desc =
       text(item["content:encoded"]) ?? text(item["description"]) ?? text(item[`${it}:summary`]);
     const guid = (text(item["guid"]) ?? "").trim();
+    const einfo: Record<string, string> = {
+      season: text(item[`${it}:season`]) ?? "", episode: text(item[`${it}:episode`]) ?? "", episodeType: text(item[`${it}:episodeType`]) ?? "",
+      explicit: text(item[`${it}:explicit`]) ?? "", keywords: text(item[`${it}:keywords`]) ?? "", link: text(item["link"]) ?? "",
+      enclosureType: attr(item["enclosure"], "type") ?? "", enclosureLength: attr(item["enclosure"], "length") ?? "",
+    };
     episodes.push({
       guid: guid || audio,
       title: (text(item["title"]) ?? "").trim() || "Sin título",
@@ -162,6 +198,7 @@ export function parseFeed(body: string): ParsedFeed {
       imageUrl: attr(item[`${it}:image`], "href"),
       durationSec: parseDuration(text(item[`${it}:duration`])),
       chaptersUrl: attr(item[`${pod}:chapters`], "url"),
+      tagsJson: pack(podTags(item, pod), einfo),
     });
   }
 
@@ -171,6 +208,11 @@ export function parseFeed(body: string): ParsedFeed {
     imageUrl: chImage,
     description: htmlToText(text(channel["description"]) ?? text(channel[`${it}:summary`])),
     link: text(channel["link"])?.trim() || null,
+    tagsJson: pack(podTags(channel, pod), {
+      link: text(channel["link"]) ?? "", language: text(channel["language"]) ?? "", copyright: text(channel["copyright"]) ?? "",
+      explicit: text(channel[`${it}:explicit`]) ?? "", type: text(channel[`${it}:type`]) ?? "",
+      categories: arr(channel[`${it}:category`] as Node | Node[]).map((c) => attr(c, "text")).filter((c): c is string => !!c),
+    }),
     episodes,
   };
 }

@@ -83,3 +83,36 @@ test("Corazones: marcar, listar y quitar", () => {
   store.setLiked(eps[0].id, false);
   assert.deepEqual((store.likedEpisodes() as { id: number }[]).map((e) => e.id), [eps[1].id]);
 });
+
+test("Fecha de escucha: solo al escuchar de verdad, no al marcar a mano", () => {
+  const id = Number(db.prepare("INSERT INTO podcasts (feed_url, title, added_at) VALUES ('https://ej.es/g', 'Q', 0)").run().lastInsertRowid);
+  store.savePodcast(id, feed([ep("x", 1), ep("y", 2)]));
+  const [a, b] = (store.episodes(id) as { id: number }[]).map((e) => e.id);
+  const row = (i: number) => db.prepare("SELECT played, listened_at FROM episodes WHERE id = ?").get(i) as { played: number; listened_at: number };
+  store.setProgress(a, 0, true, false);
+  assert.equal(row(a).played, 1);
+  assert.equal(row(a).listened_at, 0, "marcado a mano: sin fecha");
+  store.setProgress(b, 0, true, true);
+  assert.ok(row(b).listened_at > 0, "escuchado entero: con fecha");
+  store.setProgress(b, 0, false);
+  assert.equal(row(b).listened_at, 0, "al desmarcarlo se borra la fecha");
+});
+
+test("Etiquetas 2.0 guardadas y transcripción borrada al escucharlo", () => {
+  const id = Number(db.prepare("INSERT INTO podcasts (feed_url, title, added_at) VALUES ('https://ej.es/h', 'R', 0)").run().lastInsertRowid);
+  const e = { ...ep("t", 1), tagsJson: JSON.stringify({ tags: [{ name: "transcript", attrs: { url: "https://ej.es/t.vtt", type: "text/vtt" }, text: "", children: [] }], info: {} }) };
+  store.savePodcast(id, feed([e as never]));
+  const eid = (store.episodes(id) as { id: number; has_transcript: number }[])[0];
+  assert.equal(eid.has_transcript, 1, "el episodio dice que tiene transcripción");
+  db.prepare("UPDATE episodes SET transcript_json = '[{\"startMs\":0,\"speaker\":null,\"text\":\"hola\"}]' WHERE id = ?").run(eid.id);
+  store.setProgress(eid.id, 0, true, true);
+  const r = db.prepare("SELECT transcript_json FROM episodes WHERE id = ?").get(eid.id) as { transcript_json: string | null };
+  assert.equal(r.transcript_json, null, "la transcripción se borra al escucharlo");
+});
+
+test("Copia de seguridad: exporta lo escuchado y los corazones", () => {
+  const b = store.exportBackup() as { mementos: number; podcasts: unknown[]; episodios: { liked: boolean }[] };
+  assert.equal(b.mementos, 1);
+  assert.ok(b.podcasts.length >= 2);
+  assert.ok(Array.isArray(b.episodios));
+});

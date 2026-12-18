@@ -64,7 +64,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         val id = dao.insertPodcast(
             Podcast(
                 feedUrl = url, title = feed.title, author = feed.author, imageUrl = feed.imageUrl,
-                description = feed.description, lastRefresh = System.currentTimeMillis(),
+                description = feed.description, lastRefresh = System.currentTimeMillis(), tagsJson = feed.tagsJson,
             ),
         )
         saveEpisodes(id, feed)
@@ -84,9 +84,12 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
                     pubDate = it.pubDate, audioUrl = it.audioUrl, imageUrl = it.imageUrl,
                     durationSec = it.durationSec, chaptersUrl = it.chaptersUrl,
                     isNew = markNew && inNews && (it.pubDate <= 0 || it.pubDate > limit),
+                    tagsJson = it.tagsJson,
                 )
             },
         )
+        // Los episodios que ya estaban (de versiones anteriores) reciben ahora sus etiquetas 2.0
+        for (e in feed.episodes) e.tagsJson?.let { dao.updateEpisodeTags(podcastId, e.guid, it) }
     }
 
     suspend fun refresh(p: Podcast) = withContext(Dispatchers.IO) {
@@ -109,6 +112,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
             p.copy(
                 title = feed.title, author = feed.author ?: p.author, imageUrl = feed.imageUrl ?: p.imageUrl,
                 description = feed.description ?: p.description, lastRefresh = System.currentTimeMillis(),
+                tagsJson = feed.tagsJson ?: p.tagsJson,
             ),
         )
         saveEpisodes(p.id, feed, markNew = true, inNews = p.inNews)
@@ -166,8 +170,12 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
      */
     suspend fun finished(id: Long, natural: Boolean = false) = withContext(Dispatchers.IO) {
         val ep = dao.episode(id) ?: return@withContext
-        if (natural && !ep.played) dao.insertCompletion(Completion(episodeId = id, podcastId = ep.podcastId, at = System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        if (natural && !ep.played) dao.insertCompletion(Completion(episodeId = id, podcastId = ep.podcastId, at = now))
         dao.setPlayed(id, true)
+        // La fecha de escucha solo cuenta si se escuchó; marcarlo a mano no la guarda
+        if (natural) dao.setListenedAt(id, now)
+        deleteTranscript(id)
         cleanDownloads()
     }
 
@@ -175,7 +183,12 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     suspend fun savePosition(id: Long, pos: Long, nearEnd: Boolean) = withContext(Dispatchers.IO) {
         if (nearEnd) {
             val ep = dao.episode(id) ?: return@withContext
-            if (!ep.played) dao.insertCompletion(Completion(episodeId = id, podcastId = ep.podcastId, at = System.currentTimeMillis()))
+            if (!ep.played) {
+                val now = System.currentTimeMillis()
+                dao.insertCompletion(Completion(episodeId = id, podcastId = ep.podcastId, at = now))
+                dao.setListenedAt(id, now)
+            }
+            deleteTranscript(id)
         }
         dao.savePosition(id, pos, nearEnd)
     }
@@ -204,6 +217,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         for (e in dao.episodesAsc(id)) {
             WorkManager.getInstance(context).cancelUniqueWork("dl-${e.id}")
             e.localPath?.let { File(it).delete() }
+            deleteTranscript(e.id)
         }
         dao.deleteEpisodesOf(id)
         dao.removeFromAllLists(id)
@@ -311,6 +325,42 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         ep.localPath?.let { File(it).delete() }
         dao.setDownload(ep.id, -1, null)
         dao.setAutoDl(ep.id, false)
+        deleteTranscript(ep.id)
+    }
+
+    // ───────── Transcripciones (subtítulos) ─────────
+
+    private fun transcriptFile(id: Long) = File(File(context.filesDir, "transcripts").apply { mkdirs() }, "$id.json")
+
+    /** Si el feed ofrece transcripción de este episodio (el botón solo aparece entonces). */
+    fun hasTranscript(ep: Episode?): Boolean = ep != null && (ep.transcriptPath != null || Tags.parse(ep.tagsJson).transcripts().isNotEmpty())
+
+    /** La transcripción del episodio: la guardada o, si no, se descarga del feed y se guarda. Null si no hay o falla. */
+    suspend fun transcript(epId: Long): List<TranscriptLine>? = withContext(Dispatchers.IO) {
+        val ep = dao.episode(epId) ?: return@withContext null
+        val f = transcriptFile(epId)
+        if (f.exists()) runCatching { return@withContext TranscriptParser.fromJson(f.readText()) }
+        for (src in Tags.parse(ep.tagsJson).transcripts()) {
+            val lines = runCatching {
+                val body = http.newCall(request(src.url)).execute().use { r ->
+                    if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+                    r.body!!.string()
+                }
+                TranscriptParser.parse(body, src.type)
+            }.getOrNull()
+            if (!lines.isNullOrEmpty()) {
+                f.writeText(TranscriptParser.toJson(lines))
+                dao.setTranscript(epId, f.absolutePath)
+                return@withContext lines
+            }
+        }
+        null
+    }
+
+    /** Borra la transcripción guardada (al terminar el episodio, marcarlo como escuchado o borrarlo). */
+    suspend fun deleteTranscript(id: Long) = withContext(Dispatchers.IO) {
+        val f = transcriptFile(id)
+        if (f.exists()) { f.delete(); dao.setTranscript(id, null) }
     }
 
     suspend fun toggleLike(id: Long): Boolean {

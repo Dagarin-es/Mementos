@@ -1,5 +1,22 @@
 # Cambios
 
+## 0.9.0 — 18 dic 2026
+- **Información (ⓘ)** de cada podcast y episodio, en app y web: arriba **«Tags 2.0»** con todas las etiquetas `podcast:` del feed (también las que no conocemos, tal cual), y debajo lo de interés: notas con **enlaces pulsables**, personas con su rol y foto, temporada y número, ubicación, licencia, apoyo, tráiler, soundbites, idioma, categorías, formato y tamaño del audio, y los enlaces de los capítulos. Solo sale lo que el feed trae.
+- **Subtítulos** (transcripciones `podcast:transcript`: JSON, VTT, SRT, HTML o texto): el botón solo aparece si el episodio la trae. Se descarga y se guarda; la línea que suena va resaltada y tocar una línea salta a ese punto. Se borra al terminar el episodio, al marcarlo como escuchado y al borrar su descarga o el podcast.
+- **Cola «Reproducir a continuación»** (app y web): desde el menú de cualquier episodio, de cualquier podcast. Va por delante de la cola automática de Novedades/Corazones; se ve, se reordena, se quita y se vacía. (Android Auto no la enseña; sí suena en el orden.)
+- **Copia de seguridad** (Ajustes, app y web): un solo `.json` con podcasts, listas, posiciones, escuchados con su fecha, corazones, «Mi orden», estadísticas y ajustes (en la app). La app te deja elegir dónde se guarda (Descargas, NAS, Nextcloud…). Al importar se vuelven a seguir los podcasts que falten. Es el mismo formato en app y servidor.
+- **Fecha de escucha**: se guarda al escucharlo entero, **no** al pulsar «Marcar como escuchado»; las listas enseñan «Escuchado el 18 dic». Al desmarcarlo se borra.
+- **Corazones en la app** (tercera pestaña, solo icono) y en la web (solo el corazón, sin texto).
+- **«Marcar como no escuchado»** en los menús de Novedades y Corazones de la app (en las fichas de podcast ya estaba); **«Descargar» / «Borrar descarga»** en esos mismos menús.
+- **App, cabecera**: el logo de Mementos siempre arriba a la izquierda (también en reproductor y ajustes); los iconos de sección van dentro de las pestañas. Dentro de un podcast: logo › carátula del podcast.
+- **App, reproductor**: corazón, anterior, play (más pequeño), siguiente y dormir en una sola fila, solo iconos; barra de tiempo más fina; quitados los saltos de 10/30 s (la web los conserva). Botones de velocidad, información, subtítulos y cola debajo.
+- **App, posición de las listas**: al entrar en un podcast y volver, Podcasts, Novedades, Corazones y la ficha del podcast vuelven al punto exacto donde estaban.
+- **Icono**: el dibujo vuelve a la escala 0.68 (zona segura), sin recortes en One UI.
+- **Web**: título del podcast centrado bajo su carátula; el arrastre en Novedades flota (fila levantada con sombra, las demás se apartan con suavidad); diálogo de dormir con cristal y sin el borde raro.
+- Base de datos de la app: versión 6 (migración automática, rellena la fecha de escucha con lo ya terminado). Servidor: migración automática (`tags_json`, `listened_at`, `transcript_json`) y rutas `/api/episodios/:id/info`, `/api/podcasts/:id/info`, `/api/episodios/:id/transcripcion`, `/api/copia` (GET/POST).
+- Pruebas nuevas: etiquetas 2.0 y transcripciones (app y servidor), fecha de escucha, borrado de la transcripción y copia.
+- Pendiente (siguiente versión): la **sincronización app ↔ servidor** (y con ella las estadísticas unidas con el origen guardado aparte).
+
 ## 0.8.0 — 18 dic 2026
 - **Novedades como cola**: al acabar un episodio que empezaste desde Novedades sigue el siguiente de esa lista, en el orden que estés viendo (nuevo, antiguo, alfabético, «Mi orden»; y solo los de la lista elegida). App, web y Android Auto (en el coche, desde la carpeta Novedades).
 - **Android Auto**: anterior/siguiente saltan de capítulo (volante, pantalla y notificación); la carátula y el título cambian con el capítulo; botones de atrás 10 s, adelante 30 s, corazón y episodio siguiente; la línea bajo el título dice «Capítulo 3/12 · podcast» (también en la tarjeta y el panel pequeños).
