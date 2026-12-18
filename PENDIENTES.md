@@ -160,7 +160,7 @@
 ## Versión 0.11 (hecho, 18-dic-2026)
 - [x] Reproductor (app y web): play, anterior y siguiente del tamaño del corazón; subtítulos y notas más compactos (pedido tras probar la 0.10.1: «todo correcto»).
 - [x] Música: biblioteca por álbum, artista y playlist (mosaico y lista), búsqueda, detalle, mismo reproductor, cola (ahora, a continuación, al final, entremezclar, aleatorio), carátula A de playlist, carpeta Música en Android Auto, puente de lectura en el servidor para la web. Ver CHANGELOG.
-- Pendiente de decidir: subir la carátula de playlist a Navidrome (falta saber su versión; ≥ 0.61).
+- Navidrome de Daniel: **0.65** (≥ 0.61: carátulas propias de playlist subidas desde su web). Pendiente: probar si hay endpoint para subirlas desde Mementos (no está en la API Subsonic estándar; pedir permiso para probar con una playlist) y respetar la carátula propia en vez de dibujar siempre las polaroids (0.12).
 - No hecho aún: pestañas Podcasts | Música y etiqueta de modo en Android Auto (hoy es una carpeta); aleatorio real en la web (hoy «Mezclar» una vez).
 
 ## Probar la 0.11 (lo primero)
