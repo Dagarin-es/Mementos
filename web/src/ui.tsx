@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { SortIcon } from "./icons";
+import { ETIQUETAS, type Orden } from "./orden";
 
 export function Cover({ src, alt, size }: { src: string | null | undefined; alt: string; size?: number }) {
   const style = size ? { width: size, height: size } : undefined;
@@ -67,6 +69,31 @@ export function GlassCover({ src, alt, size }: { src: string | null | undefined;
     <div className="glass-cover glass" style={{ width: size + 16, height: size + 16 }}>
       <Cover src={src} alt={alt} size={size} />
       <span className="glass-cover-shine" aria-hidden="true" />
+    </div>
+  );
+}
+
+/** Botón de cristal con el menú de ordenar. */
+export function SortMenu({ opciones, valor, onPick }: { opciones: Orden[]; valor: Orden; onPick: (o: Orden) => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const cerrar = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setAbierto(false); };
+    document.addEventListener("mousedown", cerrar);
+    return () => document.removeEventListener("mousedown", cerrar);
+  }, [abierto]);
+  return (
+    <div className="sortmenu" ref={ref}>
+      <button className="glass-btn glass pill" onClick={() => setAbierto(!abierto)} aria-haspopup="menu" aria-expanded={abierto}><SortIcon /> Ordenar</button>
+      {abierto && (
+        <ul className="menu glass" role="menu">
+          {opciones.map((o) => (
+            <li key={o}><button role="menuitemradio" aria-checked={o === valor} className={o === valor ? "on" : ""}
+              onClick={() => { setAbierto(false); onPick(o); }}>{o === valor ? "✓ " : ""}{ETIQUETAS[o]}</button></li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

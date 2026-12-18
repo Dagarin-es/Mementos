@@ -49,6 +49,9 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
             RssParser.parse(r.body!!.byteStream())
         }
 
+    /** Busca podcasts por título en Apple Podcasts y fyyd (sin clave, sin servidor). */
+    suspend fun buscar(texto: String): List<Hallazgo> = withContext(Dispatchers.IO) { Buscador.buscar(http, texto) }
+
     /** Añade un feed por su dirección. Devuelve el id del podcast (el existente si ya lo seguías). */
     suspend fun addFeed(raw: String): Long = withContext(Dispatchers.IO) {
         val url = normalize(raw)

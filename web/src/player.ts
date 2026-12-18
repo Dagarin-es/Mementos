@@ -15,6 +15,8 @@ export interface PlayerState {
   duration: number;
   rate: number;
   error: string | null;
+  /** Segundos que faltan para apagar (temporizador para dormir); null = sin temporizador. */
+  sleepLeft: number | null;
 }
 
 const audio = new Audio();
@@ -22,7 +24,7 @@ audio.preload = "metadata";
 
 let state: PlayerState = {
   episode: null, podcastImage: null, podcastTitle: "", queue: [], index: 0, chapters: [],
-  playing: false, loading: false, time: 0, duration: 0, rate: Number(localStorage.getItem("velocidad") ?? 1) || 1, error: null,
+  playing: false, loading: false, time: 0, duration: 0, rate: Number(localStorage.getItem("velocidad") ?? 1) || 1, error: null, sleepLeft: null,
 };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<PlayerState>) => {
@@ -134,6 +136,32 @@ export function prevChapter() {
   const before = state.chapters.filter((ch) => ch.startMs < t - 3000);
   seek(before.length ? before[before.length - 1].startMs / 1000 : 0);
 }
+/** Temporizador para dormir: baja el volumen al final, pausa y apaga el reproductor. */
+let sleepTimer: ReturnType<typeof setInterval> | null = null;
+export function cancelSleep() {
+  if (sleepTimer) clearInterval(sleepTimer);
+  sleepTimer = null;
+  audio.volume = 1;
+  set({ sleepLeft: null });
+}
+export function setSleep(minutes: number) {
+  cancelSleep();
+  if (!(minutes > 0)) return;
+  const fin = Date.now() + minutes * 60_000;
+  const paso = () => {
+    const left = Math.max(0, Math.round((fin - Date.now()) / 1000));
+    if (left <= 0) {
+      cancelSleep();
+      stop();
+      return;
+    }
+    if (left < 15) audio.volume = left / 15;
+    set({ sleepLeft: left });
+  };
+  sleepTimer = setInterval(paso, 1000);
+  paso();
+}
+
 export function stop() {
   save(true);
   audio.pause();

@@ -51,14 +51,47 @@ private fun topOnly() = topOnlyInsets()
 @Composable
 private fun clearBar() = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = MaterialTheme.colorScheme.background.copy(alpha = .92f))
 
+/** ¿Lo escrito es la dirección de un feed (y no un título para buscar)? */
+private fun esDireccion(t: String): Boolean {
+    val x = t.trim()
+    return x.contains("://") || x.startsWith("www.", true) || (!x.contains(' ') && x.contains('.') && x.contains('/'))
+}
+
+/**
+ * Botón +: pegas la dirección del feed, o escribes un título y se busca en Apple Podcasts y fyyd
+ * (índices públicos, sin clave); tocar un resultado lo añade.
+ */
 @Composable
 internal fun AddFeedDialog(onDismiss: () -> Unit, onAdded: (Long) -> Unit) {
     val app = LocalContext.current.app
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
-    var url by remember { mutableStateOf("") }
+    var texto by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var buscando by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var resultados by remember { mutableStateOf<List<es.dagarin.mementos.data.Hallazgo>?>(null) }
+    val direccion = esDireccion(texto)
+
+    fun anadir(feed: String) {
+        busy = true; error = null
+        scope.launch {
+            runCatching { app.repo.addFeed(feed) }
+                .onSuccess { onAdded(it) }
+                .onFailure { error = it.message ?: "No se pudo leer el feed"; busy = false }
+        }
+    }
+    fun accion() {
+        if (texto.isBlank() || busy || buscando) return
+        if (direccion) { anadir(texto); return }
+        buscando = true; error = null
+        scope.launch {
+            runCatching { app.repo.buscar(texto) }
+                .onSuccess { resultados = it; if (it.isEmpty()) error = "No se ha encontrado nada con ese título" }
+                .onFailure { resultados = null; error = "No se pudo buscar: ${it.message ?: "sin conexión"}" }
+            buscando = false
+        }
+    }
 
     AppDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -66,26 +99,44 @@ internal fun AddFeedDialog(onDismiss: () -> Unit, onAdded: (Long) -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = url, onValueChange = { url = it; error = null },
-                    label = { Text("Dirección del feed RSS") }, singleLine = true, isError = error != null,
+                    value = texto, onValueChange = { texto = it; error = null },
+                    label = { Text("Título o dirección del feed") }, singleLine = true, isError = error != null,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { accion() }),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(onClick = { clipboard.getText()?.text?.let { url = it } }) { Text("Pegar del portapapeles") }
+                TextButton(onClick = { clipboard.getText()?.text?.let { texto = it; resultados = null } }) { Text("Pegar del portapapeles") }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (busy || buscando) LinearProgressIndicator(Modifier.fillMaxWidth())
+                resultados?.takeIf { it.isNotEmpty() }?.let { lista ->
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                        items(lista, key = { it.fuente + it.feedUrl }) { h ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(enabled = !busy) { anadir(h.feedUrl) }.padding(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Cover(h.imageUrl, h.title, Modifier.size(52.dp), corner = 10.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(h.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(
+                                        listOfNotNull(h.author, h.fuente).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Icon(Icons.Default.Add, "Añadir", tint = LocalAcentoTexto.current)
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
-            Button(enabled = !busy && url.isNotBlank(), onClick = {
-                busy = true
-                scope.launch {
-                    runCatching { app.repo.addFeed(url) }
-                        .onSuccess { onAdded(it) }
-                        .onFailure { error = it.message ?: "No se pudo leer el feed"; busy = false }
-                }
-            }) { Text("Añadir") }
+            Button(enabled = !busy && !buscando && texto.isNotBlank(), onClick = { accion() }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Text(if (direccion) "Añadir" else "Buscar")
+            }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Cancelar") } },
     )
 }
 
@@ -498,6 +549,16 @@ fun PlayerScreen(onBack: () -> Unit) {
                 }
             }
             item {
+                val dormir by player.sleepLeft.collectAsStateWithLifecycle()
+                var showSleep by remember { mutableStateOf(false) }
+                TextButton(onClick = { showSleep = true }) {
+                    Icon(Icons.Default.Bedtime, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(dormir?.let { "Dormir · ${formatTime(it)}" } ?: "Temporizador para dormir")
+                }
+                if (showSleep) SleepDialog(activo = dormir != null, onDismiss = { showSleep = false }, onSet = { player.setSleep(it); showSleep = false }, onCancel = { player.cancelSleep(); showSleep = false })
+            }
+            item {
                 TextButton(onClick = {
                     val next = speeds[(speeds.indexOf(s.speed).coerceAtLeast(0) + 1) % speeds.size]
                     player.setSpeed(next)
@@ -711,4 +772,43 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, enabled: 
         }
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
+}
+
+/** Temporizador para dormir: de 15 en 15 minutos o un tiempo propio. Al acabar se apaga el reproductor. */
+@Composable
+private fun SleepDialog(activo: Boolean, onDismiss: () -> Unit, onSet: (Int) -> Unit, onCancel: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    var propio by remember { mutableStateOf("") }
+    val minutos = propio.toIntOrNull()?.takeIf { it in 1..720 }
+    AppDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Temporizador para dormir") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                listOf(listOf(15, 30, 45), listOf(60, 75, 90), listOf(105, 120, 135)).forEach { fila ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        fila.forEach { m ->
+                            Box(
+                                Modifier.width(88.dp).height(40.dp).clip(RoundedCornerShape(50)).background(cs.surfaceVariant).clickable { onSet(m) },
+                                contentAlignment = Alignment.Center,
+                            ) { Text(if (m % 60 == 0) "${m / 60} h" else if (m > 60) "${m / 60} h ${m % 60}" else "$m min", color = cs.onSurface, fontWeight = FontWeight.SemiBold) }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = propio, onValueChange = { propio = it.filter(Char::isDigit).take(3) },
+                    label = { Text("Otro tiempo (minutos)") }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (activo) TextButton(onClick = onCancel) { Text("Quitar el temporizador", color = cs.error) }
+            }
+        },
+        confirmButton = {
+            Button(enabled = minutos != null, onClick = { minutos?.let(onSet) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Text(if (minutos != null) "Apagar en $minutos min" else "Apagar en…")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Cancelar") } },
+    )
 }

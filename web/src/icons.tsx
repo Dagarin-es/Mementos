@@ -30,3 +30,8 @@ export const ChevronDown = () => <I size={14} d="m6 9 6 6 6-6" />;
 export const Back = () => <I d="M19 12H5M12 19l-7-7 7-7" />;
 export const Grid = () => <I d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />;
 export const Rows = () => <I d="M4 5h4v4H4zM11 7h9M4 15h4v4H4zM11 17h9" />;
+export const Grip = () => <I fill d="M9 5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM9 12a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM9 19a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM18 5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM18 12a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM18 19a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z" />;
+export const SortIcon = () => <I d="M3 6h13M3 12h9M3 18h5M17 8v11m0 0 3-3m-3 3-3-3" />;
+export const Moon = () => <I d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />;
+export const Search = () => <I d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3" />;
+export const Plus = () => <I d="M12 5v14M5 12h14" />;

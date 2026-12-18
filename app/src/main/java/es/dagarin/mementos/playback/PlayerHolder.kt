@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class PlayerUi(
@@ -112,4 +114,41 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     fun next() = withController { it.seekToNextMediaItem() }
     fun previous() = withController { it.seekToPreviousMediaItem() }
     fun setSpeed(speed: Float) = withController { it.setPlaybackSpeed(speed) }
+
+    // ── Temporizador para dormir ──
+    private val _sleepLeft = MutableStateFlow<Long?>(null)
+    /** Milisegundos que faltan para que se apague el reproductor; null = sin temporizador. */
+    val sleepLeft: StateFlow<Long?> = _sleepLeft
+    private var sleepJob: Job? = null
+
+    /** Al acabar el tiempo, el volumen baja en los últimos 15 s, se pausa y se apaga el reproductor. */
+    fun setSleep(minutes: Int) {
+        sleepJob?.cancel()
+        if (minutes <= 0) { cancelSleep(); return }
+        val end = android.os.SystemClock.elapsedRealtime() + minutes * 60_000L
+        sleepJob = scope.launch {
+            while (true) {
+                val left = end - android.os.SystemClock.elapsedRealtime()
+                if (left <= 0) break
+                _sleepLeft.value = left
+                if (left < 15_000) withController { it.volume = (left / 15_000f).coerceIn(0f, 1f) }
+                delay(1000)
+            }
+            _sleepLeft.value = null
+            withController { it.pause() }
+            delay(800) // deja que el servicio guarde la posición antes de apagar
+            withController {
+                it.volume = 1f
+                it.stop()
+                it.clearMediaItems()
+            }
+        }
+    }
+
+    fun cancelSleep() {
+        sleepJob?.cancel()
+        sleepJob = null
+        _sleepLeft.value = null
+        withController { it.volume = 1f }
+    }
 }

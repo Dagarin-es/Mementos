@@ -2,13 +2,16 @@ import { useState } from "react";
 import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
-import { Back10, Chapters, Close, Fwd30, Next, Pause, Play, Prev } from "./icons";
+import { Back10, Chapters, Close, Fwd30, Moon, Next, Pause, Play, Prev } from "./icons";
+import { Modal } from "./ui";
 
 const SPEEDS = [0.8, 1, 1.1, 1.2, 1.3, 1.5, 1.75, 2];
 
 export function PlayerBar() {
   const s = P.usePlayer();
   const [open, setOpen] = useState(false);
+  const [dormir, setDormir] = useState(false);
+  const [propio, setPropio] = useState("");
   if (!s.episode) return null;
   const ch = P.currentChapter(s);
   const img = P.artwork(s);
@@ -79,9 +82,36 @@ export function PlayerBar() {
           <select value={s.rate} onChange={(e) => P.setRate(Number(e.target.value))} aria-label="Velocidad">
             {SPEEDS.map((v) => <option key={v} value={v}>{v.toLocaleString("es-ES")}×</option>)}
           </select>
+          <button className={`icon sleep ${s.sleepLeft !== null ? "on" : ""}`} onClick={() => setDormir(true)}
+            title={s.sleepLeft !== null ? `Se apaga en ${duracion(s.sleepLeft)}` : "Temporizador para dormir"}>
+            <Moon />{s.sleepLeft !== null && <span className="sleep-left">{duracion(s.sleepLeft)}</span>}
+          </button>
           <button className={`icon ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Capítulos"><Chapters /></button>
         </div>
       </footer>
+      {dormir && (
+        <Modal title="Temporizador para dormir" onClose={() => setDormir(false)} className="sleep-dialog" actions={<>
+          {s.sleepLeft !== null && <button onClick={() => { P.cancelSleep(); setDormir(false); }}>Quitar el temporizador</button>}
+          <button onClick={() => setDormir(false)}>Cerrar</button>
+        </>}>
+          <p className="muted">Al acabar el tiempo se baja el volumen, se pausa y se apaga el reproductor.</p>
+          <div className="sleep-grid">
+            {[15, 30, 45, 60, 75, 90, 105, 120, 135].map((m) => (
+              <button key={m} className="glass-btn glass pill" onClick={() => { P.setSleep(m); setDormir(false); }}>
+                {m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60}`}
+              </button>
+            ))}
+          </div>
+          <form className="sleep-custom" onSubmit={(e) => {
+            e.preventDefault();
+            const m = Number(propio);
+            if (m >= 1 && m <= 720) { P.setSleep(m); setPropio(""); setDormir(false); }
+          }}>
+            <input type="number" min={1} max={720} inputMode="numeric" placeholder="Otro tiempo (minutos)" value={propio} onChange={(e) => setPropio(e.target.value)} aria-label="Minutos" />
+            <button className="primary" disabled={!(Number(propio) >= 1 && Number(propio) <= 720)}>Apagar</button>
+          </form>
+        </Modal>
+      )}
     </>
   );
 }

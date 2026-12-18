@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api, duracion, fecha, type Episode, type Lista, type Podcast } from "../api";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { api, duracion, fecha, type Episode, type Hallazgo, type Lista, type Podcast } from "../api";
 import { notify } from "../App";
-import { confirmar, Cover, Modal } from "../ui";
+import { confirmar, Cover, Modal, SortMenu } from "../ui";
+import { leerGuardado, ordenarPodcasts, ORDENES_PODCASTS, type Orden } from "../orden";
 import { onProgressSaved, play } from "../player";
-import { DoneAll, Grid, Play, Refresh, Rows, Trash, Warn } from "../icons";
+import { DoneAll, Grid, Play, Plus, Refresh, Rows, Search, Trash, Warn } from "../icons";
 import { refreshCounters, useCounters } from "../counters";
 
 export function Home() {
@@ -17,6 +18,9 @@ export function Home() {
   const [fallidos, setFallidos] = useState<{ titulo: string; error: string }[] | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const counters = useCounters();
+  const [orden, setOrden] = useState<Orden>(() => leerGuardado("ordenPodcasts", ORDENES_PODCASTS, "az"));
+  const elegirOrden = (o: Orden) => { localStorage.setItem("ordenPodcasts", o); setOrden(o); };
+  const [hallazgos, setHallazgos] = useState<Hallazgo[] | null>(null);
   const [enLista, setEnLista] = useState(localStorage.getItem("podcastsEnLista") === "1");
   const cambiarVista = () => {
     localStorage.setItem("podcastsEnLista", enLista ? "0" : "1");
@@ -37,6 +41,7 @@ export function Home() {
     if (y > 0) window.scrollTo(0, y);
   }, [podcasts]);
 
+  const podcastsOrd = useMemo(() => (podcasts ? ordenarPodcasts(podcasts, orden) : null), [podcasts, orden]);
   const load = () => {
     api.listas().then(setListas, () => {});
     api.podcasts(lista || undefined).then(setPodcasts, (e) => notify(e.message));
@@ -50,12 +55,30 @@ export function Home() {
   }, [lista]);
   useEffect(() => onProgressSaved(() => api.continuar().then(setCont, () => {})), []);
 
+  const esDireccion = (t: string) => /:\/\//.test(t) || /^www\./i.test(t);
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!url.trim()) return;
+    if (!esDireccion(url.trim())) {
+      setBusy("Buscando…");
+      try {
+        const r = await api.buscar(url.trim());
+        if (!r.length) notify("No se ha encontrado nada con ese título");
+        else setHallazgos(r);
+      } catch (err) {
+        notify((err as Error).message);
+      } finally {
+        setBusy(null);
+      }
+      return;
+    }
+    await anadirFeed(url.trim());
+  };
+  const anadirFeed = async (feed: string) => {
+    setHallazgos(null);
     setBusy("Añadiendo…");
     try {
-      const p = await api.anadir(url.trim());
+      const p = await api.anadir(feed);
       if (lista) {
         const l = listas.find((x) => x.id === lista);
         if (l) await api.podcastsDeLista(l.id, [...l.podcasts, p.id]);
@@ -132,8 +155,8 @@ export function Home() {
       </div>
       <div className="toolbar">
         <form onSubmit={add} className="addfeed">
-          <input type="url" placeholder="Pega la dirección del feed RSS" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Dirección del feed" />
-          <button className="primary" disabled={!!busy}>Añadir</button>
+          <input type="text" placeholder="Título del podcast o dirección del feed" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Título del podcast o dirección del feed" />
+          <button className="primary" disabled={!!busy}>{url.trim() && !esDireccion(url.trim()) ? <><Search /> Buscar</> : "Añadir"}</button>
         </form>
         <div className="toolbar-actions">
           <button onClick={refreshAll} disabled={!!busy} title="Buscar episodios nuevos en todos"><Refresh /> Buscar nuevos</button>
@@ -180,15 +203,16 @@ export function Home() {
       <section>
         <div className="section-head">
           <h2>{lista ? listas.find((l) => l.id === lista)?.name ?? "Podcasts" : "Podcasts"}</h2>
+          <SortMenu opciones={ORDENES_PODCASTS} valor={orden} onPick={elegirOrden} />
           <button className="glass-btn glass" onClick={cambiarVista} title={enLista ? "Ver en mosaico" : "Ver en lista"}
             aria-label={enLista ? "Ver en mosaico" : "Ver en lista"}>{enLista ? <Grid /> : <Rows />}</button>
         </div>
-        {podcasts === null ? <p className="muted">Cargando…</p> : podcasts.length === 0 ? (
+        {podcastsOrd === null ? <p className="muted">Cargando…</p> : podcastsOrd.length === 0 ? (
           <p className="empty">{lista ? "Esta lista está vacía. Añade podcasts desde la página de cada uno (Listas…) o en la pestaña Listas." :
             "Aún no tienes podcasts. Pega arriba la dirección de un feed o importa el OPML de tu reproductor."}</p>
         ) : enLista ? (
           <ul className="podcast-rows">
-            {podcasts.map((p) => (
+            {podcastsOrd.map((p) => (
               <li key={p.id} className="card podcast-row">
                 <a href={`#/podcast/${p.id}`} className="podcast-row-main">
                   <span className="glass-art small"><Cover src={p.image_url} alt={p.title} size={64} /></span>
@@ -211,7 +235,7 @@ export function Home() {
           </ul>
         ) : (
           <div className="grid">
-            {podcasts.map((p) => (
+            {podcastsOrd.map((p) => (
               <a key={p.id} href={`#/podcast/${p.id}`} className="tile">
                 <span className="glass-art"><Cover src={p.image_url} alt={p.title} /></span>
                 {p.sin_escuchar > 0 && <span className="badge" title="Episodios sin escuchar">{p.sin_escuchar > 999 ? "999+" : p.sin_escuchar}</span>}
@@ -223,6 +247,19 @@ export function Home() {
         )}
       </section>
 
+      {hallazgos && (
+        <Modal title="Resultados" onClose={() => setHallazgos(null)} className="search-results">
+          <ul className="found">
+            {hallazgos.map((h) => (
+              <li key={h.fuente + h.feedUrl}>
+                <Cover src={h.imageUrl} alt={h.title} size={52} />
+                <span className="found-text"><strong>{h.title}</strong><span className="muted small">{[h.author, h.fuente].filter(Boolean).join(" · ")}</span></span>
+                <button className="primary" onClick={() => anadirFeed(h.feedUrl)}>Añadir</button>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
       {opml && (
         <Modal title="Importar OPML" onClose={() => setOpml(null)} actions={<>
           <button onClick={() => setOpml(null)}>Cancelar</button>

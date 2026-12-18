@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, duracion, duracionLarga, fecha, type Episode, type Lista } from "../api";
 import { notify } from "../App";
-import { confirmar, Cover } from "../ui";
+import { confirmar, Cover, SortMenu } from "../ui";
+import { fusionar, guardarManual, leerGuardado, leerManual, ordenarNovedades, ORDENES_NOVEDADES, useArrastrar, type Orden } from "../orden";
 import { onProgressSaved, play, toggle, usePlayer } from "../player";
 import { refreshCounters, useCounters } from "../counters";
-import { Check, Close, DoneAll, Pause, Play, Refresh } from "../icons";
+import { Check, Close, DoneAll, Grip, Pause, Play, Refresh } from "../icons";
 
 /** Novedades: los episodios nuevos de los podcasts que sigues (los que tienen «Añadir a Novedades»). */
 export function NewsPage() {
@@ -14,6 +15,14 @@ export function NewsPage() {
   const [busy, setBusy] = useState(false);
   const counters = useCounters();
   const player = usePlayer();
+  const [orden, setOrden] = useState<Orden>(() => leerGuardado("ordenNovedades", ORDENES_NOVEDADES, "nuevo"));
+  const [manual, setManual] = useState<number[]>(leerManual);
+  const elegirOrden = (o: Orden) => { localStorage.setItem("ordenNovedades", o); setOrden(o); };
+  const ordenados = useMemo(() => (eps ? ordenarNovedades(eps, orden, manual) : null), [eps, orden, manual]);
+  const arrastre = useArrastrar(ordenados ?? [], (ids) => {
+    const m = fusionar(manual, ids);
+    guardarManual(m); setManual(m); elegirOrden("manual");
+  });
 
   const load = () => {
     api.novedades(lista || undefined).then(setEps, (e) => notify(e.message));
@@ -65,6 +74,7 @@ export function NewsPage() {
       <div className="toolbar">
         <h1 className="large-title">Novedades</h1>
         <div className="toolbar-actions">
+          <SortMenu opciones={ORDENES_NOVEDADES} valor={orden} onPick={elegirOrden} />
           <button className="glass-btn glass pill" onClick={refreshAll} disabled={busy}><Refresh /> {busy ? "Buscando…" : "Buscar nuevos"}</button>
           {!!eps?.length && <button className="glass-btn glass pill" onClick={clearAll}><DoneAll /> Vaciar</button>}
         </div>
@@ -89,11 +99,12 @@ export function NewsPage() {
         </div>
       ) : (
         <ul className="episodes card-list">
-          {eps.map((e) => {
+          {arrastre.items.map((e) => {
             const current = player.episode?.id === e.id;
             const pos = current ? player.time : e.position_ms / 1000;
             return (
-              <li key={e.id} className={current ? "current" : ""}>
+              <li key={e.id} className={`${current ? "current" : ""}${arrastre.activo === e.id ? " dragging" : ""}`}>
+                <span className="grip" title="Arrastrar para cambiar el orden" aria-label="Arrastrar para cambiar el orden" {...arrastre.asa(e.id)}><Grip /></span>
                 <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={72} />
                 <div className="ep-main">
                   <a href={`#/podcast/${e.podcast_id}`} className="muted small ep-podcast">{e.podcast_title}</a>

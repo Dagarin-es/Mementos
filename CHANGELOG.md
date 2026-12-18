@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.7.0 — 18 dic 2026
+- **Novedades reordenable**: un asa (los puntitos) en cada episodio para arrastrarlo arriba o abajo. El orden queda guardado como «Mi orden».
+- **Ordenar** desde la cabecera (app y web): más nuevo, más antiguo, alfabético, alfabético inverso, más largo, más corto y, en Novedades, «Mi orden». En Podcasts: último episodio y nombre.
+- **Buscar podcasts por título** desde el botón +: se busca en Apple Podcasts y fyyd (sin claves) y tocar un resultado lo añade. La app busca por su cuenta; la web, a través del servidor. Pegar la dirección del feed sigue funcionando igual.
+- **Temporizador para dormir** (app y web): de 15 en 15 minutos o un tiempo propio; baja el volumen al final, pausa y apaga el reproductor.
+- App, modo oscuro: los títulos que salían en negro sobre el fondo oscuro ahora se ven (era el color de texto por defecto fuera de las tarjetas).
+- App: el título de la sección va arriba, en la línea de los botones, con el icono a la izquierda y el texto centrado.
+- App: el botón «+ Lista» tiene la misma altura y alineación que las demás fichas.
+
 ## 0.6.0 — 17 dic 2026
 - **Podcasts en lista o en mosaico** (botón arriba): la lista muestra carátula, nombre, descripción, episodios, sin escuchar,
   fecha del último y botones para marcar todo como escuchado y para quitar el podcast.

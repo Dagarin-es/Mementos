@@ -413,3 +413,25 @@ button.icon.mini svg { width: 16px; height: 16px; }
 .stat { display: grid; justify-items: center; padding: .7rem .4rem; border-radius: 16px; background: color-mix(in oklab, var(--accent) 12%, transparent); }
 .stat b { color: var(--accent-text); font-size: 1.1rem; }
 .tile .badge.warn { right: auto; left: 12px; }
+
+/* ---- 0.7: ordenar, arrastrar, búsqueda, temporizador ---- */
+.sortmenu { position: relative; }
+.sortmenu .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; list-style: none; margin: 0; padding: 6px; min-width: 250px; border-radius: 20px; }
+.sortmenu .menu button { width: 100%; text-align: left; border: 0; background: none; border-radius: 14px; padding: .55rem .8rem; font-weight: 600; color: var(--text); }
+.sortmenu .menu button:hover { background: var(--glass-on); }
+.sortmenu .menu button.on { color: var(--accent-text); font-weight: 700; }
+.episodes li:has(> .grip) { grid-template-columns: 28px 72px 1fr auto; }
+.grip { display: grid; place-items: center; align-self: center; height: 56px; color: var(--muted); cursor: grab; touch-action: none; user-select: none; border-radius: 10px; }
+.grip:hover { color: var(--text); background: var(--surface2); }
+.episodes li.dragging { background: color-mix(in oklab, var(--accent) 14%, var(--surface)); box-shadow: 0 8px 24px rgb(0 0 0 / .25); position: relative; z-index: 2; }
+.episodes li.dragging .grip { cursor: grabbing; }
+.found { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto; display: grid; gap: .5rem; }
+.found li { display: grid; grid-template-columns: 52px 1fr auto; gap: .7rem; align-items: center; }
+.found-text { display: grid; min-width: 0; }
+.found-text strong { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.search-results { width: min(560px, 94vw); }
+.sleep-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: .6rem 0; }
+.sleep-custom { display: flex; gap: .5rem; }
+.sleep-custom input { flex: 1; }
+.icon.sleep { position: relative; }
+.sleep-left { font-size: 11px; font-weight: 700; margin-left: 4px; color: var(--accent-text); font-variant-numeric: tabular-nums; }

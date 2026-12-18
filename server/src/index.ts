@@ -9,6 +9,7 @@ import { APP_VERSION } from "./net.js";
 import * as auth from "./auth.js";
 import * as store from "./store.js";
 import { parseOpml, writeOpml } from "./opml.js";
+import { buscar } from "./buscar.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const COOKIE = "mementos_sesion";
@@ -105,6 +106,14 @@ app.post("/api/clave", async (req) => {
 app.get("/api/podcasts", async (req) => {
   const lista = Number((req.query as { lista?: string }).lista ?? 0);
   return store.listPodcasts(lista > 0 ? lista : undefined);
+});
+app.get("/api/buscar", async (req) => {
+  const q = str((req.query as { q?: string }).q, "lo que buscar", 200);
+  try {
+    return await buscar(q);
+  } catch (e) {
+    throw new HttpError(502, `No se pudo buscar: ${(e as Error).message}`);
+  }
 });
 app.post("/api/podcasts", async (req) => {
   const url = str(body<{ url?: string }>(req).url, "la dirección del feed");

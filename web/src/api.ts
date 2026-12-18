@@ -14,6 +14,7 @@ export interface Episode {
   podcast_title?: string; podcast_image?: string | null;
 }
 export interface Chapter { startMs: number; title: string; imageUrl: string | null; url: string | null }
+export interface Hallazgo { title: string; author: string | null; feedUrl: string; imageUrl: string | null; fuente: string }
 export interface Lista { id: number; name: string; podcasts: number[] }
 export interface Estadisticas { hoy_ms: number; semana_ms: number; total_ms: number; terminados_semana: number; terminados_total: number }
 export interface Contadores { novedades: number; listas: Record<number, number>; podcasts: Record<number, number> }
@@ -50,6 +51,7 @@ export const api = {
 
   podcasts: (lista?: number) => call<Podcast[]>("GET", `/api/podcasts${lista ? `?lista=${lista}` : ""}`),
   podcast: (id: number) => call<PodcastDetail>("GET", `/api/podcasts/${id}`),
+  buscar: (q: string) => call<Hallazgo[]>("GET", `/api/buscar?q=${encodeURIComponent(q)}`),
   anadir: (url: string) => call<Podcast>("POST", "/api/podcasts", { url }),
   quitar: (id: number) => call("DELETE", `/api/podcasts/${id}`),
   refrescar: (id: number) => call("POST", `/api/podcasts/${id}/refrescar`),

@@ -49,4 +49,19 @@ class Ajustes(context: Context) {
     private val _episodiosEnMosaico = MutableStateFlow(prefs.getBoolean("episodiosEnMosaico", false))
     val episodiosEnMosaico: StateFlow<Boolean> = _episodiosEnMosaico
     fun setEpisodiosEnMosaico(v: Boolean) { prefs.edit().putBoolean("episodiosEnMosaico", v).apply(); _episodiosEnMosaico.value = v }
+
+    /** Orden de Novedades y de Podcasts (menú de la cabecera). */
+    private val _ordenNovedades = MutableStateFlow(runCatching { Orden.valueOf(prefs.getString("ordenNovedades", null) ?: "") }.getOrDefault(Orden.NUEVO))
+    val ordenNovedades: StateFlow<Orden> = _ordenNovedades
+    fun setOrdenNovedades(o: Orden) { prefs.edit().putString("ordenNovedades", o.name).apply(); _ordenNovedades.value = o }
+
+    private val _ordenPodcasts = MutableStateFlow(runCatching { Orden.valueOf(prefs.getString("ordenPodcasts", null) ?: "") }.getOrDefault(Orden.AZ))
+    val ordenPodcasts: StateFlow<Orden> = _ordenPodcasts
+    fun setOrdenPodcasts(o: Orden) { prefs.edit().putString("ordenPodcasts", o.name).apply(); _ordenPodcasts.value = o }
+
+    /** Ids de episodios de Novedades en el orden que dejó el usuario arrastrando. */
+    private val _ordenManual = MutableStateFlow(leerIds(prefs.getString("ordenManual", "") ?: ""))
+    val ordenManual: StateFlow<List<Long>> = _ordenManual
+    fun setOrdenManual(ids: List<Long>) { prefs.edit().putString("ordenManual", ids.joinToString(",")).apply(); _ordenManual.value = ids }
+    private fun leerIds(s: String) = s.split(",").mapNotNull { it.toLongOrNull() }
 }

@@ -3,6 +3,17 @@ package es.dagarin.mementos.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.automirrored.filled.Sort
+import es.dagarin.mementos.data.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -37,10 +48,36 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun topOnlyInsets() = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
-/** Título grande de pantalla (como en Agendario). */
+/** Título de la sección en la línea de los menús: icono a la izquierda, texto centrado y los botones a la derecha. */
 @Composable
-fun LargeTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(horizontal = 20.dp), fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+fun SectionHeader(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.padding(start = 6.dp).size(28.dp), tint = LocalAcentoTexto.current)
+        Text(
+            title, Modifier.weight(1f).padding(horizontal = 6.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+    }
+}
+
+/** Menú de ordenar de la cabecera. */
+@Composable
+private fun SortButton(opciones: List<Orden>, actual: Orden, onPick: (Orden) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        GlassIconButton(Icons.AutoMirrored.Filled.Sort, "Ordenar") { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(18.dp)) {
+            opciones.forEach { o ->
+                DropdownMenuItem(
+                    text = { Text(o.label, fontWeight = if (o == actual) FontWeight.Bold else FontWeight.Normal, color = if (o == actual) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface) },
+                    leadingIcon = { if (o == actual) Icon(Icons.Default.Check, null, tint = LocalAcentoTexto.current) else Spacer(Modifier.size(24.dp)) },
+                    onClick = { open = false; onPick(o) },
+                )
+            }
+        }
+    }
 }
 
 // ───────────────────────── Podcasts: Novedades y tus podcasts ─────────────────────────
@@ -58,6 +95,9 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
     val stats by app.repo.podcastStats.collectAsStateWithLifecycle(emptyList())
     val statsById = stats.associateBy { it.id }
     val enLista by app.ajustes.podcastsEnLista.collectAsStateWithLifecycle()
+    val ordenNov by app.ajustes.ordenNovedades.collectAsStateWithLifecycle()
+    val ordenPod by app.ajustes.ordenPodcasts.collectAsStateWithLifecycle()
+    val manual by app.ajustes.ordenManual.collectAsStateWithLifecycle()
     var confirmPlayed by remember { mutableStateOf<es.dagarin.mementos.data.Podcast?>(null) }
     var confirmRemove by remember { mutableStateOf<es.dagarin.mementos.data.Podcast?>(null) }
 
@@ -68,9 +108,11 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
     val current = lists.firstOrNull { it.id == selected }
     LaunchedEffect(lists, selected) { if (selected != -1L && current == null && lists.isNotEmpty()) selected = -1L }
     val podcastsFlow = remember(current?.id) { current?.let { app.repo.podcastsInList(it.id) } ?: app.repo.podcasts }
-    val podcasts by podcastsFlow.collectAsStateWithLifecycle(emptyList())
+    val podcastsSinOrden by podcastsFlow.collectAsStateWithLifecycle(emptyList())
+    val podcasts = remember(podcastsSinOrden, ordenPod, stats) { Ordenar.podcasts(podcastsSinOrden, ordenPod) { statsById[it]?.lastPub ?: 0L } }
     val newsFlow = remember(current?.id) { current?.let { app.repo.newsInList(it.id) } ?: app.repo.news }
-    val news by newsFlow.collectAsStateWithLifecycle(emptyList())
+    val newsSinOrden by newsFlow.collectAsStateWithLifecycle(emptyList())
+    val news = remember(newsSinOrden, ordenNov, manual) { Ordenar.novedades(newsSinOrden, ordenNov, manual) }
 
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
@@ -120,18 +162,20 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
         },
     ) { pad ->
         Column(Modifier.padding(pad)) {
-            // Cabecera: botones redondos de cristal
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
+            // Cabecera: icono y título de la sección, y los botones redondos de cristal
+            SectionHeader(
+                if (tab == 0) Icons.Default.AutoAwesome else Icons.Default.Podcasts,
+                if (tab == 0) "Novedades" else "Podcasts",
+            ) {
+                if (tab == 0) SortButton(ORDENES_NOVEDADES, ordenNov) { app.ajustes.setOrdenNovedades(it) }
+                else SortButton(ORDENES_PODCASTS, ordenPod) { app.ajustes.setOrdenPodcasts(it) }
                 if (tab == 1) {
                     GlassIconButton(
                         if (enLista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList,
                         if (enLista) "Ver en mosaico" else "Ver en lista",
                     ) { app.ajustes.setPodcastsEnLista(!enLista) }
-                    Spacer(Modifier.width(8.dp))
                 }
                 GlassIconButton(Icons.Default.Refresh, "Buscar episodios nuevos", refreshAll)
-                Spacer(Modifier.width(8.dp))
                 Box {
                     GlassIconButton(Icons.Default.MoreVert, "Más") { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(18.dp)) {
@@ -194,8 +238,7 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                     }
                 }
             }
-            LargeTitle(if (tab == 0) "Novedades" else "Podcasts")
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(2.dp))
             Segmented(
                 listOf(Segmento("Novedades", total), Segmento("Podcasts")), tab, { tab = it },
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
@@ -211,8 +254,7 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                         CountChip(l.name, listCounts[l.id] ?: 0, l.id == current?.id) { selected = l.id }
                     }
                     item {
-                        AssistChip(onClick = { newList = true }, label = { Text("Lista") }, shape = RoundedCornerShape(50),
-                            leadingIcon = { Icon(Icons.Default.Add, "Nueva lista", Modifier.size(18.dp)) })
+                        AddChip("Lista") { newList = true }
                     }
                 }
             } else Spacer(Modifier.height(10.dp))
@@ -223,7 +265,13 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                     else "No hay nada nuevo.\nAquí aparecen los episodios que van llegando de los podcasts que sigues. " +
                         "Salen al escucharlos, al marcarlos como escuchados o al quitarlos.",
                     "Buscar nuevos", refreshAll,
-                ) else NewsList(news, onOpen, onPlayer)
+                ) else NewsList(
+                    news, onOpen, onPlayer,
+                    onReorder = { visibles ->
+                        app.ajustes.setOrdenManual(Ordenar.fusionar(manual, visibles))
+                        app.ajustes.setOrdenNovedades(Orden.MANUAL)
+                    },
+                )
             } else when {
                 podcasts.isEmpty() && current != null -> EmptyState(
                     "La lista «${current.name}» está vacía.",
@@ -361,24 +409,91 @@ private fun PodcastRow(
     }
 }
 
-/** La lista de Novedades: el más reciente primero, en una tarjeta opaca. */
+/** Ficha «+ Lista»: misma altura y borde que las fichas de las listas. */
 @Composable
-private fun NewsList(news: List<NewsItem>, onOpen: (Long) -> Unit, onPlayer: () -> Unit) {
+private fun AddChip(label: String, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier.height(36.dp).clip(RoundedCornerShape(50)).border(1.dp, cs.outlineVariant, RoundedCornerShape(50))
+            .background(cs.surfaceContainer).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Add, null, Modifier.size(18.dp), tint = cs.onSurface)
+        Spacer(Modifier.width(4.dp))
+        Text(label, color = cs.onSurface, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/**
+ * La lista de Novedades, en una tarjeta opaca por episodio. El asa de la izquierda (los puntitos) permite arrastrar un
+ * episodio arriba o abajo; al soltar, el orden queda guardado como «Mi orden».
+ */
+@Composable
+private fun NewsList(news: List<NewsItem>, onOpen: (Long) -> Unit, onPlayer: () -> Unit, onReorder: (List<Long>) -> Unit) {
     val app = LocalContext.current.app
     val player = app.player
     val s by player.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
-        items(news, key = { it.episode.id }) { n ->
+    val listState = rememberLazyListState()
+
+    // Mientras arrastras se trabaja con una copia; al soltar se guarda
+    var working by remember { mutableStateOf<List<NewsItem>?>(null) }
+    var dragKey by remember { mutableStateOf<Long?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val shown = working ?: news
+
+    fun mover(dy: Float) {
+        val key = dragKey ?: return
+        val list = working ?: return
+        dragOffset += dy
+        val info = listState.layoutInfo
+        val vis = info.visibleItemsInfo
+        val cur = vis.firstOrNull { it.key == key } ?: return
+        // Hasta que no se recoloca tras un cambio, la información está desfasada
+        if (cur.index != list.indexOfFirst { it.episode.id == key }) return
+        val centro = cur.offset + dragOffset + cur.size / 2f
+        // Desplazamiento automático en los bordes
+        val borde = 90f
+        when {
+            centro < info.viewportStartOffset + borde -> dragOffset += listState.dispatchRawDelta(-18f)
+            centro > info.viewportEndOffset - borde -> dragOffset += listState.dispatchRawDelta(18f)
+        }
+        val objetivo = vis.firstOrNull { it.key != key && centro.toInt() in it.offset until (it.offset + it.size) } ?: return
+        val de = list.indexOfFirst { it.episode.id == key }
+        val a = list.indexOfFirst { it.episode.id == objetivo.key }
+        if (de < 0 || a < 0) return
+        val nueva = list.toMutableList()
+        nueva.add(a, nueva.removeAt(de))
+        working = nueva
+        dragOffset += if (a > de) -objetivo.size.toFloat() else objetivo.size.toFloat()
+    }
+
+    LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
+        items(shown, key = { it.episode.id }) { n ->
             val ep = n.episode
+            val arrastrando = dragKey == ep.id
             val playingThis = s.mediaId == es.dagarin.mementos.playback.episodeMediaId(ep.id)
             var more by remember { mutableStateOf(false) }
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp).tarjeta(RoundedCornerShape(18.dp))
-                    .clickable { player.playEpisode(ep.id); onPlayer() }.padding(10.dp),
+                Modifier.fillMaxWidth().then(if (arrastrando) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset; scaleX = 1.02f; scaleY = 1.02f } else Modifier.animateItem())
+                    .padding(vertical = 4.dp)
+                    .tarjeta(RoundedCornerShape(18.dp))
+                    .clickable { player.playEpisode(ep.id); onPlayer() }.padding(vertical = 10.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // Asa para arrastrar
+                Box(
+                    Modifier.size(width = 32.dp, height = 56.dp).pointerInput(ep.id) {
+                        detectDragGestures(
+                            onDragStart = { working = news; dragKey = ep.id; dragOffset = 0f },
+                            onDrag = { change, amount -> change.consume(); mover(amount.y) },
+                            onDragEnd = { working?.let { w -> onReorder(w.map { it.episode.id }) }; working = null; dragKey = null; dragOffset = 0f },
+                            onDragCancel = { working = null; dragKey = null; dragOffset = 0f },
+                        )
+                    },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Default.DragIndicator, "Arrastrar para cambiar el orden", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Cover(ep.imageUrl ?: n.podcastImage, ep.title, Modifier.size(64.dp), corner = 12.dp)
                 Column(Modifier.weight(1f)) {
                     Text(n.podcastTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium,
@@ -433,8 +548,8 @@ fun SoonScreen(seccion: Seccion) {
         Seccion.PELICULAS -> "El diario de lo que ves: historial y puntuaciones de películas."
         Seccion.PODCASTS -> ""
     }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets()).padding(top = 60.dp)) {
-        LargeTitle(seccion.label)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
+        SectionHeader(seccion.icon, seccion.label)
         Spacer(Modifier.height(16.dp))
         Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta().padding(20.dp)) {
             Text("Próximamente", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)

@@ -115,7 +115,10 @@ fun MementosTheme(content: @Composable () -> Unit) {
         LocalCristal provides if (dark) CristalOscuro else CristalClaro,
         LocalAcentoTexto provides accText,
     ) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme) {
+            // Sin esto, los textos fuera de una superficie (Scaffold transparente) salían en negro en modo oscuro
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onBackground, content = content)
+        }
     }
 }
 
