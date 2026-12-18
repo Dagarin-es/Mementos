@@ -86,3 +86,13 @@ Dos entregas por versión, con el mismo número:
 - Reproductor: play/anterior/siguiente de 48 dp (como el corazón), cápsula de 56 dp, fila de cristal de 40 dp, subtítulos de 13 sp sin separación; la carátula usa `min(ancho-48, alto-322 dp)`.
 - Dependencias: Media3 1.9.4, Compose BOM 2026.06.01 (compilan con AGP 8.7.3); Media3 1.11 / BOM 2026.12 siguen pidiendo AGP 9.1.
 - Plan de música (revisado 18-dic-2026, dos versiones): 0.12 playlists, descargas, estadísticas, pestañas Podcasts | Música en Android Auto, carátulas propias · 0.13 letras, etiquetas escritas en los archivos por el servidor de Mementos y metadatos. Detalle en `PENDIENTES.md`.
+
+## Hecho en la 0.12 (decisiones)
+- Música, edición de playlists por Subsonic (`createPlaylist` con `playlistId`+`songId[]` reordena; `updatePlaylist` renombra, añade y quita por índice; `deletePlaylist`). `MusicaApi.llamar(…, repetidos)` admite parámetros repetidos; el puente del servidor también (`songId`, `songIdToAdd`, `songIndexToRemove`).
+- Room v7: `music_songs` (estadísticas: `plays`, `lastPlayed`, `listenedMs`; descarga: `localPath`) y `music_dl_groups` (`al:ID`, `pl:ID`, `s:ID` con los ids de canciones). Una reproducción cuenta al pasar de min(30 s, mitad) (`PlaybackService.songListened`); con scrobble activo se avisa al servidor de música. Servidor: tabla `music_stats` (migración 12) para la web; cada dispositivo lleva lo suyo.
+- Descargas de música: `MusicaDescargas` + `MusicDownloadWorker`, **solo con wifi** (`NetworkType.UNMETERED`), archivo original (`download`) en `filesDir/musica/<id>.audio`; `Cancion.toMediaItem` usa el archivo si existe. Borrar un grupo borra las canciones que no estén en otro grupo.
+- Android Auto: con música configurada la raíz es `podcasts` | `music`; `podcasts` contiene Novedades, Corazones, listas y podcasts (misma lista de antes). Sin música, raíz plana.
+- Carátula de playlist: ajuste «del servidor» (app `Ajustes.musicaCaratulaServidor`, web `localStorage musicaCaratulaServidor`), por defecto el montón de polaroids. Prueba oculta en Ajustes → Música (7 toques en el título): `subirCaratulaLista` hace `POST /auth/login` y `POST /api/playlist/{id}/image` (multipart `image`, cabecera `x-nd-authorization`); **ruta sin confirmar**.
+- Web: aleatorio real (`shuffle` en `player.ts`; `elegirSiguiente`), añadir a playlist, información de canción y edición de playlists.
+- Dependencias: Media3 1.10.1 y BOM 2026.08 existen pero piden AGP 9.1 / compileSdk más nuevo; seguimos con Media3 1.9.4 y BOM 2026.06.01. TypeScript 7.1.2.
+- Plan restante: **0.13** letras, etiquetas escritas en los archivos por el servidor y metadatos (ver `PENDIENTES.md`).

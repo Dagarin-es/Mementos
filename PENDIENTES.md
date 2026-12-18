@@ -157,11 +157,19 @@
 ## Versión 0.10.1 (hecho, 18-dic-2026)
 - [x] Carátula del reproductor más pequeña según la pantalla; subtítulos dentro del reproductor (antes de las notas y los capítulos, sincronizados); menú inferior a la página principal; menú ⋮ arriba a la derecha con Ajustes; Ajustes por pestañas General / Podcasts / Música; aviso en Música sin servidor. App y web (la web con engranaje en vez de ⋮).
 
-## Versión 0.11 (hecho, 18-dic-2026)
-- [x] Reproductor (app y web): play, anterior y siguiente del tamaño del corazón; subtítulos y notas más compactos (pedido tras probar la 0.10.1: «todo correcto»).
-- [x] Música: biblioteca por álbum, artista y playlist (mosaico y lista), búsqueda, detalle, mismo reproductor, cola (ahora, a continuación, al final, entremezclar, aleatorio), carátula A de playlist, carpeta Música en Android Auto, puente de lectura en el servidor para la web. Ver CHANGELOG.
-- Navidrome de Daniel: **0.65** (≥ 0.61: carátulas propias de playlist subidas desde su web). Pendiente: probar si hay endpoint para subirlas desde Mementos (no está en la API Subsonic estándar; pedir permiso para probar con una playlist) y respetar la carátula propia en vez de dibujar siempre las polaroids (0.12).
-- No hecho aún: pestañas Podcasts | Música y etiqueta de modo en Android Auto (hoy es una carpeta); aleatorio real en la web (hoy «Mezclar» una vez).
+## Versión 0.12 (hecho, 18-dic-2026)
+- [x] Editar playlists, añadir a playlist, descargas de música y su gestor, estadísticas e información de canción, Android Auto con pestañas Podcasts | Música, ajuste de carátula del servidor + prueba oculta de subida a Navidrome, aleatorio real en la web. Ver CHANGELOG.
+- No comprobado aún: la subida de carátula a Navidrome 0.65 (la ruta `/api/playlist/{id}/image` es una suposición; Daniel debe elegir una playlist para probar), las descargas contra su servidor real y Android Auto en un coche.
+
+## Probar la 0.12 (lo primero)
+- [ ] Playlist: Editar → subir/bajar, quitar, renombrar y borrar (una de prueba). ⋮ de una canción → Añadir a una playlist (existente y nueva). App y web.
+- [ ] Descargar una canción, un álbum y una playlist (con wifi); Música → icono de descarga: ver el estado, poner el modo avión y reproducir, Reintentar, borrar.
+- [ ] ⋮ → Información en una canción: veces, última vez, tiempo y playlists. Ajustes → Música: resumen y las 10 más oídas. Scrobble en Navidrome.
+- [ ] Ajustes → Música: «Carátulas de playlist del servidor» (encendido/apagado) en la app y en la web.
+- [ ] **Prueba oculta** (Ajustes → Música, tocar 7 veces el título): elegir una playlist de prueba, «Subir carátula de prueba» y **contarme lo que dice** (HTTP …); si es 200, mirar la carátula en Navidrome.
+- [ ] Web: botón «Aleatorio» en la cola de música; Información de una canción.
+- [ ] Android Auto: la raíz con pestañas Podcasts | Música.
+- Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.
 
 ## Probar la 0.11 (lo primero)
 - [ ] Reproductor con podcast: botones más pequeños y la carátula más grande; subtítulos y notas más compactos (app y web).
@@ -176,10 +184,9 @@
 - [ ] **De la 0.9 sin marcar**: ⓘ con Tags 2.0; «Reproducir a continuación» y su cola; fecha «Escuchado el…» solo al terminar entero; copia de seguridad (exportar, borrar un podcast, importar); icono sin recorte en One UI.
 - Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.
 
-## Música: lo que queda, decidido el 18-dic-2026 (sin generar hasta que Daniel diga «genera»)
-Reparto en **dos versiones**:
-- **0.12**: editar playlists (quitar, reordenar, añadir canciones, renombrar, borrar); descargas de música (canción, álbum, playlist) y gestor de descargas como el de podcasts; estadísticas (veces reproducida, última vez, playlists a las que pertenece, tiempo escuchando música por dispositivo); **Android Auto con pestañas reales Podcasts | Música** (la raíz solo tendría esas dos; Novedades, Corazones, listas y podcasts pasan dentro de Podcasts); carátulas de playlist: respetar la propia (dibujar el montón solo si no tiene) y **botón de prueba** (oculto, en Música) que intenta subirla a Navidrome 0.65 con una playlist elegida por Daniel; aleatorio real en la web.
+## Música: lo que queda para la 0.13 (decidido el 18-dic-2026; sin generar hasta que Daniel diga «genera»)
 - **0.13**: letras (primero las del servidor con `getLyricsBySongId`; si faltan, LRCLIB sin clave; sincronizadas con la línea resaltada); **editar etiquetas con selección múltiple escribiendo en los archivos**: el servidor de Mementos monta la carpeta de música con escritura y cambia las etiquetas de verdad (Navidrome las ve al reescanear; avisar antes de tocar archivos y guardar copia de lo cambiado para poder deshacer); búsqueda de metadatos con MusicBrainz + Cover Art Archive (sin clave, User-Agent propio, 1 petición por segundo).
+- Si la prueba de carátulas funciona, valorar subirla automáticamente al crear/editar una playlist.
 - Sigue sin probar: Android Auto en coche, y lo de la 0.8/0.9 del checklist.
 
 ## Música (pedido por Daniel el 18-dic-2026, sin generar). Todo muy parecido a los podcasts, con el mismo estilo

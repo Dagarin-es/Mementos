@@ -50,6 +50,11 @@ class Ajustes(context: Context) {
     val musicaEnLista: StateFlow<Boolean> = _musicaEnLista
     fun setMusicaEnLista(v: Boolean) { prefs.edit().putBoolean("musicaEnLista", v).apply(); _musicaEnLista.value = v }
 
+    /** Carátula de las playlists: false = el montón de polaroids de Mementos; true = la que da el servidor (la propia, si la tienes subida). */
+    private val _musicaCaratulaServidor = MutableStateFlow(prefs.getBoolean("musicaCaratulaServidor", false))
+    val musicaCaratulaServidor: StateFlow<Boolean> = _musicaCaratulaServidor
+    fun setMusicaCaratulaServidor(v: Boolean) { prefs.edit().putBoolean("musicaCaratulaServidor", v).apply(); _musicaCaratulaServidor.value = v }
+
     /** Episodios de un podcast en mosaico (true) o en lista (false). */
     private val _episodiosEnMosaico = MutableStateFlow(prefs.getBoolean("episodiosEnMosaico", false))
     val episodiosEnMosaico: StateFlow<Boolean> = _episodiosEnMosaico

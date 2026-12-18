@@ -22,6 +22,7 @@ const val HEARTS_ID = "hearts"
 const val EX_TITLE = "mementos.epTitle"
 const val EX_ART = "mementos.epArt"
 const val EX_PODCAST = "mementos.podcast"
+const val PODCASTS_ID = "podcasts"
 const val MUSIC_ID = "music"
 const val MUSIC_PLAYLISTS = "music:pl"
 const val MUSIC_ALBUMS = "music:al"
@@ -148,7 +149,9 @@ fun Cancion.toMediaItem(api: MusicaApi): MediaItem {
     extras.putString(EX_PODCAST, sub)
     meta.setExtras(extras)
     val b = MediaItem.Builder().setMediaId(songMediaId(id)).setMediaMetadata(meta.build())
-    api.streamUrl(id)?.let { b.setUri(it) }
+    // Si está descargada, suena el archivo del móvil (también sin red)
+    val local = api.rutaLocal(id)
+    if (local != null) b.setUri(Uri.fromFile(local)) else api.streamUrl(id)?.let { b.setUri(it) }
     return b.build()
 }
 
@@ -159,6 +162,9 @@ private fun carpeta(id: String, titulo: String, sub: String?, art: ByteArray?, t
             .apply { if (art != null) setArtworkData(art, PICTURE_TYPE_FRONT_COVER) }
             .setIsBrowsable(true).setIsPlayable(false).setMediaType(tipo).build(),
     ).build()
+
+/** Pestaña «Podcasts» de la raíz de Android Auto (cuando también hay música). */
+fun podcastsFolder(art: ByteArray?) = carpeta(PODCASTS_ID, "Podcasts", "Novedades, corazones y tus podcasts", art, MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS)
 
 /** Carpeta «Música» de la raíz de Android Auto. */
 fun musicFolder(art: ByteArray?) = carpeta(MUSIC_ID, "Música", "Tu servidor de música", art)

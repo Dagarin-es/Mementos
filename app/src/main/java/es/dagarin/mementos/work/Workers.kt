@@ -108,3 +108,35 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         }
     }
 }
+
+/** Descarga las canciones de un grupo (álbum, playlist o canción suelta) al móvil. Solo con wifi. */
+class MusicDownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext.app
+        val dao = app.repo.dao
+        val grupo = dao.musicGroup(inputData.getString("grupo") ?: return Result.failure()) ?: return Result.success()
+        val ids = org.json.JSONArray(grupo.songIdsJson).let { a -> (0 until a.length()).map { a.getString(it) } }
+        runCatching {
+            setForeground(
+                ForegroundInfo(
+                    3000 + (grupo.id.hashCode() and 0xff),
+                    NotificationCompat.Builder(applicationContext, MementosApp.CHANNEL_DOWNLOADS)
+                        .setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("Descargando música").setContentText(grupo.nombre).setOngoing(true).build(),
+                    if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+                ),
+            )
+        }
+        var fallos = 0
+        for (id in ids) {
+            if (isStopped) return Result.retry()
+            val s = dao.musicSong(id)
+            if (s?.localPath != null && java.io.File(s.localPath).exists()) continue
+            val destino = app.musica.archivoDescarga(id)
+            try {
+                app.musica.descargar(id, destino)
+                dao.setMusicLocal(id, destino.path, System.currentTimeMillis())
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { fallos++ }
+        }
+        return if (fallos == 0) Result.success() else if (runAttemptCount < 3) Result.retry() else Result.failure()
+    }
+}

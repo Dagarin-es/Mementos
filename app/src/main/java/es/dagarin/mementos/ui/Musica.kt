@@ -1,5 +1,6 @@
 package es.dagarin.mementos.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +38,7 @@ import androidx.media3.common.MediaItem
 import es.dagarin.mementos.app
 import es.dagarin.mementos.data.*
 import es.dagarin.mementos.playback.toMediaItem
+import kotlinx.coroutines.launch
 
 // ───────────────────────── Carga de datos ─────────────────────────
 
@@ -79,8 +81,9 @@ private val POLAROIDS = listOf(
 @Composable
 fun PortadaLista(lista: ListaM, modifier: Modifier = Modifier, corner: androidx.compose.ui.unit.Dp = 16.dp) {
     val api = LocalContext.current.app.musica
-    val portadas by produceState<List<String>?>(null, lista.id) {
-        value = runCatching { api.portadasDeLista(lista.id) }.getOrDefault(emptyList())
+    val delServidor by LocalContext.current.app.ajustes.musicaCaratulaServidor.collectAsStateWithLifecycle()
+    val portadas by produceState<List<String>?>(null, lista.id, delServidor) {
+        value = if (delServidor) emptyList() else runCatching { api.portadasDeLista(lista.id) }.getOrDefault(emptyList())
     }
     val urls = portadas
     val oscuro = LocalCristal.current.oscuro
@@ -111,12 +114,23 @@ fun PortadaLista(lista: ListaM, modifier: Modifier = Modifier, corner: androidx.
 
 // ───────────────────────── Acciones de cola ─────────────────────────
 
-private enum class Cola { AHORA, SIGUIENTE, FINAL, MEZCLAR }
+/** Qué se descarga con «Descargar»: un álbum (`al:ID`), una playlist (`pl:ID`) o una canción (`s:ID`). */
+private class GrupoDl(val id: String, val nombre: String, val caratula: String?)
+
+private fun aviso(ctx: android.content.Context, t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
 
 @Composable
-private fun MenuCola(items: () -> List<MediaItem>, modifier: Modifier = Modifier, icono: androidx.compose.ui.graphics.vector.ImageVector = Icons.Default.MoreVert) {
-    val player = LocalContext.current.app.player
+private fun MenuCola(
+    items: () -> List<MediaItem>, modifier: Modifier = Modifier, icono: androidx.compose.ui.graphics.vector.ImageVector = Icons.Default.MoreVert,
+    canciones: (() -> List<Cancion>)? = null, grupo: GrupoDl? = null, info: Cancion? = null,
+) {
+    val ctx = LocalContext.current
+    val player = ctx.app.player
+    val scope = rememberCoroutineScope()
     var abierto by remember { mutableStateOf(false) }
+    var anadir by remember { mutableStateOf(false) }
+    var verInfo by remember { mutableStateOf(false) }
+    val g = grupo ?: info?.let { GrupoDl(MusicaDescargas.idCancion(it.id), it.titulo, it.caratula) }
     Box(modifier) {
         IconButton(onClick = { abierto = true }, modifier = Modifier.size(36.dp)) { Icon(icono, "Más opciones") }
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
@@ -124,8 +138,82 @@ private fun MenuCola(items: () -> List<MediaItem>, modifier: Modifier = Modifier
             DropdownMenuItem(text = { Text("Reproducir a continuación") }, leadingIcon = { Icon(Icons.Default.SkipNext, null) }, onClick = { abierto = false; player.songsNext(items()) })
             DropdownMenuItem(text = { Text("Añadir al final de la cola") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) }, onClick = { abierto = false; player.songsLast(items()) })
             DropdownMenuItem(text = { Text("Entremezclar en la cola") }, leadingIcon = { Icon(Icons.Default.Shuffle, null) }, onClick = { abierto = false; player.songsMix(items()) })
+            if (canciones != null) DropdownMenuItem(text = { Text("Añadir a una playlist…") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, null) }, onClick = { abierto = false; anadir = true })
+            if (canciones != null && g != null) DropdownMenuItem(text = { Text("Descargar al móvil") }, leadingIcon = { Icon(Icons.Default.Download, null) }, onClick = {
+                abierto = false
+                val cs = canciones()
+                scope.launch { MusicaDescargas.pedir(ctx, g.id, g.nombre, g.caratula, cs); aviso(ctx, "Se descargará con wifi") }
+            })
+            if (info != null) DropdownMenuItem(text = { Text("Información") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { abierto = false; verInfo = true })
         }
     }
+    if (anadir && canciones != null) AnadirAListaDialog(canciones()) { anadir = false }
+    if (verInfo && info != null) InfoCancionDialog(info) { verInfo = false }
+}
+
+@Composable
+private fun AnadirAListaDialog(canciones: List<Cancion>, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val api = ctx.app.musica
+    val scope = rememberCoroutineScope()
+    val c by cargar { api.listasCache ?: api.listas().also { api.listasCache = it } }
+    var nueva by remember { mutableStateOf("") }
+    val ids = canciones.map { it.id }
+    fun hacer(texto: String, trabajo: suspend () -> Unit) = scope.launch {
+        try { trabajo(); aviso(ctx, texto); onClose() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { aviso(ctx, e.message ?: "No se pudo") }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Añadir a una playlist") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(nueva, { nueva = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Nueva playlist…") })
+                    Button(enabled = nueva.isNotBlank(), onClick = { hacer("Playlist «${nueva.trim()}» creada") { api.crearLista(nueva.trim(), ids) } }) { Text("Crear") }
+                }
+                Estado(c) { l ->
+                    LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                        items(l, key = { it.id }) { x ->
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { hacer("Añadido a «${x.nombre}»") { api.anadirALista(x.id, ids) } }.padding(vertical = 10.dp, horizontal = 4.dp)) {
+                                Text(x.nombre, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(songsN(x.canciones), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun InfoCancionDialog(c: Cancion, onClose: () -> Unit) {
+    val app = LocalContext.current.app
+    val datos by produceState<Pair<MusicSong?, List<String>?>>(null to null, c.id) {
+        val st = app.repo.dao.musicSong(c.id)
+        value = st to null
+        value = st to runCatching { app.musica.listasDe(c.id) }.getOrDefault(emptyList())
+    }
+    val (st, listas) = datos
+    val fecha = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(c.titulo, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(listOf(c.artista, c.album, c.anio.takeIf { it > 0 }?.toString()).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val n = st?.plays ?: 0
+                Text("Reproducida: " + if (n == 0) "todavía no (en este móvil)" else "$n ${if (n == 1) "vez" else "veces"} en este móvil")
+                Text("Última vez: " + (st?.lastPlayed?.takeIf { it > 0 }?.let { fecha.format(java.util.Date(it)) } ?: "—"))
+                Text("Tiempo escuchado aquí: " + duracion(((st?.listenedMs ?: 0L) / 1000).toInt()))
+                Text("En playlists: " + (listas?.let { if (it.isEmpty()) "ninguna" else it.joinToString(", ") } ?: "mirando…"))
+                if (st?.localPath != null) Text("Descargada en el móvil", color = LocalAcentoTexto.current)
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Cerrar") } },
+    )
 }
 
 // ───────────────────────── Pantalla principal de Música ─────────────────────────
@@ -135,7 +223,7 @@ private const val T_ARTISTAS = 1
 private const val T_LISTAS = 2
 
 @Composable
-fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onAlbum: (String) -> Unit, onArtista: (String) -> Unit, onLista: (String) -> Unit) {
+fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: () -> Unit, onAlbum: (String) -> Unit, onArtista: (String) -> Unit, onLista: (String) -> Unit) {
     val app = LocalContext.current.app
     val ajustes = app.ajustes
     val api = app.musica
@@ -157,6 +245,7 @@ fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onAlbum: (Str
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
         SectionHeader("Música") {
             GlassIconButton(if (enLista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList, if (enLista) "Ver en mosaico" else "Ver en lista") { ajustes.setMusicaEnLista(!enLista) }
+            GlassIconButton(Icons.Default.Download, "Descargas de música") { onDescargas() }
             GlassIconButton(Icons.Default.Refresh, "Volver a leer la biblioteca") { api.olvidar(); recarga++ }
             MenuAjustes(onSettings)
         }
@@ -292,7 +381,7 @@ private fun Busqueda(q: String, onAlbum: (String) -> Unit, onArtista: (String) -
                 item { Titulo("Canciones") }
                 itemsIndexed(r.canciones, key = { _, c -> "c" + c.id }) { i, c ->
                     Fila(api.caratula(c.caratula, 200), c.titulo, listOf(c.artista, c.album).filter { it.isNotBlank() }.joinToString(" · "),
-                        menu = { MenuCola({ listOf(c.toMediaItem(api)) }) }) { player.playSongs(r.canciones.map { it.toMediaItem(api) }, i) }
+                        menu = { MenuCola({ listOf(c.toMediaItem(api)) }, canciones = { listOf(c) }, info = c) }) { player.playSongs(r.canciones.map { it.toMediaItem(api) }, i) }
                 }
             }
         }
@@ -315,7 +404,7 @@ private fun CabeceraAtras(titulo: String, onBack: () -> Unit, onSettings: () -> 
 
 /** Cabecera de un álbum o playlist: carátula, nombre, cifras y botones. */
 @Composable
-private fun CabeceraDisco(portada: @Composable () -> Unit, titulo: String, sub: String, detalle: String, canciones: List<Cancion>) {
+private fun CabeceraDisco(portada: @Composable () -> Unit, titulo: String, sub: String, detalle: String, canciones: List<Cancion>, grupo: GrupoDl? = null) {
     val api = LocalContext.current.app.musica
     val player = LocalContext.current.app.player
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -332,13 +421,15 @@ private fun CabeceraDisco(portada: @Composable () -> Unit, titulo: String, sub: 
             OutlinedButton(onClick = { player.playSongs(canciones.map { it.toMediaItem(api) }, 0, aleatorio = true) }, enabled = canciones.isNotEmpty()) {
                 Icon(Icons.Default.Shuffle, null); Spacer(Modifier.width(4.dp)); Text("Aleatorio")
             }
-            MenuCola({ canciones.map { it.toMediaItem(api) } })
+            MenuCola({ canciones.map { it.toMediaItem(api) } }, canciones = { canciones }, grupo = grupo)
         }
     }
 }
 
+private class EdicionFila(val sube: (() -> Unit)?, val baja: (() -> Unit)?, val quita: () -> Unit)
+
 @Composable
-private fun FilaCancion(c: Cancion, conPista: Boolean, caratula: String?, onPlay: () -> Unit) {
+private fun FilaCancion(c: Cancion, conPista: Boolean, caratula: String?, edicion: EdicionFila? = null, onPlay: () -> Unit) {
     val api = LocalContext.current.app.musica
     val sonando = LocalContext.current.app.player.state.collectAsStateWithLifecycle().value.mediaId == "song:${c.id}"
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onPlay).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -348,8 +439,14 @@ private fun FilaCancion(c: Cancion, conPista: Boolean, caratula: String?, onPlay
             Text(c.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (sonando) FontWeight.Bold else FontWeight.Normal, color = if (sonando) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
             Text(if (conPista) c.artista else listOf(c.artista, c.album).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(mmss(c.segundos), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        MenuCola({ listOf(c.toMediaItem(api)) })
+        if (edicion != null) {
+            IconButton(onClick = { edicion.sube?.invoke() }, enabled = edicion.sube != null, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Subir") }
+            IconButton(onClick = { edicion.baja?.invoke() }, enabled = edicion.baja != null, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Bajar") }
+            IconButton(onClick = edicion.quita, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Close, "Quitar de la playlist") }
+        } else {
+            Text(mmss(c.segundos), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            MenuCola({ listOf(c.toMediaItem(api)) }, canciones = { listOf(c) }, info = c)
+        }
     }
 }
 
@@ -364,7 +461,7 @@ fun AlbumScreen(id: String, onBack: () -> Unit, onSettings: () -> Unit, onArtist
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
                 item {
                     CabeceraDisco({ GlassCover(api.caratula(a.caratula, 600), a.nombre, 190.dp) }, a.nombre, a.artista,
-                        listOfNotNull(a.anio.takeIf { it > 0 }?.toString(), songsN(canciones.size), duracion(canciones.sumOf { it.segundos }).takeIf { canciones.isNotEmpty() }).joinToString(" · "), canciones)
+                        listOfNotNull(a.anio.takeIf { it > 0 }?.toString(), songsN(canciones.size), duracion(canciones.sumOf { it.segundos }).takeIf { canciones.isNotEmpty() }).joinToString(" · "), canciones, GrupoDl(MusicaDescargas.idAlbum(a.id), a.nombre, a.caratula))
                     if (a.artistaId != null) TextButton(onClick = { onArtista(a.artistaId) }, modifier = Modifier.fillMaxWidth()) { Text("Ver más de ${a.artista}") }
                 }
                 itemsIndexed(canciones, key = { _, s -> s.id }) { i, s -> FilaCancion(s, true, null) { player.playSongs(canciones.map { it.toMediaItem(api) }, i) } }
@@ -375,20 +472,110 @@ fun AlbumScreen(id: String, onBack: () -> Unit, onSettings: () -> Unit, onArtist
 
 @Composable
 fun ListaScreen(id: String, onBack: () -> Unit, onSettings: () -> Unit) {
-    val api = LocalContext.current.app.musica
-    val player = LocalContext.current.app.player
-    val c by cargar(id) { api.lista(id) }
+    val ctx = LocalContext.current
+    val api = ctx.app.musica
+    val player = ctx.app.player
+    val scope = rememberCoroutineScope()
+    var recarga by remember { mutableIntStateOf(0) }
+    var editar by remember { mutableStateOf(false) }
+    var renombrando by remember { mutableStateOf<String?>(null) }
+    var borrando by remember { mutableStateOf(false) }
+    val c by cargar(id, recarga) { api.lista(id) }
+    fun cambiar(trabajo: suspend () -> Unit) = scope.launch {
+        try { trabajo(); recarga++ } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { aviso(ctx, e.message ?: "No se pudo cambiar la playlist") }
+    }
     Column(Modifier.fillMaxSize()) {
         CabeceraAtras("Playlist", onBack, onSettings)
-        Estado(c) { (l, canciones) ->
+        Estado(c, { recarga++ }) { (l, canciones) ->
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
                 item {
                     CabeceraDisco({ PortadaLista(l, Modifier.fillMaxSize()) }, l.nombre, "",
-                        songsN(canciones.size) + (if (canciones.isNotEmpty()) " · " + duracion(canciones.sumOf { it.segundos }) else ""), canciones)
+                        songsN(canciones.size) + (if (canciones.isNotEmpty()) " · " + duracion(canciones.sumOf { it.segundos }) else ""), canciones,
+                        GrupoDl(MusicaDescargas.idLista(l.id), l.nombre, l.caratula))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { editar = !editar }) { Icon(if (editar) Icons.Default.Check else Icons.Default.Edit, null); Spacer(Modifier.width(4.dp)); Text(if (editar) "Terminar" else "Editar playlist") }
+                        if (editar) {
+                            TextButton(onClick = { renombrando = l.nombre }) { Text("Renombrar") }
+                            TextButton(onClick = { borrando = true }) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
                 }
-                itemsIndexed(canciones, key = { i, s -> "$i-${s.id}" }) { i, s -> FilaCancion(s, false, api.caratula(s.caratula, 200)) { player.playSongs(canciones.map { it.toMediaItem(api) }, i) } }
+                itemsIndexed(canciones, key = { i, s -> "$i-${s.id}" }) { i, s ->
+                    val ed = if (!editar) null else EdicionFila(
+                        sube = if (i > 0) ({ cambiar { api.ordenarLista(l.id, canciones.map { it.id }.toMutableList().also { m -> m.add(i - 1, m.removeAt(i)) }) } }) else null,
+                        baja = if (i < canciones.size - 1) ({ cambiar { api.ordenarLista(l.id, canciones.map { it.id }.toMutableList().also { m -> m.add(i + 1, m.removeAt(i)) }) } }) else null,
+                        quita = { cambiar { api.quitarDeLista(l.id, i) } },
+                    )
+                    FilaCancion(s, false, api.caratula(s.caratula, 200), ed) { if (!editar) player.playSongs(canciones.map { it.toMediaItem(api) }, i) }
+                }
+            }
+            renombrando?.let { actual ->
+                AlertDialog(
+                    onDismissRequest = { renombrando = null }, title = { Text("Renombrar playlist") },
+                    text = { OutlinedTextField(actual, { renombrando = it }, singleLine = true) },
+                    confirmButton = { TextButton(enabled = actual.isNotBlank(), onClick = { val n = actual.trim(); renombrando = null; cambiar { api.renombrarLista(l.id, n) } }) { Text("Guardar") } },
+                    dismissButton = { TextButton(onClick = { renombrando = null }) { Text("Cancelar") } },
+                )
+            }
+            if (borrando) AlertDialog(
+                onDismissRequest = { borrando = false }, title = { Text("¿Borrar «${l.nombre}»?") },
+                text = { Text("Se borra del servidor de música. Las canciones siguen en tu biblioteca.") },
+                confirmButton = { TextButton(onClick = { borrando = false; scope.launch { try { api.borrarLista(l.id); onBack() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { aviso(ctx, e.message ?: "No se pudo borrar") } } }) { Text("Borrar", color = MaterialTheme.colorScheme.error) } },
+                dismissButton = { TextButton(onClick = { borrando = false }) { Text("Cancelar") } },
+            )
+        }
+    }
+}
+
+// ───────────────────────── Descargas de música ─────────────────────────
+
+@Composable
+fun DescargasScreen(onBack: () -> Unit, onSettings: () -> Unit) {
+    val ctx = LocalContext.current
+    val api = ctx.app.musica
+    val dao = ctx.app.repo.dao
+    val player = ctx.app.player
+    val scope = rememberCoroutineScope()
+    val grupos by dao.musicGroups().collectAsStateWithLifecycle(emptyList())
+    val bajadas by dao.musicDownloaded().collectAsStateWithLifecycle(emptyList())
+    var aBorrar by remember { mutableStateOf<MusicDlGroup?>(null) }
+    val hechas = bajadas.map { it.id }.toSet()
+    val bytes = bajadas.sumOf { b -> b.localPath?.let { java.io.File(it).length() } ?: 0L }
+    Column(Modifier.fillMaxSize()) {
+        CabeceraAtras("Descargas de música", onBack, onSettings)
+        if (grupos.isEmpty()) {
+            Text("Todavía no has descargado nada. En un álbum, una playlist o una canción, pulsa ⋮ → «Descargar al móvil». Baja solo con wifi y suena sin conexión.",
+                Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+            item {
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${songsN(bajadas.size)} · ${"%.1f".format(bytes / 1_048_576.0)} MB en el móvil", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { grupos.forEach { MusicaDescargas.empezar(ctx, it.id) }; aviso(ctx, "Reintentando lo que falta (con wifi)") }) { Text("Reintentar") }
+                }
+            }
+            items(grupos, key = { it.id }) { g ->
+                val ids = MusicaDescargas.ids(g)
+                val k = ids.count { it in hechas }
+                Fila(api.caratula(g.caratula, 200), g.nombre,
+                    (if (k == ids.size) songsN(k) + " descargadas" else "$k de ${ids.size} descargadas · el resto, con wifi"),
+                    menu = { IconButton(onClick = { aBorrar = g }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Delete, "Borrar descarga") } },
+                ) {
+                    scope.launch {
+                        val m = dao.musicSongs(ids).associateBy { it.id }
+                        val lista = ids.mapNotNull { m[it] }.filter { it.localPath != null }.map { it.toCancion().toMediaItem(api) }
+                        if (lista.isEmpty()) aviso(ctx, "Todavía no hay nada descargado de esto") else player.playSongs(lista, 0)
+                    }
+                }
             }
         }
+    }
+    aBorrar?.let { g ->
+        AlertDialog(
+            onDismissRequest = { aBorrar = null }, title = { Text("¿Borrar la descarga de «${g.nombre}»?") },
+            text = { Text("Se quitan del móvil sus canciones (las que no estén en otra descarga). Siguen en el servidor.") },
+            confirmButton = { TextButton(onClick = { aBorrar = null; scope.launch { MusicaDescargas.borrar(ctx, g.id) } }) { Text("Borrar", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { aBorrar = null }) { Text("Cancelar") } },
+        )
     }
 }
 

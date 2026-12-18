@@ -77,7 +77,8 @@ const nCanciones = (n: number) => (n === 1 ? "1 canción" : `${n} canciones`);
 
 // ───────── Carátula de playlist: montón de polaroids (opción A) ─────────
 export function PortadaLista({ l }: { l: ListaM }) {
-  const [urls, setUrls] = useState<string[] | null>(portadasListas.get(l.id) ?? null);
+  const delServidor = localStorage.getItem("musicaCaratulaServidor") === "1";
+  const [urls, setUrls] = useState<string[] | null>(delServidor ? [] : portadasListas.get(l.id) ?? null);
   useEffect(() => {
     if (urls) return;
     let vivo = true;

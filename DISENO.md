@@ -78,3 +78,8 @@ Web: `html[data-icono="…"]` en `styles.css`. App: `ACENTOS` en `Theme.kt` (por
 - Álbumes, artistas y playlists: mosaico (`GlassTile` / `.tile`) o lista (miniatura de 56 + título + subtítulo), mismo botón de vista que los podcasts.
 - Menú de cola (⋮): Reproducir ahora · a continuación · al final · entremezclar.
 - Reproductor: botones de 48 dp (como el corazón); en canciones se ocultan corazón, Info, CC, capítulos y notas.
+
+## Música, 0.12
+- Menú ⋮ de canción/álbum/playlist: reproducir ahora / a continuación / al final / entremezclar, añadir a una playlist, descargar al móvil, y en canciones Información.
+- Edición de playlist: botón de texto «Editar playlist» bajo los botones de la cabecera; en cada fila flechas ↑ ↓ y ✕ en lugar del menú. Descargas: pantalla de lista simple con papelera por grupo.
+- Android Auto: raíz con dos carpetas, «Podcasts» (icono índigo con micrófono) y «Música» (icono verde azulado con nota).

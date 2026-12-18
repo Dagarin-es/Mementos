@@ -30,6 +30,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import es.dagarin.mementos.MainActivity
 import es.dagarin.mementos.R
 import es.dagarin.mementos.app
+import es.dagarin.mementos.data.MusicSong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -71,10 +72,32 @@ class PlaybackService : MediaLibraryService() {
         val now = android.os.SystemClock.elapsedRealtime()
         val since = playingSince
         playingSince = if (stillPlaying) now else null
-        if (epId == null || since == null) return
+        if (since == null) return
         val ms = now - since
         // Por si el reloj salta (p. ej. el sistema dormido): un tramo nunca pasa de 1 minuto
-        if (ms in 1..60_000) scope.launch(Dispatchers.IO) { repo.addListening(epId, ms) }
+        if (ms !in 1..60_000) return
+        if (epId != null) scope.launch(Dispatchers.IO) { repo.addListening(epId, ms) }
+        currentSong?.let { songListened(it, ms) }
+    }
+
+    /** La canción que suena y lo que lleva escuchado; cuenta como reproducción al pasar de 30 s o la mitad. */
+    private var currentSong: MediaItem? = null
+    private var songMs = 0L
+    private var songCounted = false
+    private fun songListened(item: MediaItem, ms: Long) {
+        val id = item.mediaId.songIdOrNull() ?: return
+        songMs += ms
+        val dur = item.mediaMetadata.durationMs ?: 0L
+        val umbral = if (dur > 0) minOf(30_000L, dur / 2) else 30_000L
+        val cuenta = !songCounted && songMs >= umbral
+        if (cuenta) songCounted = true
+        val m = item.mediaMetadata
+        scope.launch(Dispatchers.IO) {
+            val dao = repo.dao
+            dao.insertMusicSong(MusicSong(id, m.title?.toString().orEmpty(), m.artist?.toString().orEmpty(), m.albumTitle?.toString().orEmpty(), segundos = ((m.durationMs ?: 0L) / 1000).toInt()))
+            dao.addMusicListen(id, if (cuenta) 1 else 0, System.currentTimeMillis(), ms)
+            if (cuenta && applicationContext.app.ajustes.musica.scrobble) runCatching { applicationContext.app.musica.scrobble(id) }
+        }
     }
 
     override fun onCreate() {
@@ -107,6 +130,8 @@ class PlaybackService : MediaLibraryService() {
                 // Al pasar solo al siguiente, el anterior se da por escuchado
                 val prev = currentId
                 flushListening(prev, player.isPlaying)
+                currentSong = mediaItem?.takeIf { it.mediaId.songIdOrNull() != null }
+                songMs = 0L; songCounted = false
                 currentId = mediaItem?.mediaId?.episodeIdOrNull()
                 repo.playingId = currentId
                 if (prev != null && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
@@ -342,7 +367,7 @@ class PlaybackService : MediaLibraryService() {
                     scope.launch {
                         withContext(Dispatchers.IO) { repo.toggleLike(id) }
                         this@PlaybackService.session?.notifyChildrenChanged(HEARTS_ID, Int.MAX_VALUE, null)
-                        this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null)
+                        this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null); this@PlaybackService.session?.notifyChildrenChanged(PODCASTS_ID, Int.MAX_VALUE, null)
                     }
                 }
             }
@@ -360,7 +385,7 @@ class PlaybackService : MediaLibraryService() {
                 prefs.edit().putLong("lastAutoRefresh", System.currentTimeMillis()).apply()
                 scope.launch {
                     runCatching { repo.refreshAll() }
-                    this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null)
+                    this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null); this@PlaybackService.session?.notifyChildrenChanged(PODCASTS_ID, Int.MAX_VALUE, null)
                     this@PlaybackService.session?.notifyChildrenChanged(NEWS_ID, Int.MAX_VALUE, null)
                 }
             }
@@ -389,13 +414,15 @@ class PlaybackService : MediaLibraryService() {
             val items: List<MediaItem> = when {
                 // Primero tus listas (como carpetas) y después todos los podcasts
                 // Primero Novedades, luego tus listas (como carpetas) y después todos los podcasts, con su contador de nuevos
-                parentId == ROOT_ID -> {
+                // Con música configurada, la raíz son dos pestañas: Podcasts | Música. Sin música, todo seguido como siempre.
+                parentId == ROOT_ID && musicaOk() ->
+                    listOf(podcastsFolder(art(R.raw.carpeta_podcasts)), musicFolder(art(R.raw.carpeta_musica)))
+                parentId == ROOT_ID || parentId == PODCASTS_ID -> {
                     val byPod = repo.dao.newCountsByPodcastNow().associate { it.id to it.n }
                     val byList = repo.dao.newCountsByListNow().associate { it.id to it.n }
                     listOfNotNull(
                         newsFolder(byPod.values.sum(), art(R.raw.carpeta_novedades)),
                         heartsFolder(repo.dao.likedNow().size, art(R.raw.carpeta_corazones)),
-                        if (musicaOk()) musicFolder(art(R.raw.carpeta_musica)) else null,
                     ) +
                         repo.dao.listsNow().map { it.toBrowsableItem(byList[it.id] ?: 0, art(R.raw.carpeta_listas)) } +
                         repo.dao.podcastsNow().map { it.toBrowsableItem(byPod[it.id] ?: 0) }
@@ -438,6 +465,7 @@ class PlaybackService : MediaLibraryService() {
             val listId = mediaId.listIdOrNull()
             when {
                 mediaId == MUSIC_ID -> LibraryResult.ofItem(musicFolder(art(R.raw.carpeta_musica)), null)
+                mediaId == PODCASTS_ID -> LibraryResult.ofItem(podcastsFolder(art(R.raw.carpeta_podcasts)), null)
                 mediaId.songIdOrNull() != null -> runCatching { LibraryResult.ofItem(musica.cancionPorId(mediaId.songIdOrNull()!!).toMediaItem(musica), null) }
                     .getOrElse { LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE) }
                 mediaId == NEWS_ID -> LibraryResult.ofItem(newsFolder(repo.dao.newsNow().size, art(R.raw.carpeta_novedades)), null)

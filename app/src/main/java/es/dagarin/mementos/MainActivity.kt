@@ -87,11 +87,12 @@ private fun Root() {
                 composable("seccion/{s}") { e ->
                     val s = runCatching { Seccion.valueOf(e.arguments?.getString("s").orEmpty()) }.getOrDefault(Seccion.MUSICA)
                     if (s == Seccion.MUSICA) MusicaScreen(
-                        onSettings = { nav.navigate("settings") }, onConfigurar = { nav.navigate("settings?tab=2") },
+                        onSettings = { nav.navigate("settings") }, onConfigurar = { nav.navigate("settings?tab=2") }, onDescargas = { nav.navigate("musica/descargas") },
                         onAlbum = { nav.navigate("musica/album/$it") }, onArtista = { nav.navigate("musica/artista/$it") }, onLista = { nav.navigate("musica/lista/$it") },
                     )
                     else SoonScreen(s, onSettings = { nav.navigate("settings") }, onConfigurarMusica = { nav.navigate("settings?tab=2") })
                 }
+                composable("musica/descargas") { es.dagarin.mementos.ui.DescargasScreen({ nav.popBackStack() }, { nav.navigate("settings") }) }
                 composable("musica/album/{id}") { AlbumScreen(it.arguments?.getString("id").orEmpty(), { nav.popBackStack() }, { nav.navigate("settings") }, { a -> nav.navigate("musica/artista/$a") }) }
                 composable("musica/artista/{id}") { ArtistaScreen(it.arguments?.getString("id").orEmpty(), { nav.popBackStack() }, { nav.navigate("settings") }, { a -> nav.navigate("musica/album/$a") }) }
                 composable("musica/lista/{id}") { ListaScreen(it.arguments?.getString("id").orEmpty(), { nav.popBackStack() }, { nav.navigate("settings") }) }

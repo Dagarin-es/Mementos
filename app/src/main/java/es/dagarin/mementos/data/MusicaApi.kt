@@ -7,7 +7,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -67,8 +69,9 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         return Subsonic.urlLlamada(base ?: return null, metodo, c.usuario, ajustes.musicaPassword, sal, extra)
     }
 
-    private suspend fun llamar(metodo: String, extra: Map<String, String> = emptyMap()): JSONObject = withContext(Dispatchers.IO) {
-        val u = url(metodo, resolverBase(), extra) ?: error("Falta configurar el servidor de música")
+    private suspend fun llamar(metodo: String, extra: Map<String, String> = emptyMap(), repetidos: List<Pair<String, String>> = emptyList()): JSONObject = withContext(Dispatchers.IO) {
+        val u = (url(metodo, resolverBase(), extra) ?: error("Falta configurar el servidor de música"))
+            .let { b -> if (repetidos.isEmpty()) b else b.newBuilder().apply { repetidos.forEach { (k, v) -> addQueryParameter(k, v) } }.build() }
         val c = ajustes.musica
         Subsonic.cliente(c).newCall(Request.Builder().url(u).header("Accept", "application/json").build()).execute().use { r ->
             if (!r.isSuccessful) error("El servidor contestó HTTP ${r.code}")
@@ -151,6 +154,76 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         )
     }
 
+    // ── Escritura de playlists (Subsonic) ──
+    /** Crea una playlist con estas canciones. */
+    suspend fun crearLista(nombre: String, ids: List<String>) {
+        llamar("createPlaylist", mapOf("name" to nombre), ids.map { "songId" to it }); olvidarListas()
+    }
+    suspend fun anadirALista(listaId: String, ids: List<String>) {
+        llamar("updatePlaylist", mapOf("playlistId" to listaId), ids.map { "songIdToAdd" to it }); olvidarListas()
+    }
+    suspend fun renombrarLista(listaId: String, nombre: String) { llamar("updatePlaylist", mapOf("playlistId" to listaId, "name" to nombre)); olvidarListas() }
+    suspend fun quitarDeLista(listaId: String, indice: Int) { llamar("updatePlaylist", mapOf("playlistId" to listaId, "songIndexToRemove" to indice.toString())); olvidarListas() }
+    /** Guardar la playlist entera con el nuevo orden (Subsonic no tiene «mover»). */
+    suspend fun ordenarLista(listaId: String, ids: List<String>) {
+        llamar("createPlaylist", mapOf("playlistId" to listaId), ids.map { "songId" to it }); olvidarListas()
+    }
+    suspend fun borrarLista(listaId: String) { llamar("deletePlaylist", mapOf("id" to listaId)); olvidarListas() }
+    /** Avisa al servidor de que se ha escuchado una canción. */
+    suspend fun scrobble(id: String) { llamar("scrobble", mapOf("id" to id, "submission" to "true", "time" to System.currentTimeMillis().toString())) }
+
+    /** Los ids de canciones de cada playlist (se lee cada una una vez), para saber en cuáles está una canción. */
+    private val contenidoListas = HashMap<String, Set<String>>()
+    suspend fun listasDe(songId: String): List<String> {
+        val todas = listasCache ?: listas().also { listasCache = it }
+        todas.filter { it.id !in contenidoListas }.forEach { l -> runCatching { contenidoListas[l.id] = lista(l.id).second.map { it.id }.toSet() } }
+        return todas.filter { contenidoListas[it.id]?.contains(songId) == true }.map { it.nombre }
+    }
+    private fun olvidarListas() { listasCache = null; contenidoListas.clear(); portadasListas.clear() }
+
+    // ── Descargas ──
+    /** Archivo de una canción descargada, si existe. */
+    fun rutaLocal(id: String): java.io.File? = java.io.File(context.filesDir, "musica/${id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }}.audio").takeIf { it.exists() }
+    fun archivoDescarga(id: String): java.io.File = java.io.File(context.filesDir, "musica").apply { mkdirs() }.resolve("${id.filter { it.isLetterOrDigit() || it == '-' || it == '_' }}.audio")
+
+    /** Descarga el archivo original de la canción (con el cliente que acepta el certificado propio). */
+    suspend fun descargar(id: String, destino: java.io.File) = withContext(Dispatchers.IO) {
+        val u = url("download", resolverBase(), mapOf("id" to id)) ?: error("Falta configurar el servidor de música")
+        val tmp = java.io.File(destino.path + ".part")
+        Subsonic.cliente(ajustes.musica).newCall(Request.Builder().url(u).build()).execute().use { r ->
+            if (!r.isSuccessful) error("HTTP ${r.code}")
+            if (r.header("Content-Type").orEmpty().contains("json")) error("El servidor no dio el archivo")
+            tmp.outputStream().use { o -> r.body!!.byteStream().use { it.copyTo(o) } }
+        }
+        if (!tmp.renameTo(destino)) { tmp.delete(); error("No se pudo guardar el archivo") }
+    }
+
+    // ── Carátula propia de una playlist (API propia de Navidrome ≥ 0.61; experimental) ──
+    /** Intenta subir `png` como carátula de la playlist. Devuelve lo que contestó el servidor, para enseñarlo tal cual. */
+    suspend fun subirCaratulaLista(listaId: String, png: ByteArray): String = withContext(Dispatchers.IO) {
+        val c = ajustes.musica
+        val base = (resolverBase() ?: error("Falta configurar el servidor de música")).trimEnd('/')
+        val cli = Subsonic.cliente(c)
+        val login = Request.Builder().url("$base/auth/login")
+            .post(JSONObject().put("username", c.usuario).put("password", ajustes.musicaPassword).toString().toRequestBody("application/json".toMediaType())).build()
+        val token = cli.newCall(login).execute().use { r ->
+            if (!r.isSuccessful) return@withContext "No se pudo entrar en la API de Navidrome (HTTP ${r.code})"
+            runCatching { JSONObject(r.body?.string().orEmpty()).optString("token") }.getOrDefault("")
+        }
+        if (token.isBlank()) return@withContext "Navidrome no devolvió ficha de acceso"
+        val cuerpo = okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
+            .addFormDataPart("image", "portada.png", png.toRequestBody("image/png".toMediaType())).build()
+        val subida = Request.Builder().url("$base/api/playlist/$listaId/image")
+            .header("x-nd-authorization", "Bearer $token").post(cuerpo).build()
+        cli.newCall(subida).execute().use { r -> "HTTP ${r.code}: " + r.body?.string().orEmpty().take(200) }
+    }
+
+    /** Bytes de una carátula (para componer la de una playlist). */
+    suspend fun bytesCaratula(id: String, tam: Int = 300): ByteArray? = withContext(Dispatchers.IO) {
+        val u = url("getCoverArt", resolverBase(), mapOf("id" to id, "size" to tam.toString())) ?: return@withContext null
+        runCatching { Subsonic.cliente(ajustes.musica).newCall(Request.Builder().url(u).build()).execute().use { if (it.isSuccessful) it.body?.bytes() else null } }.getOrNull()
+    }
+
     // ── Caché en memoria (para volver atrás sin esperar) ──
     @Volatile var albumesCache: List<AlbumM>? = null
     @Volatile var artistasCache: List<ArtistaM>? = null
@@ -163,5 +236,5 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         canciones.mapNotNull { it.caratula }.distinct().take(4).also { portadasListas[id] = it }
     }
 
-    fun olvidar() { albumesCache = null; artistasCache = null; listasCache = null; baseElegida = null; portadasListas.clear() }
+    fun olvidar() { contenidoListas.clear(); albumesCache = null; artistasCache = null; listasCache = null; baseElegida = null; portadasListas.clear() }
 }

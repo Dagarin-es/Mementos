@@ -1,6 +1,8 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
@@ -48,10 +50,10 @@ fun MusicaCard() {
     }
 
     Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Música", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        var toques by remember { mutableIntStateOf(0) }
+        Text("Música", Modifier.clickable { toques++ }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(
-            "Tu servidor de música (Subsonic u OpenSubsonic: Navidrome, Gonic…). Ahora solo se configura y se prueba la conexión; " +
-                "la biblioteca y la reproducción llegan en las próximas versiones. La contraseña se guarda cifrada en el móvil y no va a la copia de seguridad.",
+            "Tu servidor de música (Subsonic u OpenSubsonic: Navidrome, Gonic…). La contraseña se guarda cifrada en el móvil y no va a la copia de seguridad.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Campo("Dirección en casa (wifi)", cfg.urlLocal, "http://192.168.1.20:4533") { cfg = cfg.copy(urlLocal = it); resultados = null }
@@ -85,6 +87,8 @@ fun MusicaCard() {
         Text("Avanzado", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         Interruptor("Certificado propio (autofirmado)", "Acepta el certificado de tu servidor aunque no lo firme una entidad reconocida. Solo para tus direcciones.", cfg.certPropio) { cfg = cfg.copy(certPropio = it); resultados = null }
         Interruptor("Registrar lo que escuchas (scrobble)", "Avisa al servidor de cada canción escuchada, para sus estadísticas.", cfg.scrobble) { cfg = cfg.copy(scrobble = it) }
+        val delServidor by ajustes.musicaCaratulaServidor.collectAsStateWithLifecycle()
+        Interruptor("Carátulas de playlist del servidor", "Apagado: Mementos dibuja el montón de polaroids con las portadas de sus discos. Encendido: se usa la que da el servidor (la propia, si la has subido).", delServidor) { ajustes.setMusicaCaratulaServidor(it) }
         Text("Tiempo de espera (segundos)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Segmented(TIEMPOS.map { Segmento("$it s") }, TIEMPOS.indexOf(cfg.timeoutSeg).coerceAtLeast(0), { cfg = cfg.copy(timeoutSeg = TIEMPOS[it]) }, Modifier.fillMaxWidth())
 
@@ -104,7 +108,76 @@ fun MusicaCard() {
             Text(r.resumen(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
                 color = if (r.ok) LocalAcentoTexto.current else MaterialTheme.colorScheme.error)
         }
+        MusicaEstadisticas()
+        if (toques >= 7) PruebaCaratula()
     }
+}
+
+/** Lo escuchado de música en este móvil (la web lleva sus propias cifras en su navegador). */
+@Composable
+private fun MusicaEstadisticas() {
+    val dao = LocalContext.current.app.repo.dao
+    val ms by dao.musicTotalMs().collectAsStateWithLifecycle(0L)
+    val plays by dao.musicTotalPlays().collectAsStateWithLifecycle(0)
+    val top by dao.musicTop().collectAsStateWithLifecycle(emptyList())
+    Text("Lo que has escuchado en este móvil", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    val h = ms / 3_600_000; val m = (ms % 3_600_000) / 60_000
+    Text(if (plays == 0 && ms < 60_000) "Todavía nada." else "$plays ${if (plays == 1) "reproducción" else "reproducciones"} · ${if (h > 0) "$h h " else ""}$m min", style = MaterialTheme.typography.bodySmall)
+    top.forEachIndexed { i, c ->
+        Text("${i + 1}. ${c.titulo}${if (c.artista.isNotBlank()) " — ${c.artista}" else ""} (${c.plays})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+/** Prueba oculta: intenta subir una carátula (montón de polaroids) a una playlist de Navidrome por su API propia y enseña la respuesta. */
+@Composable
+private fun PruebaCaratula() {
+    val app = LocalContext.current.app
+    val scope = rememberCoroutineScope()
+    var listas by remember { mutableStateOf<List<es.dagarin.mementos.data.ListaM>?>(null) }
+    var elegida by remember { mutableStateOf<es.dagarin.mementos.data.ListaM?>(null) }
+    var resultado by remember { mutableStateOf<String?>(null) }
+    var trabajando by remember { mutableStateOf(false) }
+    Text("Prueba: subir carátula a Navidrome", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    Text("Elige una playlist que no te importe modificar: si el servidor lo admite, su carátula pasará a ser el montón de polaroids.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (listas == null) OutlinedButton(onClick = { scope.launch { listas = runCatching { app.musica.listas() }.getOrDefault(emptyList()) } }) { Text("Elegir playlist") }
+    listas?.forEach { l ->
+        TextButton(onClick = { elegida = l }) { Text((if (elegida?.id == l.id) "✔ " else "") + l.nombre) }
+    }
+    Button(enabled = elegida != null && !trabajando, onClick = {
+        val l = elegida ?: return@Button
+        trabajando = true; resultado = null
+        scope.launch {
+            resultado = try {
+                val ids = app.musica.lista(l.id).second.mapNotNull { it.caratula }.distinct().take(4)
+                val imgs = ids.mapNotNull { app.musica.bytesCaratula(it) }
+                if (imgs.isEmpty()) "La playlist no tiene portadas con las que dibujar" else app.musica.subirCaratulaLista(l.id, componerPolaroids(imgs))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Error: ${e.message}" }
+            trabajando = false
+        }
+    }) { Text(if (trabajando) "Subiendo…" else "Subir carátula de prueba") }
+    resultado?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+}
+
+/** Dibuja el montón de polaroids (como la carátula de Mementos) en un PNG de 600×600. */
+private fun componerPolaroids(portadas: List<ByteArray>): ByteArray {
+    val t = 600
+    val bmp = android.graphics.Bitmap.createBitmap(t, t, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    c.drawColor(0xFFEDE9FB.toInt())
+    val pos = listOf(Triple(-0.17f, -0.15f, -9f), Triple(0.17f, -0.11f, 7f), Triple(-0.11f, 0.15f, 4f), Triple(0.12f, 0.13f, -5f))
+    val lado = t * .56f
+    val marco = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFDF8.toInt(); setShadowLayer(10f, 0f, 4f, 0x55000000) }
+    portadas.take(4).forEachIndexed { i, b ->
+        val (fx, fy, ang) = if (portadas.size == 1) Triple(0f, 0f, -4f) else pos[i]
+        val foto = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) ?: return@forEachIndexed
+        c.save()
+        c.translate(t / 2f + t * fx, t / 2f + t * fy); c.rotate(ang)
+        c.drawRoundRect(-lado / 2, -lado / 2, lado / 2, lado / 2, 8f, 8f, marco)
+        val m = lado * .06f
+        c.drawBitmap(foto, null, android.graphics.RectF(-lado / 2 + m, -lado / 2 + m, lado / 2 - m, lado / 2 - lado * .2f), null)
+        c.restore()
+    }
+    return java.io.ByteArrayOutputStream().also { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
 }
 
 @Composable

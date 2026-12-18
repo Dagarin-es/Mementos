@@ -92,6 +92,22 @@ data class PodcastList(
 @Entity(tableName = "list_podcasts", primaryKeys = ["listId", "podcastId"], indices = [Index("podcastId")])
 data class ListPodcast(val listId: Long, val podcastId: Long)
 
+/** Una canción conocida por la app: lo que se ha escuchado de ella en este móvil y si está descargada. */
+@Entity(tableName = "music_songs")
+data class MusicSong(
+    @PrimaryKey val id: String,
+    val titulo: String, val artista: String = "", val album: String = "", val albumId: String? = null,
+    val pista: Int = 0, val anio: Int = 0, val segundos: Int = 0, val caratula: String? = null,
+    val plays: Int = 0, val lastPlayed: Long = 0, val listenedMs: Long = 0,
+    val localPath: String? = null, val downloadedAt: Long = 0,
+) {
+    fun toCancion() = Cancion(id, titulo, artista, album, albumId, pista, anio, segundos, caratula)
+}
+
+/** Álbum, playlist o canción suelta que se ha pedido descargar (`al:ID`, `pl:ID`, `s:ID`) con las canciones que tenía entonces. */
+@Entity(tableName = "music_dl_groups")
+data class MusicDlGroup(@PrimaryKey val id: String, val nombre: String, val caratula: String?, val songIdsJson: String, val addedAt: Long)
+
 @Dao
 interface MementosDao {
     @Query("SELECT * FROM podcasts ORDER BY title COLLATE NOCASE")
@@ -316,9 +332,58 @@ interface MementosDao {
 
     @Query("SELECT listId FROM list_podcasts WHERE podcastId = :podcastId")
     fun listsOf(podcastId: Long): Flow<List<Long>>
+
+    // ── Música: estadísticas y descargas ──
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMusicSong(s: MusicSong)
+
+    @Query("UPDATE music_songs SET titulo = :t, artista = :a, album = :al, albumId = :alid, pista = :p, anio = :y, segundos = :s, caratula = :c WHERE id = :id")
+    suspend fun updateMusicMeta(id: String, t: String, a: String, al: String, alid: String?, p: Int, y: Int, s: Int, c: String?)
+
+    @Query("UPDATE music_songs SET plays = plays + :plays, lastPlayed = CASE WHEN :plays > 0 THEN :now ELSE lastPlayed END, listenedMs = listenedMs + :ms WHERE id = :id")
+    suspend fun addMusicListen(id: String, plays: Int, now: Long, ms: Long)
+
+    @Query("SELECT * FROM music_songs WHERE id = :id")
+    suspend fun musicSong(id: String): MusicSong?
+
+    @Query("SELECT * FROM music_songs WHERE id IN (:ids)")
+    suspend fun musicSongs(ids: List<String>): List<MusicSong>
+
+    @Query("SELECT * FROM music_songs WHERE localPath IS NOT NULL")
+    fun musicDownloaded(): Flow<List<MusicSong>>
+
+    @Query("SELECT * FROM music_songs WHERE localPath IS NOT NULL")
+    suspend fun musicDownloadedNow(): List<MusicSong>
+
+    @Query("UPDATE music_songs SET localPath = :path, downloadedAt = :t WHERE id = :id")
+    suspend fun setMusicLocal(id: String, path: String?, t: Long)
+
+    @Query("SELECT COALESCE(SUM(listenedMs), 0) FROM music_songs")
+    fun musicTotalMs(): Flow<Long>
+
+    @Query("SELECT COALESCE(SUM(plays), 0) FROM music_songs")
+    fun musicTotalPlays(): Flow<Int>
+
+    @Query("SELECT * FROM music_songs WHERE plays > 0 ORDER BY plays DESC, lastPlayed DESC LIMIT 10")
+    fun musicTop(): Flow<List<MusicSong>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putMusicGroup(g: MusicDlGroup)
+
+    @Query("SELECT * FROM music_dl_groups ORDER BY addedAt DESC")
+    fun musicGroups(): Flow<List<MusicDlGroup>>
+
+    @Query("SELECT * FROM music_dl_groups")
+    suspend fun musicGroupsNow(): List<MusicDlGroup>
+
+    @Query("SELECT * FROM music_dl_groups WHERE id = :id")
+    suspend fun musicGroup(id: String): MusicDlGroup?
+
+    @Query("DELETE FROM music_dl_groups WHERE id = :id")
+    suspend fun deleteMusicGroup(id: String)
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class], version = 6, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class], version = 7, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -349,6 +414,14 @@ abstract class MementosDb : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_listen_time_podcastId` ON `listen_time` (`podcastId`)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `completions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `episodeId` INTEGER NOT NULL, `podcastId` INTEGER NOT NULL, `at` INTEGER NOT NULL)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_completions_podcastId` ON `completions` (`podcastId`)")
+            }
+        }
+
+        /** 0.11 → 0.12: estadísticas de música y descargas de música. */
+        val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `music_songs` (`id` TEXT NOT NULL, `titulo` TEXT NOT NULL, `artista` TEXT NOT NULL, `album` TEXT NOT NULL, `albumId` TEXT, `pista` INTEGER NOT NULL, `anio` INTEGER NOT NULL, `segundos` INTEGER NOT NULL, `caratula` TEXT, `plays` INTEGER NOT NULL, `lastPlayed` INTEGER NOT NULL, `listenedMs` INTEGER NOT NULL, `localPath` TEXT, `downloadedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `music_dl_groups` (`id` TEXT NOT NULL, `nombre` TEXT NOT NULL, `caratula` TEXT, `songIdsJson` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
             }
         }
 

@@ -174,6 +174,7 @@ function MusicaCard() {
   const [tienePass, setTienePass] = useState(false);
   const [res, setRes] = useState<ResultadoPing[] | null>(null);
   const [probando, setProbando] = useState(false);
+  const [delServidor, setDelServidor] = useState(localStorage.getItem("musicaCaratulaServidor") === "1");
   useEffect(() => { api.musica().then(({ tienePassword, ...c }) => { setCfg(c); setTienePass(tienePassword); }, () => {}); }, []);
   const cambia = <K extends keyof MusicaCfg>(k: K, v: MusicaCfg[K]) => { setCfg((c) => ({ ...c, [k]: v })); setRes(null); };
   const guardar = async () => {
@@ -216,6 +217,7 @@ function MusicaCard() {
       <h3>Avanzado</h3>
       <label className="check"><input type="checkbox" checked={cfg.certPropio} onChange={(e) => cambia("certPropio", e.target.checked)} /> Certificado propio (autofirmado): acepta el de tus direcciones</label>
       <label className="check"><input type="checkbox" checked={cfg.scrobble} onChange={(e) => cambia("scrobble", e.target.checked)} /> Registrar lo que escuchas en el servidor (scrobble)</label>
+      <label className="check"><input type="checkbox" checked={delServidor} onChange={(e) => { localStorage.setItem("musicaCaratulaServidor", e.target.checked ? "1" : "0"); setDelServidor(e.target.checked); }} /> Carátulas de playlist del servidor (apagado: montón de polaroids de Mementos; solo en este navegador)</label>
       <div className="segmented glass" role="radiogroup" aria-label="Tiempo de espera">
         {TIEMPOS.map((v) => <button type="button" key={v} role="radio" aria-checked={cfg.timeoutSeg === v} className={`seg${cfg.timeoutSeg === v ? " is-on" : ""}`} onClick={() => cambia("timeoutSeg", v)}>{v} s</button>)}
       </div>
