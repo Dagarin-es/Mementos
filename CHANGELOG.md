@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.8.0 — 18 dic 2026
+- **Novedades como cola**: al acabar un episodio que empezaste desde Novedades sigue el siguiente de esa lista, en el orden que estés viendo (nuevo, antiguo, alfabético, «Mi orden»; y solo los de la lista elegida). App, web y Android Auto (en el coche, desde la carpeta Novedades).
+- **Android Auto**: anterior/siguiente saltan de capítulo (volante, pantalla y notificación); la carátula y el título cambian con el capítulo; botones de atrás 10 s, adelante 30 s, corazón y episodio siguiente; la línea bajo el título dice «Capítulo 3/12 · podcast» (también en la tarjeta y el panel pequeños).
+- **Android Auto, carpetas con carátula**: Novedades, Corazones y las listas tienen su propio icono.
+- **Corazones**: marca los episodios que te gustan (reproductor de la app, de la web y de Android Auto). Carpeta **Corazones** en Android Auto y pestaña **Corazones** en la web; lo que empieces desde ahí sigue con el resto.
+- **Web**: el reproductor muestra «Capítulo 3/12» y tiene botón de corazón. Las carátulas ya no se ven con el borde y el reflejo mal (las oscuras quedaban lavadas y las claras sin marco).
+- Dependencias: WorkManager 2.10.5. Media3 1.5.1, Compose BOM 2024.12.01, Room 2.6.1 y Coil 2.7.0 ya son lo último de su serie.
+- Servidor: nueva columna `liked` en los episodios (migración automática) y rutas `/api/corazones` y `/api/episodios/:id/corazon`.
+
 ## 0.7.0 — 18 dic 2026
 - **Novedades reordenable**: un asa (los puntitos) en cada episodio para arrastrarlo arriba o abajo. El orden queda guardado como «Mi orden».
 - **Ordenar** desde la cabecera (app y web): más nuevo, más antiguo, alfabético, alfabético inverso, más largo, más corto y, en Novedades, «Mi orden». En Podcasts: último episodio y nombre.

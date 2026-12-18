@@ -7,6 +7,7 @@ import { PodcastPage } from "./screens/PodcastPage";
 import { ListsPage } from "./screens/Lists";
 import { Settings } from "./screens/Settings";
 import { NewsPage } from "./screens/News";
+import { HeartsPage } from "./screens/Hearts";
 import { Soon } from "./screens/Soon";
 import { stop } from "./player";
 import { useCounters } from "./counters";
@@ -61,6 +62,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   let page;
   if (section === "podcast" && Number(arg) > 0) page = <PodcastPage key={arg} id={Number(arg)} />;
   else if (section === "novedades") page = <NewsPage />;
+  else if (section === "corazones") page = <HeartsPage />;
   else if (section === "listas") page = <ListsPage />;
   else if (section === "ajustes") page = <Settings user={user} onLogout={onLogout} />;
   else if (seccion !== "podcasts") page = <Soon seccion={SECCIONES.find((s) => s.id === seccion)!.nombre} />;
@@ -83,6 +85,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
             {sub("#/novedades", "Novedades", section === "novedades", counters.novedades)}
             {sub("#/", "Podcasts", !section)}
             {sub("#/listas", "Listas", section === "listas")}
+            {sub("#/corazones", "Corazones", section === "corazones")}
           </nav>
         )}
         {page}

@@ -25,6 +25,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import es.dagarin.mementos.MainActivity
+import es.dagarin.mementos.R
 import es.dagarin.mementos.app
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,9 +53,12 @@ class PlaybackService : MediaLibraryService() {
     private var chapterIdx = -1
     private var liked = false
     private var likeJob: Job? = null
-    /** Lo último que abrió Android Auto y, si era Novedades, sus episodios en el orden que se mostró (para la cola). */
+    /** Lo último que abrió Android Auto y, si era Novedades o Corazones, sus episodios en el orden que se mostró (para la cola). */
     private var lastBrowsed: String? = null
-    private var newsQueue: List<Long> = emptyList()
+    private var browsedQueue: List<Long> = emptyList()
+    /** Iconos de las carpetas (Novedades, Corazones, listas), leídos una vez. */
+    private val folderArt = HashMap<Int, ByteArray>()
+    private fun art(res: Int): ByteArray = folderArt.getOrPut(res) { resources.openRawResource(res).use { it.readBytes() } }
     private lateinit var basePlayer: ExoPlayer
     /** Desde cuándo suena sin pausa (para el tiempo de escucha); null = parado. */
     private var playingSince: Long? = null
@@ -175,7 +179,8 @@ class PlaybackService : MediaLibraryService() {
         val ch = chapters.getOrNull(idx)
         val meta = item.mediaMetadata.buildUpon()
             .setTitle(ch?.title ?: epTitle)
-            .setArtist(if (ch != null) "$podcast · $epTitle" else podcast)
+            // Línea bajo el título (la única que caben las vistas pequeñas del coche): «Capítulo 3/12 · podcast»
+            .setArtist(if (ch != null) "Capítulo ${idx + 1}/${chapters.size} · $podcast" else podcast)
             .setSubtitle(if (ch != null) epTitle else null)
             .setArtworkUri((ch?.imageUrl ?: epArt)?.let(android.net.Uri::parse))
             .build()
@@ -311,7 +316,13 @@ class PlaybackService : MediaLibraryService() {
                 CMD_BACK.customAction -> p.seekBack()
                 CMD_FORWARD.customAction -> p.seekForward()
                 CMD_NEXT_EPISODE.customAction -> p.seekToNextMediaItem()
-                CMD_LIKE.customAction -> currentId?.let { id -> scope.launch(Dispatchers.IO) { repo.toggleLike(id) } }
+                CMD_LIKE.customAction -> currentId?.let { id ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { repo.toggleLike(id) }
+                        this@PlaybackService.session?.notifyChildrenChanged(HEARTS_ID, Int.MAX_VALUE, null)
+                        this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null)
+                    }
+                }
             }
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
@@ -359,16 +370,25 @@ class PlaybackService : MediaLibraryService() {
                 parentId == ROOT_ID -> {
                     val byPod = repo.dao.newCountsByPodcastNow().associate { it.id to it.n }
                     val byList = repo.dao.newCountsByListNow().associate { it.id to it.n }
-                    listOf(newsFolder(byPod.values.sum())) +
-                        repo.dao.listsNow().map { it.toBrowsableItem(byList[it.id] ?: 0) } +
+                    listOf(
+                        newsFolder(byPod.values.sum(), art(R.raw.carpeta_novedades)),
+                        heartsFolder(repo.dao.likedNow().size, art(R.raw.carpeta_corazones)),
+                    ) +
+                        repo.dao.listsNow().map { it.toBrowsableItem(byList[it.id] ?: 0, art(R.raw.carpeta_listas)) } +
                         repo.dao.podcastsNow().map { it.toBrowsableItem(byPod[it.id] ?: 0) }
                 }
                 // Novedades en el orden que has elegido en la app; lo que se toque aquí sigue como cola en ese orden
                 parentId == NEWS_ID -> {
                     val aj = applicationContext.app.ajustes
                     val news = Ordenar.novedades(repo.dao.newsNow(), aj.ordenNovedades.value, aj.ordenManual.value)
-                    newsQueue = news.map { it.episode.id }
+                    browsedQueue = news.map { it.episode.id }
                     news.map { it.episode.toMediaItem(it.podcastTitle, it.podcastImage) }
+                }
+                // Corazones: los episodios marcados; lo que se toque aquí sigue con el resto de la carpeta
+                parentId == HEARTS_ID -> {
+                    val liked = repo.dao.likedNow()
+                    browsedQueue = liked.map { it.episode.id }
+                    liked.map { it.episode.toMediaItem(it.podcastTitle, it.podcastImage) }
                 }
                 parentId.listIdOrNull() != null -> {
                     val byPod = repo.dao.newCountsByPodcastNow().associate { it.id to it.n }
@@ -393,10 +413,11 @@ class PlaybackService : MediaLibraryService() {
             val podId = mediaId.podcastIdOrNull()
             val listId = mediaId.listIdOrNull()
             when {
-                mediaId == NEWS_ID -> LibraryResult.ofItem(newsFolder(repo.dao.newsNow().size), null)
+                mediaId == NEWS_ID -> LibraryResult.ofItem(newsFolder(repo.dao.newsNow().size, art(R.raw.carpeta_novedades)), null)
+                mediaId == HEARTS_ID -> LibraryResult.ofItem(heartsFolder(repo.dao.likedNow().size, art(R.raw.carpeta_corazones)), null)
                 listId != null -> {
                     val l = repo.dao.listNow(listId)
-                    if (l != null) LibraryResult.ofItem(l.toBrowsableItem(), null)
+                    if (l != null) LibraryResult.ofItem(l.toBrowsableItem(0, art(R.raw.carpeta_listas)), null)
                     else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
                 }
                 epId != null -> {
@@ -428,9 +449,9 @@ class PlaybackService : MediaLibraryService() {
                 // Varios episodios (la app con una cola de Novedades): se respeta ese orden
                 ids.size > 1 && ids.all { it != null } ->
                     queueFromIds(ids.filterNotNull(), ids[startIndex.coerceIn(0, ids.lastIndex)]!!, startPositionMs)
-                // Android Auto: un episodio tocado dentro de la carpeta Novedades sigue con el resto de Novedades
-                single != null && fromOtherApp && lastBrowsed == NEWS_ID && single in newsQueue ->
-                    queueFromIds(newsQueue, single, startPositionMs)
+                // Android Auto: un episodio tocado dentro de Novedades o Corazones sigue con el resto de esa carpeta
+                single != null && fromOtherApp && (lastBrowsed == NEWS_ID || lastBrowsed == HEARTS_ID) && single in browsedQueue ->
+                    queueFromIds(browsedQueue, single, startPositionMs)
                 single != null -> queueFor(single, startPositionMs)
                 else -> null
             }

@@ -1,0 +1,55 @@
+import { useEffect, useState } from "react";
+import { api, duracionLarga, fecha, type Episode } from "../api";
+import { notify } from "../App";
+import { Cover } from "../ui";
+import { onProgressSaved, playQueue, toggle, usePlayer } from "../player";
+import { Heart, Pause, Play } from "../icons";
+
+/** Corazones: los episodios que te han gustado. Lo que empieces aquí sigue con el resto de la lista. */
+export function HeartsPage() {
+  const [eps, setEps] = useState<Episode[] | null>(null);
+  const player = usePlayer();
+  const load = () => api.corazones().then(setEps, (e) => notify(e.message));
+  useEffect(() => { load(); return onProgressSaved(load); }, []);
+
+  const quitar = async (e: Episode) => {
+    setEps((all) => all?.filter((x) => x.id !== e.id) ?? null);
+    await api.corazon(e.id, false).catch(() => {});
+    if (player.episode?.id === e.id) load();
+  };
+
+  return (
+    <div>
+      <div className="toolbar"><h1 className="large-title">Corazones</h1></div>
+      {eps === null ? <p className="muted">Cargando…</p> : eps.length === 0 ? (
+        <div className="empty card">
+          <p><strong>Aún no hay ninguno.</strong></p>
+          <p className="muted">Pulsa el corazón del reproductor (o el de Android Auto) en un episodio que te guste y saldrá aquí.</p>
+        </div>
+      ) : (
+        <ul className="episodes card-list">
+          {eps.map((e) => {
+            const current = player.episode?.id === e.id;
+            return (
+              <li key={e.id} className={current ? "current" : ""}>
+                <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={72} />
+                <div className="ep-main">
+                  <a href={`#/podcast/${e.podcast_id}`} className="muted small ep-podcast">{e.podcast_title}</a>
+                  <strong className="ep-title-text">{e.title}</strong>
+                  <div className="muted small">{fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}</div>
+                </div>
+                <div className="ep-actions">
+                  <button className="icon play-sm" title={current && player.playing ? "Pausa" : "Reproducir"}
+                    onClick={() => (current ? toggle() : playQueue(e, eps))}>
+                    {current && player.playing ? <Pause size={18} /> : <Play size={18} />}
+                  </button>
+                  <button className="icon heart on" title="Quitar el corazón" onClick={() => quitar(e)}><Heart on /></button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -70,3 +70,16 @@ test("Estadísticas: tiempo escuchado y terminados (lo marcado a mano no cuenta)
   assert.equal(p.total, 2);
   assert.equal(p.sin_escuchar, 0);
 });
+
+test("Corazones: marcar, listar y quitar", () => {
+  const id = Number(db.prepare("INSERT INTO podcasts (feed_url, title, added_at) VALUES ('https://ej.es/c', 'C', 0)").run().lastInsertRowid);
+  store.savePodcast(id, feed([ep("x", 2000), ep("y", 1000)]));
+  const eps = store.episodes(id) as { id: number; liked: number }[];
+  assert.equal(eps[0].liked, 0);
+  assert.equal((store.likedEpisodes() as unknown[]).length, 0);
+  store.setLiked(eps[1].id, true);
+  store.setLiked(eps[0].id, true);
+  assert.deepEqual((store.likedEpisodes() as { id: number }[]).map((e) => e.id), [eps[0].id, eps[1].id], "los más nuevos primero");
+  store.setLiked(eps[0].id, false);
+  assert.deepEqual((store.likedEpisodes() as { id: number }[]).map((e) => e.id), [eps[1].id]);
+});

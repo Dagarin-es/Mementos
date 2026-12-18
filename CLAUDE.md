@@ -26,7 +26,12 @@ Dos entregas por versión, con el mismo número:
 - Nombre: **Mementos** (id `es.dagarin.mementos`). Icono por defecto: «2» (ámbar). Otros: 1, 2A, 2B, 2C (índigo con la paleta de Agendario). Todos con la misma «M» gruesa y redondeada.
 - Sin directorios: feeds que el usuario pega o, desde la 0.7, que busca por título en índices públicos sin clave (Apple Podcasts y fyyd), a petición suya.
 - Carátula por episodio (`itunes:image` del item) y capítulos con imagen (`podcast:chapters`) son requisitos clave.
-- Android Auto obligatorio (`PlaybackService` es un `MediaLibraryService`; raíz → podcasts → episodios).
+- Android Auto obligatorio (`PlaybackService` es un `MediaLibraryService`; raíz → Novedades, Corazones, listas, podcasts → episodios).
+  Carpetas con icono propio (`res/raw/carpeta_*.png` vía `setArtworkData`). Línea bajo el título: «Capítulo n/N · podcast».
+  Lo que se toque dentro de Novedades o Corazones sigue con el resto de esa carpeta (`lastBrowsed`/`browsedQueue`).
+  El logo de la app en el reproductor lo pone el coche; la app no lo coloca.
+- Corazón (0.8): `liked` en Room (v5) y en el servidor; carpeta **Corazones** en Android Auto y pestaña en la web (la app lleva el botón en el reproductor).
+- Novedades como cola (0.8): en app y web la cola es la lista tal como se ve; no se mezcla con «cola propia».
 - Cola de reproducción = episodios del podcast en orden cronológico desde el elegido (siguiente = más nuevo).
 - Música (fase 2): biblioteca por **Subsonic/OpenSubsonic** (la lee hoy con Symfonium).
 - Diario de escuchas (fase 3): historial y puntuaciones de música, podcasts, y más adelante series/películas.

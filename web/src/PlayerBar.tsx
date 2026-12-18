@@ -2,7 +2,7 @@ import { useState } from "react";
 import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
-import { Back10, Chapters, Close, Fwd30, Moon, Next, Pause, Play, Prev } from "./icons";
+import { Back10, Chapters, Close, Fwd30, Heart, Moon, Next, Pause, Play, Prev } from "./icons";
 import { Modal } from "./ui";
 
 const SPEEDS = [0.8, 1, 1.1, 1.2, 1.3, 1.5, 1.75, 2];
@@ -15,6 +15,8 @@ export function PlayerBar() {
   if (!s.episode) return null;
   const ch = P.currentChapter(s);
   const img = P.artwork(s);
+  const nCap = ch ? s.chapters.indexOf(ch) + 1 : 0;
+  const capTxt = ch ? `Capítulo ${nCap}/${s.chapters.length}` : "";
   const dur = s.duration || s.episode.duration_sec;
   return (
     <>
@@ -25,7 +27,7 @@ export function PlayerBar() {
           <div className="np-info">
             <a href={`#/podcast/${s.episode.podcast_id}`} onClick={() => setOpen(false)} className="muted">{s.podcastTitle}</a>
             <h2>{s.episode.title}</h2>
-            {ch && <p className="chapter-now">{ch.title}</p>}
+            {ch && <p className="chapter-now">{capTxt}{ch.title ? ` · ${ch.title}` : ""}</p>}
             {s.chapters.length > 0 ? (
               <ol className="chapters">
                 {s.chapters.map((c, i) => (
@@ -59,7 +61,7 @@ export function PlayerBar() {
         <div className="player-main">
           <div className="player-titles" onClick={() => setOpen(!open)}>
             <strong>{s.episode.title}</strong>
-            <span className="muted">{ch?.title ? `${ch.title} · ` : ""}{s.podcastTitle}</span>
+            <span className="muted">{ch ? `${capTxt} · ` : ""}{ch?.title ? `${ch.title} · ` : ""}{s.podcastTitle}</span>
           </div>
           <div className="player-seek">
             <span className="time">{duracion(s.time)}</span>
@@ -79,6 +81,8 @@ export function PlayerBar() {
           <button className="icon" onClick={s.chapters.length ? P.nextChapter : P.next} title={s.chapters.length ? "Capítulo siguiente" : "Siguiente episodio"}><Next /></button>
         </div>
         <div className="player-extra">
+          <button className={`icon heart ${s.episode.liked ? "on" : ""}`} onClick={P.toggleLike}
+            title={s.episode.liked ? "Quitar el corazón" : "Me gusta"} aria-pressed={!!s.episode.liked}><Heart on={!!s.episode.liked} /></button>
           <select value={s.rate} onChange={(e) => P.setRate(Number(e.target.value))} aria-label="Velocidad">
             {SPEEDS.map((v) => <option key={v} value={v}>{v.toLocaleString("es-ES")}×</option>)}
           </select>

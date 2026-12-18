@@ -40,6 +40,8 @@ const MIGRATIONS: string[] = [
      day TEXT NOT NULL, episode_id INTEGER NOT NULL, podcast_id INTEGER NOT NULL, ms INTEGER NOT NULL DEFAULT 0,
      PRIMARY KEY (day, episode_id));
    CREATE TABLE completions (id INTEGER PRIMARY KEY, episode_id INTEGER NOT NULL, podcast_id INTEGER NOT NULL, at INTEGER NOT NULL);`,
+  // 0.8: corazón (episodios que te gustan)
+  `ALTER TABLE episodes ADD COLUMN liked INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

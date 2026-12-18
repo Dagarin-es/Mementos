@@ -176,6 +176,16 @@ export function setSleep(minutes: number) {
   paso();
 }
 
+/** Pone o quita el corazón del episodio que suena (y de su copia en la cola). */
+export function toggleLike() {
+  const ep = state.episode;
+  if (!ep) return;
+  const si = !ep.liked;
+  const poner = (e: Episode) => (e.id === ep.id ? { ...e, liked: si ? 1 : 0 } : e);
+  set({ episode: poner(ep), queue: state.queue.map(poner) });
+  api.corazon(ep.id, si).then(() => changeListeners.forEach((l) => l()), () => set({ episode: ep }));
+}
+
 export function stop() {
   save(true);
   audio.pause();

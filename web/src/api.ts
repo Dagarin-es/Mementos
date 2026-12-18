@@ -10,7 +10,7 @@ export interface PodcastDetail extends Podcast {
 export interface Episode {
   id: number; podcast_id: number; title: string; description: string | null; pub_date: number;
   audio_url: string; image_url: string | null; duration_sec: number; has_chapters: number;
-  position_ms: number; played: number; updated_at: number; is_new: number;
+  position_ms: number; played: number; liked?: number; updated_at: number; is_new: number;
   podcast_title?: string; podcast_image?: string | null;
 }
 export interface Chapter { startMs: number; title: string; imageUrl: string | null; url: string | null }
@@ -66,6 +66,8 @@ export const api = {
   quitarNovedad: (id: number) => call("DELETE", `/api/episodios/${id}/novedad`),
   contadores: () => call<Contadores>("GET", "/api/contadores"),
 
+  corazones: () => call<Episode[]>("GET", "/api/corazones"),
+  corazon: (id: number, si: boolean) => call("PUT", `/api/episodios/${id}/corazon`, { si }),
   continuar: () => call<Episode[]>("GET", "/api/continuar"),
   capitulos: (id: number) => call<Chapter[]>("GET", `/api/episodios/${id}/capitulos`),
   progreso: (id: number, posicion_ms: number, escuchado?: boolean, keepalive = false, extra: { escuchado_ms?: number; terminado?: boolean } = {}) =>

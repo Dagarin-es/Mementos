@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.media3.session.MediaConstants
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER
 import es.dagarin.mementos.data.Episode
 import es.dagarin.mementos.data.Podcast
 import es.dagarin.mementos.data.PodcastList
@@ -12,6 +13,7 @@ import java.io.File
 
 const val ROOT_ID = "root"
 const val NEWS_ID = "news"
+const val HEARTS_ID = "hearts"
 const val EX_TITLE = "mementos.epTitle"
 const val EX_ART = "mementos.epArt"
 const val EX_PODCAST = "mementos.podcast"
@@ -78,12 +80,13 @@ fun Podcast.toBrowsableItem(newCount: Int = 0): MediaItem = MediaItem.Builder()
     ).build()
 
 /** Una lista de podcasts como carpeta (Android Auto). */
-fun PodcastList.toBrowsableItem(newCount: Int = 0): MediaItem = MediaItem.Builder()
+fun PodcastList.toBrowsableItem(newCount: Int = 0, art: ByteArray? = null): MediaItem = MediaItem.Builder()
     .setMediaId(listMediaId(id))
     .setMediaMetadata(
         MediaMetadata.Builder()
             .setTitle(if (newCount > 0) "$name ($newCount)" else name)
             .setSubtitle(nuevos(newCount))
+            .apply { if (art != null) setArtworkData(art, PICTURE_TYPE_FRONT_COVER) }
             .setIsBrowsable(true)
             .setIsPlayable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS)
@@ -91,12 +94,27 @@ fun PodcastList.toBrowsableItem(newCount: Int = 0): MediaItem = MediaItem.Builde
     ).build()
 
 /** La carpeta «Novedades» (la primera en Android Auto), con el número de episodios nuevos. */
-fun newsFolder(count: Int): MediaItem = MediaItem.Builder()
+fun newsFolder(count: Int, art: ByteArray? = null): MediaItem = MediaItem.Builder()
     .setMediaId(NEWS_ID)
     .setMediaMetadata(
         MediaMetadata.Builder()
             .setTitle(if (count > 0) "Novedades ($count)" else "Novedades")
             .setSubtitle(nuevos(count) ?: "Nada nuevo")
+            .apply { if (art != null) setArtworkData(art, PICTURE_TYPE_FRONT_COVER) }
+            .setIsBrowsable(true)
+            .setIsPlayable(false)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS)
+            .build(),
+    ).build()
+
+/** La carpeta «Corazones»: los episodios que te han gustado. */
+fun heartsFolder(count: Int, art: ByteArray? = null): MediaItem = MediaItem.Builder()
+    .setMediaId(HEARTS_ID)
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(if (count > 0) "Corazones ($count)" else "Corazones")
+            .setSubtitle(if (count == 1) "1 episodio" else if (count > 1) "$count episodios" else "Ninguno todavía")
+            .apply { if (art != null) setArtworkData(art, PICTURE_TYPE_FRONT_COVER) }
             .setIsBrowsable(true)
             .setIsPlayable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS)

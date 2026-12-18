@@ -15,7 +15,7 @@ const NEW_EP = "e.is_new = 1 AND e.played = 0";
 const NEW_MAX_AGE = 30 * 86400_000;
 
 const EPISODE_COLS = `e.id, e.podcast_id, e.title, e.description, e.pub_date, e.audio_url, e.image_url, e.duration_sec,
-  e.chapters_url IS NOT NULL AS has_chapters, e.position_ms, e.played, e.updated_at, (${NEW_EP}) AS is_new`;
+  e.chapters_url IS NOT NULL AS has_chapters, e.position_ms, e.played, e.liked, e.updated_at, (${NEW_EP}) AS is_new`;
 
 /** markNew: los episodios que entren ahora van a Novedades (no al suscribirse: el archivo antiguo no es nuevo). */
 export function savePodcast(id: number, f: ParsedFeed, markNew = false): void {
@@ -109,6 +109,17 @@ export function episodes(podcastId: number) {
 export function getEpisode(id: number) {
   return db.prepare(`SELECT ${EPISODE_COLS}, p.title AS podcast_title, p.image_url AS podcast_image
     FROM episodes e JOIN podcasts p ON p.id = e.podcast_id WHERE e.id = ?`).get(id);
+}
+
+/** Pone o quita el corazón de un episodio. */
+export function setLiked(id: number, liked: boolean): void {
+  db.prepare("UPDATE episodes SET liked = ? WHERE id = ?").run(liked ? 1 : 0, id);
+}
+
+/** Episodios con corazón, los más nuevos primero. */
+export function likedEpisodes() {
+  return db.prepare(`SELECT ${EPISODE_COLS}, p.title AS podcast_title, p.image_url AS podcast_image
+    FROM episodes e JOIN podcasts p ON p.id = e.podcast_id WHERE e.liked = 1 ORDER BY e.pub_date DESC, e.id DESC`).all();
 }
 
 /** Episodios empezados y no terminados, el último escuchado primero. */

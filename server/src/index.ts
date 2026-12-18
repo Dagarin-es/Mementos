@@ -175,6 +175,11 @@ app.delete("/api/episodios/:id/novedad", async (req) => {
 });
 app.post("/api/refrescar", async () => ({ fallidos: await store.refreshAll() }));
 
+app.get("/api/corazones", async () => store.likedEpisodes());
+app.put("/api/episodios/:id/corazon", async (req) => {
+  store.setLiked(id(req), body<{ si?: boolean }>(req).si !== false);
+  return { ok: true };
+});
 app.get("/api/continuar", async () => store.inProgress());
 app.get("/api/episodios/:id", async (req) => {
   const e = store.getEpisode(id(req));

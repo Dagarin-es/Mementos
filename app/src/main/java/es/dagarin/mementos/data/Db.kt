@@ -144,6 +144,10 @@ interface MementosDao {
     @Query("UPDATE episodes SET played = :played, positionMs = 0, isNew = 0 WHERE id = :id")
     suspend fun setPlayed(id: Long, played: Boolean)
 
+    /** Episodios con corazón (carpeta «Corazones» de Android Auto), los más nuevos primero. */
+    @Query("SELECT e.*, p.title AS podcastTitle, p.imageUrl AS podcastImage FROM episodes e JOIN podcasts p ON p.id = e.podcastId WHERE e.liked = 1 ORDER BY e.pubDate DESC, e.id DESC")
+    suspend fun likedNow(): List<NewsItem>
+
     // ── Novedades ──
     @Query("SELECT e.*, p.title AS podcastTitle, p.imageUrl AS podcastImage FROM episodes e JOIN podcasts p ON p.id = e.podcastId WHERE e.isNew = 1 AND e.played = 0 ORDER BY e.pubDate DESC, e.id DESC")
     fun news(): Flow<List<NewsItem>>

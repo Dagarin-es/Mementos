@@ -275,6 +275,7 @@ html.dark .lists li { border: 1px solid var(--border); }
 .nowplaying .close { position: absolute; right: 1rem; top: 1rem; }
 .np-art .cover { width: 100%; max-width: 560px; height: auto; margin: 0 auto; box-shadow: 0 8px 32px rgb(0 0 0 / .25); border-radius: 22px; }
 .np-info h2 { margin-top: .3rem; font-size: 1.4rem; }
+.icon.heart.on { color: #ec4899; }
 .chapter-now { font-weight: 600; color: var(--accent-text); }
 .chapters { list-style: none; padding: 0; margin: 0; display: grid; gap: .2rem; }
 .chapters button { width: 100%; border: none; background: none; display: grid; grid-template-columns: 44px 1fr auto; gap: .7rem; align-items: center;
@@ -292,11 +293,13 @@ html.dark .podcast-ambient { opacity: .28; }
 .podcast-info { min-width: 0; flex: 1; }
 .glass-cover { position: relative; flex-shrink: 0; padding: 10px; border-radius: 28px; }
 .glass-cover .glass-cover-shine { inset: 10px; }
-.glass-cover .cover { border-radius: 18px; box-shadow: 0 6px 18px rgb(0 0 0 / .22); }
+.glass-cover .cover { border-radius: 18px; box-shadow: none; }
 .glass-cover-shine { position: absolute; inset: 8px; border-radius: 18px; pointer-events: none;
-  background: linear-gradient(140deg, rgb(255 255 255 / .50) 0%, rgb(255 255 255 / .10) 28%, transparent 45%, transparent 78%, rgb(255 255 255 / .18) 100%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .75), inset 0 0 0 1px rgb(255 255 255 / .30); }
-.podcast-head .glass-cover .cover { box-shadow: 0 6px 18px rgb(0 0 0 / .22); }
+  background: linear-gradient(140deg, rgb(255 255 255 / .20) 0%, transparent 32%, transparent 82%, rgb(255 255 255 / .07) 100%);
+  box-shadow: inset 0 0 0 1px rgb(15 23 42 / .12); }
+html.dark .glass-cover-shine { background: linear-gradient(140deg, rgb(255 255 255 / .14) 0%, transparent 32%, transparent 82%, rgb(255 255 255 / .05) 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
+.podcast-head .glass-cover .cover { box-shadow: none; }
 
 /* Botonera del podcast: píldora de cristal como el menú de Agendario */
 .podcast-bar { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .4rem; }
@@ -367,11 +370,14 @@ button.danger-fill:hover:not(:disabled) { background: var(--red); filter: bright
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: 0 8px 22px var(--glass-drop), inset 0 1px 0 var(--glass-shine), inset 0 0 0 1px var(--glass-line);
   border: none; color: inherit; cursor: pointer; transition: transform .12s; }
-.glass-art .cover { width: 100%; height: auto; border-radius: 16px; box-shadow: 0 2px 8px rgb(0 0 0 / .18); }
+.glass-art .cover { width: 100%; height: auto; border-radius: 16px; box-shadow: none; }
+/* 0.8: el reflejo ya no lava la carátula (antes un degradado blanco al 50 % y un aro blanco la dejaban turbia en las oscuras y sin borde en las claras):
+   ahora un brillo suave en la esquina y un canto fino que marca el borde en las carátulas claras y en las oscuras */
 .glass-art::after { content: ""; position: absolute; inset: 5px; border-radius: 16px; pointer-events: none;
-  background: linear-gradient(140deg, rgb(255 255 255 / .50) 0%, rgb(255 255 255 / .10) 28%, transparent 45%, transparent 78%, rgb(255 255 255 / .18) 100%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .75), inset 0 0 0 1px rgb(255 255 255 / .30); }
-html.dark .glass-art::after { background: linear-gradient(140deg, rgb(255 255 255 / .36) 0%, rgb(255 255 255 / .07) 28%, transparent 45%, transparent 78%, rgb(255 255 255 / .12) 100%); }
+  background: linear-gradient(140deg, rgb(255 255 255 / .20) 0%, transparent 32%, transparent 82%, rgb(255 255 255 / .07) 100%);
+  box-shadow: inset 0 0 0 1px rgb(15 23 42 / .12); }
+html.dark .glass-art::after { background: linear-gradient(140deg, rgb(255 255 255 / .14) 0%, transparent 32%, transparent 82%, rgb(255 255 255 / .05) 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); }
 .tile:hover .glass-art { transform: translateY(-2px); }
 .tile .glass-art .cover, .tile:hover .glass-art .cover { transform: none; }
 .tile .badge { top: 12px; right: 12px; z-index: 1; }
