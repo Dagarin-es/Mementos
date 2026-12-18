@@ -1,4 +1,5 @@
-// Reproductor: un único <audio> para toda la web. Cola = episodios del podcast desde el elegido hacia los más nuevos.
+// Reproductor: un único <audio> para toda la web. Cola = episodios del podcast desde el elegido hacia los más nuevos,
+// o la lista de Novedades tal como se ve.
 import { useSyncExternalStore } from "react";
 import { api, type Chapter, type Episode } from "./api";
 
@@ -85,8 +86,21 @@ export async function play(ep: Episode, list: Episode[], podcastTitle: string, p
   load(queue, index, podcastTitle, podcastImage, true, desde);
 }
 
+/**
+ * Empieza `ep` con `lista` como cola, en ese orden (p. ej. Novedades tal como se ven): al terminar suena el siguiente de
+ * esa lista, sea del podcast que sea.
+ */
+export function playQueue(ep: Episode, lista: Episode[], desde?: number) {
+  if (state.episode) save(true);
+  const queue = lista.some((e) => e.id === ep.id) ? [...lista] : [ep];
+  load(queue, queue.findIndex((e) => e.id === ep.id), ep.podcast_title ?? "", ep.podcast_image ?? null, true, desde);
+}
+
 function load(queue: Episode[], index: number, podcastTitle: string, podcastImage: string | null, autoplay: boolean, desde?: number) {
   const ep = queue[index];
+  // En una cola con varios podcasts (Novedades) cada episodio trae el suyo
+  podcastTitle = ep.podcast_title ?? podcastTitle;
+  podcastImage = ep.podcast_image ?? podcastImage;
   set({ episode: ep, queue, index, podcastTitle, podcastImage, chapters: [], time: ep.position_ms / 1000,
     duration: ep.duration_sec, loading: true, error: null });
   audio.src = ep.audio_url;

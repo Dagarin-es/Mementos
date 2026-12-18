@@ -18,6 +18,9 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import es.dagarin.mementos.data.Chapter
+import es.dagarin.mementos.data.Episode
+import es.dagarin.mementos.data.Ordenar
+import es.dagarin.mementos.data.Podcast
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -49,6 +52,9 @@ class PlaybackService : MediaLibraryService() {
     private var chapterIdx = -1
     private var liked = false
     private var likeJob: Job? = null
+    /** Lo último que abrió Android Auto y, si era Novedades, sus episodios en el orden que se mostró (para la cola). */
+    private var lastBrowsed: String? = null
+    private var newsQueue: List<Long> = emptyList()
     private lateinit var basePlayer: ExoPlayer
     /** Desde cuándo suena sin pausa (para el tiempo de escucha); null = parado. */
     private var playingSince: Long? = null
@@ -258,7 +264,30 @@ class PlaybackService : MediaLibraryService() {
         val all = repo.dao.episodesAsc(p.id)
         val idx = all.indexOfFirst { it.id == ep.id }.coerceAtLeast(0)
         val pos = if (startPosMs != C.TIME_UNSET) startPosMs else if (ep.played) 0 else ep.positionMs
+        prefs.edit().remove("queueIds").apply()
         return MediaSession.MediaItemsWithStartPosition(all.map { it.toMediaItem(p) }, idx, pos)
+    }
+
+    /**
+     * Cola con los episodios de [ids] en ese orden (p. ej. Novedades tal como se ven), empezando por [startId]:
+     * al acabar uno suena el siguiente de la lista, sea del podcast que sea.
+     */
+    private suspend fun queueFromIds(ids: List<Long>, startId: Long, startPosMs: Long): MediaSession.MediaItemsWithStartPosition? {
+        val podcasts = HashMap<Long, Podcast?>()
+        val items = ArrayList<MediaItem>(ids.size)
+        var start = -1
+        var startEp: Episode? = null
+        for (id in ids) {
+            val ep = repo.dao.episode(id) ?: continue
+            val p = podcasts.getOrPut(ep.podcastId) { repo.dao.podcastNow(ep.podcastId) } ?: continue
+            if (id == startId) { start = items.size; startEp = ep }
+            items.add(ep.toMediaItem(p))
+        }
+        val first = startEp ?: return null
+        val pos = if (startPosMs != C.TIME_UNSET) startPosMs else if (first.played) 0 else first.positionMs
+        // Por si el servicio se reinicia: al reanudar se vuelve a armar esta misma cola
+        prefs.edit().putString("queueIds", ids.joinToString(",")).apply()
+        return MediaSession.MediaItemsWithStartPosition(items, start, pos)
     }
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
@@ -323,6 +352,7 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+            lastBrowsed = parentId
             val items: List<MediaItem> = when {
                 // Primero tus listas (como carpetas) y después todos los podcasts
                 // Primero Novedades, luego tus listas (como carpetas) y después todos los podcasts, con su contador de nuevos
@@ -333,7 +363,13 @@ class PlaybackService : MediaLibraryService() {
                         repo.dao.listsNow().map { it.toBrowsableItem(byList[it.id] ?: 0) } +
                         repo.dao.podcastsNow().map { it.toBrowsableItem(byPod[it.id] ?: 0) }
                 }
-                parentId == NEWS_ID -> repo.dao.newsNow().map { it.episode.toMediaItem(it.podcastTitle, it.podcastImage) }
+                // Novedades en el orden que has elegido en la app; lo que se toque aquí sigue como cola en ese orden
+                parentId == NEWS_ID -> {
+                    val aj = applicationContext.app.ajustes
+                    val news = Ordenar.novedades(repo.dao.newsNow(), aj.ordenNovedades.value, aj.ordenManual.value)
+                    newsQueue = news.map { it.episode.id }
+                    news.map { it.episode.toMediaItem(it.podcastTitle, it.podcastImage) }
+                }
                 parentId.listIdOrNull() != null -> {
                     val byPod = repo.dao.newCountsByPodcastNow().associate { it.id to it.n }
                     repo.dao.podcastsInListNow(parentId.listIdOrNull()!!).map { it.toBrowsableItem(byPod[it.id] ?: 0) }
@@ -385,9 +421,20 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
-            val epId = mediaItems.singleOrNull()?.mediaId?.episodeIdOrNull()
-            (epId?.let { queueFor(it, startPositionMs) })
-                ?: MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
+            val ids = mediaItems.map { it.mediaId.episodeIdOrNull() }
+            val single = ids.singleOrNull()
+            val fromOtherApp = controller.packageName != packageName
+            val q = when {
+                // Varios episodios (la app con una cola de Novedades): se respeta ese orden
+                ids.size > 1 && ids.all { it != null } ->
+                    queueFromIds(ids.filterNotNull(), ids[startIndex.coerceIn(0, ids.lastIndex)]!!, startPositionMs)
+                // Android Auto: un episodio tocado dentro de la carpeta Novedades sigue con el resto de Novedades
+                single != null && fromOtherApp && lastBrowsed == NEWS_ID && single in newsQueue ->
+                    queueFromIds(newsQueue, single, startPositionMs)
+                single != null -> queueFor(single, startPositionMs)
+                else -> null
+            }
+            q ?: MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
         }
 
         override fun onPlaybackResumption(
@@ -395,7 +442,9 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
             val last = prefs.getLong("last", -1)
-            queueFor(last, C.TIME_UNSET) ?: throw UnsupportedOperationException("Nada que reanudar")
+            val saved = prefs.getString("queueIds", null)?.split(",")?.mapNotNull { it.toLongOrNull() }.orEmpty()
+            (if (last in saved) queueFromIds(saved, last, C.TIME_UNSET) else null)
+                ?: queueFor(last, C.TIME_UNSET) ?: throw UnsupportedOperationException("Nada que reanudar")
         }
     }
 }

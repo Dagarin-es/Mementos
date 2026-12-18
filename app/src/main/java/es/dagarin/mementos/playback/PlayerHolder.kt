@@ -112,6 +112,18 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         it.play()
     }
 
+    /**
+     * Empieza [id] con [ids] como cola, en ese orden (p. ej. Novedades tal como se ven): al terminar suena el siguiente
+     * de esa lista. Con un solo episodio, sigue la cola normal del podcast.
+     */
+    fun playQueue(ids: List<Long>, id: Long) = withController {
+        val list = if (id in ids) ids else listOf(id)
+        val items = list.map { n -> MediaItem.Builder().setMediaId(episodeMediaId(n)).build() }
+        it.setMediaItems(items, list.indexOf(id), C.TIME_UNSET)
+        it.prepare()
+        it.play()
+    }
+
     fun position(): Long = controller?.currentPosition ?: 0L
     fun togglePlay() = withController { if (it.isPlaying) it.pause() else it.play() }
     fun seekTo(ms: Long) = withController { it.seekTo(ms) }

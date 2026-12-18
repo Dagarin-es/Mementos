@@ -478,7 +478,7 @@ private fun NewsList(news: List<NewsItem>, onOpen: (Long) -> Unit, onPlayer: () 
                 Modifier.fillMaxWidth().then(if (arrastrando) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset; scaleX = 1.02f; scaleY = 1.02f } else Modifier.animateItem())
                     .padding(vertical = 4.dp)
                     .tarjeta(RoundedCornerShape(18.dp))
-                    .clickable { player.playEpisode(ep.id); onPlayer() }.padding(vertical = 10.dp, horizontal = 4.dp),
+                    .clickable { player.playQueue(shown.map { it.episode.id }, ep.id); onPlayer() }.padding(vertical = 10.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -507,7 +507,7 @@ private fun NewsList(news: List<NewsItem>, onOpen: (Long) -> Unit, onPlayer: () 
                     Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 PlayButton(playingThis && s.isPlaying, onClick = {
-                    if (playingThis) player.togglePlay() else player.playEpisode(ep.id)
+                    if (playingThis) player.togglePlay() else player.playQueue(shown.map { it.episode.id }, ep.id)
                 })
                 Box {
                     IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, "Más") }

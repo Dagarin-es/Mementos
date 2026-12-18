@@ -3,7 +3,7 @@ import { api, duracion, duracionLarga, fecha, type Episode, type Lista } from ".
 import { notify } from "../App";
 import { confirmar, Cover, SortMenu } from "../ui";
 import { fusionar, guardarManual, leerGuardado, leerManual, ordenarNovedades, ORDENES_NOVEDADES, useArrastrar, type Orden } from "../orden";
-import { onProgressSaved, play, toggle, usePlayer } from "../player";
+import { onProgressSaved, playQueue, toggle, usePlayer } from "../player";
 import { refreshCounters, useCounters } from "../counters";
 import { Check, Close, DoneAll, Grip, Pause, Play, Refresh } from "../icons";
 
@@ -64,10 +64,8 @@ export function NewsPage() {
     await api.vaciarNovedades(lista || undefined);
     load();
   };
-  const playEpisode = async (e: Episode) => {
-    const all = await api.episodios(e.podcast_id);
-    play(e, all, e.podcast_title ?? "", e.podcast_image ?? null);
-  };
+  // La cola son las Novedades tal como las ves (orden y lista elegidos)
+  const playEpisode = (e: Episode) => playQueue(e, arrastre.items);
 
   return (
     <div>
