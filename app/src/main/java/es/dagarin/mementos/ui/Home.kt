@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.dagarin.mementos.app
 import es.dagarin.mementos.data.NewsItem
@@ -86,13 +87,15 @@ private fun SortButton(opciones: List<Orden>, actual: Orden, onPick: (Orden) -> 
 fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.app
-    val lists by app.repo.lists.collectAsStateWithLifecycle(emptyList())
+    val listsN by app.repo.lists.collectAsState<List<es.dagarin.mementos.data.PodcastList>, List<es.dagarin.mementos.data.PodcastList>?>(null)
+    val lists = listsN ?: emptyList()
     val byPodcast by app.repo.newCountsByPodcast.collectAsStateWithLifecycle(emptyList())
     val byList by app.repo.newCountsByList.collectAsStateWithLifecycle(emptyList())
     val podCounts = byPodcast.associate { it.id to it.n }
     val listCounts = byList.associate { it.id to it.n }
     val total = podCounts.values.sum()
-    val stats by app.repo.podcastStats.collectAsStateWithLifecycle(emptyList())
+    val statsN by app.repo.podcastStats.collectAsState<List<es.dagarin.mementos.data.PodcastStats>, List<es.dagarin.mementos.data.PodcastStats>?>(null)
+    val stats = statsN ?: emptyList()
     val statsById = stats.associateBy { it.id }
     val enLista by app.ajustes.podcastsEnLista.collectAsStateWithLifecycle()
     val ordenNov by app.ajustes.ordenNovedades.collectAsStateWithLifecycle()
@@ -107,11 +110,21 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
     var selected by rememberSaveable { mutableLongStateOf(-1L) }
     val current = lists.firstOrNull { it.id == selected }
     LaunchedEffect(lists, selected) { if (selected != -1L && current == null && lists.isNotEmpty()) selected = -1L }
-    val podcastsFlow = remember(current?.id) { current?.let { app.repo.podcastsInList(it.id) } ?: app.repo.podcasts }
-    val podcastsSinOrden by podcastsFlow.collectAsStateWithLifecycle(emptyList())
+    // La posición de la lista solo se recupera cuando están cargados los datos de LA lista elegida (y las estadísticas que
+    // fijan el orden): si no, se restauraba sobre «todos los podcasts» y al llegar la lista elegida quedaba mal colocada.
+    val seleccionLista = selected == -1L || current != null
+    val claveLista = if (seleccionLista) (current?.id ?: -1L) else -2L
+    val podcastsPar by produceState<Pair<Long, List<es.dagarin.mementos.data.Podcast>>?>(null, claveLista) {
+        if (claveLista != -2L) (if (claveLista == -1L) app.repo.podcasts else app.repo.podcastsInList(claveLista)).collect { value = claveLista to it }
+    }
+    val podcastsCargados = podcastsPar?.first == claveLista && statsN != null
+    val podcastsSinOrden = podcastsPar?.takeIf { podcastsCargados }?.second ?: emptyList()
     val podcasts = remember(podcastsSinOrden, ordenPod, stats) { Ordenar.podcasts(podcastsSinOrden, ordenPod) { statsById[it]?.lastPub ?: 0L } }
-    val newsFlow = remember(current?.id) { current?.let { app.repo.newsInList(it.id) } ?: app.repo.news }
-    val newsSinOrden by newsFlow.collectAsStateWithLifecycle(emptyList())
+    val newsPar by produceState<Pair<Long, List<es.dagarin.mementos.data.NewsItem>>?>(null, claveLista) {
+        if (claveLista != -2L) (if (claveLista == -1L) app.repo.news else app.repo.newsInList(claveLista)).collect { value = claveLista to it }
+    }
+    val newsCargadas = newsPar?.first == claveLista
+    val newsSinOrden = newsPar?.takeIf { newsCargadas }?.second ?: emptyList()
     val news = remember(newsSinOrden, ordenNov, manual) { Ordenar.novedades(newsSinOrden, ordenNov, manual) }
 
     val scope = rememberCoroutineScope()
@@ -264,7 +277,8 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                     "Todavía no has marcado ningún corazón.\nPulsa el corazón en el reproductor para guardar aquí un episodio.", "Ir a Novedades",
                 ) { tab = 0 } else NewsList(liked, onOpen, onPlayer, onReorder = {}, corazones = true, stateKey = "corazones")
             } else if (tab == 0) {
-                if (news.isEmpty()) EmptyState(
+                if (!newsCargadas) Spacer(Modifier.fillMaxSize())
+                else if (news.isEmpty()) EmptyState(
                     if (podcasts.isEmpty() && current == null) "Todavía no sigues ningún podcast."
                     else "No hay nada nuevo.\nAquí aparecen los episodios que van llegando de los podcasts que sigues. " +
                         "Salen al escucharlos, al marcarlos como escuchados o al quitarlos.",
@@ -277,6 +291,7 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                     },
                 )
             } else when {
+                !podcastsCargados -> Spacer(Modifier.fillMaxSize())
                 podcasts.isEmpty() && current != null -> EmptyState(
                     "La lista «${current.name}» está vacía.",
                     "Elegir podcasts",
@@ -514,11 +529,14 @@ private fun NewsList(
                         if (ep.played && ep.listenedAt > 0) "Escuchado el ${formatDate(ep.listenedAt)}" else if (ep.played) "Escuchado" else null,
                         when { ep.downloadProgress == 100 -> "Descargado"; ep.downloadProgress in 0..99 -> "Descargando ${ep.downloadProgress} %"; else -> null },
                     )
-                    Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
+                        if (remember(ep.tagsJson, ep.transcriptPath) { app.repo.hasTranscript(ep) }) { Spacer(Modifier.width(6.dp)); CcBadge() }
+                    }
                 }
                 PlayButton(playingThis && s.isPlaying, onClick = {
                     if (playingThis) player.togglePlay() else player.playQueue(shown.map { it.episode.id }, ep.id)
-                })
+                }, loading = playingThis && s.buffering)
                 Box {
                     IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, "Más") }
                     DropdownMenu(expanded = more, onDismissRequest = { more = false }, shape = RoundedCornerShape(18.dp)) {

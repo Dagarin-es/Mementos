@@ -61,3 +61,11 @@ Dos entregas por versión, con el mismo número:
 - Fecha de escucha (`listenedAt` / `listened_at`): solo al escuchar entero; marcar a mano no la guarda; desmarcar la borra. Transcripciones: guardadas (`filesDir/transcripts` / columna `transcript_json`) y borradas al escuchar entero, al marcar escuchado, al borrar la descarga o el podcast.
 - Copia de seguridad: un `.json` (`mementos:1`) con claves feed+guid; mismo formato en `data/Backup.kt` y `/api/copia` del servidor. La app deja elegir dónde guardarla.
 - Pendiente para la siguiente versión: sincronización app ↔ servidor; estadísticas unidas guardando aparte el origen de cada escucha.
+
+## Hecho en la 0.10 (decisiones)
+- Música, solo conexión: Ajustes → Música (app y web). Direcciones **en casa** y **fuera de casa**, usuario, contraseña, calidad (formato + tasa máxima por separado con wifi y con datos), certificado propio, tiempo de espera, scrobble. «Probar conexión» con `ping`. La sección Música sigue «próximamente».
+- Cada sitio guarda lo suyo, **sin sincronizar**: app → SharedPreferences, contraseña cifrada con Keystore (`data/Secretos.kt`), fuera de la copia de seguridad; servidor → tabla `settings`, contraseña AES-256-GCM con `DATA_DIR/secreto.key` (0600, se crea sola). Nunca se manda la contraseña a Subsonic: token md5 + sal.
+- Reproductor de la app con cristal (`GlassSlider`, `GlassCircleButton`, cápsula, `CcBadge`, `PlayButton(loading)` con `PlayerUi.buffering`); con capítulos, anterior/siguiente son de capítulo.
+- Dependencias: Media3 1.6.1, Compose BOM 2025.02.00 (AGP 8.7.3, Kotlin 2.0.21). Subir a Media3 1.11 / Compose 2026.12 exige AGP 9.1: versión propia.
+- `server/data/` está en `.gitignore`: nunca al repo ni al zip.
+

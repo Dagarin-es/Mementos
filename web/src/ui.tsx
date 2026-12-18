@@ -65,6 +65,11 @@ export function ConfirmHost() {
   );
 }
 
+/** Recuadro «CC»: el episodio trae subtítulos. */
+export function CcBadge() {
+  return <span className="cc-badge" title="Con subtítulos" aria-label="Con subtítulos">CC</span>;
+}
+
 /** Carátula con marco de cristal y reflejo. */
 export function GlassCover({ src, alt, size }: { src: string | null | undefined; alt: string; size: number }) {
   return (

@@ -1,0 +1,129 @@
+package es.dagarin.mementos.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import es.dagarin.mementos.app
+import es.dagarin.mementos.data.FormatoAudio
+import es.dagarin.mementos.data.MusicaConfig
+import es.dagarin.mementos.data.ResultadoPing
+import es.dagarin.mementos.data.Subsonic
+import kotlinx.coroutines.launch
+
+private val KBPS = listOf(0, 96, 128, 192, 256, 320)
+private val TIEMPOS = listOf(10, 15, 30, 60)
+
+/** Deja una dirección escrita a mano lista para usar (o tal cual, si no se entiende). */
+private fun limpia(u: String) = if (u.isBlank()) "" else (Subsonic.normalizar(u) ?: u.trim())
+
+/** Ajustes → Música: el servidor Subsonic / OpenSubsonic (Navidrome, Gonic…). Por ahora solo se configura y se prueba. */
+@Composable
+fun MusicaCard() {
+    val ajustes = LocalContext.current.app.ajustes
+    val scope = rememberCoroutineScope()
+    var cfg by remember { mutableStateOf(ajustes.musica) }
+    var pass by remember { mutableStateOf(ajustes.musicaPassword) }
+    var verPass by remember { mutableStateOf(false) }
+    var resultados by remember { mutableStateOf<List<ResultadoPing>?>(null) }
+    var aviso by remember { mutableStateOf<String?>(null) }
+    var probando by remember { mutableStateOf(false) }
+
+    fun guardar(): MusicaConfig {
+        val limpia = cfg.copy(urlLocal = limpia(cfg.urlLocal), urlExterna = limpia(cfg.urlExterna), usuario = cfg.usuario.trim())
+        cfg = limpia
+        ajustes.musica = limpia
+        ajustes.musicaPassword = pass
+        return limpia
+    }
+
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Música", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            "Tu servidor de música (Subsonic u OpenSubsonic: Navidrome, Gonic…). Ahora solo se configura y se prueba la conexión; " +
+                "la biblioteca y la reproducción llegan en las próximas versiones. La contraseña se guarda cifrada en el móvil y no va a la copia de seguridad.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Campo("Dirección en casa (wifi)", cfg.urlLocal, "http://192.168.1.20:4533") { cfg = cfg.copy(urlLocal = it); resultados = null }
+        Campo("Dirección fuera de casa", cfg.urlExterna, "https://musica.tudominio.es") { cfg = cfg.copy(urlExterna = it); resultados = null }
+        Text("Con wifi la app prueba primero la de casa; si no responde, usa la de fuera. Basta con una.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Campo("Usuario", cfg.usuario, "") { cfg = cfg.copy(usuario = it); resultados = null }
+        OutlinedTextField(
+            value = pass, onValueChange = { pass = it; resultados = null }, label = { Text("Contraseña") }, singleLine = true,
+            visualTransformation = if (verPass) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+            trailingIcon = {
+                IconButton(onClick = { verPass = !verPass }) { Icon(if (verPass) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (verPass) "Ocultar" else "Ver") }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Text("Calidad con wifi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Segmented(FormatoAudio.entries.map { Segmento(it.etiqueta) }, cfg.formatoWifi.ordinal, { cfg = cfg.copy(formatoWifi = FormatoAudio.entries[it]) }, Modifier.fillMaxWidth())
+        if (cfg.formatoWifi != FormatoAudio.ORIGINAL) {
+            Text("Tasa máxima (kbps)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Segmented(KBPS.map { Segmento(if (it == 0) "Sin límite" else "$it") }, KBPS.indexOf(cfg.kbpsWifi).coerceAtLeast(0), { cfg = cfg.copy(kbpsWifi = KBPS[it]) }, Modifier.fillMaxWidth())
+        }
+        Text("Calidad con datos móviles", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Segmented(FormatoAudio.entries.map { Segmento(it.etiqueta) }, cfg.formatoDatos.ordinal, { cfg = cfg.copy(formatoDatos = FormatoAudio.entries[it]) }, Modifier.fillMaxWidth())
+        if (cfg.formatoDatos != FormatoAudio.ORIGINAL) {
+            Text("Tasa máxima (kbps)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Segmented(KBPS.map { Segmento(if (it == 0) "Sin límite" else "$it") }, KBPS.indexOf(cfg.kbpsDatos).coerceAtLeast(0), { cfg = cfg.copy(kbpsDatos = KBPS[it]) }, Modifier.fillMaxWidth())
+        }
+
+        Text("Avanzado", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Interruptor("Certificado propio (autofirmado)", "Acepta el certificado de tu servidor aunque no lo firme una entidad reconocida. Solo para tus direcciones.", cfg.certPropio) { cfg = cfg.copy(certPropio = it); resultados = null }
+        Interruptor("Registrar lo que escuchas (scrobble)", "Avisa al servidor de cada canción escuchada, para sus estadísticas.", cfg.scrobble) { cfg = cfg.copy(scrobble = it) }
+        Text("Tiempo de espera (segundos)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Segmented(TIEMPOS.map { Segmento("$it s") }, TIEMPOS.indexOf(cfg.timeoutSeg).coerceAtLeast(0), { cfg = cfg.copy(timeoutSeg = TIEMPOS[it]) }, Modifier.fillMaxWidth())
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = { guardar(); aviso = "Guardado." }, modifier = Modifier.weight(1f)) { Text("Guardar") }
+            Button(enabled = !probando, onClick = {
+                val c = guardar()
+                aviso = null
+                if (!c.configurado) { resultados = null; aviso = "Escribe al menos una dirección y el usuario."; return@Button }
+                probando = true
+                scope.launch { resultados = Subsonic.probar(c, pass); probando = false }
+            }, modifier = Modifier.weight(1f)) { Text(if (probando) "Probando…" else "Probar conexión") }
+        }
+        if (probando) LinearProgressIndicator(Modifier.fillMaxWidth())
+        aviso?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        resultados?.forEach { r ->
+            Text(r.resumen(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+                color = if (r.ok) LocalAcentoTexto.current else MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Composable
+private fun Campo(label: String, valor: String, ejemplo: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = valor, onValueChange = onChange, label = { Text(label) }, singleLine = true,
+        placeholder = if (ejemplo.isEmpty()) null else ({ Text(ejemplo) }),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun Interruptor(titulo: String, detalle: String, valor: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(titulo, fontWeight = FontWeight.SemiBold)
+            Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = valor, onCheckedChange = onChange)
+    }
+}

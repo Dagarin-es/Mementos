@@ -28,6 +28,15 @@ export interface Chapter { startMs: number; title: string; imageUrl: string | nu
 export interface Hallazgo { title: string; author: string | null; feedUrl: string; imageUrl: string | null; fuente: string }
 export interface Lista { id: number; name: string; podcasts: number[] }
 export interface Estadisticas { hoy_ms: number; semana_ms: number; total_ms: number; terminados_semana: number; terminados_total: number }
+export type FormatoAudio = "original" | "mp3" | "opus" | "aac";
+export interface MusicaCfg {
+  urlLocal: string; urlExterna: string; usuario: string; certPropio: boolean; timeoutSeg: number; scrobble: boolean;
+  formatoWifi: FormatoAudio; kbpsWifi: number; formatoDatos: FormatoAudio; kbpsDatos: number;
+}
+export interface ResultadoPing {
+  etiqueta: string; url: string; ok: boolean; servidor?: string; versionApi?: string; versionServidor?: string;
+  openSubsonic?: boolean; error?: string; ms: number;
+}
 export interface Contadores { novedades: number; listas: Record<number, number>; podcasts: Record<number, number> }
 
 export class ApiError extends Error {
@@ -89,6 +98,9 @@ export const api = {
   progreso: (id: number, posicion_ms: number, escuchado?: boolean, keepalive = false, extra: { escuchado_ms?: number; terminado?: boolean } = {}) =>
     call("PUT", `/api/episodios/${id}/progreso`, { posicion_ms, escuchado, ...extra }, { keepalive }),
   estadisticas: () => call<Estadisticas>("GET", "/api/estadisticas"),
+  musica: () => call<MusicaCfg & { tienePassword: boolean }>("GET", "/api/musica"),
+  guardarMusica: (c: MusicaCfg & { password?: string }) => call<MusicaCfg & { tienePassword: boolean }>("PUT", "/api/musica", c),
+  probarMusica: (c: MusicaCfg & { password?: string }) => call<ResultadoPing[]>("POST", "/api/musica/probar", c),
 
   listas: () => call<Lista[]>("GET", "/api/listas"),
   crearLista: (nombre: string) => call<{ id: number }>("POST", "/api/listas", { nombre }),

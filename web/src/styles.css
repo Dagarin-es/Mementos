@@ -493,3 +493,23 @@ button.pill-strong { border-radius: 999px; padding: 0 1.2rem; }
 .episodes li.dragging { z-index: 3; position: relative; box-shadow: 0 14px 34px rgb(0 0 0 / .32); cursor: grabbing; }
 .row-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
 .sleep-grid .glass-btn, .modal.confirm .glass-btn { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: color-mix(in oklab, var(--surface) 70%, var(--glass-tint)); }
+
+/* ---------- 0.10: CC, descarga en el botón de reproducir, marco de cristal del reproductor, música ---------- */
+.cc-badge { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .04em; line-height: 16px; padding: 0 5px; border-radius: 6px;
+  color: var(--accent-text); border: 1px solid color-mix(in oklab, var(--accent) 55%, transparent);
+  background: color-mix(in oklab, var(--accent) 16%, transparent); vertical-align: 1px; }
+.icon.cc-on { color: var(--accent-text); }
+.descargando { position: relative; display: inline-grid; place-items: center; }
+.descargando-anillo { position: absolute; inset: 0; border-radius: 50%; border: 3px solid color-mix(in oklab, currentColor 22%, transparent);
+  border-top-color: currentColor; animation: giro 1.1s linear infinite; }
+.descargando-flecha { animation: baja 1.3s ease-in-out infinite; }
+@keyframes giro { to { transform: rotate(360deg); } }
+@keyframes baja { 0% { transform: translateY(-3px); opacity: .2; } 50% { opacity: 1; } 100% { transform: translateY(4px); opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .descargando-anillo, .descargando-flecha { animation: none; } }
+.np-frame { position: relative; padding: 10px; border-radius: 30px; max-width: 580px; margin: 0 auto; }
+.np-frame .cover { width: 100%; max-width: none; border-radius: 22px; box-shadow: none; margin: 0; }
+.np-frame .glass-cover-shine { inset: 10px; border-radius: 22px; }
+.musica-form label.check { display: flex; align-items: center; gap: .6rem; font-weight: 500; }
+.musica-form label.check input { width: auto; min-height: 0; }
+.musica-form .segmented { margin: .3rem 0; flex-wrap: wrap; }
+.ok-text { color: var(--accent-text); font-weight: 600; }

@@ -12,6 +12,18 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.MaterialTheme
@@ -74,9 +86,12 @@ fun CountBadge(n: Int, modifier: Modifier = Modifier, inverted: Boolean = false)
     }
 }
 
-/** Botón redondo de reproducir, del color del icono elegido. */
+/**
+ * Botón redondo de reproducir, del color del icono elegido. Con `loading` (esperando a que el episodio se descargue o
+ * se llene el búfer) dentro del botón gira un anillo y una flecha de descarga baja y sube.
+ */
 @androidx.compose.runtime.Composable
-fun PlayButton(playing: Boolean, onClick: () -> Unit, size: Dp = 40.dp) {
+fun PlayButton(playing: Boolean, onClick: () -> Unit, size: Dp = 40.dp, loading: Boolean = false) {
     androidx.compose.material3.FilledIconButton(
         onClick = onClick,
         modifier = Modifier.size(size),
@@ -84,11 +99,106 @@ fun PlayButton(playing: Boolean, onClick: () -> Unit, size: Dp = 40.dp) {
             containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
         ),
     ) {
-        androidx.compose.material3.Icon(
+        if (loading) DescargandoIcono(size)
+        else androidx.compose.material3.Icon(
             if (playing) androidx.compose.material.icons.Icons.Default.Pause else androidx.compose.material.icons.Icons.Default.PlayArrow,
             if (playing) "Pausa" else "Reproducir",
             Modifier.size(size * .55f),
         )
+    }
+}
+
+/** Anillo que gira con una flecha de descarga que baja y sube, para dentro del botón de reproducir. */
+@androidx.compose.runtime.Composable
+private fun DescargandoIcono(size: Dp) {
+    val color = MaterialTheme.colorScheme.onPrimary
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "descargando")
+    val dy by t.animateFloat(
+        -.07f, .09f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(650), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "flecha",
+    )
+    val alfa by t.animateFloat(
+        .35f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(650), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "brillo",
+    )
+    Box(Modifier.size(size).semantics { contentDescription = "Descargando el episodio" }, contentAlignment = androidx.compose.ui.Alignment.Center) {
+        androidx.compose.material3.CircularProgressIndicator(
+            modifier = Modifier.size(size * .8f), color = color, trackColor = color.copy(alpha = .22f), strokeWidth = (size.value * .06f).coerceAtLeast(2f).dp,
+        )
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.Default.ArrowDownward, null,
+            Modifier.size(size * .38f).offset(y = (size.value * dy).dp).graphicsLayer { this.alpha = alfa }, tint = color,
+        )
+    }
+}
+
+/** Recuadro «CC»: el episodio trae subtítulos (transcripción). */
+@androidx.compose.runtime.Composable
+fun CcBadge(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Row(
+        modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = .16f))
+            .border(1.dp, LocalAcentoTexto.current.copy(alpha = .55f), RoundedCornerShape(6.dp)).padding(horizontal = 4.dp, vertical = 0.dp)
+            .semantics { contentDescription = "Con subtítulos" },
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Text("CC", style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = LocalAcentoTexto.current)
+    }
+}
+
+/** Botón redondo de cristal con un icono, de cualquier tamaño (reproductor). */
+@androidx.compose.runtime.Composable
+fun GlassCircleButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, size: Dp = 52.dp,
+    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface, enabled: Boolean = true, onClick: () -> Unit,
+) {
+    Box(
+        Modifier.size(size).glass().clip(androidx.compose.foundation.shape.CircleShape).clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) { androidx.compose.material3.Icon(icon, description, Modifier.size(size * .46f), tint = if (enabled) tint else tint.copy(alpha = .38f)) }
+}
+
+/** Barra de progreso de cristal: píldora de cristal con el relleno del acento y un tirador. */
+@androidx.compose.runtime.Composable
+fun GlassSlider(value: Float, onValueChange: (Float) -> Unit, onFinished: () -> Unit, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var ancho by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    val tirador = 24.dp
+    val tPx = with(density) { tirador.toPx() }
+    val v = value.coerceIn(0f, 1f)
+    Box(
+        modifier.fillMaxWidth().height(30.dp)
+            .onSizeChanged { ancho = it.width.toFloat().coerceAtLeast(1f) }
+            .pointerInput(Unit) { detectTapGestures { o -> onValueChange((o.x / ancho).coerceIn(0f, 1f)); onFinished() } }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { o -> onValueChange((o.x / ancho).coerceIn(0f, 1f)) },
+                    onDragEnd = onFinished, onDragCancel = onFinished,
+                ) { change, _ -> change.consume(); onValueChange((change.position.x / ancho).coerceIn(0f, 1f)) }
+            }
+            .semantics { contentDescription = "Barra de progreso"; progressBarRangeInfo = ProgressBarRangeInfo(v, 0f..1f) },
+        contentAlignment = androidx.compose.ui.Alignment.CenterStart,
+    ) {
+        Box(Modifier.fillMaxWidth().height(18.dp).glass(RoundedCornerShape(50), elevation = false).padding(3.dp)) {
+            Box(Modifier.fillMaxWidth(v.coerceAtLeast(.02f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(cs.primary))
+        }
+        Box(
+            Modifier.offset { androidx.compose.ui.unit.IntOffset(((ancho - tPx) * v).toInt(), 0) }.size(tirador)
+                .shadow(4.dp, androidx.compose.foundation.shape.CircleShape)
+                .background(androidx.compose.ui.graphics.Color.White.copy(alpha = .9f), androidx.compose.foundation.shape.CircleShape),
+        )
+    }
+}
+
+/** Carátula con marco de cristal que llena el ancho disponible (reproductor). */
+@androidx.compose.runtime.Composable
+fun GlassCoverFill(url: String?, description: String?, modifier: Modifier = Modifier) {
+    val inner = RoundedCornerShape(22.dp)
+    Box(modifier.glass(RoundedCornerShape(30.dp)).padding(8.dp)) {
+        Cover(url, description, Modifier.fillMaxSize().shadow(12.dp, inner), corner = 22.dp)
+        Box(Modifier.fillMaxSize().reflejo(inner))
     }
 }
 

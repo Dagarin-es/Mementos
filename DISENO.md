@@ -66,3 +66,6 @@ Web: `html[data-icono="…"]` en `styles.css`. App: `ACENTOS` en `Theme.kt` (por
 - **Carátula de cristal** (`GlassCover`): marco de cristal de 8 px/dp, carátula de esquinas 18–20 y reflejo en diagonal; detrás, la carátula muy difuminada como ambiente.
 - **Botonera** (`.action-pill` / `ActionPill`): píldora de cristal como el menú de Agendario; en el móvil, icono encima y etiqueta debajo. Lo que borra, en rojo.
 - **Interruptores** (`.act.toggle` / `TogglePill`): encendido = «elegido dentro del cristal», color del acento y un punto de luz del acento; apagado, punto gris.
+- **Reproductor de cristal** (0.10, `GlassCoverFill`, `GlassSlider`, `GlassCircleButton`; web `.np-frame`): carátula grande con marco de cristal; barra de progreso en píldora de cristal con relleno del acento y tirador blanco; corazón y dormir en círculos de cristal; cápsula de cristal con anterior / play del acento / siguiente; fila segmentada de cristal (velocidad, Info, CC, Cola).
+- **CC** (`CcBadge` / `.cc-badge`): recuadro pequeño con el acento junto a la fecha y duración del episodio que trae subtítulos.
+- **Play con descarga** (`PlayButton(loading)` / `Descargando`): anillo que gira y flecha de descarga que baja y sube dentro del botón mientras se espera; sin movimiento si el sistema pide reducirlo.

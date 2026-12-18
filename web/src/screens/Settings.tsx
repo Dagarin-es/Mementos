@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type Estadisticas } from "../api";
+import { api, type Estadisticas, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
 import { notify } from "../App";
 import { confirmar } from "../ui";
 import { ICONOS, iconoUrl, setIcono, setModo, useTema, type Modo } from "../theme";
@@ -92,6 +92,7 @@ export function Settings({ user, onLogout }: { user: string; onLogout: () => voi
           </>
         ) : <p className="muted">Cargando…</p>}
       </section>
+      <MusicaCard />
       <section className="card">
         <h2>Copia de seguridad</h2>
         <p className="muted small">Un solo archivo con tus podcasts, listas, lo que llevas escuchado (con su fecha), corazones, estadísticas y «Mi orden».
@@ -133,4 +134,79 @@ export function Settings({ user, onLogout }: { user: string; onLogout: () => voi
 function horas(ms: number): string {
   const min = Math.floor(ms / 60_000);
   return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
+}
+
+const FORMATOS: { id: FormatoAudio; nombre: string }[] = [{ id: "original", nombre: "Original" }, { id: "mp3", nombre: "MP3" }, { id: "opus", nombre: "Opus" }, { id: "aac", nombre: "AAC" }];
+const KBPS = [0, 96, 128, 192, 256, 320];
+const TIEMPOS = [10, 15, 30, 60];
+const VACIA: MusicaCfg = {
+  urlLocal: "", urlExterna: "", usuario: "", certPropio: false, timeoutSeg: 15, scrobble: true,
+  formatoWifi: "original", kbpsWifi: 0, formatoDatos: "mp3", kbpsDatos: 128,
+};
+
+function resumen(r: ResultadoPing): string {
+  if (!r.ok) return `${r.etiqueta}: ${r.error ?? "no responde"}`;
+  return [`${r.etiqueta}: conectado`, r.servidor && (r.versionServidor ? `${r.servidor} ${r.versionServidor}` : r.servidor), r.versionApi && `API ${r.versionApi}`, r.openSubsonic && "OpenSubsonic", `${r.ms} ms`]
+    .filter(Boolean).join(" · ");
+}
+
+/** Ajustes → Música: el servidor Subsonic / OpenSubsonic (Navidrome, Gonic…). Por ahora solo se configura y se prueba. */
+function MusicaCard() {
+  const [cfg, setCfg] = useState<MusicaCfg>(VACIA);
+  const [pass, setPass] = useState("");
+  const [tienePass, setTienePass] = useState(false);
+  const [res, setRes] = useState<ResultadoPing[] | null>(null);
+  const [probando, setProbando] = useState(false);
+  useEffect(() => { api.musica().then(({ tienePassword, ...c }) => { setCfg(c); setTienePass(tienePassword); }, () => {}); }, []);
+  const cambia = <K extends keyof MusicaCfg>(k: K, v: MusicaCfg[K]) => { setCfg((c) => ({ ...c, [k]: v })); setRes(null); };
+  const guardar = async () => {
+    try {
+      const { tienePassword, ...c } = await api.guardarMusica({ ...cfg, ...(pass ? { password: pass } : {}) });
+      setCfg(c); setTienePass(tienePassword); setPass("");
+      notify("Guardado.");
+    } catch (e) { notify((e as Error).message); }
+  };
+  const probar = async () => {
+    setProbando(true); setRes(null);
+    try { setRes(await api.probarMusica({ ...cfg, ...(pass ? { password: pass } : {}) })); } catch (e) { notify((e as Error).message); }
+    setProbando(false);
+  };
+  const calidad = (titulo: string, f: FormatoAudio, k: number, onF: (f: FormatoAudio) => void, onK: (k: number) => void) => (
+    <>
+      <h3>{titulo}</h3>
+      <div className="segmented glass" role="radiogroup" aria-label={titulo}>
+        {FORMATOS.map((o) => <button type="button" key={o.id} role="radio" aria-checked={f === o.id} className={`seg${f === o.id ? " is-on" : ""}`} onClick={() => onF(o.id)}>{o.nombre}</button>)}
+      </div>
+      {f !== "original" && (
+        <div className="segmented glass" role="radiogroup" aria-label={`${titulo}: tasa máxima`}>
+          {KBPS.map((v) => <button type="button" key={v} role="radio" aria-checked={k === v} className={`seg${k === v ? " is-on" : ""}`} onClick={() => onK(v)}>{v === 0 ? "Sin límite" : `${v}`}</button>)}
+        </div>
+      )}
+    </>
+  );
+  return (
+    <section className="card musica-form">
+      <h2>Música</h2>
+      <p className="muted small">Tu servidor de música (Subsonic u OpenSubsonic: Navidrome, Gonic…). Ahora solo se configura y se prueba la conexión; la biblioteca y la reproducción llegan en las próximas versiones.
+        La contraseña se guarda cifrada en el servidor de Mementos. La prueba la hace el servidor, así que las direcciones tienen que ser alcanzables desde él.</p>
+      <label>Dirección en casa (wifi)<input value={cfg.urlLocal} placeholder="http://192.168.1.20:4533" onChange={(e) => cambia("urlLocal", e.target.value)} autoComplete="off" /></label>
+      <label>Dirección fuera de casa<input value={cfg.urlExterna} placeholder="https://musica.tudominio.es" onChange={(e) => cambia("urlExterna", e.target.value)} autoComplete="off" /></label>
+      <p className="muted small">Con wifi la app de Android prueba primero la de casa y, si no responde, usa la de fuera. Basta con una.</p>
+      <label>Usuario<input value={cfg.usuario} onChange={(e) => cambia("usuario", e.target.value)} autoComplete="off" /></label>
+      <label>Contraseña<input type="password" value={pass} placeholder={tienePass ? "Guardada (escribe otra para cambiarla)" : ""} onChange={(e) => { setPass(e.target.value); setRes(null); }} autoComplete="new-password" /></label>
+      {calidad("Calidad con wifi", cfg.formatoWifi, cfg.kbpsWifi, (f) => cambia("formatoWifi", f), (k) => cambia("kbpsWifi", k))}
+      {calidad("Calidad con datos móviles", cfg.formatoDatos, cfg.kbpsDatos, (f) => cambia("formatoDatos", f), (k) => cambia("kbpsDatos", k))}
+      <h3>Avanzado</h3>
+      <label className="check"><input type="checkbox" checked={cfg.certPropio} onChange={(e) => cambia("certPropio", e.target.checked)} /> Certificado propio (autofirmado): acepta el de tus direcciones</label>
+      <label className="check"><input type="checkbox" checked={cfg.scrobble} onChange={(e) => cambia("scrobble", e.target.checked)} /> Registrar lo que escuchas en el servidor (scrobble)</label>
+      <div className="segmented glass" role="radiogroup" aria-label="Tiempo de espera">
+        {TIEMPOS.map((v) => <button type="button" key={v} role="radio" aria-checked={cfg.timeoutSeg === v} className={`seg${cfg.timeoutSeg === v ? " is-on" : ""}`} onClick={() => cambia("timeoutSeg", v)}>{v} s</button>)}
+      </div>
+      <div className="row-actions">
+        <button type="button" className="glass-btn glass pill" onClick={guardar}>Guardar</button>
+        <button type="button" className="primary" onClick={probar} disabled={probando}>{probando ? "Probando…" : "Probar conexión"}</button>
+      </div>
+      {res?.map((r) => <p key={r.etiqueta} className={r.ok ? "ok-text small" : "error small"}>{resumen(r)}</p>)}
+    </section>
+  );
 }

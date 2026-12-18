@@ -1,5 +1,19 @@
 # Cambios
 
+## 0.10.0 — 18 dic 2026
+- **Música: servidor Subsonic / OpenSubsonic (solo conexión)**. Ajustes → Música, en la app y en la web: dirección en casa (wifi) y fuera de casa, usuario y contraseña, **calidad de streaming** (formato original/MP3/Opus/AAC y tasa máxima, por separado con wifi y con datos), certificado propio (autofirmado), tiempo de espera y scrobble. Botón **Probar conexión**: prueba cada dirección y dice servidor, versión de la API, si es OpenSubsonic y cuánto tarda. La sección Música sigue en «próximamente»; biblioteca y reproducción vienen en las siguientes versiones.
+- Cada sitio guarda lo suyo, sin sincronizar: la app en el móvil (contraseña cifrada con el Keystore de Android, fuera de la copia de seguridad) y el servidor de Mementos para la web (contraseña cifrada con AES-256-GCM; la clave se crea sola en `DATA_DIR/secreto.key`). La contraseña nunca viaja: se usa el token de Subsonic (md5 con sal).
+- **App, reproductor con más cristal** (maqueta C): carátula con marco de cristal, barra de progreso de cristal con relleno del acento y tirador, corazón y dormir en círculos de cristal, cápsula de cristal con anterior / play / siguiente y fila de cristal con velocidad, Info, CC y Cola. Con capítulos, anterior/siguiente saltan de capítulo (el episodio anterior/siguiente se alcanza desde el primer/último capítulo).
+- **Descargando dentro del play** (app y web): mientras se espera, un anillo gira y una flecha de descarga baja y sube; luego pasa a pausa. La web respeta «reducir movimiento».
+- **CC**: recuadro «CC» en los episodios con subtítulos (listas, Novedades, Corazones y reproductor; en el reproductor sale atenuado si no los trae).
+- **Notas del episodio** en el reproductor (app y web), con enlaces pulsables.
+- **Arreglo, ⓘ del reproductor**: en la app el diálogo se cerraba solo al abrirlo; ahora enseña la información del episodio.
+- **Arreglo, volver al punto de la lista**: la posición se restauraba contra datos aún sin cargar y caía en otra lista; ahora espera a que estén cargados (Podcasts en mosaico y en lista).
+- **Web**: marco de cristal en la carátula del reproductor, tarjeta Música en Ajustes.
+- Dependencias: Media3 1.5.1 → 1.6.1 y Compose BOM 2024.12.01 → 2025.02.00. Las últimas (Media3 1.11, Compose 2026.12) exigen Android Gradle Plugin 9.1: queda para una versión propia.
+- `.gitignore`: `server/data/` (base de datos y clave local) nunca va al repo ni al zip.
+- Servidor: migración automática (tabla `settings`) y rutas `GET/PUT /api/musica` y `POST /api/musica/probar`. Pruebas nuevas: token Subsonic, direcciones, lectura del ping, calidad, validación y contraseña cifrada (app y servidor).
+
 ## 0.9.0 — 18 dic 2026
 - **Información (ⓘ)** de cada podcast y episodio, en app y web: arriba **«Tags 2.0»** con todas las etiquetas `podcast:` del feed (también las que no conocemos, tal cual), y debajo lo de interés: notas con **enlaces pulsables**, personas con su rol y foto, temporada y número, ubicación, licencia, apoyo, tráiler, soundbites, idioma, categorías, formato y tamaño del audio, y los enlaces de los capítulos. Solo sale lo que el feed trae.
 - **Subtítulos** (transcripciones `podcast:transcript`: JSON, VTT, SRT, HTML o texto): el botón solo aparece si el episodio la trae. Se descarga y se guarda; la línea que suena va resaltada y tocar una línea salta a ese punto. Se borra al terminar el episodio, al marcarlo como escuchado y al borrar su descarga o el podcast.

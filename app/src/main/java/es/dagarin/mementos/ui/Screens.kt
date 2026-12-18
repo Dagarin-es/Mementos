@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -331,13 +333,14 @@ private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit) 
                 modifier = Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(50))
                     .background(MaterialTheme.colorScheme.primary).padding(horizontal = 6.dp, vertical = 1.dp),
             )
+            if (remember(ep.tagsJson, ep.transcriptPath) { app.repo.hasTranscript(ep) }) CcBadge(Modifier.align(Alignment.TopEnd).padding(10.dp))
             if (ep.downloadProgress == 100) Icon(
                 Icons.Default.DownloadDone, "Descargado", tint = Color.White,
                 modifier = Modifier.align(Alignment.BottomStart).padding(12.dp).size(20.dp)
                     .background(Color.Black.copy(alpha = .35f), RoundedCornerShape(50)).padding(2.dp),
             )
             Box(Modifier.align(Alignment.BottomEnd).padding(10.dp)) {
-                PlayButton(playingThis && s.isPlaying, onClick = { if (playingThis) app.player.togglePlay() else onPlay() }, size = 36.dp)
+                PlayButton(playingThis && s.isPlaying, onClick = { if (playingThis) app.player.togglePlay() else onPlay() }, size = 36.dp, loading = playingThis && s.buffering)
             }
             DropdownMenu(expanded = more, onDismissRequest = { more = false }, shape = RoundedCornerShape(18.dp)) {
                 DropdownMenuItem(text = { Text("Reproducir a continuación") }, leadingIcon = { Icon(Icons.Default.QueuePlayNext, null) },
@@ -415,6 +418,7 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
                     if (ep.played) (if (ep.listenedAt > 0) "Escuchado el ${formatDate(ep.listenedAt)}" else "Escuchado") else if (ep.positionMs > 0) "En curso" else null,
                 )
                 Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (remember(ep.tagsJson, ep.transcriptPath) { app.repo.hasTranscript(ep) }) { Spacer(Modifier.width(6.dp)); CcBadge() }
             }
             if (ep.chaptersUrl != null || ep.chaptersJson != null) {
                 Row(
@@ -431,7 +435,7 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
                 }
             }
         }
-        PlayButton(playingThis && s.isPlaying, onClick = { if (playingThis) app.player.togglePlay() else onPlay() }, size = 38.dp)
+        PlayButton(playingThis && s.isPlaying, onClick = { if (playingThis) app.player.togglePlay() else onPlay() }, size = 38.dp, loading = playingThis && s.buffering)
         when {
             ep.downloadProgress in 0..99 -> Box(contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(progress = { ep.downloadProgress / 100f }, modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
@@ -506,7 +510,7 @@ fun MiniPlayer(onOpen: () -> Unit) {
                 Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                 Text(s.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 44.dp)
+            PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 44.dp, loading = s.buffering)
         }
     }
 }
@@ -543,82 +547,105 @@ fun PlayerScreen(onBack: () -> Unit) {
             )
         },
     ) { pad ->
+        val repo = LocalContext.current.app.repo
+        val epId = s.mediaId?.episodeIdOrNull()
+        var episodio by remember(epId) { mutableStateOf<Episode?>(null) }
+        LaunchedEffect(epId) { episodio = epId?.let { repo.dao.episode(it) } }
+        val tiene = remember(episodio) { repo.hasTranscript(episodio) }
+        var info by remember { mutableStateOf(false) }
+        var subs by remember { mutableStateOf(false) }
+        var cola by remember { mutableStateOf(false) }
+        var showSleep by remember { mutableStateOf(false) }
+        val inCola by player.queue.collectAsStateWithLifecycle()
+        val dormir by player.sleepLeft.collectAsStateWithLifecycle()
+        val hayCaps = chapters.size > 1
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item {
-                Cover(art, s.title, Modifier.padding(horizontal = 32.dp, vertical = 8.dp).fillMaxWidth().aspectRatio(1f), corner = 20.dp)
+                GlassCoverFill(art, s.title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp).fillMaxWidth().aspectRatio(1f))
             }
             item {
-                Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(s.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                    Text(
+                        if (hayCaps && currentIdx != null) "CAPÍTULO ${currentIdx + 1}/${chapters.size} · ${s.podcast}" else s.podcast.uppercase(),
+                        style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(s.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     currentIdx?.let {
-                        Text(chapters[it].title, style = MaterialTheme.typography.bodyMedium, color = LocalAcentoTexto.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(chapters[it].title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             item {
                 Column(Modifier.padding(horizontal = 24.dp)) {
                     val dur = s.durationMs.coerceAtLeast(1)
-                    Slider(
-                        modifier = Modifier.height(24.dp),
+                    GlassSlider(
                         value = dragging ?: (pos.toFloat() / dur).coerceIn(0f, 1f),
                         onValueChange = { dragging = it },
-                        onValueChangeFinished = { dragging?.let { player.seekTo((it * dur).toLong()); pos = (it * dur).toLong() }; dragging = null },
+                        onFinished = { dragging?.let { player.seekTo((it * dur).toLong()); pos = (it * dur).toLong() }; dragging = null },
                     )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(formatTime(dragging?.let { (it * dur).toLong() } ?: pos), style = MaterialTheme.typography.bodySmall)
-                        Text(formatTime(s.durationMs), style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatTime(dragging?.let { (it * dur).toLong() } ?: pos), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(formatTime(s.durationMs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
             item {
-                val hayCaps = chapters.size > 1
-                val dormir by player.sleepLeft.collectAsStateWithLifecycle()
-                var showSleep by remember { mutableStateOf(false) }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    IconButton(onClick = { player.toggleLike() }) {
-                        Icon(if (s.liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (s.liked) "Quitar el corazón" else "Me gusta",
-                            Modifier.size(26.dp), tint = if (s.liked) LocalAcentoTexto.current else LocalContentColor.current)
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    GlassCircleButton(
+                        if (s.liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (s.liked) "Quitar el corazón" else "Me gusta", 48.dp,
+                        tint = if (s.liked) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface,
+                    ) { player.toggleLike() }
+                    Spacer(Modifier.width(12.dp))
+                    // Cápsula de cristal: anterior, reproducir y siguiente (de capítulo si el episodio los tiene; si no, de episodio)
+                    Row(
+                        Modifier.width(206.dp).height(80.dp).glass().padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        IconButton(enabled = hayCaps || s.hasPrevious, onClick = { if (hayCaps) player.chapterPrevious() else player.previous() }, modifier = Modifier.size(52.dp)) {
+                            Icon(Icons.Default.SkipPrevious, if (hayCaps) "Capítulo anterior" else "Episodio anterior", Modifier.size(28.dp))
+                        }
+                        PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 68.dp, loading = s.buffering)
+                        IconButton(enabled = hayCaps || s.hasNext, onClick = { if (hayCaps) player.chapterNext() else player.next() }, modifier = Modifier.size(52.dp)) {
+                            Icon(Icons.Default.SkipNext, if (hayCaps) "Capítulo siguiente" else "Episodio siguiente", Modifier.size(28.dp))
+                        }
                     }
-                    IconButton(enabled = s.hasPrevious, onClick = { player.previous() }) { Icon(Icons.Default.SkipPrevious, "Episodio anterior", Modifier.size(26.dp)) }
-                    if (hayCaps) IconButton(onClick = { player.chapterPrevious() }) { Icon(Icons.Default.FastRewind, "Capítulo anterior", Modifier.size(26.dp)) }
-                    PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 56.dp)
-                    if (hayCaps) IconButton(onClick = { player.chapterNext() }) { Icon(Icons.Default.FastForward, "Capítulo siguiente", Modifier.size(26.dp)) }
-                    IconButton(enabled = s.hasNext, onClick = { player.next() }) { Icon(Icons.Default.SkipNext, "Episodio siguiente", Modifier.size(26.dp)) }
-                    IconButton(onClick = { showSleep = true }) {
-                        Icon(Icons.Default.Bedtime, dormir?.let { "Dormir en ${formatTime(it)}" } ?: "Temporizador para dormir", Modifier.size(26.dp),
-                            tint = if (dormir != null) LocalAcentoTexto.current else LocalContentColor.current)
-                    }
+                    Spacer(Modifier.width(12.dp))
+                    GlassCircleButton(
+                        Icons.Default.Bedtime, dormir?.let { "Dormir en ${formatTime(it)}" } ?: "Temporizador para dormir", 48.dp,
+                        tint = if (dormir != null) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface,
+                    ) { showSleep = true }
                 }
-                if (dormir != null) Text("Se detiene en ${formatTime(dormir!!)}", style = MaterialTheme.typography.bodySmall, color = LocalAcentoTexto.current)
+                if (dormir != null) Text("Se detiene en ${formatTime(dormir!!)}", style = MaterialTheme.typography.bodySmall, color = LocalAcentoTexto.current, modifier = Modifier.padding(top = 6.dp))
                 if (showSleep) SleepDialog(activo = dormir != null, onDismiss = { showSleep = false }, onSet = { player.setSleep(it); showSleep = false }, onCancel = { player.cancelSleep(); showSleep = false })
             }
             item {
-                val repo = LocalContext.current.app.repo
-                val epId = s.mediaId?.episodeIdOrNull()
-                var tiene by remember(epId) { mutableStateOf(false) }
-                LaunchedEffect(epId) { tiene = epId?.let { repo.hasTranscript(repo.dao.episode(it)) } == true }
-                var info by remember { mutableStateOf(false) }
-                var subs by remember { mutableStateOf(false) }
-                var cola by remember { mutableStateOf(false) }
-                val inCola by player.queue.collectAsStateWithLifecycle()
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    TextButton(onClick = {
-                        val next = speeds[(speeds.indexOf(s.speed).coerceAtLeast(0) + 1) % speeds.size]
-                        player.setSpeed(next)
-                    }) { Text("${s.speed}×", fontWeight = FontWeight.SemiBold) }
-                    if (epId != null) IconButton(onClick = { info = true }) { Icon(Icons.Default.Info, "Información del episodio") }
-                    if (tiene) IconButton(onClick = { subs = true }) { Icon(Icons.Default.Subtitles, "Subtítulos") }
-                    IconButton(onClick = { cola = true }) {
-                        BadgedBox(badge = { if (inCola.isNotEmpty()) Badge { Text("${inCola.size}") } }) { Icon(Icons.AutoMirrored.Filled.QueueMusic, "Cola") }
+                Row(Modifier.padding(horizontal = 24.dp).padding(top = 16.dp).fillMaxWidth().height(48.dp).glass().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SegAccion("${s.speed}".replace('.', ',') + "×", null, "Velocidad: cambiar") {
+                        player.setSpeed(speeds[(speeds.indexOf(s.speed).coerceAtLeast(0) + 1) % speeds.size])
                     }
+                    SegAccion("Info", Icons.Default.Info, "Información del episodio", enabled = episodio != null) { info = true }
+                    SegAccion("CC", Icons.Default.Subtitles, if (tiene) "Subtítulos" else "Este episodio no trae subtítulos", activo = tiene, enabled = tiene) { subs = true }
+                    SegAccion(if (inCola.isNotEmpty()) "Cola ${inCola.size}" else "Cola", Icons.AutoMirrored.Filled.QueueMusic, "Cola") { cola = true }
                 }
-                if (info && epId != null) {
-                    var pid by remember(epId) { mutableStateOf<Long?>(null) }
-                    LaunchedEffect(epId) { pid = repo.dao.episode(epId)?.podcastId }
-                    pid?.let { InfoDialog(it, epId) { info = false } } ?: run { info = false }
-                }
+                val ep = episodio
+                if (info && ep != null) InfoDialog(ep.podcastId, ep.id) { info = false }
                 if (subs && epId != null) TranscriptDialog(epId) { subs = false }
                 if (cola) QueueDialog { cola = false }
+            }
+            item {
+                val notas = episodio?.description
+                if (!notas.isNullOrBlank()) {
+                    var abierto by rememberSaveable(epId) { mutableStateOf(false) }
+                    Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp).fillMaxWidth().tarjeta().padding(16.dp)) {
+                        Text("Notas del episodio", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current)
+                        Spacer(Modifier.height(6.dp))
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(htmlAnotado(notas), style = MaterialTheme.typography.bodyMedium, maxLines = if (abierto) Int.MAX_VALUE else 8, overflow = TextOverflow.Ellipsis)
+                        }
+                        TextButton(onClick = { abierto = !abierto }) { Text(if (abierto) "Ver menos" else "Ver más") }
+                    }
+                }
             }
             if (chapters.isNotEmpty()) {
                 item {
@@ -645,6 +672,29 @@ fun PlayerScreen(onBack: () -> Unit) {
         }
     }
 }
+
+/** Un botón de la fila de cristal del reproductor; el activo lleva el color del acento y un fondo claro. */
+@Composable
+private fun RowScope.SegAccion(
+    label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, description: String,
+    activo: Boolean = false, enabled: Boolean = true, onClick: () -> Unit,
+) {
+    val base = if (activo) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface
+    val c = if (enabled) base else base.copy(alpha = .4f)
+    Row(
+        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
+            .then(if (activo) Modifier.background(Color.White.copy(alpha = if (LocalCristal.current.oscuro) .14f else .85f)) else Modifier)
+            .clickable(enabled = enabled, onClick = onClick)
+            .androidx_semantics(description),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icon != null) { Icon(icon, null, Modifier.size(18.dp), tint = c); Spacer(Modifier.width(4.dp)) }
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = c, maxLines = 1)
+    }
+}
+
+private fun Modifier.androidx_semantics(description: String): Modifier =
+    this.semantics { contentDescription = description }
 
 // ───────────────────────── Ajustes ─────────────────────────
 
@@ -712,6 +762,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            item { MusicaCard() }
             item { BackupCard() }
             item { EstadisticasCard() }
             item { EspacioCard() }

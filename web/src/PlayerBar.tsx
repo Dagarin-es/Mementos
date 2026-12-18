@@ -2,8 +2,8 @@ import { useState } from "react";
 import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
-import { Back10, Chapters, Close, Down, Fwd30, Heart, InfoIcon, Moon, Next, Pause, Play, Prev, Subtitles, Up } from "./icons";
-import { InfoModal, TranscriptModal } from "./Info";
+import { Back10, Chapters, Close, Descargando, Down, Fwd30, Heart, InfoIcon, Moon, Next, Pause, Play, Prev, Subtitles, Up } from "./icons";
+import { Enlazado, InfoModal, TranscriptModal } from "./Info";
 import { Modal } from "./ui";
 
 const SPEEDS = [0.8, 1, 1.1, 1.2, 1.3, 1.5, 1.75, 2];
@@ -26,7 +26,7 @@ export function PlayerBar() {
       {open && (
         <section className="nowplaying" aria-label="Reproduciendo">
           <button className="icon close" onClick={() => setOpen(false)} title="Cerrar"><Close /></button>
-          <div className="np-art"><Cover src={img} alt={s.episode.title} /></div>
+          <div className="np-art"><div className="np-frame glass"><Cover src={img} alt={s.episode.title} /><span className="glass-cover-shine" aria-hidden="true" /></div></div>
           <div className="np-info">
             <a href={`#/podcast/${s.episode.podcast_id}`} onClick={() => setOpen(false)} className="muted">{s.podcastTitle}</a>
             <h2>{s.episode.title}</h2>
@@ -45,6 +45,12 @@ export function PlayerBar() {
               </ol>
             ) : (
               <p className="muted">{s.episode.has_chapters ? "Cargando capítulos…" : "Este episodio no tiene capítulos."}</p>
+            )}
+            {s.episode.description && (
+              <>
+                <h3>Notas del episodio</h3>
+                <p className="desc info-notas"><Enlazado texto={s.episode.description} /></p>
+              </>
             )}
             {s.queue.length > s.index + 1 && (
               <>
@@ -91,7 +97,7 @@ export function PlayerBar() {
           <button className="icon" onClick={s.chapters.length ? P.prevChapter : P.prev} title={s.chapters.length ? "Capítulo anterior" : "Anterior"}><Prev /></button>
           <button className="icon" onClick={() => P.skip(-10)} title="Atrás 10 s"><Back10 /></button>
           <button className="icon play" onClick={P.toggle} title={s.playing ? "Pausa" : "Reproducir"}>
-            {s.playing ? <Pause size={26} /> : <Play size={26} />}
+            {s.loading ? <Descargando /> : s.playing ? <Pause size={26} /> : <Play size={26} />}
           </button>
           <button className="icon" onClick={() => P.skip(30)} title="Adelante 30 s"><Fwd30 /></button>
           <button className="icon" onClick={s.chapters.length ? P.nextChapter : P.next} title={s.chapters.length ? "Capítulo siguiente" : "Siguiente episodio"}><Next /></button>
@@ -107,7 +113,9 @@ export function PlayerBar() {
             <Moon />{s.sleepLeft !== null && <span className="sleep-left">{duracion(s.sleepLeft)}</span>}
           </button>
           <button className="icon" onClick={() => setInfo(true)} title="Información del episodio"><InfoIcon /></button>
-          {!!s.episode.has_transcript && <button className="icon" onClick={() => setSubs(true)} title="Subtítulos"><Subtitles /></button>}
+          {s.episode.has_transcript
+            ? <button className="icon cc-on" onClick={() => setSubs(true)} title="Subtítulos"><Subtitles /></button>
+            : <button className="icon" disabled title="Este episodio no trae subtítulos"><Subtitles /></button>}
           <button className={`icon ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Capítulos y cola"><Chapters /></button>
         </div>
       </footer>

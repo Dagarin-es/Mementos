@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, duracionLarga, fecha, type Episode } from "../api";
 import { notify } from "../App";
-import { Cover } from "../ui";
+import { CcBadge, Cover } from "../ui";
 import { addToQueue, onProgressSaved, playNext, playQueue, toggle, usePlayer } from "../player";
 import { InfoModal } from "../Info";
 import { Heart, InfoIcon, Pause, Play, QueueNext } from "../icons";
@@ -38,7 +38,7 @@ export function HeartsPage() {
                 <div className="ep-main">
                   <a href={`#/podcast/${e.podcast_id}`} className="muted small ep-podcast">{e.podcast_title}</a>
                   <strong className="ep-title-text">{e.title}</strong>
-                  <div className="muted small">{fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}
+                  <div className="muted small">{fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}{!!e.has_transcript && <> <CcBadge /></>}
                     {e.played ? (e.listened_at ? ` · Escuchado el ${fecha(e.listened_at)}` : " · Escuchado") : ""}</div>
                 </div>
                 <div className="ep-actions">

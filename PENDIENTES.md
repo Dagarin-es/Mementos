@@ -147,15 +147,26 @@
 - [ ] Web (Docker): `bash /opt/actualizar-mementos.sh`; título centrado, arrastre flotante, dormir, ⓘ, subtítulos, cola en «Capítulos y cola», Corazones solo con el icono, copia en Ajustes.
 - [ ] **Coche (sigue sin probar, de la 0.8)**: Android Auto: capítulos con anterior/siguiente, carátula y título por capítulo, botones, carpetas con icono y Corazones.
 
-## Pedido tras probar la 0.9 (18-dic-2026, sin generar)
-- [ ] **Volver a donde estabas**: al entrar en un podcast y volver, la lista sigue sin recuperar su posición (el `ScrollMemory` de la 0.9 no funciona en este caso). **Concreto (Daniel, solo probado en la app)**: falla en la lista de podcasts, tanto en la vista de carátulas (mosaico) como en la de lista. Arreglarlo en la app; la web no se ha probado.
-- [ ] **Botón ⓘ**: sale en todas partes pero solo da información en el podcast; en los episodios no. Que en el episodio muestre sus etiquetas «Tags 2.0», notas y enlaces.
-- [ ] **Menú ⋮ de un episodio** (lista de episodios): ahí sí aparece la información; unificar con el ⓘ para que se vea lo mismo.
-- [ ] **Subtítulos (prueba, quizá no se quede)**: recuadro «CC» visible en los episodios que tengan subtítulos/transcripción, en la lista y en el reproductor, para saber cuáles los traen y cuáles no.
-- [ ] **Notas del episodio** (show notes): no se ven en el episodio que está abierto en el reproductor; mostrarlas.
+## Versión 0.10 (hecho, 18-dic-2026)
+- [x] Volver a la posición de la lista (Podcasts en mosaico y lista); ⓘ del episodio en el reproductor; recuadro CC; notas del episodio en el reproductor.
+- [x] Reproductor con más cristal (maqueta C) y animación de descarga dentro del play (app y web).
+- [x] Música: Ajustes → Música (app y web) con direcciones local/externa, usuario, contraseña, calidad por red, certificado propio, tiempo de espera, scrobble y «Probar conexión».
+- Decidido: la configuración de música se guarda en cada sitio por separado (móvil / servidor), sin sincronizar.
+- Queda para otra versión: subir Media3 a 1.11 y Compose a 2026.12 (piden AGP 9.1).
 
-- [ ] **Reproductor con más cristal** (elegido por Daniel 18-dic-2026, maqueta C = ventana de la A con los botones de la B; lienzo «Mementos: maquetas del reproductor glass»): carátula con marco de cristal grande, barra de progreso de píldora de cristal con relleno del acento y tirador blanco; abajo, corazón y dormir en círculos de cristal con una cápsula de cristal en medio (anterior, play del acento, siguiente) y una fila segmentada de cristal (velocidad, Info, CC, Cola; la elegida en «elegido dentro del cristal»). Todos los botones con cristal. Pendiente de confirmar con Daniel si el panel de botones es la cápsula + el segmentado (así está en C).
-- [ ] **Play con descarga**: si hay que esperar porque se está descargando el episodio, dentro del botón de play un anillo que gira y una flecha de descarga que baja y sube; al terminar pasa a pausa. Respetar «reducir movimiento».
+## Probar la 0.10 (lo primero)
+- [ ] Reproductor: marco de cristal, barra de progreso (tocar y arrastrar), cápsula y fila de cristal; CC atenuado si el episodio no trae subtítulos; Info abre la información del episodio; notas del episodio debajo.
+- [ ] Anillo con flecha dentro del play al empezar un episodio sin descargar (con la conexión lenta se nota más).
+- [ ] Recuadro CC en las listas de episodios y en Novedades/Corazones.
+- [ ] Entrar en un podcast y volver: Podcasts en mosaico y en lista vuelven al mismo punto.
+- [ ] Ajustes → Música en la app: poner el Navidrome (en casa y fuera), usuario y contraseña → «Probar conexión». Probar también con datos móviles y con la dirección mala.
+- [ ] Lo mismo en la web (Docker: `bash /opt/actualizar-mementos.sh`); la prueba la hace el servidor, así que las direcciones deben llegarle.
+- [ ] **Coche (sigue sin probar, de la 0.8)**: Android Auto con capítulos, carátula por capítulo, botones y carpetas con icono.
+
+## Siguiente: música, fase 2
+- [ ] Biblioteca (artistas, álbumes, listas) desde el servidor Subsonic, en app y web.
+- [ ] Reproducción con la calidad elegida según la red (wifi/datos) y scrobble.
+- [ ] Android Auto: carpeta Música.
 
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.

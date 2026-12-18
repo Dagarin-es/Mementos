@@ -64,4 +64,30 @@ class Ajustes(context: Context) {
     val ordenManual: StateFlow<List<Long>> = _ordenManual
     fun setOrdenManual(ids: List<Long>) { prefs.edit().putString("ordenManual", ids.joinToString(",")).apply(); _ordenManual.value = ids }
     private fun leerIds(s: String) = s.split(",").mapNotNull { it.toLongOrNull() }
+
+    // ── Música (servidor Subsonic / OpenSubsonic) ──
+    /** La configuración del servidor de música. La contraseña se guarda cifrada aparte: ver [musicaPassword]. */
+    var musica: MusicaConfig
+        get() = MusicaConfig(
+            urlLocal = prefs.getString("musica.urlLocal", "") ?: "",
+            urlExterna = prefs.getString("musica.urlExterna", "") ?: "",
+            usuario = prefs.getString("musica.usuario", "") ?: "",
+            certPropio = prefs.getBoolean("musica.certPropio", false),
+            timeoutSeg = prefs.getInt("musica.timeoutSeg", 15),
+            scrobble = prefs.getBoolean("musica.scrobble", true),
+            formatoWifi = FormatoAudio.de(prefs.getString("musica.formatoWifi", null)),
+            kbpsWifi = prefs.getInt("musica.kbpsWifi", 0),
+            formatoDatos = FormatoAudio.de(prefs.getString("musica.formatoDatos", "MP3")),
+            kbpsDatos = prefs.getInt("musica.kbpsDatos", 128),
+        )
+        set(c) { prefs.edit()
+            .putString("musica.urlLocal", c.urlLocal).putString("musica.urlExterna", c.urlExterna).putString("musica.usuario", c.usuario)
+            .putBoolean("musica.certPropio", c.certPropio).putInt("musica.timeoutSeg", c.timeoutSeg).putBoolean("musica.scrobble", c.scrobble)
+            .putString("musica.formatoWifi", c.formatoWifi.name).putInt("musica.kbpsWifi", c.kbpsWifi)
+            .putString("musica.formatoDatos", c.formatoDatos.name).putInt("musica.kbpsDatos", c.kbpsDatos).apply() }
+
+    /** Contraseña del servidor de música, cifrada con el almacén seguro de Android. Nunca va a la copia de seguridad. */
+    var musicaPassword: String
+        get() = prefs.getString("musica.password", null)?.let { Secretos.descifrar(it) } ?: ""
+        set(v) { prefs.edit().apply { if (v.isEmpty()) remove("musica.password") else putString("musica.password", Secretos.cifrar(v)) }.apply() }
 }

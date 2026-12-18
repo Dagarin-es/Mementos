@@ -10,6 +10,7 @@ import * as auth from "./auth.js";
 import * as store from "./store.js";
 import { parseOpml, writeOpml } from "./opml.js";
 import { buscar } from "./buscar.js";
+import * as musica from "./musica.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const COOKIE = "mementos_sesion";
@@ -233,6 +234,22 @@ app.post("/api/copia", async (req) => {
   }
 });
 app.get("/api/estadisticas", async () => store.stats());
+
+// ---------- Música (servidor Subsonic / OpenSubsonic): configuración y prueba ----------
+app.get("/api/musica", async () => ({ ...musica.config(), tienePassword: musica.tienePassword() }));
+app.put("/api/musica", async (req) => {
+  const b = body<Record<string, unknown>>(req);
+  const pass = typeof b.password === "string" && b.password.length <= 500 ? b.password : undefined;
+  musica.guardar(musica.limpiar(b), pass);
+  return { ...musica.config(), tienePassword: musica.tienePassword() };
+});
+app.post("/api/musica/probar", async (req) => {
+  const b = body<Record<string, unknown>>(req);
+  const cfg = musica.limpiar(b);
+  if (!cfg.usuario || (!cfg.urlLocal && !cfg.urlExterna)) throw new HttpError(400, "Escribe al menos una dirección y el usuario");
+  const pass = typeof b.password === "string" && b.password !== "" ? b.password : musica.password();
+  return musica.probar(cfg, pass);
+});
 
 app.get("/api/listas", async () => store.lists());
 app.post("/api/listas", async (req) => ({ id: store.createList(str(body<{ nombre?: string }>(req).nombre, "el nombre", 100)) }));

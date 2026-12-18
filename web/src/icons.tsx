@@ -43,3 +43,13 @@ export const Subtitles = () => <I d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 
 export const QueueNext = () => <I d="M3 6h13M3 12h9M3 18h7M16 14l5 3.5-5 3.5z" />;
 export const Up = () => <I size={18} d="m6 15 6-6 6 6" />;
 export const Down = () => <I size={18} d="m6 9 6 6 6-6" />;
+
+/** Dentro del botón de reproducir mientras se espera: anillo que gira y flecha de descarga que baja y sube. */
+export const Descargando = ({ size = 26 }: { size?: number }) => (
+  <span className="descargando" style={{ width: size + 14, height: size + 14 }} role="img" aria-label="Descargando el episodio">
+    <span className="descargando-anillo" aria-hidden="true" />
+    <svg className="descargando-flecha" width={size * .8} height={size * .8} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 4v11M7 10.5l5 5 5-5M6 20h12" />
+    </svg>
+  </span>
+);

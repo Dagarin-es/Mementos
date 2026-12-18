@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, duracion, duracionLarga, fecha, type Chapter, type Episode, type Lista, type PodcastDetail } from "../api";
 import { notify } from "../App";
-import { confirmar, Cover, GlassCover, Modal } from "../ui";
+import { CcBadge, confirmar, Cover, GlassCover, Modal } from "../ui";
 import { addToQueue, onProgressSaved, play, playNext, seek, toggle, usePlayer } from "../player";
 import { InfoModal } from "../Info";
 import { Back, Chapters, Check, ChevronDown, DoneAll, EyeOff, Grid, InfoIcon, ListPlus, Pause, Play, QueueNext, Refresh, Rows, Sparkle, Trash } from "../icons";
@@ -141,7 +141,7 @@ export function PodcastPage({ id }: { id: number }) {
                 {e.is_new ? <span className="badge left" title="En Novedades">nuevo</span> : null}
                 <span className="tile-title">{e.title}</span>
                 <span className="muted small ep-tile-meta">
-                  <span>{fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}{e.played ? (e.listened_at ? ` · Escuchado el ${fecha(e.listened_at)}` : " · Escuchado") : ""}</span>
+                  <span>{fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}{!!e.has_transcript && <> <CcBadge /></>}{e.played ? (e.listened_at ? ` · Escuchado el ${fecha(e.listened_at)}` : " · Escuchado") : ""}</span>
                   <button className="icon mini" title="Reproducir a continuación" onClick={() => playNext(e, p.title, p.image_url)}><QueueNext /></button>
                   <button className="icon mini" title="Información" onClick={() => setInfo({ ep: e.id })}><InfoIcon /></button>
                   <button className={`icon mini ${e.played ? "on" : ""}`} title={e.played ? "Marcar como no escuchado" : "Marcar como escuchado"}
@@ -163,7 +163,7 @@ export function PodcastPage({ id }: { id: number }) {
                 <div className="ep-main">
                   <button className="ep-title" onClick={() => setOpenId(openId === e.id ? null : e.id)}>{e.title}</button>
                   <div className="muted small">
-                    {fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}
+                    {fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}{!!e.has_transcript && <> <CcBadge /></>}
                     {e.is_new ? <span className="tag new" title="En Novedades"><Sparkle /> nuevo</span> : null}
                     {e.has_chapters ? (
                       <button className={`tag tag-btn${caps?.id === e.id ? " is-open" : ""}`} aria-expanded={caps?.id === e.id}

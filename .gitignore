@@ -12,3 +12,6 @@ server/dist/
 web/dist/
 *.zip
 .kotlin/
+
+# Datos del servidor en local (base de datos y clave de cifrado): nunca al repo
+server/data/

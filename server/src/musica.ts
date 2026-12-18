@@ -1,0 +1,207 @@
+// Servidor de música (Subsonic / OpenSubsonic: Navidrome, Gonic…): configuración y prueba de conexión.
+// La contraseña se guarda cifrada (AES-256-GCM) con una clave que se crea sola en DATA_DIR y no sale del servidor.
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import http from "node:http";
+import https from "node:https";
+import { DATA_DIR, db } from "./db.js";
+
+export const FORMATOS = ["original", "mp3", "opus", "aac"] as const;
+export type Formato = (typeof FORMATOS)[number];
+export const KBPS = [0, 96, 128, 192, 256, 320];
+export const TIEMPOS = [10, 15, 30, 60];
+
+export interface MusicaConfig {
+  urlLocal: string;
+  urlExterna: string;
+  usuario: string;
+  certPropio: boolean;
+  timeoutSeg: number;
+  scrobble: boolean;
+  formatoWifi: Formato;
+  kbpsWifi: number;
+  formatoDatos: Formato;
+  kbpsDatos: number;
+}
+
+export const CONFIG_INICIAL: MusicaConfig = {
+  urlLocal: "", urlExterna: "", usuario: "", certPropio: false, timeoutSeg: 15, scrobble: true,
+  formatoWifi: "original", kbpsWifi: 0, formatoDatos: "mp3", kbpsDatos: 128,
+};
+
+export interface ResultadoPing {
+  etiqueta: string; url: string; ok: boolean; servidor?: string; versionApi?: string; versionServidor?: string;
+  openSubsonic?: boolean; error?: string; ms: number;
+}
+
+// ---------- Subsonic ----------
+export const VERSION_API = "1.16.1";
+
+export const md5 = (s: string) => createHash("md5").update(s, "utf8").digest("hex");
+export const token = (password: string, sal: string) => md5(password + sal);
+export const sal = () => randomBytes(8).toString("hex");
+
+/** Dirección limpia: con esquema, sin barra final y sin «/rest». Null si no es una dirección válida. */
+export function normalizar(entrada: string): string | null {
+  let u = entrada.trim();
+  if (!u) return null;
+  if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
+  u = u.replace(/\/+$/, "");
+  if (/\/rest$/i.test(u)) u = u.slice(0, -5).replace(/\/+$/, "");
+  try {
+    const url = new URL(u);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.toString().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+export function urlLlamada(base: string, metodo: string, usuario: string, password: string, s = sal()): URL | null {
+  const b = normalizar(base);
+  if (!b) return null;
+  const u = new URL(`${b}/rest/${metodo}.view`);
+  u.searchParams.set("u", usuario);
+  u.searchParams.set("t", token(password, s));
+  u.searchParams.set("s", s);
+  u.searchParams.set("v", VERSION_API);
+  u.searchParams.set("c", "Mementos");
+  u.searchParams.set("f", "json");
+  return u;
+}
+
+export function leerPing(etiqueta: string, url: string, cuerpo: string, ms: number): ResultadoPing {
+  try {
+    const r = (JSON.parse(cuerpo) as { "subsonic-response": Record<string, unknown> })["subsonic-response"];
+    if (r.status === "ok") {
+      return {
+        etiqueta, url, ok: true, ms,
+        servidor: (r.type as string) || undefined, versionApi: (r.version as string) || undefined,
+        versionServidor: (r.serverVersion as string) || undefined, openSubsonic: r.openSubsonic === true,
+      };
+    }
+    const e = r.error as { code?: number; message?: string } | undefined;
+    const error =
+      e?.code === 40 || e?.code === 41 ? "usuario o contraseña incorrectos"
+        : e?.code === 42 || e?.code === 43 ? "el servidor no admite este tipo de acceso"
+          : e?.code === 50 ? "este usuario no tiene permiso"
+            : e?.message || "respuesta de error del servidor";
+    return { etiqueta, url, ok: false, error, ms };
+  } catch {
+    return { etiqueta, url, ok: false, error: "la dirección responde, pero no parece un servidor Subsonic", ms };
+  }
+}
+
+function pedir(url: URL, timeoutMs: number, certPropio: boolean): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const mod = url.protocol === "https:" ? https : http;
+    const req = mod.request(url, {
+      method: "GET", timeout: timeoutMs, headers: { Accept: "application/json" },
+      ...(url.protocol === "https:" ? { rejectUnauthorized: !certPropio } : {}),
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      let total = 0;
+      res.on("data", (c: Buffer) => { total += c.length; if (total > 1_000_000) req.destroy(new Error("Respuesta demasiado grande")); else chunks.push(c); });
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8") }));
+    });
+    req.on("timeout", () => req.destroy(Object.assign(new Error("no responde a tiempo"), { code: "ETIMEDOUT" })));
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+export async function ping(etiqueta: string, base: string, cfg: MusicaConfig, password: string): Promise<ResultadoPing> {
+  const url = urlLlamada(base, "ping", cfg.usuario, password);
+  if (!url) return { etiqueta, url: base, ok: false, error: "la dirección no es válida", ms: 0 };
+  const t0 = Date.now();
+  try {
+    const r = await pedir(url, cfg.timeoutSeg * 1000, cfg.certPropio);
+    const ms = Date.now() - t0;
+    if (r.status < 200 || r.status >= 300) return { etiqueta, url: base, ok: false, error: `el servidor contestó HTTP ${r.status}`, ms };
+    return leerPing(etiqueta, base, r.body, ms);
+  } catch (e) {
+    const c = (e as NodeJS.ErrnoException).code ?? "";
+    const error =
+      c === "ENOTFOUND" || c === "EAI_AGAIN" ? "no se encuentra el servidor"
+        : c === "ECONNREFUSED" ? "no se puede conectar"
+          : c === "ETIMEDOUT" ? "no responde a tiempo"
+            : /CERT|SELF_SIGNED|certificate/i.test(c + (e as Error).message) ? "el certificado no es de confianza (activa «Certificado propio» si es el tuyo)"
+              : (e as Error).message || "error de red";
+    return { etiqueta, url: base, ok: false, error, ms: Date.now() - t0 };
+  }
+}
+
+export async function probar(cfg: MusicaConfig, password: string): Promise<ResultadoPing[]> {
+  const tareas: Promise<ResultadoPing>[] = [];
+  if (cfg.urlLocal.trim()) tareas.push(ping("En casa", cfg.urlLocal, cfg, password));
+  if (cfg.urlExterna.trim()) tareas.push(ping("Fuera de casa", cfg.urlExterna, cfg, password));
+  return Promise.all(tareas);
+}
+
+export function parametrosCalidad(cfg: MusicaConfig, wifi: boolean): Record<string, string> {
+  const f = wifi ? cfg.formatoWifi : cfg.formatoDatos;
+  const k = wifi ? cfg.kbpsWifi : cfg.kbpsDatos;
+  return { ...(f !== "original" ? { format: f } : {}), ...(k > 0 ? { maxBitRate: String(k) } : {}) };
+}
+
+// ---------- Configuración guardada ----------
+const num = (v: unknown, valores: number[], def: number) => (typeof v === "number" && valores.includes(v) ? v : def);
+const fmt = (v: unknown, def: Formato): Formato => ((FORMATOS as readonly string[]).includes(v as string) ? (v as Formato) : def);
+const txt = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** Valida lo que llega del navegador y deja la configuración limpia. */
+export function limpiar(raw: Partial<Record<keyof MusicaConfig, unknown>>): MusicaConfig {
+  const dir = (v: unknown) => { const t = txt(v, 500); return t ? normalizar(t) ?? t : ""; };
+  return {
+    urlLocal: dir(raw.urlLocal), urlExterna: dir(raw.urlExterna), usuario: txt(raw.usuario, 200),
+    certPropio: raw.certPropio === true, scrobble: raw.scrobble !== false,
+    timeoutSeg: num(raw.timeoutSeg, TIEMPOS, CONFIG_INICIAL.timeoutSeg),
+    formatoWifi: fmt(raw.formatoWifi, CONFIG_INICIAL.formatoWifi), kbpsWifi: num(raw.kbpsWifi, KBPS, CONFIG_INICIAL.kbpsWifi),
+    formatoDatos: fmt(raw.formatoDatos, CONFIG_INICIAL.formatoDatos), kbpsDatos: num(raw.kbpsDatos, KBPS, CONFIG_INICIAL.kbpsDatos),
+  };
+}
+
+function clave(): Buffer {
+  const f = join(DATA_DIR, "secreto.key");
+  if (existsSync(f)) return Buffer.from(readFileSync(f, "utf8").trim(), "hex");
+  const k = randomBytes(32);
+  writeFileSync(f, k.toString("hex"), { mode: 0o600 });
+  return k;
+}
+
+export function cifrar(texto: string, k = clave()): string {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", k, iv);
+  const ct = Buffer.concat([c.update(texto, "utf8"), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), ct]).toString("base64");
+}
+
+export function descifrar(b64: string, k = clave()): string | null {
+  try {
+    const todo = Buffer.from(b64, "base64");
+    const d = createDecipheriv("aes-256-gcm", k, todo.subarray(0, 12));
+    d.setAuthTag(todo.subarray(12, 28));
+    return Buffer.concat([d.update(todo.subarray(28)), d.final()]).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+const leer = (k: string) => (db.prepare("SELECT value FROM settings WHERE key = ?").get(k) as { value: string } | undefined)?.value;
+const escribir = (k: string, v: string) => db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(k, v);
+
+export function config(): MusicaConfig {
+  try { return limpiar(JSON.parse(leer("musica") ?? "{}")); } catch { return { ...CONFIG_INICIAL }; }
+}
+export const password = (): string => { const p = leer("musica_password"); return p ? descifrar(p) ?? "" : ""; };
+export const tienePassword = () => password() !== "";
+
+/** Guarda la configuración. `pass`: undefined = no tocar; "" = borrar; otra cosa = la nueva. */
+export function guardar(cfg: MusicaConfig, pass?: string) {
+  escribir("musica", JSON.stringify(cfg));
+  if (pass !== undefined) {
+    if (pass === "") db.prepare("DELETE FROM settings WHERE key = 'musica_password'").run();
+    else escribir("musica_password", cifrar(pass));
+  }
+}

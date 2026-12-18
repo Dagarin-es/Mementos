@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, duracion, duracionLarga, fecha, type Episode, type Lista } from "../api";
 import { notify } from "../App";
-import { confirmar, Cover, SortMenu } from "../ui";
+import { CcBadge, confirmar, Cover, SortMenu } from "../ui";
 import { fusionar, guardarManual, leerGuardado, leerManual, ordenarNovedades, ORDENES_NOVEDADES, useArrastrar, type Orden } from "../orden";
 import { addToQueue, onProgressSaved, playNext, playQueue, toggle, usePlayer } from "../player";
 import { InfoModal } from "../Info";
@@ -110,7 +110,7 @@ export function NewsPage() {
                   <a href={`#/podcast/${e.podcast_id}`} className="muted small ep-podcast">{e.podcast_title}</a>
                   <strong className="ep-title-text">{e.title}</strong>
                   <div className="muted small">
-                    {fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}
+                    {fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}{!!e.has_transcript && <> <CcBadge /></>}
                     {pos > 0 && e.duration_sec ? ` · Quedan ${duracion(e.duration_sec - pos)}` : ""}
                   </div>
                   {pos > 0 && e.duration_sec > 0 && <progress max={e.duration_sec} value={pos} />}

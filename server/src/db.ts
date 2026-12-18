@@ -48,6 +48,8 @@ const MIGRATIONS: string[] = [
    ALTER TABLE episodes ADD COLUMN listened_at INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE episodes ADD COLUMN transcript_json TEXT;
    UPDATE episodes SET listened_at = COALESCE((SELECT MAX(at) FROM completions c WHERE c.episode_id = episodes.id), 0) WHERE played = 1;`,
+  // 0.10: ajustes del servidor (configuración de la música; la contraseña va cifrada).
+  `CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
