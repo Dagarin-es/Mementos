@@ -573,3 +573,12 @@ button.pill-strong { border-radius: 999px; padding: 0 1.2rem; }
 .polaroids .pola-3 { right: 10%; bottom: 6%; transform: rotate(-5deg); }
 .polaroids .pola-solo { left: 22%; top: 22%; transform: rotate(-4deg); }
 .polaroids .glass-cover-shine { position: absolute; inset: 0; }
+
+/* ───── 0.12: edición de playlists, añadir, info ───── */
+.musica-edicion { display: flex; gap: .1rem; }
+.anadir-lista { display: grid; gap: .8rem; min-width: min(22rem, 80vw); max-height: 60vh; overflow: auto; }
+.anadir-nueva { display: flex; gap: .5rem; }
+.anadir-nueva input { flex: 1; min-width: 0; }
+.info-cancion { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.glass-btn.danger { color: var(--danger, #dc2626); }
+.glass-btn.is-on { background: var(--elegido, rgb(255 255 255 / .6)); }

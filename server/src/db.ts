@@ -50,6 +50,10 @@ const MIGRATIONS: string[] = [
    UPDATE episodes SET listened_at = COALESCE((SELECT MAX(at) FROM completions c WHERE c.episode_id = episodes.id), 0) WHERE played = 1;`,
   // 0.10: ajustes del servidor (configuración de la música; la contraseña va cifrada).
   `CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  // 0.12: estadísticas de música de la web (la app guarda las suyas en el móvil).
+  `CREATE TABLE music_stats (
+     song_id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL DEFAULT '', album TEXT NOT NULL DEFAULT '',
+     plays INTEGER NOT NULL DEFAULT 0, last_played INTEGER NOT NULL DEFAULT 0, listened_ms INTEGER NOT NULL DEFAULT 0);`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

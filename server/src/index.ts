@@ -265,6 +265,18 @@ app.get("/api/musica/rest/:metodo", async (req, reply) => {
   }
 });
 
+app.post("/api/musica/escucha", async (req) => {
+  const b = body<{ id?: string; title?: string; artist?: string; album?: string; ms?: number; reproduccion?: boolean }>(req);
+  try {
+    musica.apuntarEscucha({ id: String(b.id ?? ""), title: String(b.title ?? ""), artist: b.artist, album: b.album, ms: Number(b.ms) || 0, reproduccion: b.reproduccion === true });
+  } catch (e) { throw new HttpError(400, (e as Error).message); }
+  return { ok: true };
+});
+app.get("/api/musica/estadisticas", async (req) => {
+  const id = (req.query as { id?: string }).id;
+  return id ? musica.estadisticaCancion(id) ?? null : musica.estadisticasMusica();
+});
+
 app.get("/api/listas", async () => store.lists());
 app.post("/api/listas", async (req) => ({ id: store.createList(str(body<{ nombre?: string }>(req).nombre, "el nombre", 100)) }));
 app.patch("/api/listas/:id", async (req) => {

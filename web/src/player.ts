@@ -18,6 +18,8 @@ export interface PlayerState {
   error: string | null;
   /** Segundos que faltan para apagar (temporizador para dormir); null = sin temporizador. */
   sleepLeft: number | null;
+  /** Modo aleatorio: al acabar una canción suena otra al azar de las que quedan. */
+  shuffle: boolean;
 }
 
 const audio = new Audio();
@@ -25,7 +27,7 @@ audio.preload = "metadata";
 
 let state: PlayerState = {
   episode: null, podcastImage: null, podcastTitle: "", queue: [], index: 0, chapters: [],
-  playing: false, loading: false, time: 0, duration: 0, rate: Number(localStorage.getItem("velocidad") ?? 1) || 1, error: null, sleepLeft: null,
+  playing: false, loading: false, time: 0, duration: 0, rate: Number(localStorage.getItem("velocidad") ?? 1) || 1, error: null, sleepLeft: null, shuffle: false,
 };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<PlayerState>) => {
@@ -98,6 +100,8 @@ export function playQueue(ep: Episode, lista: Episode[], desde?: number) {
 
 function load(queue: Episode[], index: number, podcastTitle: string, podcastImage: string | null, autoplay: boolean, desde?: number) {
   const ep = queue[index];
+  cFlush();
+  cId = ep.id < 0 ? ep.id : null; cMs = 0; cContada = false; cUltimo = null;
   // En una cola con varios podcasts (Novedades) cada episodio trae el suyo
   podcastTitle = ep.podcast_title ?? podcastTitle;
   podcastImage = ep.podcast_image ?? podcastImage;
@@ -159,12 +163,37 @@ export function playQueueAt(i: number) {
 
 // ── Música: una canción se trata como un «episodio» con número negativo (no se guarda posición ni corazón) ──
 const idsCancion = new Map<string, number>();
+const metaCancion = new Map<number, Cancion>();
+// Lo escuchado de la canción que suena (para estadísticas y scrobble): cuenta como reproducción al pasar de 30 s o la mitad.
+let cMs = 0, cContada = false, cUltimo: number | null = null, cId: number | null = null;
+function cFlush() {
+  const c = cId !== null ? metaCancion.get(cId) : undefined;
+  if (!c || (cMs <= 0 && !cContada)) return;
+  api.escucha({ id: c.id, title: c.titulo, artist: c.artista, album: c.album, ms: cMs, reproduccion: false }).catch(() => {});
+  cMs = 0;
+}
+function cSeguir() {
+  const c = cId !== null ? metaCancion.get(cId) : undefined;
+  if (!c || audio.paused) { cUltimo = null; return; }
+  const t = audio.currentTime;
+  if (cUltimo !== null) { const d = (t - cUltimo) * 1000; if (d > 0 && d < 2500) cMs += d; }
+  cUltimo = t;
+  const dur = (isFinite(audio.duration) && audio.duration > 0 ? audio.duration : c.segundos) * 1000;
+  if (!cContada && cMs >= Math.min(30_000, dur / 2)) {
+    cContada = true;
+    api.escucha({ id: c.id, title: c.titulo, artist: c.artista, album: c.album, ms: cMs, reproduccion: true }).catch(() => {});
+    cMs = 0;
+    api.sub("scrobble", { id: c.id, submission: "true" }).catch(() => {});
+  }
+}
 export const esCancion = (e: Episode | null) => !!e && e.id < 0;
 const idFalso = (cancion: string) => { let n = idsCancion.get(cancion); if (n === undefined) { n = -(idsCancion.size + 1); idsCancion.set(cancion, n); } return n; };
 export const caratulaUrl = (id: string | null | undefined, size = 400) => (id ? `/api/musica/rest/getCoverArt?id=${encodeURIComponent(id)}&size=${size}` : null);
 export function cancionAEpisodio(c: Cancion): Episode {
+  const id = idFalso(c.id);
+  metaCancion.set(id, c);
   return {
-    id: idFalso(c.id), podcast_id: 0, title: c.titulo, description: null, pub_date: 0,
+    id, podcast_id: 0, title: c.titulo, description: null, pub_date: 0,
     audio_url: `/api/musica/rest/stream?id=${encodeURIComponent(c.id)}`, image_url: caratulaUrl(c.caratula ?? c.id, 600),
     duration_sec: c.segundos, has_chapters: 0, position_ms: 0, played: 0, liked: 0, updated_at: 0, is_new: 0,
     podcast_title: [c.artista, c.album].filter(Boolean).join(" · "), podcast_image: caratulaUrl(c.caratula ?? c.id, 600),
@@ -174,6 +203,7 @@ const mezclar = <T,>(l: T[]) => { const a = [...l]; for (let i = a.length - 1; i
 /** Suena `canciones` desde `i`; con `aleatorio`, en orden mezclado. */
 export function playSongs(canciones: Cancion[], i = 0, aleatorio = false) {
   if (!canciones.length) return;
+  set({ shuffle: aleatorio });
   if (state.episode) save(true);
   const eps = canciones.map(cancionAEpisodio);
   const q = aleatorio ? mezclar(eps) : eps;
@@ -206,6 +236,15 @@ export function songsNow(canciones: Cancion[]) {
   load(q, state.index + 1, state.podcastTitle, state.podcastImage, true);
 }
 /** Mezcla al azar lo que viene después de lo que suena. */
+export function toggleShuffle() { set({ shuffle: !state.shuffle }); }
+/** Con el modo aleatorio, deja como siguiente una de las que quedan, al azar. */
+function elegirSiguiente() {
+  if (!state.shuffle || state.index + 2 >= state.queue.length) return;
+  const k = state.index + 1 + Math.floor(Math.random() * (state.queue.length - state.index - 1));
+  const q = [...state.queue];
+  [q[state.index + 1], q[k]] = [q[k], q[state.index + 1]];
+  set({ queue: q });
+}
 export function shuffleQueue() {
   const antes = state.queue.slice(0, state.index + 1);
   set({ queue: [...antes, ...mezclar(state.queue.slice(state.index + 1))] });
@@ -224,6 +263,7 @@ export function setRate(r: number) {
   set({ rate: r });
 }
 export function next() {
+  elegirSiguiente();
   if (state.index + 1 < state.queue.length) {
     save(true);
     load(state.queue, state.index + 1, state.podcastTitle, state.podcastImage, true);
@@ -292,11 +332,13 @@ export function stop() {
 audio.addEventListener("play", () => { set({ playing: true }); if (playingSince === null) playingSince = performance.now(); });
 audio.addEventListener("playing", () => set({ loading: false, playing: true }));
 audio.addEventListener("waiting", () => set({ loading: true }));
-audio.addEventListener("pause", () => { tick(false); set({ playing: false }); save(true); });
+audio.addEventListener("pause", () => { tick(false); set({ playing: false }); save(true); cFlush(); cUltimo = null; });
+audio.addEventListener("seeking", () => { cUltimo = null; });
 audio.addEventListener("durationchange", () => isFinite(audio.duration) && set({ duration: audio.duration }));
 let lastChapter: Chapter | null = null;
 audio.addEventListener("timeupdate", () => {
   set({ time: audio.currentTime });
+  cSeguir();
   if (!audio.paused) save();
   const c = currentChapter(state);
   if (c !== lastChapter) { lastChapter = c; updateMediaSession(); }
@@ -313,11 +355,12 @@ audio.addEventListener("ended", () => {
     save(true, true, true);
     ep.played = 1;
   }
+  elegirSiguiente();
   if (state.index + 1 < state.queue.length) load(state.queue, state.index + 1, state.podcastTitle, state.podcastImage, true);
   else set({ playing: false });
 });
 audio.addEventListener("error", () => set({ error: "No se pudo cargar el audio", loading: false, playing: false }));
-window.addEventListener("pagehide", () => save(true));
+window.addEventListener("pagehide", () => { save(true); cFlush(); });
 
 function updateMediaSession() {
   if (!("mediaSession" in navigator) || !state.episode) return;

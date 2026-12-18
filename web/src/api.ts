@@ -105,13 +105,17 @@ export const api = {
   musica: () => call<MusicaCfg & { tienePassword: boolean }>("GET", "/api/musica"),
   guardarMusica: (c: MusicaCfg & { password?: string }) => call<MusicaCfg & { tienePassword: boolean }>("PUT", "/api/musica", c),
   /** Lectura de la biblioteca de música: el servidor de Mementos pregunta al servidor de música. */
-  sub: async (metodo: string, params: Record<string, string | number> = {}) => {
-    const q = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
+  sub: async (metodo: string, params: Record<string, string | number | (string | number)[]> = {}) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) for (const x of Array.isArray(v) ? v : [v]) q.append(k, String(x));
     const r = await call<{ "subsonic-response": Record<string, any> }>("GET", `/api/musica/rest/${metodo}?${q}`);
     const resp = r["subsonic-response"];
     if (resp.status !== "ok") throw new Error(resp.error?.message ?? "Error del servidor de música");
     return resp;
   },
+  escucha: (c: { id: string; title: string; artist: string; album: string; ms: number; reproduccion: boolean }) => call("POST", "/api/musica/escucha", c, { keepalive: true }),
+  estadisticaCancion: (id: string) => call<{ plays: number; last_played: number; listened_ms: number } | null>("GET", `/api/musica/estadisticas?id=${encodeURIComponent(id)}`),
+  estadisticasMusica: () => call<{ reproducciones: number; tiempo_ms: number; canciones: number; top: { song_id: string; title: string; artist: string; plays: number }[] }>("GET", "/api/musica/estadisticas"),
   probarMusica: (c: MusicaCfg & { password?: string }) => call<ResultadoPing[]>("POST", "/api/musica/probar", c),
 
   listas: () => call<Lista[]>("GET", "/api/listas"),

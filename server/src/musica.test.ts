@@ -71,17 +71,17 @@ test("la contraseña se guarda cifrada y se recupera", () => {
 });
 
 
-test("la biblioteca solo deja pasar métodos de lectura conocidos", () => {
+test("la biblioteca solo deja pasar métodos conocidos", () => {
   assert.ok(m.METODOS_BIBLIOTECA.has("getAlbum"));
   assert.ok(m.METODOS_BIBLIOTECA.has("stream"));
-  assert.ok(!m.METODOS_BIBLIOTECA.has("deletePlaylist"));
+  assert.ok(!m.METODOS_BIBLIOTECA.has("deleteUser"));
   assert.ok(!m.METODOS_BIBLIOTECA.has("ping"));
 });
 
 test("sin servidor configurado la biblioteca avisa", async () => {
   m.guardar(m.CONFIG_INICIAL, "");
   await assert.rejects(() => m.biblioteca("getAlbumList2", {}), /Falta configurar/);
-  await assert.rejects(() => m.biblioteca("deletePlaylist", {}), /no permitido/);
+  await assert.rejects(() => m.biblioteca("deleteUser", {}), /no permitido/);
 });
 
 test("la biblioteca pide al servidor con token (sin contraseña), solo los parámetros permitidos, y reenvía Range", async () => {
@@ -109,4 +109,32 @@ test("la biblioteca pide al servidor con token (sin contraseña), solo los pará
   assert.notEqual(u.searchParams.get("t"), "falso");
   assert.ok(!visto[0].url.includes("sesame"));
   assert.equal(visto[0].range, "bytes=0-9");
+});
+
+test("la biblioteca deja pasar la edición de playlists con parámetros repetidos", async () => {
+  const http = await import("node:http");
+  let visto = "";
+  const srv = http.createServer((req, res) => { visto = req.url ?? ""; res.setHeader("content-type", "application/json"); res.end("{}"); });
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  const puerto = (srv.address() as { port: number }).port;
+  m.guardar({ ...m.CONFIG_INICIAL, urlLocal: `http://127.0.0.1:${puerto}`, usuario: "dani" }, "sesame");
+  const r = await m.biblioteca("updatePlaylist", { playlistId: "p1", songIdToAdd: ["a", "b"], songIndexToRemove: ["0", "3"], otro: "x" });
+  await new Promise<void>((ok) => { r.stream.on("data", () => {}); r.stream.on("end", () => ok()); });
+  srv.close();
+  const u = new URL(`http://x${visto}`);
+  assert.deepEqual(u.searchParams.getAll("songIdToAdd"), ["a", "b"]);
+  assert.deepEqual(u.searchParams.getAll("songIndexToRemove"), ["0", "3"]);
+  assert.equal(u.searchParams.get("otro"), null);
+});
+
+test("las estadísticas de música suman reproducciones y tiempo", () => {
+  m.apuntarEscucha({ id: "s1", title: "Una", artist: "A", album: "B", ms: 20_000, reproduccion: false });
+  m.apuntarEscucha({ id: "s1", title: "Una", artist: "A", album: "B", ms: 40_000, reproduccion: true });
+  m.apuntarEscucha({ id: "s1", title: "Una", artist: "A", album: "B", ms: 10_000, reproduccion: true });
+  const e = m.estadisticaCancion("s1")!;
+  assert.equal(e.plays, 2);
+  assert.equal(e.listened_ms, 70_000);
+  assert.ok(e.last_played > 0);
+  assert.equal(m.estadisticasMusica().top[0].song_id, "s1");
+  assert.throws(() => m.apuntarEscucha({ id: "", title: "x", ms: 1, reproduccion: false }));
 });

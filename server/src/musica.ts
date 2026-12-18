@@ -210,8 +210,13 @@ export function guardar(cfg: MusicaConfig, pass?: string) {
 // Así la web no conoce ni la dirección ni la contraseña, y no hay problemas de CORS ni de certificado propio.
 export const METODOS_BIBLIOTECA = new Set([
   "getAlbumList2", "getArtists", "getArtist", "getAlbum", "getPlaylists", "getPlaylist", "getSong", "search3", "getCoverArt", "stream",
+  // Edición de playlists y aviso de lo escuchado (scrobble)
+  "createPlaylist", "updatePlaylist", "deletePlaylist", "scrobble",
 ]);
-const PARAMS_PERMITIDOS = ["id", "size", "type", "offset", "fromYear", "toYear", "query", "artistCount", "albumCount", "songCount"];
+const PARAMS_PERMITIDOS = [
+  "id", "size", "type", "offset", "fromYear", "toYear", "query", "artistCount", "albumCount", "songCount",
+  "playlistId", "name", "songId", "songIdToAdd", "songIndexToRemove", "submission", "time",
+];
 
 export interface RespuestaMusica { status: number; headers: Record<string, string>; stream: http.IncomingMessage }
 
@@ -226,7 +231,12 @@ export async function biblioteca(metodo: string, query: Record<string, unknown>,
   for (const base of bases) {
     const url = urlLlamada(base, metodo, cfg.usuario, pass);
     if (!url) continue;
-    for (const k of PARAMS_PERMITIDOS) { const v = query[k]; if (typeof v === "string" && v.length < 200) url.searchParams.set(k, v); }
+    for (const k of PARAMS_PERMITIDOS) {
+      const v = query[k];
+      // Los parámetros repetidos (varias canciones) llegan como lista
+      for (const x of Array.isArray(v) ? v.slice(0, 2000) : [v]) if (typeof x === "string" && x.length < 200) url.searchParams.append(k, x);
+    }
+    if (metodo === "scrobble" && cfg.scrobble === false) throw new Error("El scrobble está desactivado en Ajustes → Música");
     if (metodo === "stream") for (const [k, v] of Object.entries(parametrosCalidad(cfg, true))) url.searchParams.set(k, v);
     try {
       return await new Promise<RespuestaMusica>((resolve, reject) => {
@@ -247,4 +257,24 @@ export async function biblioteca(metodo: string, query: Record<string, unknown>,
     } catch (e) { ultimo = e; }
   }
   throw new Error((ultimo as Error | null)?.message || "No se pudo conectar con el servidor de música");
+}
+
+// ---------- Estadísticas de música de la web ----------
+export interface EstadisticaCancion { song_id: string; title: string; artist: string; album: string; plays: number; last_played: number; listened_ms: number }
+
+/** Apunta lo escuchado de una canción: `ms` de tiempo y, si `reproduccion`, una reproducción más (cuenta al pasar de 30 s o la mitad). */
+export function apuntarEscucha(c: { id: string; title: string; artist?: string; album?: string; ms: number; reproduccion: boolean }) {
+  if (!c.id || c.id.length > 200) throw new Error("Falta la canción");
+  const ms = Math.max(0, Math.min(Math.round(c.ms), 3_600_000));
+  db.prepare(`INSERT INTO music_stats (song_id, title, artist, album, plays, last_played, listened_ms) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(song_id) DO UPDATE SET title = excluded.title, artist = excluded.artist, album = excluded.album,
+      plays = plays + excluded.plays, last_played = CASE WHEN excluded.plays > 0 THEN excluded.last_played ELSE last_played END,
+      listened_ms = listened_ms + excluded.listened_ms`)
+    .run(c.id, c.title.slice(0, 300), (c.artist ?? "").slice(0, 300), (c.album ?? "").slice(0, 300), c.reproduccion ? 1 : 0, c.reproduccion ? Date.now() : 0, ms);
+}
+export const estadisticaCancion = (id: string) => db.prepare("SELECT * FROM music_stats WHERE song_id = ?").get(id) as EstadisticaCancion | undefined;
+export function estadisticasMusica() {
+  const t = db.prepare("SELECT COALESCE(SUM(plays),0) AS reproducciones, COALESCE(SUM(listened_ms),0) AS tiempo_ms, COUNT(*) AS canciones FROM music_stats").get() as Record<string, number>;
+  const top = db.prepare("SELECT * FROM music_stats WHERE plays > 0 ORDER BY plays DESC, last_played DESC LIMIT 10").all() as unknown as EstadisticaCancion[];
+  return { ...t, top };
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, type AlbumM, type ArtistaM, type Cancion, type ListaM } from "../api";
 import { Back, Grid, Refresh, Rows, Search, Close } from "../icons";
-import { Cover, GlassCover } from "../ui";
+import { Cover, GlassCover, Modal, confirmar } from "../ui";
+import { notify } from "../App";
 import * as P from "../player";
 
 // ───────── Lectura con estado ─────────
@@ -99,8 +100,61 @@ export function PortadaLista({ l }: { l: ListaM }) {
 }
 
 // ───────── Menú de cola ─────────
-function MenuCola({ canciones }: { canciones: () => Cancion[] }) {
+const contenidoListas = new Map<string, Set<string>>();
+/** Nombres de las playlists que contienen la canción (se lee cada playlist una vez). */
+async function playlistsDe(id: string): Promise<string[]> {
+  const todas = cacheListas ?? (cacheListas = await M.listas());
+  await Promise.all(todas.filter((l) => !contenidoListas.has(l.id)).map(async (l) => {
+    try { contenidoListas.set(l.id, new Set((await M.lista(l.id))[1].map((c) => c.id))); } catch { /* se salta */ }
+  }));
+  return todas.filter((l) => contenidoListas.get(l.id)?.has(id)).map((l) => l.nombre);
+}
+const olvidarListas = () => { cacheListas = null; contenidoListas.clear(); portadasListas.clear(); };
+
+function AnadirALista({ canciones, onClose }: { canciones: Cancion[]; onClose: () => void }) {
+  const [c] = useCarga(async () => cacheListas ?? (cacheListas = await M.listas()), []);
+  const [nueva, setNueva] = useState("");
+  const ids = canciones.map((x) => x.id);
+  const hecho = (t: string) => { olvidarListas(); notify(t); onClose(); };
+  const poner = (l: ListaM) => api.sub("updatePlaylist", { playlistId: l.id, songIdToAdd: ids }).then(() => hecho(`Añadido a «${l.nombre}»`), (e) => notify(e.message));
+  const crear = () => nueva.trim() && api.sub("createPlaylist", { name: nueva.trim(), songId: ids }).then(() => hecho(`Playlist «${nueva.trim()}» creada`), (e) => notify(e.message));
+  return (
+    <Modal title="Añadir a una playlist" onClose={onClose}>
+      <div className="anadir-lista">
+        <form onSubmit={(e) => { e.preventDefault(); crear(); }} className="anadir-nueva">
+          <input value={nueva} onChange={(e) => setNueva(e.target.value)} placeholder="Nueva playlist…" aria-label="Nombre de la nueva playlist" />
+          <button className="glass-btn glass pill" disabled={!nueva.trim()}>Crear</button>
+        </form>
+        <Estado c={c}>{(l) => <ul className="musica-lista">{l.map((x) => <li key={x.id}><button className="musica-fila" onClick={() => poner(x)}><span className="musica-textos"><strong>{x.nombre}</strong><span className="muted small">{nCanciones(x.canciones)}</span></span></button></li>)}</ul>}</Estado>
+      </div>
+    </Modal>
+  );
+}
+
+function InfoCancion({ c, onClose }: { c: Cancion; onClose: () => void }) {
+  const [e] = useCarga(async () => {
+    const [st, listas] = await Promise.all([api.estadisticaCancion(c.id).catch(() => null), playlistsDe(c.id).catch(() => [])]);
+    return { st, listas };
+  }, [c.id]);
+  return (
+    <Modal title={c.titulo} onClose={onClose}>
+      <p className="muted">{[c.artista, c.album, c.anio || ""].filter(Boolean).join(" · ")}</p>
+      <Estado c={e}>{({ st, listas }) => (
+        <ul className="info-cancion">
+          <li><strong>Reproducida:</strong> {st ? `${st.plays} ${st.plays === 1 ? "vez" : "veces"} en este navegador` : "todavía no"}</li>
+          <li><strong>Última vez:</strong> {st && st.last_played ? new Date(st.last_played).toLocaleString("es-ES") : "—"}</li>
+          <li><strong>Tiempo escuchado aquí:</strong> {st ? duracionTxt(Math.round(st.listened_ms / 1000)) : "0 min"}</li>
+          <li><strong>En playlists:</strong> {listas.length ? listas.join(", ") : "ninguna"}</li>
+        </ul>
+      )}</Estado>
+    </Modal>
+  );
+}
+
+function MenuCola({ canciones, una }: { canciones: () => Cancion[]; una?: Cancion }) {
   const [abierto, setAbierto] = useState(false);
+  const [anadir, setAnadir] = useState(false);
+  const [info, setInfo] = useState(false);
   const hacer = (f: (c: Cancion[]) => void) => () => { setAbierto(false); f(canciones()); };
   return (
     <span className="menu-cola">
@@ -113,9 +167,13 @@ function MenuCola({ canciones }: { canciones: () => Cancion[] }) {
             <button onClick={hacer(P.songsNext)}>Reproducir a continuación</button>
             <button onClick={hacer(P.songsLast)}>Añadir al final de la cola</button>
             <button onClick={hacer(P.songsMix)}>Entremezclar en la cola</button>
+            <button onClick={() => { setAbierto(false); setAnadir(true); }}>Añadir a una playlist…</button>
+            {una && <button onClick={() => { setAbierto(false); setInfo(true); }}>Información…</button>}
           </span>
         </>
       )}
+      {anadir && <AnadirALista canciones={canciones()} onClose={() => setAnadir(false)} />}
+      {info && una && <InfoCancion c={una} onClose={() => setInfo(false)} />}
     </span>
   );
 }
@@ -247,7 +305,7 @@ function Busqueda({ q }: { q: string }) {
 }
 
 // ───────── Detalle ─────────
-function Canciones({ canciones, conPista }: { canciones: Cancion[]; conPista: boolean }) {
+function Canciones({ canciones, conPista, edicion }: { canciones: Cancion[]; conPista: boolean; edicion?: { mover: (i: number, d: -1 | 1) => void; quitar: (i: number) => void } }) {
   const s = P.usePlayer();
   const sonando = s.episode && s.episode.id < 0 ? s.episode.audio_url : "";
   return (
@@ -261,7 +319,13 @@ function Canciones({ canciones, conPista }: { canciones: Cancion[]; conPista: bo
               <span className="musica-textos"><strong>{c.titulo}</strong><span className="muted small">{conPista ? c.artista : [c.artista, c.album].filter(Boolean).join(" · ")}</span></span>
               <span className="muted small">{mmss(c.segundos)}</span>
             </button>
-            <MenuCola canciones={() => [c]} />
+            {edicion ? (
+              <span className="musica-edicion">
+                <button className="icon" disabled={i === 0} onClick={() => edicion.mover(i, -1)} title="Subir" aria-label="Subir">↑</button>
+                <button className="icon" disabled={i === canciones.length - 1} onClick={() => edicion.mover(i, 1)} title="Bajar" aria-label="Bajar">↓</button>
+                <button className="icon" onClick={() => edicion.quitar(i)} title="Quitar de la playlist" aria-label="Quitar de la playlist">✕</button>
+              </span>
+            ) : <MenuCola canciones={() => [c]} una={c} />}
           </li>
         );
       })}
@@ -308,6 +372,8 @@ function AlbumPage({ id }: { id: string }) {
 
 function ListaPage({ id }: { id: string }) {
   const [c, otra] = useCarga(() => M.lista(id), [id]);
+  const [editar, setEditar] = useState(false);
+  const aplicar = (f: () => Promise<unknown>) => f().then(() => { olvidarListas(); otra(); }, (e) => notify((e as Error).message));
   return (
     <section className="musica">
       <Atras />
@@ -315,7 +381,23 @@ function ListaPage({ id }: { id: string }) {
         <>
           <Cabecera portada={<div className="musica-cab-polas"><PortadaLista l={l} /></div>} titulo={l.nombre}
             detalle={[nCanciones(cs.length), cs.length ? duracionTxt(cs.reduce((t, x) => t + x.segundos, 0)) : ""].filter(Boolean).join(" · ")} canciones={cs} />
-          <Canciones canciones={cs} conPista={false} />
+          <div className="musica-cab-btns">
+            <button className={`glass-btn glass pill${editar ? " is-on" : ""}`} onClick={() => setEditar(!editar)}>{editar ? "Terminar de editar" : "Editar playlist"}</button>
+            {editar && <button className="glass-btn glass pill" onClick={() => {
+              const n = prompt("Nuevo nombre de la playlist", l.nombre)?.trim();
+              if (n && n !== l.nombre) aplicar(() => api.sub("updatePlaylist", { playlistId: l.id, name: n }));
+            }}>Renombrar</button>}
+            {editar && <button className="glass-btn glass pill danger" onClick={async () => {
+              if (await confirmar({ titulo: `¿Borrar la playlist «${l.nombre}»?`, texto: "Se borra del servidor de música. Las canciones siguen en tu biblioteca.", aceptar: "Borrar", peligro: true })) {
+                api.sub("deletePlaylist", { id: l.id }).then(() => { olvidarListas(); location.hash = "#/musica"; }, (e) => notify((e as Error).message));
+              }
+            }}>Borrar</button>}
+          </div>
+          <Canciones canciones={cs} conPista={false} edicion={editar ? {
+            // Subsonic no tiene «mover»: se guarda la playlist entera con el nuevo orden
+            mover: (i, d) => { const n = cs.map((x) => x.id); [n[i], n[i + d]] = [n[i + d], n[i]]; aplicar(() => api.sub("createPlaylist", { playlistId: l.id, songId: n })); },
+            quitar: (i) => aplicar(() => api.sub("updatePlaylist", { playlistId: l.id, songIndexToRemove: i })),
+          } : undefined} />
         </>
       )}</Estado>
     </section>
