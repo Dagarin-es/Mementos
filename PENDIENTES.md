@@ -105,6 +105,8 @@
 - Daniel: lo de la pantalla (tamaño/disposición), «si es lo que hay, es lo que hay»: no se toca.
 
 - [ ] **Android Auto y reproductor** (pedido 18-dic-2026): saltar entre capítulos con anterior/siguiente (volante, pantalla y notificación; al pasar del último capítulo, siguiente episodio); la carátula y el título cambian con el capítulo que suena; botones atrás 10 s / adelante 30 s; corazón (episodio que te gusta); botón de episodio siguiente; carátulas en cuadrícula en Android Auto; estado de escuchado en los episodios; icono (logo) más grande dentro del círculo. En la app: botones de capítulo anterior/siguiente y corazón en el reproductor.
+- [ ] **Android Auto, más mejoras** (elegidas por Daniel 18-dic-2026): (1) texto «Capítulo 3/12 · título» junto al nombre del podcast en la pantalla del coche; (2) carátula del capítulo lo más grande posible, y la del episodio si el capítulo no tiene; (3) carpetas Novedades, Listas y Corazones con su propia carátula/icono, y **Corazones** como carpeta nueva con los episodios marcados. Descartado por ahora: botón de velocidad en el coche.
+- PR #1 (capítulos en Android Auto, carátula por capítulo, corazón y botones) **fusionada en main** el 18-dic-2026; sin probar aún en un coche real.
 
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.
