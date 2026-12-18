@@ -6,6 +6,7 @@
 - **Android Auto, carpetas con carátula**: Novedades, Corazones y las listas tienen su propio icono.
 - **Corazones**: marca los episodios que te gustan (reproductor de la app, de la web y de Android Auto). Carpeta **Corazones** en Android Auto y pestaña **Corazones** en la web; lo que empieces desde ahí sigue con el resto.
 - **Web**: el reproductor muestra «Capítulo 3/12» y tiene botón de corazón. Las carátulas ya no se ven con el borde y el reflejo mal (las oscuras quedaban lavadas y las claras sin marco).
+- **Web, margen de las carátulas**: en el mosaico de Podcasts, si un título ocupaba dos líneas, el marco de cristal de las demás carátulas de esa fila se estiraba y dejaba un margen de sobra abajo. Ya no se estira.
 - Dependencias: WorkManager 2.10.5. Media3 1.5.1, Compose BOM 2024.12.01, Room 2.6.1 y Coil 2.7.0 ya son lo último de su serie.
 - Servidor: nueva columna `liked` en los episodios (migración automática) y rutas `/api/corazones` y `/api/episodios/:id/corazon`.
 
