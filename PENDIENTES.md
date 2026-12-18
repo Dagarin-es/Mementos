@@ -111,12 +111,11 @@
 - Nota: en Android Auto la cola de Novedades/Corazones solo se aplica si lo último que abriste fue esa carpeta.
 - PR #1 (capítulos en Android Auto, carátula por capítulo, corazón y botones) **fusionada en main** el 18-dic-2026; sin probar aún en un coche real.
 
-## Probar la 0.8 (lo primero)
-- [ ] Coche: anterior/siguiente cambian de capítulo; cambia la carátula y la línea «Capítulo n/N · podcast»; botones de salto y corazón (si caben); en el último capítulo, siguiente episodio.
-- [ ] Coche: carpetas Novedades, Corazones y listas con su icono; marcar un corazón y ver el episodio en Corazones; empezar uno desde Corazones o Novedades y que siga con el resto.
-- [ ] Móvil: Novedades como cola (varios podcasts, cambiando el orden, con una lista elegida); corazón en el reproductor.
-- [ ] Web: pestaña Corazones, corazón y «Capítulo n/N» en el reproductor; carátulas oscuras y claras bien dibujadas en el mosaico y en la lista.
-- [ ] Pendiente de 0.4–0.7 aún sin probar en el coche/móvil: Android Auto completo, estadísticas, descargas automáticas, buscador de podcasts, temporizador.
+## Probar la 0.8 (checklist de Daniel, 18-dic-2026)
+- [x] Móvil: Novedades como cola (varios podcasts, cambio de orden, con lista elegida) y corazón en el reproductor.
+- [x] Web: pestaña Corazones, corazón y «Capítulo n/N», carátulas, migración del servidor.
+- [x] De 0.4–0.7: Android Auto básico (árbol, Novedades, reproducir y pasar al siguiente), estadísticas, descargas automáticas, buscador de podcasts, temporizador, modo oscuro y Release v0.8.0 con la APK firmada.
+- [ ] **Sin probar aún (coche): lo nuevo de Android Auto 0.8**: saltar de capítulo con anterior/siguiente; carátula y título por capítulo, con «Capítulo n/N · podcast»; botones atrás 10 s / adelante 30 s / corazón / siguiente episodio; carpetas con icono (Novedades, Corazones, listas); episodio con corazón en la carpeta Corazones; seguir con el resto de la carpeta desde Novedades o Corazones; tarjeta dividida y panel ancho.
 
 ## Versión 0.9 (pedido 18-dic-2026, sin generar)
 - [ ] Web, mosaico de Podcasts: el título del podcast **centrado** bajo la carátula.
