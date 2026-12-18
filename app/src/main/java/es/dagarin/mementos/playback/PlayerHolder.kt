@@ -31,6 +31,7 @@ data class PlayerUi(
     val speed: Float = 1f,
     val hasNext: Boolean = false,
     val hasPrevious: Boolean = false,
+    val liked: Boolean = false,
 )
 
 /** Puente entre la interfaz y el servicio de reproducción (a través de un MediaController). */
@@ -40,6 +41,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var chaptersFor: String? = null
+    private var likedJob: Job? = null
 
     private val _state = MutableStateFlow(PlayerUi())
     val state: StateFlow<PlayerUi> = _state
@@ -73,22 +75,26 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     private fun refresh(c: Player) {
         val item = c.currentMediaItem
         val id = item?.mediaId
+        val ex = item?.mediaMetadata?.extras
         _state.value = PlayerUi(
             mediaId = id,
-            title = item?.mediaMetadata?.title?.toString().orEmpty(),
-            podcast = item?.mediaMetadata?.artist?.toString().orEmpty(),
-            artwork = item?.mediaMetadata?.artworkUri?.toString(),
+            title = ex?.getString(EX_TITLE) ?: item?.mediaMetadata?.title?.toString().orEmpty(),
+            podcast = ex?.getString(EX_PODCAST) ?: item?.mediaMetadata?.artist?.toString().orEmpty(),
+            artwork = ex?.getString(EX_ART) ?: item?.mediaMetadata?.artworkUri?.toString(),
             isPlaying = c.isPlaying,
             buffering = c.playbackState == Player.STATE_BUFFERING,
             durationMs = c.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0,
             speed = c.playbackParameters.speed,
             hasNext = c.hasNextMediaItem(),
             hasPrevious = c.hasPreviousMediaItem(),
+            liked = _state.value.liked && _state.value.mediaId == id,
         )
         if (id != chaptersFor) {
             chaptersFor = id
             _chapters.value = emptyList()
             val epId = id?.episodeIdOrNull() ?: return
+            likedJob?.cancel()
+            likedJob = scope.launch { repo.dao.likedFlow(epId).collect { l -> _state.value = _state.value.copy(liked = l == true) } }
             scope.launch {
                 val ep = repo.dao.episode(epId) ?: return@launch
                 val list = repo.chapters(ep)
@@ -113,6 +119,10 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     fun seekForward() = withController { it.seekForward() }
     fun next() = withController { it.seekToNextMediaItem() }
     fun previous() = withController { it.seekToPreviousMediaItem() }
+    /** Capítulo siguiente/anterior (al pasar del último o del primero, cambia de episodio). */
+    fun chapterNext() = withController { it.seekToNext() }
+    fun chapterPrevious() = withController { it.seekToPrevious() }
+    fun toggleLike() { state.value.mediaId?.episodeIdOrNull()?.let { id -> scope.launch(Dispatchers.IO) { repo.toggleLike(id) } } }
     fun setSpeed(speed: Float) = withController { it.setPlaybackSpeed(speed) }
 
     // ── Temporizador para dormir ──

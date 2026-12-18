@@ -1,6 +1,8 @@
 package es.dagarin.mementos.playback
 
 import android.net.Uri
+import android.os.Bundle
+import androidx.media3.session.MediaConstants
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import es.dagarin.mementos.data.Episode
@@ -10,6 +12,10 @@ import java.io.File
 
 const val ROOT_ID = "root"
 const val NEWS_ID = "news"
+const val EX_TITLE = "mementos.epTitle"
+const val EX_ART = "mementos.epArt"
+const val EX_PODCAST = "mementos.podcast"
+
 fun episodeMediaId(id: Long) = "ep:$id"
 fun podcastMediaId(id: Long) = "pod:$id"
 fun String.episodeIdOrNull(): Long? = if (startsWith("ep:")) removePrefix("ep:").toLongOrNull() else null
@@ -33,6 +39,24 @@ fun Episode.toMediaItem(podcastTitle: String, podcastImage: String?): MediaItem 
         .setIsBrowsable(false)
         .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
     if (durationSec > 0) meta.setDurationMs(durationSec * 1000L)
+    val extras = Bundle()
+    // Los datos del episodio (el título y la carátula visibles pueden pasar a ser los del capítulo)
+    extras.putString(EX_TITLE, title)
+    extras.putString(EX_ART, (imageUrl ?: podcastImage))
+    extras.putString(EX_PODCAST, podcastTitle)
+    // Android Auto: marca de escuchado / a medias
+    extras.putInt(
+        MediaConstants.EXTRAS_KEY_COMPLETION_STATUS,
+        when {
+            played -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_FULLY_PLAYED
+            positionMs > 0 -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_PARTIALLY_PLAYED
+            else -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_NOT_PLAYED
+        },
+    )
+    if (!played && positionMs > 0 && durationSec > 0) {
+        extras.putDouble(MediaConstants.EXTRAS_KEY_COMPLETION_PERCENTAGE, (positionMs / (durationSec * 1000.0)).coerceIn(0.0, 1.0))
+    }
+    meta.setExtras(extras)
     return MediaItem.Builder().setMediaId(episodeMediaId(id)).setUri(uri).setMediaMetadata(meta.build()).build()
 }
 
