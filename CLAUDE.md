@@ -41,6 +41,9 @@ Dos entregas por versión, con el mismo número:
 - Web aprobada (dic-2026): `server/` + `web/` en este repo, Node 26 LTS + TypeScript + Vite, SQLite, Docker en su Proxmox
   tras Nginx Proxy Manager. En cada «genera» se entrega `mementos-X.Y.Z.zip` (mismo número que la APK) + `actualizar-mementos.sh`.
 
+- Sincronización app ↔ servidor: en la **primera** sincronización manda la app (decisión dic-2026); después gana el cambio más reciente.
+- Podcasting 2.0: se leen todas las etiquetas `podcast:`; botón ⓘ con «Tags 2.0» y notas con enlaces; el botón de transcripción solo existe si el episodio la trae, y se borra con el episodio. Fecha de escucha guardada aparte (no al marcar como escuchado). Saltar silencios y velocidad por podcast: descartados.
+
 ## Regla fija
 - **La app de Android funciona totalmente sola.** El servidor es opcional: si existe, sincroniza con él; si no, la app hace todo
   por su cuenta (feeds, descargas, reproducción, listas, OPML, Android Auto). Nada de la app puede depender del servidor.
