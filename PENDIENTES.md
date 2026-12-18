@@ -118,6 +118,20 @@
 - [ ] Web: pestaña Corazones, corazón y «Capítulo n/N» en el reproductor; carátulas oscuras y claras bien dibujadas en el mosaico y en la lista.
 - [ ] Pendiente de 0.4–0.7 aún sin probar en el coche/móvil: Android Auto completo, estadísticas, descargas automáticas, buscador de podcasts, temporizador.
 
+## Versión 0.9 (pedido 18-dic-2026, sin generar)
+- [ ] Web, mosaico de Podcasts: el título del podcast **centrado** bajo la carátula.
+- [ ] Web, Novedades: al arrastrar un episodio la animación es tosca. Que sea como en la APK: el episodio que mueves **flota** sobre los demás (sombra, ligeramente levantado) hasta que lo sueltas en su sitio, y los demás se apartan con suavidad.
+- [ ] **Icono de la app en el móvil** (captura de Daniel, One UI): el dibujo sale demasiado grande y se recorta, no se ve el borde de la polaroid. Causa: en la 0.8 el primer plano del icono adaptable quedó a escala 0.9 (era 0.68 hasta la 0.7); `ic_fg_*.xml` y `tools/gen_icons.py` no coinciden. Volver a la escala 0.68 (zona segura) en los 5 iconos, regenerar con el script y comparar con el original (`web/public/iconos/2.svg`: polaroid completa con su margen sobre ámbar).
+- [ ] App, reproductor: botón de **temporizador para dormir solo con el icono** (sin texto); el de **me gusta** igual. Botón de play un poco más pequeño; barra de tiempo menos alta; temporizador y corazón **en la misma fila** que anterior / play / siguiente. **Quitar** los botones de adelantar 30 s y retroceder 10 s (el desplazamiento se hace con la barra). (Entendido solo para la app; en la web, de momento, se quedan. Confirmar.)
+- [ ] App, cabecera: el **logo de Mementos siempre arriba a la izquierda**. Los iconos de cada sección van en sus botones, no en la cabecera.
+- [ ] App, dentro de un podcast: arriba siempre el icono de Mementos, a su derecha una flecha («>») y la carátula del podcast.
+- [ ] App: al pulsar el icono de Mementos se abre el desplegable de… (**frase cortada en el mensaje: preguntar a Daniel qué desplegable**).
+- [ ] Web, «Temporizador para dormir»: quitar el borde general raro de la ventana y dar efecto cristal a los botones de tiempo (como los demás botones de cristal).
+- [ ] Web: la sección **Corazones** solo con el icono del corazón, sin texto. **Añadir Corazones también a la app** (lista de episodios con corazón, con cola como en la web).
+- [ ] Estadísticas: con web y app, lo escuchado en un dispositivo y en otro se verá **todo junto** (sincronizado con el servidor, depende de la sincronización app ↔ servidor). Guardar aparte el origen (dispositivo/app/web) de cada escucha para poder sacar estadísticas de dónde se escucha más, sin mezclarlo en la vista normal.
+- Preguntas de Daniel (18-dic): ¿Spotify como fuente de búsqueda? ¿compatibilidad con Podcasting 2.0? ¿qué falta? Respondidas en el chat. Ideas que él propone: **comentarios/notas del episodio con sus enlaces** y **subtítulos (transcripciones)**.
+- [ ] Ideas aprobadas por decidir: notas del episodio (descripción con enlaces pulsables, y las de cada capítulo si el feed las trae); transcripciones `podcast:transcript` (leer y tocar una línea para saltar ahí).
+
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.
 - [ ] Sincronizar suscripciones, listas, posición y escuchados (gana el cambio más reciente).
