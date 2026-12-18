@@ -97,7 +97,7 @@
 ## Probar la 0.7 (lo primero)
 - [ ] Novedades: arrastrar con el asa, salir y volver: se mantiene «Mi orden». Probar cada opción de Ordenar.
 - [ ] Modo oscuro: ya no hay títulos negros; título de sección arriba con su icono; «+ Lista» alineado.
-- [ ] Botón +: escribir un título (p. ej. «hoy por hoy») y añadir uno de los resultados (app y web). La búsqueda no se pudo probar con los índices reales desde aquí.
+- [ ] Botón +: escribir un título (p. ej. «hoy por hoy») y añadir uno de los resultados (app y web). (Los dos índices respondieron bien en una prueba desde aquí y sus datos se leen correctamente.)
 - [ ] Temporizador: 15 min o el tuyo; al acabar se apaga el reproductor.
 
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
