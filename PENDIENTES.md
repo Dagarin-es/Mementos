@@ -147,6 +147,13 @@
 - [ ] Web (Docker): `bash /opt/actualizar-mementos.sh`; título centrado, arrastre flotante, dormir, ⓘ, subtítulos, cola en «Capítulos y cola», Corazones solo con el icono, copia en Ajustes.
 - [ ] **Coche (sigue sin probar, de la 0.8)**: Android Auto: capítulos con anterior/siguiente, carátula y título por capítulo, botones, carpetas con icono y Corazones.
 
+## Pedido tras probar la 0.9 (18-dic-2026, sin generar)
+- [ ] **Volver a donde estabas**: al entrar en un podcast y volver, la lista sigue sin recuperar su posición (el `ScrollMemory` de la 0.9 no funciona en este caso). Revisar en qué lista falla (Podcasts, Novedades, Corazones, episodios) y arreglarlo.
+- [ ] **Botón ⓘ**: sale en todas partes pero solo da información en el podcast; en los episodios no. Que en el episodio muestre sus etiquetas «Tags 2.0», notas y enlaces.
+- [ ] **Menú ⋮ de un episodio** (lista de episodios): ahí sí aparece la información; unificar con el ⓘ para que se vea lo mismo.
+- [ ] **Subtítulos (prueba, quizá no se quede)**: recuadro «CC» visible en los episodios que tengan subtítulos/transcripción, en la lista y en el reproductor, para saber cuáles los traen y cuáles no.
+- [ ] **Notas del episodio** (show notes): no se ven en el episodio que está abierto en el reproductor; mostrarlas.
+
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.
 - [ ] **Primera sincronización: manda la app** (decisión de Daniel, 18-dic-2026): lo que tenga la app sustituye al servidor la primera vez; después gana el cambio más reciente.
