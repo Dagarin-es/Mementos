@@ -104,6 +104,8 @@
 - [ ] **Novedades como cola**: al terminar un episodio que empezaste desde Novedades, empieza el siguiente de esa lista, en el orden que estés viendo (nuevo, antiguo, alfabético, «Mi orden»…; y si estás en una lista, solo los de esa lista). Ahora sigue el siguiente del podcast. App (y Android Auto: carpeta Novedades) y web.
 - Daniel: lo de la pantalla (tamaño/disposición), «si es lo que hay, es lo que hay»: no se toca.
 
+- [ ] **Android Auto y reproductor** (pedido 18-dic-2026): saltar entre capítulos con anterior/siguiente (volante, pantalla y notificación; al pasar del último capítulo, siguiente episodio); la carátula y el título cambian con el capítulo que suena; botones atrás 10 s / adelante 30 s; corazón (episodio que te gusta); botón de episodio siguiente; carátulas en cuadrícula en Android Auto; estado de escuchado en los episodios; icono (logo) más grande dentro del círculo. En la app: botones de capítulo anterior/siguiente y corazón en el reproductor.
+
 ## Siguiente versión: sincronizar app ↔ servidor (decidido)
 - [ ] En la app: Ajustes → servidor (dirección, usuario, contraseña). Sin servidor, todo sigue igual.
 - [ ] Sincronizar suscripciones, listas, posición y escuchados (gana el cambio más reciente).

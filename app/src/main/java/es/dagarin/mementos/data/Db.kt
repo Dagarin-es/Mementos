@@ -41,6 +41,8 @@ data class Episode(
     @ColumnInfo(defaultValue = "0") val isNew: Boolean = false,
     /** La descarga la hizo Mementos solo (Novedades): se borra al salir de Novedades. Las descargas a mano se respetan. */
     @ColumnInfo(defaultValue = "0") val autoDl: Boolean = false,
+    /** Corazón: te gustó este episodio. */
+    @ColumnInfo(defaultValue = "0") val liked: Boolean = false,
 )
 
 /** Tiempo escuchado de verdad (reproduciendo), por día y episodio. `day` = días desde 1970 en hora local. */
@@ -125,6 +127,12 @@ interface MementosDao {
 
     @Query("SELECT * FROM episodes WHERE id = :id")
     suspend fun episode(id: Long): Episode?
+
+    @Query("SELECT liked FROM episodes WHERE id = :id")
+    fun likedFlow(id: Long): Flow<Boolean?>
+
+    @Query("UPDATE episodes SET liked = :liked WHERE id = :id")
+    suspend fun setLiked(id: Long, liked: Boolean)
 
     /** Devuelve el id de cada uno, o -1 si ya existía. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -257,7 +265,7 @@ interface MementosDao {
     fun listsOf(podcastId: Long): Flow<List<Long>>
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class], version = 4, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class], version = 5, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -288,6 +296,13 @@ abstract class MementosDb : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_listen_time_podcastId` ON `listen_time` (`podcastId`)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `completions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `episodeId` INTEGER NOT NULL, `podcastId` INTEGER NOT NULL, `at` INTEGER NOT NULL)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_completions_podcastId` ON `completions` (`podcastId`)")
+            }
+        }
+
+        /** 0.7 → 0.8: corazón en los episodios. */
+        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `episodes` ADD COLUMN `liked` INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

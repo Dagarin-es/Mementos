@@ -3,14 +3,21 @@ package es.dagarin.mementos.playback
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
+import android.os.Bundle
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import es.dagarin.mementos.data.Chapter
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -18,10 +25,13 @@ import es.dagarin.mementos.MainActivity
 import es.dagarin.mementos.app
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Servicio de reproducción: lo usan la app, la notificación, los auriculares y Android Auto.
@@ -34,6 +44,12 @@ class PlaybackService : MediaLibraryService() {
     private val repo get() = applicationContext.app.repo
     private val prefs by lazy { getSharedPreferences("playback", MODE_PRIVATE) }
     private var currentId: Long? = null
+    /** Capítulos del episodio que suena y el que está sonando ahora (-1 = ninguno). */
+    private var chapters: List<Chapter> = emptyList()
+    private var chapterIdx = -1
+    private var liked = false
+    private var likeJob: Job? = null
+    private lateinit var basePlayer: ExoPlayer
     /** Desde cuándo suena sin pausa (para el tiempo de escucha); null = parado. */
     private var playingSince: Long? = null
 
@@ -61,13 +77,19 @@ class PlaybackService : MediaLibraryService() {
             .setSeekForwardIncrementMs(30_000)
             .build()
 
+        basePlayer = player
         player.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) = updateChapter()
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) { if (playingSince == null) playingSince = android.os.SystemClock.elapsedRealtime() }
                 else { flushListening(currentId, false); saveNow(player) }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // Cambiar la carátula/título del capítulo sustituye el elemento: no es un episodio nuevo
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
+                    mediaItem?.mediaId?.episodeIdOrNull() == currentId && currentId != null) return
                 // Al pasar solo al siguiente, el anterior se da por escuchado
                 val prev = currentId
                 flushListening(prev, player.isPlaying)
@@ -77,6 +99,7 @@ class PlaybackService : MediaLibraryService() {
                     scope.launch(Dispatchers.IO) { repo.finished(prev, natural = true) }
                 }
                 currentId?.let { prefs.edit().putLong("last", it).apply() }
+                loadChaptersAndLike(currentId)
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -92,13 +115,111 @@ class PlaybackService : MediaLibraryService() {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaLibrarySession.Builder(this, player, LibraryCallback()).setSessionActivity(activity).build()
+        session = MediaLibrarySession.Builder(this, ChapterPlayer(player), LibraryCallback()).setSessionActivity(activity).build()
+
+        // Cada segundo mira si ha cambiado el capítulo (carátula y título)
+        scope.launch {
+            while (true) {
+                delay(1_000)
+                if (player.isPlaying) updateChapter()
+            }
+        }
 
         // Guarda la posición cada 5 s mientras suena
         scope.launch {
             while (true) {
                 delay(5_000)
                 if (player.isPlaying) { flushListening(currentId, true); saveNow(player) }
+            }
+        }
+    }
+
+    // ── Capítulos y botones de Android Auto ──
+
+    private fun loadChaptersAndLike(id: Long?) {
+        chapters = emptyList()
+        chapterIdx = -1
+        likeJob?.cancel()
+        if (id == null) return
+        likeJob = scope.launch {
+            val ep = withContext(Dispatchers.IO) { repo.dao.episode(id) } ?: return@launch
+            launch {
+                val list = withContext(Dispatchers.IO) { repo.chapters(ep) }.sortedBy { it.startMs }
+                if (currentId == id) { chapters = list; chapterIdx = -2; updateChapter() }
+            }
+            repo.dao.likedFlow(id).collectLatest { l ->
+                liked = l == true
+                refreshButtons()
+            }
+        }
+    }
+
+    /** Si ha cambiado el capítulo, pone su título y su carátula (la del episodio si el capítulo no trae). */
+    private fun updateChapter() {
+        val player = basePlayer
+        val item = player.currentMediaItem ?: return
+        val pos = player.currentPosition
+        val idx = chapters.indexOfLast { it.startMs <= pos }
+        if (idx == chapterIdx) return
+        chapterIdx = idx
+        val ex = item.mediaMetadata.extras
+        val epTitle = ex?.getString(EX_TITLE) ?: item.mediaMetadata.title?.toString().orEmpty()
+        val epArt = ex?.getString(EX_ART)
+        val podcast = ex?.getString(EX_PODCAST) ?: item.mediaMetadata.albumTitle?.toString().orEmpty()
+        val ch = chapters.getOrNull(idx)
+        val meta = item.mediaMetadata.buildUpon()
+            .setTitle(ch?.title ?: epTitle)
+            .setArtist(if (ch != null) "$podcast · $epTitle" else podcast)
+            .setSubtitle(if (ch != null) epTitle else null)
+            .setArtworkUri((ch?.imageUrl ?: epArt)?.let(android.net.Uri::parse))
+            .build()
+        if (meta == item.mediaMetadata) return
+        // Solo cambian los metadatos: ExoPlayer no reinicia la reproducción
+        player.replaceMediaItem(player.currentMediaItemIndex, item.buildUpon().setMediaMetadata(meta).build())
+    }
+
+    private fun refreshButtons() {
+        session?.setMediaButtonPreferences(
+            listOf(
+                CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
+                    .setSessionCommand(CMD_BACK).setDisplayName("Atrás 10 s").build(),
+                CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30)
+                    .setSessionCommand(CMD_FORWARD).setDisplayName("Adelante 30 s").build(),
+                CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
+                    .setSessionCommand(CMD_LIKE).setDisplayName(if (liked) "Quitar el corazón" else "Me gusta").build(),
+                CommandButton.Builder(CommandButton.ICON_QUEUE_NEXT)
+                    .setSessionCommand(CMD_NEXT_EPISODE).setDisplayName("Episodio siguiente").build(),
+            ),
+        )
+    }
+
+    /** Anterior/siguiente saltan de capítulo (y al pasar del último o del primero, de episodio). */
+    private inner class ChapterPlayer(p: Player) : ForwardingPlayer(p) {
+        override fun getAvailableCommands(): Player.Commands =
+            super.getAvailableCommands().buildUpon().addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS).build()
+
+        override fun isCommandAvailable(command: Int): Boolean =
+            command == Player.COMMAND_SEEK_TO_NEXT || command == Player.COMMAND_SEEK_TO_PREVIOUS || super.isCommandAvailable(command)
+
+        override fun seekToNext() {
+            val pos = currentPosition
+            val next = chapters.firstOrNull { it.startMs > pos + 300 }
+            when {
+                next != null -> seekTo(next.startMs)
+                hasNextMediaItem() -> seekToNextMediaItem()
+                else -> seekTo(if (duration > 0) duration else pos)
+            }
+        }
+
+        override fun seekToPrevious() {
+            val pos = currentPosition
+            val cur = chapters.lastOrNull { it.startMs <= pos }
+            if (cur != null && pos - cur.startMs > 3_000) { seekTo(cur.startMs); return }
+            val prev = chapters.lastOrNull { it.startMs < (cur?.startMs ?: 0L) }
+            when {
+                prev != null -> seekTo(prev.startMs)
+                hasPreviousMediaItem() && pos < 3_000 -> seekToPreviousMediaItem()
+                else -> seekTo(0)
             }
         }
     }
@@ -142,6 +263,30 @@ class PlaybackService : MediaLibraryService() {
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
 
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                .add(CMD_BACK).add(CMD_FORWARD).add(CMD_LIKE).add(CMD_NEXT_EPISODE).build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(cmds).build()
+        }
+
+        override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) = refreshButtons()
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            val p = session.player
+            when (customCommand.customAction) {
+                CMD_BACK.customAction -> p.seekBack()
+                CMD_FORWARD.customAction -> p.seekForward()
+                CMD_NEXT_EPISODE.customAction -> p.seekToNextMediaItem()
+                CMD_LIKE.customAction -> currentId?.let { id -> scope.launch(Dispatchers.IO) { repo.toggleLike(id) } }
+            }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
@@ -161,7 +306,13 @@ class PlaybackService : MediaLibraryService() {
                 MediaMetadata.Builder().setTitle("Mementos").setIsBrowsable(true).setIsPlayable(false)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build(),
             ).build()
-            return Futures.immediateFuture(LibraryResult.ofItem(root, params))
+            // Carátulas en cuadrícula para podcasts y listas; episodios en lista
+            val extras = Bundle().apply {
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+                putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+            }
+            val rootParams = LibraryParams.Builder().setExtras(extras).build()
+            return Futures.immediateFuture(LibraryResult.ofItem(root, rootParams))
         }
 
         override fun onGetChildren(
@@ -248,3 +399,8 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 }
+
+private val CMD_BACK = SessionCommand("mementos.back10", Bundle.EMPTY)
+private val CMD_FORWARD = SessionCommand("mementos.forward30", Bundle.EMPTY)
+private val CMD_LIKE = SessionCommand("mementos.like", Bundle.EMPTY)
+private val CMD_NEXT_EPISODE = SessionCommand("mementos.nextEpisode", Bundle.EMPTY)

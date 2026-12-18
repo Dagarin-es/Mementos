@@ -540,12 +540,22 @@ fun PlayerScreen(onBack: () -> Unit) {
                 }
             }
             item {
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(enabled = s.hasPrevious, onClick = { player.previous() }) { Icon(Icons.Default.SkipPrevious, "Episodio anterior", Modifier.size(32.dp)) }
-                    IconButton(onClick = { player.seekBack() }) { Icon(Icons.Default.Replay10, "Retroceder 10 segundos", Modifier.size(32.dp)) }
+                val hayCaps = chapters.size > 1
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                    IconButton(enabled = s.hasPrevious, onClick = { player.previous() }) { Icon(Icons.Default.SkipPrevious, "Episodio anterior", Modifier.size(28.dp)) }
+                    if (hayCaps) IconButton(onClick = { player.chapterPrevious() }) { Icon(Icons.Default.FastRewind, "Capítulo anterior", Modifier.size(28.dp)) }
+                    IconButton(onClick = { player.seekBack() }) { Icon(Icons.Default.Replay10, "Retroceder 10 segundos", Modifier.size(28.dp)) }
                     PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 72.dp)
-                    IconButton(onClick = { player.seekForward() }) { Icon(Icons.Default.Forward30, "Adelantar 30 segundos", Modifier.size(32.dp)) }
-                    IconButton(enabled = s.hasNext, onClick = { player.next() }) { Icon(Icons.Default.SkipNext, "Episodio siguiente", Modifier.size(32.dp)) }
+                    IconButton(onClick = { player.seekForward() }) { Icon(Icons.Default.Forward30, "Adelantar 30 segundos", Modifier.size(28.dp)) }
+                    if (hayCaps) IconButton(onClick = { player.chapterNext() }) { Icon(Icons.Default.FastForward, "Capítulo siguiente", Modifier.size(28.dp)) }
+                    IconButton(enabled = s.hasNext, onClick = { player.next() }) { Icon(Icons.Default.SkipNext, "Episodio siguiente", Modifier.size(28.dp)) }
+                }
+            }
+            item {
+                TextButton(onClick = { player.toggleLike() }) {
+                    Icon(if (s.liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, Modifier.size(18.dp), tint = if (s.liked) LocalAcentoTexto.current else LocalContentColor.current)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (s.liked) "Te gusta" else "Me gusta")
                 }
             }
             item {

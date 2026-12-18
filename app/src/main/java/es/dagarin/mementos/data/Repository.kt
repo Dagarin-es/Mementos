@@ -313,6 +313,12 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         dao.setAutoDl(ep.id, false)
     }
 
+    suspend fun toggleLike(id: Long): Boolean {
+        val now = !(dao.episode(id)?.liked ?: false)
+        dao.setLiked(id, now)
+        return now
+    }
+
     suspend fun setPlayed(id: Long, played: Boolean) = if (played) finished(id) else dao.setPlayed(id, false)
 
     companion object {
