@@ -154,14 +154,19 @@
 - Decidido: la configuración de música se guarda en cada sitio por separado (móvil / servidor), sin sincronizar.
 - Queda para otra versión: subir Media3 a 1.11 y Compose a 2026.12 (piden AGP 9.1).
 
-## Probar la 0.10 (lo primero)
-- [ ] Reproductor: marco de cristal, barra de progreso (tocar y arrastrar), cápsula y fila de cristal; CC atenuado si el episodio no trae subtítulos; Info abre la información del episodio; notas del episodio debajo.
-- [ ] Anillo con flecha dentro del play al empezar un episodio sin descargar (con la conexión lenta se nota más).
-- [ ] Recuadro CC en las listas de episodios y en Novedades/Corazones.
-- [ ] Entrar en un podcast y volver: Podcasts en mosaico y en lista vuelven al mismo punto.
-- [ ] Ajustes → Música en la app: poner el Navidrome (en casa y fuera), usuario y contraseña → «Probar conexión». Probar también con datos móviles y con la dirección mala.
-- [ ] Lo mismo en la web (Docker: `bash /opt/actualizar-mementos.sh`); la prueba la hace el servidor, así que las direcciones deben llegarle.
-- [ ] **Coche (sigue sin probar, de la 0.8)**: Android Auto con capítulos, carátula por capítulo, botones y carpetas con icono.
+## Probar la 0.10 (checklist de Daniel, 18-dic-2026)
+- [x] Reproductor de cristal, play con descarga, CC, notas, Info del episodio, volver al punto de la lista.
+- [x] Ajustes → Música en la app y en la web (probar conexión).
+- [ ] **Sin probar aún (coche, de la 0.8)**: Android Auto con anterior/siguiente de capítulo, carátula y título por capítulo, «Capítulo n/N · podcast», botones atrás 10 s / adelante 30 s / corazón / siguiente, carpetas con icono, Corazones y tarjeta dividida.
+- [ ] **De la 0.9 sin marcar**: ⓘ con Tags 2.0 en un podcast con personas o transcripción; subtítulos (línea resaltada, tocar salta); «Reproducir a continuación» y su cola; fecha «Escuchado el…» solo al terminar entero; copia de seguridad (exportar, borrar un podcast, importar); icono sin recorte en One UI.
+- Formato del checklist en PDF: las casillas sin marcar van **en blanco** (cuadro dibujado, no un carácter que salga negro).
+
+## Pedido tras probar la 0.10 (18-dic-2026, sin generar)
+- [ ] **Reproductor, carátula más pequeña** (captura de Daniel: los controles de abajo quedan cortados): reducir la carátula lo justo para que salgan todos los controles (corazón, cápsula, dormir, fila de cristal) y ajustarla al tamaño de la pantalla (alto disponible), no un tamaño fijo.
+- [ ] **Subtítulos dentro del reproductor**: abajo, **antes de los capítulos** si los hay, con la línea que suena resaltada y moviéndose sincronizada con el audio (y tocar una línea salta a ese punto). Sustituye al diálogo actual del botón CC (que pasa a llevar a esa sección).
+- [ ] **Menú inferior**: al pulsar una sección (Podcasts, Música…), ir siempre a su página principal (cerrando lo abierto: ficha de podcast, reproductor, ajustes…), también si ya estás en ella.
+- [ ] **Menú de 3 puntos siempre arriba a la derecha** en la app, en todas las pantallas; como mínimo con **Ajustes**.
+- [ ] **Ajustes por pestañas, una por sección del menú inferior**: **General** (apariencia, icono, estadísticas…), **Podcasts** (lo que ya había de podcasts) y **Música** (el servidor de la 0.10). Orden y detalles a confirmar al hacerlo.
 
 ## Siguiente: música, fase 2
 - [ ] Biblioteca (artistas, álbumes, listas) desde el servidor Subsonic, en app y web.
