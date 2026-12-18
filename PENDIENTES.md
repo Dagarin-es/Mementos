@@ -148,7 +148,7 @@
 - [ ] **Coche (sigue sin probar, de la 0.8)**: Android Auto: capítulos con anterior/siguiente, carátula y título por capítulo, botones, carpetas con icono y Corazones.
 
 ## Pedido tras probar la 0.9 (18-dic-2026, sin generar)
-- [ ] **Volver a donde estabas**: al entrar en un podcast y volver, la lista sigue sin recuperar su posición (el `ScrollMemory` de la 0.9 no funciona en este caso). Revisar en qué lista falla (Podcasts, Novedades, Corazones, episodios) y arreglarlo.
+- [ ] **Volver a donde estabas**: al entrar en un podcast y volver, la lista sigue sin recuperar su posición (el `ScrollMemory` de la 0.9 no funciona en este caso). **Concreto (Daniel, solo probado en la app)**: falla en la lista de podcasts, tanto en la vista de carátulas (mosaico) como en la de lista. Arreglarlo en la app; la web no se ha probado.
 - [ ] **Botón ⓘ**: sale en todas partes pero solo da información en el podcast; en los episodios no. Que en el episodio muestre sus etiquetas «Tags 2.0», notas y enlaces.
 - [ ] **Menú ⋮ de un episodio** (lista de episodios): ahí sí aparece la información; unificar con el ⓘ para que se vea lo mismo.
 - [ ] **Subtítulos (prueba, quizá no se quede)**: recuadro «CC» visible en los episodios que tengan subtítulos/transcripción, en la lista y en el reproductor, para saber cuáles los traen y cuáles no.
