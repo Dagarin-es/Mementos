@@ -2,7 +2,7 @@ import { useState } from "react";
 import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
-import { Back10, Chapters, Close, Descargando, Down, Fwd30, Heart, InfoIcon, Moon, Next, Pause, Play, Prev, Subtitles, Up } from "./icons";
+import { Back10, Chapters, Close, Descargando, Down, Fwd30, Heart, InfoIcon, Next, Pause, Play, Prev, Subtitles, Up, Zzz } from "./icons";
 import { Enlazado, InfoModal, TranscriptPanel } from "./Info";
 import { Modal } from "./ui";
 
@@ -120,7 +120,7 @@ export function PlayerBar() {
           </select>
           <button className={`icon sleep ${s.sleepLeft !== null ? "on" : ""}`} onClick={() => setDormir(true)}
             title={s.sleepLeft !== null ? `Se apaga en ${duracion(s.sleepLeft)}` : "Temporizador para dormir"}>
-            <Moon />{s.sleepLeft !== null && <span className="sleep-left">{duracion(s.sleepLeft)}</span>}
+            <Zzz />{s.sleepLeft !== null && <span className="sleep-left">{duracion(s.sleepLeft)}</span>}
           </button>
           {!musica && <button className="icon" onClick={() => setInfo(true)} title="Información del episodio"><InfoIcon /></button>}
           {musica ? null : s.episode.has_transcript

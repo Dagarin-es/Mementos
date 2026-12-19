@@ -619,7 +619,7 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}) {
                     }
                     Spacer(Modifier.width(12.dp))
                     GlassCircleButton(
-                        Icons.Default.Bedtime, dormir?.let { "Dormir en ${formatTime(it)}" } ?: "Temporizador para dormir", 48.dp,
+                        IconoZzz, dormir?.let { "Dormir en ${formatTime(it)}" } ?: "Temporizador para dormir", 48.dp,
                         tint = if (dormir != null) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface,
                     ) { showSleep = true }
                 }

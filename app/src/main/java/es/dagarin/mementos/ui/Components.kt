@@ -492,3 +492,19 @@ fun htmlATexto(html: String?): String {
     if (Regex("&#?[a-zA-Z0-9]+;").containsMatchIn(t)) t = androidx.core.text.HtmlCompat.fromHtml(t, androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT).toString()
     return t.trim()
 }
+
+
+/** «Zzz» de sueño (tres zetas de distinto tamaño) para el temporizador de dormir. */
+val IconoZzz: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder("Zzz", 24.dp, 24.dp, 24f, 24f).apply {
+        addPath(
+            androidx.compose.ui.graphics.vector.PathData {
+                moveTo(3f, 11f); lineTo(9f, 11f); lineTo(3f, 18f); lineTo(9f, 18f)
+                moveTo(12f, 5f); lineTo(17f, 5f); lineTo(12f, 11f); lineTo(17f, 11f)
+                moveTo(17f, 15f); lineTo(21f, 15f); lineTo(17f, 20f); lineTo(21f, 20f)
+            },
+            fill = null, stroke = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+            strokeLineWidth = 2f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round, strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+        )
+    }.build()
+}

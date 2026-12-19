@@ -214,3 +214,6 @@ Reparto acordado (cada trozo, una versión):
 2. **Música**: biblioteca Subsonic/OpenSubsonic en la app y en la web.
 3. **Diario de escuchas**: historial, puntuaciones, y quizá series/películas.
 4. **Windows**: la web empaquetada (o PWA instalable).
+
+## Pedido el 19-dic-2026 (sin generar)
+- [x] Icono del temporizador de dormir: unas «zzz» en vez de la luna (parecía modo oscuro). App y web.
