@@ -272,3 +272,10 @@ Reparto acordado (cada trozo, una versión):
 ## Pedido para la 0.16
 - [ ] **Música: recordar lo último que sonaba al cerrar la app y la web** (canción, cola y posición), como hacen los podcasts; al volver a abrir, queda listo para seguir (sin arrancar solo). App y web.
 - [ ] **Minirreproductor web adaptable (0.16)**: al agrandar la ventana flotante enseña más (la cola: «a continuación», con asa/quitar si cabe); al reducirla, los elementos se ajustan (carátula, textos, botones) mientras sea posible, hasta un mínimo. Con consultas de contenedor en CSS.
+
+## Widgets: cambios pedidos el 19-dic (para la 0.16)
+- [ ] **Seguir escuchando**: tamaño **2×1**. Carátula lo más grande posible (ocupa todo el alto), con **un solo botón de play bastante difuminado encima**, y el título al lado hasta donde quepa. **Sin barra de progreso.**
+- [ ] **Ahora suena**: **eliminar** el widget.
+- [ ] **Novedades**: carátulas **bastante más grandes**; tocar un episodio lo pone en **play o pausa** según estuviera; **barra de progreso a lo ancho de toda la línea**, debajo del que se esté reproduciendo.
+- [ ] **Música rápida**: **eliminar** el widget.
+- [ ] **Nuevo widget con dos botones, Música y Podcasts**: llevan directamente a la app a esa sección.
