@@ -369,6 +369,9 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         return now
     }
 
+    /** Pone (o quita, con 0) la nota de un episodio. */
+    suspend fun setRating(id: Long, nota: Int) = dao.setEpisodeRating(id, nota.coerceIn(0, 10))
+
     suspend fun setPlayed(id: Long, played: Boolean) = if (played) finished(id) else dao.setPlayed(id, false)
 
     companion object {

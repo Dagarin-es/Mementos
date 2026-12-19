@@ -2,6 +2,7 @@
 // o la lista de Novedades tal como se ve.
 import { useSyncExternalStore } from "react";
 import { api, type Cancion, type Chapter, type Episode } from "./api";
+import { ponerNotaCancion } from "./notas";
 
 export interface PlayerState {
   episode: Episode | null;
@@ -108,6 +109,7 @@ function load(queue: Episode[], index: number, podcastTitle: string, podcastImag
   set({ episode: ep, queue, index, podcastTitle, podcastImage, chapters: [], time: ep.position_ms / 1000,
     duration: ep.duration_sec, loading: true, error: null });
   audio.src = ep.audio_url;
+  if (ep.id > 0) { try { localStorage.removeItem(CLAVE_MUSICA); } catch { /* sin almacenamiento */ } } else guardarMusica(true);
   const start = desde ?? (ep.played ? 0 : ep.position_ms / 1000);
   audio.addEventListener("loadedmetadata", () => {
     if (start > 0 && (!audio.duration || start < audio.duration - 5)) audio.currentTime = start;
@@ -332,8 +334,40 @@ export function toggleLike() {
   api.corazon(ep.id, si).then(() => changeListeners.forEach((l) => l()), () => set({ episode: ep }));
 }
 
+/** Pone (o quita, con 0) la nota del episodio o la canción que suena. */
+export async function ponerNota(nota: number): Promise<{ aviso?: string }> {
+  const ep = state.episode;
+  if (!ep) return {};
+  const poner = (e: Episode) => (e.id === ep.id ? { ...e, rating: nota } : e);
+  const antes = ep.rating ?? 0;
+  set({ episode: poner(ep), queue: state.queue.map(poner) });
+  try {
+    if (ep.id < 0) {
+      const c = metaCancion.get(ep.id);
+      if (!c) return {};
+      const r = await ponerNotaCancion(c, nota);
+      return r.navidrome ? {} : { aviso: "Nota guardada en Mementos; no se pudo avisar al servidor de música" };
+    }
+    await api.notaEpisodio(ep.id, nota);
+    changeListeners.forEach((l) => l());
+    return {};
+  } catch (e) {
+    const volver = (x: Episode) => (x.id === ep.id ? { ...x, rating: antes } : x);
+    set({ episode: volver(state.episode ?? ep), queue: state.queue.map(volver) });
+    throw e;
+  }
+}
+
+/** Otra pantalla ha cambiado la nota de un episodio: se refleja en lo que suena y en la cola. */
+export function notaAplicada(id: number, nota: number) {
+  const poner = (e: Episode) => (e.id === id ? { ...e, rating: nota } : e);
+  if (state.episode?.id === id || state.queue.some((e) => e.id === id)) set({ episode: state.episode ? poner(state.episode) : null, queue: state.queue.map(poner) });
+  changeListeners.forEach((l) => l());
+}
+
 export function stop() {
   save(true);
+  try { localStorage.removeItem(CLAVE_MUSICA); } catch { /* sin almacenamiento */ }
   audio.pause();
   audio.removeAttribute("src");
   audio.load();
@@ -350,6 +384,7 @@ let lastChapter: Chapter | null = null;
 audio.addEventListener("timeupdate", () => {
   set({ time: audio.currentTime });
   cSeguir();
+  guardarMusica();
   if (!audio.paused) save();
   const c = currentChapter(state);
   if (c !== lastChapter) { lastChapter = c; updateMediaSession(); }
@@ -371,7 +406,40 @@ audio.addEventListener("ended", () => {
   else set({ playing: false });
 });
 audio.addEventListener("error", () => set({ error: "No se pudo cargar el audio", loading: false, playing: false }));
-window.addEventListener("pagehide", () => { save(true); cFlush(); });
+window.addEventListener("pagehide", () => { save(true); cFlush(); guardarMusica(true); });
+
+// ── Música: se recuerda lo último que sonaba (canciones de la cola, cuál y en qué punto) para seguir al volver ──
+const CLAVE_MUSICA = "mementos-musica-ultima";
+let musicaGuardada = 0;
+function guardarMusica(ya = false) {
+  const ep = state.episode;
+  if (!ep || ep.id > 0) return;
+  const ahora = Date.now();
+  if (!ya && ahora - musicaGuardada < 5000) return;
+  musicaGuardada = ahora;
+  const cola: Cancion[] = [];
+  let indice = 0;
+  state.queue.forEach((e, i) => {
+    const c = metaCancion.get(e.id);
+    if (c && cola.length < 500) { if (i === state.index) indice = cola.length; cola.push(c); }
+  });
+  if (!cola.length) return;
+  try { localStorage.setItem(CLAVE_MUSICA, JSON.stringify({ cola, indice, t: Math.round(audio.readyState >= 1 ? audio.currentTime : state.time), shuffle: state.shuffle })); } catch { /* sin almacenamiento */ }
+}
+/** Al abrir la web: deja lista, sin arrancar, la última música que sonaba (si lo último fue música). */
+export function restaurarMusica() {
+  if (state.episode) return;
+  try {
+    const g = JSON.parse(localStorage.getItem(CLAVE_MUSICA) ?? "null") as { cola?: Cancion[]; indice?: number; t?: number; shuffle?: boolean } | null;
+    if (!g || !Array.isArray(g.cola) || !g.cola.length) return;
+    const eps = g.cola.map(cancionAEpisodio);
+    const i = Math.max(0, Math.min(Number(g.indice) || 0, eps.length - 1));
+    set({ shuffle: !!g.shuffle });
+    const t = Math.max(0, Number(g.t) || 0);
+    load(eps, i, "", null, false, t);
+    set({ time: t });
+  } catch { /* guardado dañado: se ignora */ }
+}
 
 function updateMediaSession() {
   if (!("mediaSession" in navigator) || !state.episode) return;

@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.16.0 — 19 dic 2026
+- **Valoración de 1 a 10 estrellas enteras** (sin medias, como en Trakt y Navidrome), opcional: en el **reproductor** y en la **ficha ⓘ** de episodios y canciones (app y web). Se ve en las listas (episodios, canciones) y cada podcast enseña la **media** de sus episodios valorados. Entra en la copia de seguridad. En música se manda también a **Navidrome** (`setRating`) convirtiendo de 10 a 5 estrellas; la nota de 10 se guarda en Mementos. Servidor: migración 14.
+- **Música**: pestaña **♥ de favoritas** (canciones con 8 estrellas o más) y **«En cola» como icono**, igual que en Podcasts (la lupa sigue al final). App y web.
+- **Música recordada al cerrar**: canción, cola y punto en que ibas; al volver a abrir (app y web) queda lista en pausa, sin arrancar sola.
+- **Libros** en el menú inferior (app y web), tras Películas; de momento «próximamente».
+- **App: deslizar a izquierda o derecha** en una pantalla principal cambia de sección. No estorba a las listas horizontales ni al arrastre con asa.
+- **Menú ⋮**: arriba «Mementos 0.16.0» y debajo, más pequeño, «Cambios de la versión».
+- **Widgets**: **Seguir escuchando** pasa a 2×1 con carátula grande y un botón de play/pausa translúcido encima (sin barra); **Novedades** con carátulas más grandes, tocar un episodio lo pone o lo pausa sin abrir la app y barra de progreso bajo el que suena; **nuevo widget «Música y Podcasts»** con dos botones que abren la app en esa sección. Se quitan **Ahora suena** y **Música rápida**.
+- **Web**: el minirreproductor flotante se adapta al tamaño (al agrandarlo enseña la cola «a continuación»; al reducirlo se ajustan carátula, textos y botones). Las pestañas de Música caben en móvil.
+- Dependencias revisadas: Media3 1.9.4 y Compose BOM 2026.06.01 se quedan (lo nuevo pide AGP 9.1); Glance 1.1.1.
+
 ## 0.15.0 — 19 dic 2026
 - **Widgets de Android** (con Jetpack Glance, colores del sistema y el ámbar de Mementos): **Ahora suena** (carátula, título, anterior, play/pausa y siguiente), **Seguir escuchando** (último episodio a medias con su progreso y un play), **Novedades** (los 4 primeros episodios nuevos; tocar uno lo reproduce con el resto como cola) y **Música rápida** (Aleatorio y tus dos primeras playlists). Se añaden desde la pantalla de inicio del móvil (mantener pulsado → Widgets → Mementos).
 - **Minirreproductor flotante en la web** (Chrome y Edge de escritorio): botón en el reproductor que saca una ventana flotante (Picture-in-Picture) con carátula, título, progreso y controles, siempre encima mientras usas otras pestañas o aplicaciones. Con el mismo tema claro u oscuro. Las teclas multimedia y la pantalla de bloqueo ya funcionaban (Media Session).

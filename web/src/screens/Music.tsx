@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type AlbumM, type ArtistaM, type Cancion, type ListaM } from "../api";
-import { Back, Grid, Refresh, Rows, Search, Close, Subtitles } from "../icons";
+import { Back, Grid, Heart, QueueNext, Refresh, Rows, Search, Close, Subtitles } from "../icons";
+import { Estrellas, NotaChip, olvidarNotasMusica, ponerNotaCancion, useNotasMusica } from "../notas";
 import { Cover, GlassCover, Modal, confirmar } from "../ui";
 import { notify } from "../App";
 import * as P from "../player";
@@ -164,6 +165,8 @@ function AnadirALista({ canciones, onClose }: { canciones: Cancion[]; onClose: (
 }
 
 function InfoCancion({ c, onClose }: { c: Cancion; onClose: () => void }) {
+  const notaDe = useNotasMusica();
+  const valorar = (n: number) => ponerNotaCancion(c, n).then((r) => !r.navidrome && notify("Nota guardada en Mementos; no se pudo avisar al servidor de música"), (er) => notify((er as Error).message));
   const [e] = useCarga(async () => {
     const [st, listas] = await Promise.all([api.estadisticaCancion(c.id).catch(() => null), playlistsDe(c.id).catch(() => [])]);
     return { st, listas };
@@ -171,6 +174,8 @@ function InfoCancion({ c, onClose }: { c: Cancion; onClose: () => void }) {
   return (
     <Modal title={c.titulo} onClose={onClose}>
       <p className="muted">{[c.artista, c.album, c.anio || ""].filter(Boolean).join(" · ")}</p>
+      <h3>Tu nota</h3>
+      <Estrellas valor={notaDe(c.id)} onChange={valorar} size={24} />
       <Estado c={e}>{({ st, listas }) => (
         <ul className="info-cancion">
           <li><strong>Reproducida:</strong> {st ? `${st.plays} ${st.plays === 1 ? "vez" : "veces"} en este navegador` : "todavía no"}</li>
@@ -211,7 +216,7 @@ function MenuCola({ canciones, una }: { canciones: () => Cancion[]; una?: Cancio
 }
 
 // ───────── Pantalla principal ─────────
-type Pestana = "albumes" | "artistas" | "listas" | "cola" | "buscar";
+type Pestana = "albumes" | "artistas" | "listas" | "favoritas" | "cola" | "buscar";
 let cacheAlbumes: AlbumM[] | null = null, cacheArtistas: ArtistaM[] | null = null, cacheListas: ListaM[] | null = null;
 
 export function MusicaPage({ sub, arg }: { sub?: string; arg?: string }) {
@@ -227,7 +232,7 @@ function Biblioteca() {
   const [enLista, setEnLista] = useState(localStorage.getItem("musicaLista") === "1");
   const cambiarVista = () => { const v = !enLista; localStorage.setItem("musicaLista", v ? "1" : "0"); setEnLista(v); };
   const [recarga, setRecarga] = useState(0);
-  const releer = () => { cacheAlbumes = cacheArtistas = cacheListas = null; portadasListas.clear(); setRecarga((n) => n + 1); };
+  const releer = () => { cacheAlbumes = cacheArtistas = cacheListas = null; portadasListas.clear(); olvidarNotasMusica(); setRecarga((n) => n + 1); };
   return (
     <section className="musica">
       <div className="musica-top">
@@ -238,14 +243,17 @@ function Biblioteca() {
         </span>
       </div>
       <nav className="segmented glass" aria-label="Música">
-        {([["albumes", "Álbumes"], ["artistas", "Artistas"], ["listas", "Playlists"], ["cola", "En cola"]] as const).map(([id, n]) => (
+        {([["albumes", "Álbumes"], ["artistas", "Artistas"], ["listas", "Playlists"]] as const).map(([id, n]) => (
           <button key={id} className={`seg${tab === id ? " is-on" : ""}`} onClick={() => setTab(id)}>{n}</button>
         ))}
+        <button className={`seg seg-icon${tab === "favoritas" ? " is-on" : ""}`} onClick={() => setTab("favoritas")} title="Favoritas (8 estrellas o más)" aria-label="Favoritas"><Heart on={tab === "favoritas"} /></button>
+        <button className={`seg seg-icon${tab === "cola" ? " is-on" : ""}`} onClick={() => setTab("cola")} title="En cola" aria-label="En cola"><QueueNext /></button>
         <button className={`seg seg-icon${tab === "buscar" ? " is-on" : ""}`} onClick={() => setTab("buscar")} title="Buscar" aria-label="Buscar"><Search /></button>
       </nav>
       {tab === "albumes" && <ListaAlbumes enLista={enLista} recarga={recarga} />}
       {tab === "artistas" && <ListaArtistas enLista={enLista} recarga={recarga} />}
       {tab === "listas" && <ListaListas enLista={enLista} recarga={recarga} />}
+      {tab === "favoritas" && <Favoritas />}
       {tab === "cola" && <ColaVista musica />}
       {tab === "buscar" && (
         <>
@@ -345,6 +353,32 @@ function ListaListas({ enLista, recarga }: { enLista: boolean; recarga: number }
   )}</Estado>;
 }
 
+// ───────── Favoritas: canciones con 8 estrellas o más ─────────
+export const NOTA_FAVORITA = 8;
+function Favoritas() {
+  const notaDe = useNotasMusica();
+  const [c, otra] = useCarga(async () => (await api.notasMusica(NOTA_FAVORITA)).map((n): Cancion => ({
+    id: n.song_id, titulo: n.title, artista: n.artist, album: n.album, albumId: n.album_id, pista: 0, anio: 0, segundos: n.seconds, caratula: n.cover ?? n.song_id,
+  })), []);
+  return (
+    <Estado c={c} reintentar={otra}>{(l) => {
+      // Si cambias una nota desde aquí, la lista se queda como estaba hasta que vuelvas; las que ya no llegan a 8 se ocultan
+      const vivas = l.filter((x) => notaDe(x.id) === 0 || notaDe(x.id) >= NOTA_FAVORITA);
+      return vivas.length === 0 ? (
+        <div className="empty card"><p><strong>Aún no hay ninguna.</strong></p><p className="muted">Aquí salen las canciones a las que das {NOTA_FAVORITA} estrellas o más (de 10).</p></div>
+      ) : (
+        <>
+          <div className="musica-cab-btns">
+            <button className="primary pill-strong" onClick={() => P.playSongs(vivas, 0)}>Reproducir</button>
+            <button className="glass-btn glass pill" onClick={() => P.playSongs(vivas, 0, true)}>Aleatorio</button>
+          </div>
+          <Canciones canciones={vivas} conPista={false} />
+        </>
+      );
+    }}</Estado>
+  );
+}
+
 // ───────── Búsqueda ─────────
 function Busqueda({ q }: { q: string }) {
   const [c, setC] = useState<Carga<{ listas: ListaM[]; artistas: ArtistaM[]; albumes: AlbumM[]; canciones: Cancion[] }>>({ estado: "cargando" });
@@ -414,6 +448,7 @@ function Canciones({ canciones, conPista, edicion, reordenar }: {
   reordenar?: (desde: number, hasta: number) => void;
 }) {
   const s = P.usePlayer();
+  const notaDe = useNotasMusica();
   const sonando = s.episode && s.episode.id < 0 ? s.episode.audio_url : "";
   const ro = useReordenar((a, b) => reordenar?.(a, b));
   return (
@@ -430,6 +465,7 @@ function Canciones({ canciones, conPista, edicion, reordenar }: {
             <button className="musica-cancion" onClick={() => P.playSongs(canciones, i)}>
               {conPista && <span className="musica-pista muted">{c.pista || ""}</span>}
               <span className="musica-textos"><strong>{c.titulo}</strong><span className="muted small">{conPista ? c.artista : [c.artista, c.album].filter(Boolean).join(" · ")}</span></span>
+              <NotaChip valor={notaDe(c.id)} />
               <IconoLetra c={c} />
               <span className="muted small">{mmss(c.segundos)}</span>
             </button>

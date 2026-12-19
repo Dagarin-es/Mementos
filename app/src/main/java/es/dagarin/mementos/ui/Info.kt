@@ -199,6 +199,11 @@ fun InfoDialog(podcastId: Long, episodeId: Long?, onDismiss: () -> Unit) {
         if (p == null) { Text("Cargando…"); return@PanelDialog }
         Text(ep?.title ?: p.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         if (ep != null) Text(p.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (ep != null) Seccion("Tu nota") {
+            val nota by app.repo.dao.ratingFlow(ep.id).collectAsStateWithLifecycle(ep.rating)
+            val alValorar = rememberCoroutineScope()
+            Estrellas(nota ?: 0, tam = 27.dp) { n -> alValorar.launch { app.repo.setRating(ep.id, n) } }
+        }
 
         // 1) Tags 2.0
         Seccion("Tags 2.0") {

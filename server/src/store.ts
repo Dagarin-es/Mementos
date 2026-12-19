@@ -16,7 +16,7 @@ const NEW_EP = "e.is_new = 1 AND e.played = 0";
 const NEW_MAX_AGE = 30 * 86400_000;
 
 const EPISODE_COLS = `e.id, e.podcast_id, e.title, e.description, e.pub_date, e.audio_url, e.image_url, e.duration_sec,
-  e.chapters_url IS NOT NULL AS has_chapters, e.position_ms, e.played, e.liked, e.listened_at, e.updated_at,
+  e.chapters_url IS NOT NULL AS has_chapters, e.position_ms, e.played, e.liked, e.rating, e.listened_at, e.updated_at,
   (e.transcript_json IS NOT NULL OR e.tags_json LIKE '%"name":"transcript"%') AS has_transcript, (${NEW_EP}) AS is_new`;
 
 /** markNew: los episodios que entren ahora van a Novedades (no al suscribirse: el archivo antiguo no es nuevo). */
@@ -94,7 +94,9 @@ export function listPodcasts(listId?: number) {
       p.in_news, (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id AND ${NEW_EP}) AS nuevos,
       (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id) AS total,
       (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id AND e.played = 0) AS sin_escuchar,
-      (SELECT MAX(pub_date) FROM episodes e WHERE e.podcast_id = p.id) AS latest
+      (SELECT MAX(pub_date) FROM episodes e WHERE e.podcast_id = p.id) AS latest,
+      (SELECT AVG(rating) FROM episodes e WHERE e.podcast_id = p.id AND e.rating > 0) AS nota_media,
+      (SELECT COUNT(*) FROM episodes e WHERE e.podcast_id = p.id AND e.rating > 0) AS valorados
     FROM podcasts p ${listId ? "JOIN list_podcasts lp ON lp.podcast_id = p.id AND lp.list_id = ?" : ""}
     ORDER BY latest DESC`;
   return listId ? db.prepare(sql).all(listId) : db.prepare(sql).all();
@@ -116,6 +118,21 @@ export function getEpisode(id: number) {
 /** Pone o quita el corazón de un episodio. */
 export function setLiked(id: number, liked: boolean): void {
   db.prepare("UPDATE episodes SET liked = ? WHERE id = ?").run(liked ? 1 : 0, id);
+}
+
+/** Valida una nota: 0 (quitarla) o un entero de 1 a 10. */
+export function notaValida(n: unknown): number {
+  const v = Number(n);
+  if (!Number.isInteger(v) || v < 0 || v > 10) throw new Error("La nota va de 1 a 10 estrellas, sin medias");
+  return v;
+}
+/** Nota media de un podcast (de sus episodios valorados) y cuántos son. */
+export function notaMedia(podcastId: number): { nota_media: number | null; valorados: number } {
+  return db.prepare("SELECT AVG(rating) AS nota_media, COUNT(*) AS valorados FROM episodes WHERE podcast_id = ? AND rating > 0").get(podcastId) as { nota_media: number | null; valorados: number };
+}
+/** Pone (o quita, con 0) la nota de un episodio. */
+export function setRating(id: number, nota: number): void {
+  db.prepare("UPDATE episodes SET rating = ? WHERE id = ?").run(notaValida(nota), id);
 }
 
 /** Episodios con corazón, los más nuevos primero. */
@@ -154,7 +171,7 @@ export function setProgress(id: number, positionMs: number, played?: boolean, na
 
 // ---------- Información (Tags 2.0) y transcripción ----------
 export function info(id: number) {
-  const e = db.prepare(`SELECT e.id, e.podcast_id, e.title, e.description, e.pub_date, e.duration_sec, e.listened_at, e.played, e.tags_json,
+  const e = db.prepare(`SELECT e.id, e.podcast_id, e.title, e.description, e.pub_date, e.duration_sec, e.listened_at, e.played, e.tags_json, e.rating,
       p.title AS podcast_title, p.author AS podcast_author, p.description AS podcast_description, p.feed_url, p.tags_json AS podcast_tags
     FROM episodes e JOIN podcasts p ON p.id = e.podcast_id WHERE e.id = ?`).get(id) as Record<string, unknown> | undefined;
   return e;
@@ -340,9 +357,9 @@ export function exportBackup() {
     podcasts: pods.map((p) => ({ feed: p.feed_url, title: p.title, inNews: !!p.in_news })),
     listas: lists.map((l) => ({ nombre: l.name, feeds: l.podcasts.map((id) => feedOf.get(id)).filter(Boolean) })),
     episodios: (db.prepare(
-      "SELECT id, position_ms, played, liked, is_new, listened_at FROM episodes WHERE position_ms > 0 OR played = 1 OR liked = 1 OR is_new = 1",
+      "SELECT id, position_ms, played, liked, is_new, listened_at, rating FROM episodes WHERE position_ms > 0 OR played = 1 OR liked = 1 OR is_new = 1 OR rating > 0",
     ).all() as Record<string, number>[]).map((e) => ({
-      ...key.get(e.id), pos: e.position_ms, played: !!e.played, liked: !!e.liked, isNew: !!e.is_new, listenedAt: e.listened_at,
+      ...key.get(e.id), pos: e.position_ms, played: !!e.played, liked: !!e.liked, isNew: !!e.is_new, listenedAt: e.listened_at, nota: e.rating,
     })),
     escucha: (db.prepare("SELECT day, episode_id, ms FROM listen_time").all() as { day: string; episode_id: number; ms: number }[])
       .filter((t) => key.has(t.episode_id)).map((t) => ({ ...key.get(t.episode_id), day: t.day, ms: t.ms })),
@@ -379,11 +396,11 @@ export async function importBackup(b: ReturnType<typeof exportBackup> | Record<s
       const id = existing.find((x) => x.name === l.nombre)?.id ?? createList(l.nombre);
       addToList(id, l.feeds.map((f) => ids.get(f)).filter((x): x is number => !!x));
     }
-    for (const e of (o.episodios ?? []) as { feed: string; guid: string; pos: number; played: boolean; liked: boolean; isNew: boolean; listenedAt: number }[]) {
+    for (const e of (o.episodios ?? []) as { feed: string; guid: string; pos: number; played: boolean; liked: boolean; isNew: boolean; listenedAt: number; nota?: number }[]) {
       const id = epId(e);
       if (!id) continue;
-      db.prepare("UPDATE episodes SET position_ms=?, played=?, liked=?, is_new=?, listened_at=? WHERE id=?")
-        .run(e.pos ?? 0, e.played ? 1 : 0, e.liked ? 1 : 0, e.isNew ? 1 : 0, e.listenedAt ?? 0, id);
+      db.prepare("UPDATE episodes SET position_ms=?, played=?, liked=?, is_new=?, listened_at=?, rating=? WHERE id=?")
+        .run(e.pos ?? 0, e.played ? 1 : 0, e.liked ? 1 : 0, e.isNew ? 1 : 0, e.listenedAt ?? 0, Number.isInteger(e.nota) && e.nota! >= 0 && e.nota! <= 10 ? e.nota! : 0, id);
       restored++;
     }
     for (const t of (o.escucha ?? []) as { feed: string; guid: string; day: string; ms: number }[]) {

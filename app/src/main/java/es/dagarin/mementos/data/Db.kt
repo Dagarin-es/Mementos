@@ -51,6 +51,8 @@ data class Episode(
     @ColumnInfo(defaultValue = "0") val listenedAt: Long = 0,
     /** Transcripción descargada (JSON con las líneas); se borra al terminar el episodio. */
     val transcriptPath: String? = null,
+    /** Tu nota de 1 a 10 estrellas; 0 = sin nota. */
+    @ColumnInfo(defaultValue = "0") val rating: Int = 0,
 )
 
 /** Tiempo escuchado de verdad (reproduciendo), por día y episodio. `day` = días desde 1970 en hora local. */
@@ -79,6 +81,12 @@ data class NewsItem(
     val podcastImage: String?,
 )
 
+/** Nota media de los episodios valorados de un podcast. */
+data class PodcastRating(val id: Long, val media: Double, val n: Int)
+
+/** Nota de una canción. */
+data class SongRating(val id: String, val rating: Int)
+
 /** Contador por podcast o por lista. */
 data class IdCount(val id: Long, val n: Int)
 
@@ -100,6 +108,8 @@ data class MusicSong(
     val pista: Int = 0, val anio: Int = 0, val segundos: Int = 0, val caratula: String? = null,
     val plays: Int = 0, val lastPlayed: Long = 0, val listenedMs: Long = 0,
     val localPath: String? = null, val downloadedAt: Long = 0,
+    /** Tu nota de 1 a 10 estrellas; 0 = sin nota. */
+    @ColumnInfo(defaultValue = "0") val rating: Int = 0,
 ) {
     fun toCancion() = Cancion(id, titulo, artista, album, albumId, pista, anio, segundos, caratula)
 }
@@ -158,6 +168,28 @@ interface MementosDao {
     @Query("UPDATE episodes SET liked = :liked WHERE id = :id")
     suspend fun setLiked(id: Long, liked: Boolean)
 
+    // ── Valoración ──
+    @Query("UPDATE episodes SET rating = :rating WHERE id = :id")
+    suspend fun setEpisodeRating(id: Long, rating: Int)
+
+    @Query("SELECT rating FROM episodes WHERE id = :id")
+    fun ratingFlow(id: Long): Flow<Int?>
+
+    @Query("SELECT podcastId AS id, AVG(rating) AS media, COUNT(*) AS n FROM episodes WHERE rating > 0 GROUP BY podcastId")
+    fun podcastRatings(): Flow<List<PodcastRating>>
+
+    @Query("UPDATE music_songs SET rating = :rating WHERE id = :id")
+    suspend fun setMusicRating(id: String, rating: Int)
+
+    @Query("SELECT id, rating FROM music_songs WHERE rating > 0")
+    fun musicRatings(): Flow<List<SongRating>>
+
+    @Query("SELECT * FROM music_songs WHERE rating >= :min ORDER BY rating DESC, lastPlayed DESC")
+    fun musicRated(min: Int): Flow<List<MusicSong>>
+
+    @Query("SELECT * FROM music_songs WHERE rating >= :min ORDER BY rating DESC, lastPlayed DESC")
+    suspend fun musicRatedNow(min: Int): List<MusicSong>
+
     /** Devuelve el id de cada uno, o -1 si ya existía. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertEpisodes(list: List<Episode>): List<Long>
@@ -188,7 +220,7 @@ interface MementosDao {
     fun likedList(): Flow<List<NewsItem>>
 
     // ── Copia de seguridad ──
-    @Query("SELECT * FROM episodes WHERE played = 1 OR liked = 1 OR positionMs > 0 OR isNew = 1")
+    @Query("SELECT * FROM episodes WHERE played = 1 OR liked = 1 OR positionMs > 0 OR isNew = 1 OR rating > 0")
     suspend fun episodesWithState(): List<Episode>
 
     @Query("SELECT * FROM listen_time")
@@ -200,8 +232,8 @@ interface MementosDao {
     @Query("SELECT * FROM list_podcasts")
     suspend fun allListPodcasts(): List<ListPodcast>
 
-    @Query("UPDATE episodes SET positionMs = :pos, played = :played, liked = :liked, isNew = :isNew, listenedAt = :at WHERE id = :id")
-    suspend fun restoreState(id: Long, pos: Long, played: Boolean, liked: Boolean, isNew: Boolean, at: Long)
+    @Query("UPDATE episodes SET positionMs = :pos, played = :played, liked = :liked, isNew = :isNew, listenedAt = :at, rating = :rating WHERE id = :id")
+    suspend fun restoreState(id: Long, pos: Long, played: Boolean, liked: Boolean, isNew: Boolean, at: Long, rating: Int)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putListenTime(t: ListenTime)
@@ -383,7 +415,7 @@ interface MementosDao {
     suspend fun deleteMusicGroup(id: String)
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class], version = 7, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class], version = 8, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -422,6 +454,14 @@ abstract class MementosDb : RoomDatabase() {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `music_songs` (`id` TEXT NOT NULL, `titulo` TEXT NOT NULL, `artista` TEXT NOT NULL, `album` TEXT NOT NULL, `albumId` TEXT, `pista` INTEGER NOT NULL, `anio` INTEGER NOT NULL, `segundos` INTEGER NOT NULL, `caratula` TEXT, `plays` INTEGER NOT NULL, `lastPlayed` INTEGER NOT NULL, `listenedMs` INTEGER NOT NULL, `localPath` TEXT, `downloadedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `music_dl_groups` (`id` TEXT NOT NULL, `nombre` TEXT NOT NULL, `caratula` TEXT, `songIdsJson` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            }
+        }
+
+        /** 0.15 → 0.16: valoración de episodios y canciones. */
+        val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `episodes` ADD COLUMN `rating` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `music_songs` ADD COLUMN `rating` INTEGER NOT NULL DEFAULT 0")
             }
         }
 

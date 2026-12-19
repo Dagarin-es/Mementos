@@ -211,11 +211,11 @@ export function guardar(cfg: MusicaConfig, pass?: string) {
 export const METODOS_BIBLIOTECA = new Set([
   "getAlbumList2", "getArtists", "getArtist", "getAlbum", "getPlaylists", "getPlaylist", "getSong", "search3", "getCoverArt", "stream",
   // Edición de playlists y aviso de lo escuchado (scrobble)
-  "createPlaylist", "updatePlaylist", "deletePlaylist", "scrobble",
+  "createPlaylist", "updatePlaylist", "deletePlaylist", "scrobble", "setRating",
 ]);
 const PARAMS_PERMITIDOS = [
   "id", "size", "type", "offset", "fromYear", "toYear", "query", "artistCount", "albumCount", "songCount",
-  "playlistId", "name", "songId", "songIdToAdd", "songIndexToRemove", "submission", "time",
+  "playlistId", "name", "songId", "songIdToAdd", "songIndexToRemove", "submission", "time", "rating",
 ];
 
 export interface RespuestaMusica { status: number; headers: Record<string, string>; stream: http.IncomingMessage }
@@ -346,4 +346,26 @@ export async function subirCaratulaLista(id: string, png: Buffer): Promise<{ ok:
     } catch (e) { ultimo = (e as Error).message; }
   }
   throw new Error(ultimo || "No se pudo conectar con el servidor de música");
+}
+
+// ---------- Valoración de canciones (1–10 en Mementos; a Navidrome va de 1 a 5) ----------
+export interface NotaCancion { song_id: string; rating: number; title: string; artist: string; album: string; album_id: string | null; cover: string | null; seconds: number }
+
+/** De mi escala de 10 a la de 5 estrellas de Subsonic: 10→5, 8→4, 1→1 (nunca 0 si hay nota; 0 quita la nota). */
+export const notaANavidrome = (n: number) => (n <= 0 ? 0 : Math.max(1, Math.min(5, Math.round(n / 2 + 1e-9))));
+
+export function guardarNota(c: { id: string; nota: number; titulo?: string; artista?: string; album?: string; albumId?: string | null; caratula?: string | null; segundos?: number }) {
+  if (!c.id || c.id.length > 200) throw new Error("Falta la canción");
+  if (!Number.isInteger(c.nota) || c.nota < 0 || c.nota > 10) throw new Error("La nota va de 1 a 10 estrellas, sin medias");
+  if (c.nota === 0) { db.prepare("DELETE FROM music_ratings WHERE song_id = ?").run(c.id); return; }
+  db.prepare(`INSERT INTO music_ratings (song_id, rating, title, artist, album, album_id, cover, seconds, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(song_id) DO UPDATE SET rating = excluded.rating, title = excluded.title, artist = excluded.artist, album = excluded.album,
+      album_id = excluded.album_id, cover = excluded.cover, seconds = excluded.seconds, updated_at = excluded.updated_at`)
+    .run(c.id, c.nota, (c.titulo ?? "").slice(0, 300), (c.artista ?? "").slice(0, 300), (c.album ?? "").slice(0, 300),
+      c.albumId ? String(c.albumId).slice(0, 200) : null, c.caratula ? String(c.caratula).slice(0, 200) : null, Math.max(0, Math.round(c.segundos ?? 0)), Date.now());
+}
+export const notasCanciones = (min = 1) => db.prepare("SELECT * FROM music_ratings WHERE rating >= ? ORDER BY rating DESC, updated_at DESC LIMIT 2000").all(min) as unknown as NotaCancion[];
+/** Avisa a Navidrome (best-effort: si falla, la nota queda guardada en Mementos). */
+export async function notaANavidromeEnviar(id: string, nota: number): Promise<boolean> {
+  try { await subsonicJson("setRating", { id, rating: String(notaANavidrome(nota)) }); return true; } catch { return false; }
 }

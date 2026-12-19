@@ -378,8 +378,11 @@ private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit) 
             if (ep.durationSec > 0) "${ep.durationSec / 60} min" else null,
             if (ep.played) (if (ep.listenedAt > 0) "Escuchado el ${formatDate(ep.listenedAt)}" else "Escuchado") else if (ep.positionMs > 0) "En curso" else null,
         )
-        Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (ep.rating > 0) { Spacer(Modifier.width(6.dp)); NotaChip(ep.rating) }
+        }
     }
 }
 
@@ -421,6 +424,7 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
                 )
                 Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (remember(ep.tagsJson, ep.transcriptPath) { app.repo.hasTranscript(ep) }) { Spacer(Modifier.width(6.dp)); CcBadge() }
+                if (ep.rating > 0) { Spacer(Modifier.width(6.dp)); NotaChip(ep.rating) }
             }
             if (ep.chaptersUrl != null || ep.chaptersJson != null) {
                 Row(
@@ -570,7 +574,7 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
         val alPanel = rememberCoroutineScope()
         // La carátula se ajusta al alto de la pantalla: lo que queda tras reservar sitio a título, barra y botones (~390 dp)
         BoxWithConstraints(Modifier.padding(pad)) {
-        val lado = minOf(maxWidth - 48.dp, maxHeight - 322.dp).coerceAtLeast(150.dp)
+        val lado = minOf(maxWidth - 48.dp, maxHeight - 362.dp).coerceAtLeast(150.dp)
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item {
                 val albumId = cancion?.albumId
@@ -586,6 +590,11 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
                     Text(s.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     currentIdx?.let {
                         Text(chapters[it].title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    val ctx = LocalContext.current
+                    val alValorar = rememberCoroutineScope()
+                    Estrellas(s.rating, Modifier.padding(top = 6.dp).align(Alignment.CenterHorizontally), tam = 29.dp) { n ->
+                        alValorar.launch { player.rate(n)?.let { aviso(ctx, it) } }
                     }
                 }
             }

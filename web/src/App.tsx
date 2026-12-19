@@ -13,10 +13,10 @@ import { HeartsPage } from "./screens/Hearts";
 import { ColaPage } from "./screens/Cola";
 import { Soon } from "./screens/Soon";
 import { MusicaPage } from "./screens/Music";
-import { stop } from "./player";
+import { restaurarMusica, stop } from "./player";
 import { useCounters } from "./counters";
 import { useTema, iconoUrl } from "./theme";
-import { Film, Gear, Heart, Mic, Music, QueueNext, Tv } from "./icons";
+import { Book, Film, Gear, Heart, Mic, Music, QueueNext, Tv } from "./icons";
 
 // Avisos breves en la parte de abajo.
 let toastListener: (t: string) => void = () => {};
@@ -53,11 +53,13 @@ const SECCIONES = [
   { id: "musica", nombre: "Música", icono: <Music />, href: "#/musica" },
   { id: "series", nombre: "Series", icono: <Tv />, href: "#/series" },
   { id: "peliculas", nombre: "Películas", icono: <Film />, href: "#/peliculas" },
+  { id: "libros", nombre: "Libros", icono: <Book />, href: "#/libros" },
 ];
 
 function Shell({ route, user, onLogout, toast, clearToast }: {
   route: string; user: string; onLogout: () => void; toast: string | null; clearToast: () => void;
 }) {
+  useEffect(() => { restaurarMusica(); }, []);
   const counters = useCounters();
   const tema = useTema();
   const [, section, arg, arg2] = route.split("/");
@@ -66,7 +68,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   useEffect(() => {
     if (section === "musica") api.musica().then((m) => setMusicaOk(!!m.usuario && !!(m.urlLocal || m.urlExterna)), () => setMusicaOk(undefined));
   }, [section]);
-  const seccion = ["musica", "series", "peliculas", "ajustes"].includes(section) ? section : "podcasts";
+  const seccion = ["musica", "series", "peliculas", "libros", "ajustes"].includes(section) ? section : "podcasts";
 
   let page;
   if (section === "podcast" && Number(arg) > 0) page = <PodcastPage key={arg} id={Number(arg)} />;

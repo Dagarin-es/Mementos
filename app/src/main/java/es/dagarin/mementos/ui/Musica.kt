@@ -125,7 +125,7 @@ fun PortadaLista(lista: ListaM, modifier: Modifier = Modifier, corner: androidx.
 /** Qué se descarga con «Descargar»: un álbum (`al:ID`), una playlist (`pl:ID`) o una canción (`s:ID`). */
 private class GrupoDl(val id: String, val nombre: String, val caratula: String?)
 
-private fun aviso(ctx: android.content.Context, t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
+internal fun aviso(ctx: android.content.Context, t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
 
 /** Una opción más en el ⋮ (p. ej. Borrar playlist). */
 class AccionMenu(val texto: String, val icono: androidx.compose.ui.graphics.vector.ImageVector, val peligro: Boolean = false, val accion: () -> Unit)
@@ -219,6 +219,12 @@ private fun InfoCancionDialog(c: Cancion, onClose: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(listOf(c.artista, c.album, c.anio.takeIf { it > 0 }?.toString()).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val ctx = LocalContext.current
+                val alValorar = rememberCoroutineScope()
+                val nota = LocalNotasMusica.current[c.id] ?: 0
+                Estrellas(nota, tam = 24.dp) { n ->
+                    alValorar.launch { if (!app.musica.valorarCancion(app.repo.dao, c, n)) aviso(ctx, "Nota guardada en Mementos; no se pudo avisar al servidor de música") }
+                }
                 val n = st?.plays ?: 0
                 Text("Reproducida: " + if (n == 0) "todavía no (en este móvil)" else "$n ${if (n == 1) "vez" else "veces"} en este móvil")
                 Text("Última vez: " + (st?.lastPlayed?.takeIf { it > 0 }?.let { fecha.format(java.util.Date(it)) } ?: "—"))
@@ -236,8 +242,12 @@ private fun InfoCancionDialog(c: Cancion, onClose: () -> Unit) {
 private const val T_ALBUMES = 0
 private const val T_ARTISTAS = 1
 private const val T_LISTAS = 2
-private const val T_COLA = 3
-private const val T_BUSCAR = 4
+private const val T_FAVORITAS = 3
+private const val T_COLA = 4
+private const val T_BUSCAR = 5
+
+/** Una canción es favorita con 8 estrellas o más (de 10). */
+private const val NOTA_FAVORITA = 8
 
 @Composable
 fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: () -> Unit, onAlbum: (String) -> Unit, onArtista: (String) -> Unit, onLista: (String) -> Unit) {
@@ -267,7 +277,7 @@ fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: 
             MenuAjustes(onSettings)
         }
         Segmented(
-            listOf(Segmento("Álbumes"), Segmento("Artistas"), Segmento("Playlists"), Segmento("En cola"), Segmento("", icon = Icons.Default.Search)),
+            listOf(Segmento("Álbumes"), Segmento("Artistas"), Segmento("Playlists"), Segmento("", icon = Icons.Default.Favorite), Segmento("", icon = Icons.Default.QueuePlayNext), Segmento("", icon = Icons.Default.Search)),
             tab, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         when (tab) {
@@ -283,6 +293,7 @@ fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: 
                 val c by cargar(recarga) { api.listasCache ?: api.listas().also { api.listasCache = it } }
                 Estado(c, { api.olvidar(); recarga++ }) { l -> ColeccionListas(l, enLista, onLista) }
             }
+            T_FAVORITAS -> Favoritas()
             T_COLA -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ColaAcciones(musica = true) }
                 ColaLista(Modifier.weight(1f).padding(bottom = 8.dp), "No hay nada en la cola de música. Pon música y verás aquí lo que viene.", musica = true)
@@ -518,6 +529,7 @@ private fun FilaCancion(
             IconButton(onClick = { edicion.baja?.invoke() }, enabled = edicion.baja != null, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Bajar") }
             IconButton(onClick = edicion.quita, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Close, "Quitar de la playlist") }
         } else {
+            LocalNotasMusica.current[c.id]?.let { NotaChip(it) }
             IconoLetra(c)
             Text(mmss(c.segundos), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             MenuCola({ listOf(c.toMediaItem(api)) }, canciones = { listOf(c) }, info = c)
@@ -696,6 +708,24 @@ fun ArtistaScreen(id: String, onBack: () -> Unit, onSettings: () -> Unit, onAlbu
                 }
                 Coleccion(albumes.size, enLista, { it }, albumes.sortedByDescending { it.anio }, { it.id }, { it.nombre }, { it.anio.takeIf { y -> y > 0 }?.toString() ?: "" }, { api.caratula(it.caratula, 400) }, { onAlbum(it.id) })
             }
+        }
+    }
+}
+
+/** Canciones con 8 o más estrellas, de mejor a peor nota. Salen de la base de datos del móvil, así que funcionan sin servidor de música. */
+@Composable
+private fun Favoritas() {
+    val app = LocalContext.current.app
+    val api = app.musica
+    val lista by app.repo.dao.musicRated(NOTA_FAVORITA).collectAsStateWithLifecycle(emptyList())
+    if (lista.isEmpty()) {
+        Text("Aquí salen las canciones a las que des $NOTA_FAVORITA estrellas o más.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val canciones = remember(lista) { lista.map { it.toCancion() } }
+    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp)) {
+        itemsIndexed(canciones, key = { _, s -> s.id }) { i, s ->
+            FilaCancion(s, false, api.caratula(s.caratula, 120)) { app.player.playSongs(canciones.map { it.toMediaItem(api) }, i) }
         }
     }
 }

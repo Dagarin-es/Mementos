@@ -31,7 +31,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         val db = Room.databaseBuilder(this, MementosDb::class.java, "mementos.db")
-            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7)
+            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7, MementosDb.MIGRATION_7_8)
             .build()
         val http = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)

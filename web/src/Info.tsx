@@ -2,7 +2,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, duracion, fecha, type Cancion, type Chapter, type Letra, type Etiqueta, type InfoEpisodio, type InfoPodcast, type LineaTranscripcion, type Tags2 } from "./api";
 import { Cover, Modal } from "./ui";
-import { seek, usePlayer } from "./player";
+import { notaAplicada, seek, usePlayer } from "./player";
+import { Estrellas } from "./notas";
 
 const leer = (json: string | null | undefined): Tags2 => {
   try {
@@ -74,6 +75,14 @@ export function InfoModal({ podcastId, episodioId, onClose }: { podcastId: numbe
   const [ep, setEp] = useState<InfoEpisodio | null>(null);
   const [pod, setPod] = useState<InfoPodcast | null>(null);
   const [caps, setCaps] = useState<Chapter[]>([]);
+  const [nota, setNota] = useState(0);
+  useEffect(() => setNota(ep?.rating ?? 0), [ep]);
+  const valorar = (n: number) => {
+    if (!episodioId) return;
+    const antes = nota;
+    setNota(n);
+    api.notaEpisodio(episodioId, n).then(() => notaAplicada(episodioId, n), () => setNota(antes));
+  };
   useEffect(() => {
     if (episodioId) {
       api.infoEpisodio(episodioId).then(setEp, () => {});
@@ -115,6 +124,7 @@ export function InfoModal({ podcastId, episodioId, onClose }: { podcastId: numbe
       {!cargado ? <p className="muted">Cargando…</p> : (
         <>
           <p><strong>{titulo}</strong>{ep && <><br /><span className="muted">{ep.podcast_title}</span></>}</p>
+          {ep && <><h3>Tu nota</h3><Estrellas valor={nota} onChange={valorar} size={24} /></>}
           <Seccion titulo="Tags 2.0">
             {filas.length ? <ul className="info-lista">{filas.map((f, i) => <FilaUi key={i} f={f} />)}</ul>
               : <p className="muted">{ep ? "Este episodio no trae etiquetas Podcasting 2.0." : "Este podcast no trae etiquetas Podcasting 2.0."}</p>}

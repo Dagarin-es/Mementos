@@ -54,3 +54,7 @@ export const Descargando = ({ size = 26 }: { size?: number }) => (
   </span>
 );
 export const PipIcon = () => <I d="M3 5h18v14H3zM12 12h7v5h-7z" />;
+export const Book = () => <I d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 19.5A2 2 0 0 0 6 21.5h13M9 7h6M9 11h6" />;
+export const Star = ({ on = false, size }: { on?: boolean; size?: number }) => (
+  <I size={size} fill={on} d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z" />
+);

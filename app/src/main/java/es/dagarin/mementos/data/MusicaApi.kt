@@ -138,8 +138,6 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
     suspend fun listas(): List<ListaM> =
         llamar("getPlaylists").optJSONObject("playlists")?.optJSONArray("playlist").objs()
             .map { ListaM(it.s("id"), it.s("name"), it.i("songCount"), it.i("duration"), it.s("coverArt").ifEmpty { null }) }
-            // Las primeras se apuntan para el widget «Música rápida»
-            .also { l -> es.dagarin.mementos.widget.WidgetEstado.guardarListas(context, l.map { it.id to it.nombre }); es.dagarin.mementos.widget.Widgets.actualizar(context) }
 
     /** Canciones al azar de toda la biblioteca (widget «Aleatorio»). */
     suspend fun aleatorias(n: Int = 60): List<Cancion> =
@@ -219,6 +217,21 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
     }
     suspend fun borrarLista(listaId: String) { llamar("deletePlaylist", mapOf("id" to listaId)); olvidarListas() }
     /** Avisa al servidor de que se ha escuchado una canción. */
+    /** De mi escala de 10 a las 5 estrellas de Subsonic: 10→5, 8→4, 1→1; 0 quita la nota. */
+    fun notaANavidrome(nota: Int): Int = if (nota <= 0) 0 else ((nota + 1) / 2).coerceIn(1, 5)
+    /** Avisa al servidor de música de la nota de una canción. */
+    suspend fun valorar(id: String, nota: Int) { llamar("setRating", mapOf("id" to id, "rating" to notaANavidrome(nota).toString())) }
+
+    /**
+     * Guarda la nota de una canción en el móvil (creando su ficha si no existía) y avisa al servidor de música.
+     * Devuelve false si no se pudo avisar al servidor; la nota queda guardada igualmente.
+     */
+    suspend fun valorarCancion(dao: MementosDao, c: Cancion, nota: Int): Boolean {
+        dao.insertMusicSong(MusicSong(c.id, c.titulo, c.artista, c.album, c.albumId, c.pista, c.anio, c.segundos, c.caratula))
+        dao.setMusicRating(c.id, nota.coerceIn(0, 10))
+        return runCatching { valorar(c.id, nota) }.isSuccess
+    }
+
     suspend fun scrobble(id: String) { llamar("scrobble", mapOf("id" to id, "submission" to "true", "time" to System.currentTimeMillis().toString())) }
 
     /** Los ids de canciones de cada playlist (se lee cada una una vez), para saber en cuáles está una canción. */

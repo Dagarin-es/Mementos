@@ -38,7 +38,7 @@ object Backup {
             }))
             .put("episodios", JSONArray(states.filter { byId.containsKey(it.podcastId) }.map { e ->
                 key(e.podcastId, e.guid).put("pos", e.positionMs).put("played", e.played).put("liked", e.liked)
-                    .put("isNew", e.isNew).put("listenedAt", e.listenedAt)
+                    .put("isNew", e.isNew).put("listenedAt", e.listenedAt).put("nota", e.rating)
             }))
             .put("escucha", JSONArray(dao.allListenTime().mapNotNull { t ->
                 val ep = dao.episode(t.episodeId) ?: return@mapNotNull null
@@ -101,7 +101,7 @@ object Backup {
         for (i in 0 until es.length()) {
             val o = es.getJSONObject(i)
             val e = ep(o) ?: continue
-            dao.restoreState(e.id, o.optLong("pos"), o.optBoolean("played"), o.optBoolean("liked"), o.optBoolean("isNew"), o.optLong("listenedAt"))
+            dao.restoreState(e.id, o.optLong("pos"), o.optBoolean("played"), o.optBoolean("liked"), o.optBoolean("isNew"), o.optLong("listenedAt"), o.optInt("nota").coerceIn(0, 10))
             restored++
         }
         // 4) Estadísticas

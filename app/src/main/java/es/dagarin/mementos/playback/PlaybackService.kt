@@ -100,6 +100,29 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /**
+     * Pedido desde un widget: poner o pausar un episodio sin abrir la app. Si ya es el que está cargado, alterna play/pausa;
+     * si es otro, se arma su cola (la de Novedades que se le pasa, o la del podcast) y suena.
+     */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val r = super.onStartCommand(intent, flags, startId)
+        if (intent?.action == ACCION_WIDGET_EPISODIO) {
+            val id = intent.getLongExtra("episodio", 0L)
+            val cola = intent.getLongArrayExtra("cola")?.toList().orEmpty()
+            if (id > 0) scope.launch {
+                val p = session?.player ?: return@launch
+                if (currentId == id && p.mediaItemCount > 0) {
+                    if (p.isPlaying) p.pause() else p.play()
+                } else {
+                    val q = (if (id in cola) queueFromIds(cola, id, C.TIME_UNSET) else null) ?: queueFor(id, C.TIME_UNSET) ?: return@launch
+                    p.setMediaItems(q.mediaItems, q.startIndex, q.startPositionMs)
+                    p.prepare(); p.play()
+                }
+            }
+        }
+        return r
+    }
+
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this)
@@ -141,6 +164,7 @@ class PlaybackService : MediaLibraryService() {
                     scope.launch(Dispatchers.IO) { repo.finished(prev, natural = true) }
                 }
                 currentId?.let { prefs.edit().putLong("last", it).apply() }
+                if (currentSong != null) saveNow(player)
                 loadChaptersAndLike(currentId)
             }
 
@@ -186,6 +210,7 @@ class PlaybackService : MediaLibraryService() {
                 ex?.getString(EX_PODCAST) ?: it.mediaMetadata.artist?.toString().orEmpty(),
                 ex?.getString(EX_ART) ?: it.mediaMetadata.artworkUri?.toString(),
                 player.isPlaying,
+                it.mediaId.episodeIdOrNull() ?: 0L,
             )
         }
         es.dagarin.mementos.widget.WidgetEstado.guardarAhora(applicationContext, ahora)
@@ -283,8 +308,20 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** Apunta la cola de música, la canción y el punto en que va, para dejarla lista (en pausa) al volver a abrir la app. */
+    private fun guardarMusica(player: Player) {
+        val n = minOf(player.mediaItemCount, 300)
+        val ids = (0 until n).mapNotNull { player.getMediaItemAt(it).mediaId.songIdOrNull() }
+        if (ids.isEmpty()) return
+        val actual = player.currentMediaItemIndex.coerceIn(0, n - 1)
+        prefs.edit().putString("ultimoTipo", "musica").putString("musicaIds", ids.joinToString(",")).putInt("musicaIdx", actual)
+            .putLong("musicaPos", player.currentPosition.coerceAtLeast(0)).apply()
+    }
+
     private fun saveNow(player: Player) {
+        if (player.currentMediaItem?.mediaId?.songIdOrNull() != null) { guardarMusica(player); return }
         val id = player.currentMediaItem?.mediaId?.episodeIdOrNull() ?: return
+        prefs.edit().putString("ultimoTipo", "podcast").apply()
         val pos = player.currentPosition
         val dur = player.duration
         val nearEnd = dur != C.TIME_UNSET && dur > 0 && pos > dur - 20_000
@@ -575,3 +612,6 @@ private val CMD_BACK = SessionCommand("mementos.back10", Bundle.EMPTY)
 private val CMD_FORWARD = SessionCommand("mementos.forward30", Bundle.EMPTY)
 private val CMD_LIKE = SessionCommand("mementos.like", Bundle.EMPTY)
 private val CMD_NEXT_EPISODE = SessionCommand("mementos.nextEpisode", Bundle.EMPTY)
+
+/** Acción interna que mandan los widgets para poner o pausar un episodio. */
+const val ACCION_WIDGET_EPISODIO = "es.dagarin.mementos.WIDGET_EPISODIO"

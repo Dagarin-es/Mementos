@@ -97,10 +97,6 @@
             </intent-filter>
         </service>
 
-        <receiver android:name=".widget.AhoraReceiver" android:exported="true" android:label="Mementos · Ahora suena">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ahora" />
-        </receiver>
         <receiver android:name=".widget.SeguirReceiver" android:exported="true" android:label="Mementos · Seguir escuchando">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_seguir" />
@@ -109,9 +105,9 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_novedades" />
         </receiver>
-        <receiver android:name=".widget.MusicaReceiver" android:exported="true" android:label="Mementos · Música rápida">
+        <receiver android:name=".widget.AccesosReceiver" android:exported="true" android:label="Mementos · Música y Podcasts">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_musica" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_accesos" />
         </receiver>
 
         <meta-data

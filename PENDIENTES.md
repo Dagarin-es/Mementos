@@ -252,43 +252,25 @@ Reparto acordado (cada trozo, una versión):
 - Contacto de la landing: `mementos@dagarin.com` es el correcto.
 - Comprobado por Daniel (19-dic): todo lo de la 0.15 está bien, incluidos los widgets (los botones de «Ahora suena» con la tecla multimedia funcionan, así que sirven para Novedades) y la carátula **transparente** en Navidrome 0.65 (la subida funciona). Solo queda por probar Android Auto en el coche.
 
-## Para la versión siguiente (0.16)
-- [ ] **Valoración** (decidido 19-dic): **10 estrellas con medias estrellas** (de 0,5 en 0,5: 1, 1,5 … 10), opcional. Se pone en el **reproductor y en la ficha** (de episodio y de canción, app y web) y se ve en las listas. La media de un podcast sale de la nota de sus episodios. Guardado también en el servidor. En música se manda a Navidrome (`setRating`, de 1 a 5) **convirtiendo** la nota de 10 a 5; la nota propia de 10 se guarda en Mementos.
-
-## Probar la 0.15 (lo primero)
-- [ ] Widgets: mantener pulsado en la pantalla de inicio → Widgets → Mementos: Ahora suena, Seguir escuchando, Novedades, Música rápida. Probar play/pausa, anterior y siguiente del primero (sin abrir la app).
-- [ ] Widget Música rápida: abrir antes Música → Playlists (para que salgan sus dos primeras playlists) y probar Aleatorio y una playlist.
-- [ ] «En cola»: Podcasts (icono junto al corazón) y Música (pestaña): cada una enseña solo su cola.
-- [ ] Música: lupa junto a las pestañas, abre el cuadro de búsqueda debajo; no busca por año.
-- [ ] ⋮ de cada sección: versión y «Cambios de la versión» (ventana propia).
-- [ ] Carátula de playlist subida a Navidrome: ¿fondo transparente o negro? (contar el «HTTP …» si falla).
-- [ ] Web: botón de minirreproductor flotante (Chrome o Edge); móvil: reproductor y Novedades sin solapes.
-- [ ] Android Auto (apartado aparte): raíz Podcasts | Música, capítulos, carátulas, botones, Corazones y carpeta Música.
-- Formato del checklist en PDF: casillas **en blanco**, **Android Auto en un apartado independiente**, y dejar lo marcado por Daniel como está.
+## Probar la 0.15 (solo queda esto)
+- [ ] Android Auto (apartado aparte): raíz Podcasts | Música, capítulos, carátulas, botones de salto, corazón y siguiente, Corazones y carpeta Música.
 
 ## Aparcado (no hacer hasta que Daniel lo pida)
 - Minirreproductor web como **ventana propia que tenga el audio** (popup), para poder cerrar la página principal sin cortar la música. De momento vale instalar la web como aplicación (Chrome/Edge → icono de instalar). El PiP actual necesita la pestaña abierta.
 
-## Pedido para la 0.16
-- [ ] **Música: recordar lo último que sonaba al cerrar la app y la web** (canción, cola y posición), como hacen los podcasts; al volver a abrir, queda listo para seguir (sin arrancar solo). App y web.
-- [ ] **Minirreproductor web adaptable (0.16)**: al agrandar la ventana flotante enseña más (la cola: «a continuación», con asa/quitar si cabe); al reducirla, los elementos se ajustan (carátula, textos, botones) mientras sea posible, hasta un mínimo. Con consultas de contenedor en CSS.
+## Versión 0.16 (hecho, 19-dic-2026)
+- [x] Valoración de 1 a 10 estrellas **enteras** (sin medias), en reproductor y ficha, visible en listas; media del podcast; Navidrome (10→5). Música ♥ (8+) y «En cola» como icono, Libros, deslizar entre secciones, música recordada al cerrar, minirreproductor web adaptable, ⋮ con versión primero, widgets nuevos. Ver CHANGELOG.
+- Podcast «Están locos estos romanos» (episodio «Exceso en la cadena de subcontratación») que no suena en la web (en la app sí): **aparcado por Daniel**; si vuelve a pasar con otro episodio, se retoma.
 
-## Widgets: cambios pedidos el 19-dic (para la 0.16)
-- [ ] **Seguir escuchando**: tamaño **2×1**. Carátula lo más grande posible (ocupa todo el alto), con **un solo botón de play bastante difuminado encima**, y el título al lado hasta donde quepa. **Sin barra de progreso.**
-- [ ] **Ahora suena**: **eliminar** el widget.
-- [ ] **Novedades**: carátulas **bastante más grandes**; tocar un episodio lo pone en **play o pausa** según estuviera; **barra de progreso a lo ancho de toda la línea**, debajo del que se esté reproduciendo.
-- [ ] **Música rápida**: **eliminar** el widget.
-- [ ] **Nuevo widget con dos botones, Música y Podcasts**: llevan directamente a la app a esa sección.
-
-## Más cambios pedidos el 19-dic (para la 0.16)
-- [ ] **Música: «En cola» como icono** (como en Podcasts), no como texto. App y web.
-- [ ] **Música: pestaña de favoritos con corazón** (solo icono), con las canciones valoradas con **8 estrellas o más** (de 10; umbral decidido por Daniel el 19-dic). Depende de la valoración.
-- [ ] **App: deslizar a izquierda/derecha en la pantalla principal** cambia de sección (Podcasts ↔ Música ↔ Series ↔ Películas) y vuelve. No debe estorbar a las listas con desplazamiento horizontal ni al arrastre con asa.
-- [ ] **Menú ⋮, versión y cambios**: cambiar el orden y el tamaño. Arriba «Mementos X.Y.Z» con el tamaño que tiene ahora «Cambios de la versión»; debajo, «Cambios de la versión» más pequeño. App (`ItemCambios`) y, si procede, web.
-- [ ] **Menú inferior: añadir «Libros»** (app y web), tras Películas. Orden: Podcasts, Música, Series, Películas, Libros (también para deslizar entre secciones).
-
-## Arreglo pedido el 19-dic (para la 0.16)
-- [ ] **Web: el podcast «Están locos estos romanos» no suena** (en la app sí). El feed es `media.rss.com/estan-locos-estos-romanos/feed.xml`; el audio va por `op3.dev/e/content.rss.com/…mp3` y en un navegador normal carga bien (1:58:08), incluso con `Referrer-Policy: no-referrer`. Sospecha: dirección guardada antigua tras la migración del servidor. Comprobar con Daniel el mensaje exacto y refrescar el podcast.
+## Probar la 0.16 (lo primero)
+- [ ] Notas: poner estrellas en un episodio y en una canción (reproductor y ficha ⓘ); ver el chip en las listas y la media en el podcast. En Navidrome, la canción debe quedar con la nota convertida (7 → 4 estrellas).
+- [ ] Música: pestaña ♥ (8 o más) y «En cola» con icono; la lupa sigue al final.
+- [ ] Música recordada: poner una canción, cerrar la app (y la web) y volver a abrir: queda lista en pausa, en la misma canción y punto, con su cola.
+- [ ] Deslizar a izquierda/derecha entre Podcasts, Música, Series, Películas y Libros; comprobar que no molesta en listas horizontales ni al arrastrar con asa.
+- [ ] Menú ⋮: «Mementos 0.16.0» arriba y «Cambios de la versión» debajo, más pequeño. Libros en el menú inferior (app y web).
+- [ ] Widgets (quitar los viejos y añadir): Seguir escuchando 2×1 (play/pausa sobre la carátula), Novedades (tocar = play/pausa, barra bajo el que suena), Música y Podcasts (abren esa sección).
+- [ ] Web: minirreproductor flotante adaptable (agrandar y reducir) con la cola.
+- Formato del checklist en PDF: casillas **en blanco**, **Android Auto en un apartado independiente**, y dejar lo marcado por Daniel como está.
 
 ## Versión 0.17 (decidido 19-dic): pestañas a elegir, Libros y Series/Películas con TMDB
 - [ ] **Ajustes → General: elegir qué pestañas se ven** (Podcasts, Música, Series, Películas, Libros). Cualquiera se puede quitar; si se quitan todas, el menú ⋮ con Ajustes sigue visible y la pantalla vacía lleva un botón a Ajustes. El menú inferior y el deslizar entre secciones usan solo las activas. App y web.

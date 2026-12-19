@@ -121,3 +121,12 @@ Dos entregas por versión, con el mismo número:
 - **Minirreproductor web** con Document Picture-in-Picture (`MiniPip.tsx`; solo Chrome/Edge de escritorio). Media Session ya existía.
 - **Pendiente 0.16**: valoración 1–10 con medios (opcional), visible en listas; la media del podcast sale de la de sus episodios.
 
+## Hecho en la 0.16 (decisiones)
+- **Valoración: 10 estrellas enteras, sin medias** (decisión de Daniel, 19-dic-2026, "como en Trakt y Navidrome"). Room v8 (`episodes.rating`, `music_songs.rating`), servidor migración 14 (`episodes.rating`, tabla `music_ratings`). Podcast = media de las notas de sus episodios. Navidrome recibe `setRating` convertido: 0 quita, resto `max(1, min(5, round(n/2)))`. La nota de 10 solo vive en Mementos.
+- **Favoritas de música = 8 o más** (app: `dao.musicRated(8)`; web: `/api/musica/notas?min=8`). Pestañas de Música: Álbumes, Artistas, Playlists, ♥, En cola (icono), lupa.
+- Música recordada al cerrar: app en `SharedPreferences "playback"` (`ultimoTipo`, `musicaIds`, `musicaIdx`, `musicaPos`; `PlayerHolder.restaurarMusica`); web `localStorage mementos-musica-ultima`. Se restaura en pausa.
+- Menú inferior: Podcasts, Música, Series, Películas, Libros (`Seccion`). Deslizar entre secciones en `MainActivity.Root` (mira la pasada final del gesto: si un hijo ya lo consumió, no cambia de sección).
+- Widgets (Glance): Seguir escuchando 2×1, Novedades, Música y Podcasts (`widget_seccion` → `PeticionSeccion`). Play/pausa desde el widget: acción `ACCION_WIDGET_EPISODIO` a `PlaybackService.onStartCommand`. **Ahora suena y Música rápida eliminados.**
+- ⋮: «Mementos X.Y.Z» arriba, «Cambios de la versión» pequeño debajo.
+- Aparcado por Daniel: episodio de «Están locos estos romanos» que no suena en la web.
+- **0.17 decidida**: elegir pestañas en Ajustes → General, Libros, Series/Películas con TMDB (clave pegada en Ajustes, cifrada, no sincronizada). **Trakt, para otra fase.**

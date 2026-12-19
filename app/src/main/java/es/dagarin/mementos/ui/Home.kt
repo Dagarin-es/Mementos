@@ -425,7 +425,8 @@ private fun PodcastRow(
                     st?.lastPub?.let { formatDate(it) }?.ifEmpty { null }?.let { "último: $it" },
                 )
                 Text(partes.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                LocalNotasPodcast.current[p.id]?.let { Spacer(Modifier.width(6.dp)); NotaChip(it.media) }
             }
         }
         Column {
@@ -538,6 +539,7 @@ private fun NewsList(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
                         if (remember(ep.tagsJson, ep.transcriptPath) { app.repo.hasTranscript(ep) }) { Spacer(Modifier.width(6.dp)); CcBadge() }
+                        if (ep.rating > 0) { Spacer(Modifier.width(6.dp)); NotaChip(ep.rating) }
                     }
                 }
                 PlayButton(playingThis && s.isPlaying, onClick = {
@@ -601,7 +603,7 @@ fun ItemCambios(onClick: () -> Unit) {
     val ctx = LocalContext.current
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
     DropdownMenuItem(
-        text = { Column { Text("Cambios de la versión"); Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+        text = { Column { Text("Mementos $version"); Text("Cambios de la versión", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
         leadingIcon = { Icon(Icons.Default.Info, null) },
         onClick = onClick,
     )
@@ -642,6 +644,7 @@ fun SoonScreen(seccion: Seccion, onSettings: () -> Unit = {}, onConfigurarMusica
         Seccion.MUSICA -> "Tu biblioteca de música por Subsonic/OpenSubsonic (la misma que lees con Symfonium), con su diario de escuchas."
         Seccion.SERIES -> "El diario de lo que ves: historial y puntuaciones de series."
         Seccion.PELICULAS -> "El diario de lo que ves: historial y puntuaciones de películas."
+        Seccion.LIBROS -> "Tu estantería: libros leídos y por leer, con sus puntuaciones."
         Seccion.PODCASTS -> ""
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {

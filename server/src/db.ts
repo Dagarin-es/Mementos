@@ -56,6 +56,11 @@ const MIGRATIONS: string[] = [
      plays INTEGER NOT NULL DEFAULT 0, last_played INTEGER NOT NULL DEFAULT 0, listened_ms INTEGER NOT NULL DEFAULT 0);`,
   // 0.14: quitar un episodio de «Seguir escuchando» sin perder la posición (vuelve a salir al reproducirlo).
   `ALTER TABLE episodes ADD COLUMN cont_oculto INTEGER NOT NULL DEFAULT 0;`,
+  // 0.16: valoración de 0,5 a 10 (0 = sin nota) de episodios y canciones. Las canciones guardan lo justo para listarlas.
+  `ALTER TABLE episodes ADD COLUMN rating REAL NOT NULL DEFAULT 0;
+   CREATE TABLE music_ratings (
+     song_id TEXT PRIMARY KEY, rating REAL NOT NULL, title TEXT NOT NULL DEFAULT '', artist TEXT NOT NULL DEFAULT '',
+     album TEXT NOT NULL DEFAULT '', album_id TEXT, cover TEXT, seconds INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0);`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

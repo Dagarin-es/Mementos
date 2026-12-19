@@ -167,3 +167,20 @@ test("sube la carátula de una playlist a la API propia de Navidrome", async () 
   await assert.rejects(() => m.subirCaratulaLista("../x", png), /no válida/);
   await assert.rejects(() => m.subirCaratulaLista("pl-1", Buffer.from("no es png")), /PNG/);
 });
+
+test("valoración: de mi escala de 10 a las 5 estrellas de Navidrome", () => {
+  const casos: [number, number][] = [[0, 0], [1, 1], [2, 1], [3, 2], [4, 2], [5, 3], [6, 3], [7, 4], [8, 4], [9, 5], [10, 5]];
+  for (const [mia, nd] of casos) assert.equal(m.notaANavidrome(mia), nd, `${mia} → ${nd}`);
+});
+
+test("valoración de canciones: guardar, cambiar, listar por mínimo y quitar", () => {
+  m.guardarNota({ id: "s1", nota: 8, titulo: "Uno", artista: "A", album: "X", albumId: "al1", caratula: "c1", segundos: 200 });
+  m.guardarNota({ id: "s2", nota: 7, titulo: "Dos" });
+  m.guardarNota({ id: "s1", nota: 9, titulo: "Uno" });
+  assert.deepEqual(m.notasCanciones(8).map((n) => [n.song_id, n.rating]), [["s1", 9]]);
+  assert.equal(m.notasCanciones().length, 2);
+  assert.throws(() => m.guardarNota({ id: "s3", nota: 7.5 }), /sin medias/);
+  assert.throws(() => m.guardarNota({ id: "s3", nota: 11 }), /sin medias/);
+  m.guardarNota({ id: "s1", nota: 0 });
+  assert.equal(m.notasCanciones().length, 1);
+});

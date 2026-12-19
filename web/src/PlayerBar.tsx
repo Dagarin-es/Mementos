@@ -2,7 +2,9 @@ import { useState } from "react";
 import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
-import { Back10, Chapters, Close, Descargando, Down, Fwd30, Heart, InfoIcon, Next, Pause, Play, PipIcon, Prev, Subtitles, Up, Zzz } from "./icons";
+import { Back10, Chapters, Close, Descargando, Down, Fwd30, Heart, InfoIcon, Next, Pause, Play, PipIcon, Prev, Star, Subtitles, Up, Zzz } from "./icons";
+import { Estrellas } from "./notas";
+import { notify } from "./App";
 import { ASA_ICONO, useReordenar } from "./Reordenar";
 import { Enlazado, InfoModal, LetraPanel, TranscriptPanel } from "./Info";
 import { Modal } from "./ui";
@@ -16,6 +18,7 @@ export function PlayerBar() {
   const [dormir, setDormir] = useState(false);
   const [propio, setPropio] = useState("");
   const [info, setInfo] = useState(false);
+  const [nota, setNota] = useState(false);
   const ro = useReordenar((a, b) => P.moveQueueTo(a, b));
   // El botón de subtítulos abre el panel del reproductor y baja hasta ellos
   const irASubtitulos = () => {
@@ -29,6 +32,8 @@ export function PlayerBar() {
   const capTxt = ch ? `Capítulo ${nCap}/${s.chapters.length}` : "";
   const dur = s.duration || s.episode.duration_sec;
   const musica = P.esCancion(s.episode);
+  const miNota = s.episode.rating ?? 0;
+  const valorar = (n: number) => P.ponerNota(n).then((r) => r.aviso && notify(r.aviso), (e) => notify((e as Error).message));
   return (
     <>
       {open && (
@@ -39,6 +44,7 @@ export function PlayerBar() {
             {musica ? <span className="muted">{s.podcastTitle}</span> : <a href={`#/podcast/${s.episode.podcast_id}`} onClick={() => setOpen(false)} className="muted">{s.podcastTitle}</a>}
             <h2>{s.episode.title}</h2>
             {ch && <p className="chapter-now">{capTxt}{ch.title ? ` · ${ch.title}` : ""}</p>}
+            <div className="nota-reproductor"><span className="muted small">Tu nota</span><Estrellas valor={miNota} onChange={valorar} size={24} /></div>
             {musica ? null : s.chapters.length > 0 ? (
               <ol className="chapters">
                 {s.chapters.map((c, i) => (
@@ -118,6 +124,7 @@ export function PlayerBar() {
           <button className="icon" onClick={s.chapters.length ? P.nextChapter : P.next} title={s.chapters.length ? "Capítulo siguiente" : "Siguiente episodio"}><Next /></button>
         </div>
         <div className="player-extra">
+          <button className={`icon nota-btn${miNota > 0 ? " on" : ""}`} onClick={() => setNota(true)} title={miNota > 0 ? `Tu nota: ${miNota}` : "Valorar"} aria-label="Valorar"><Star on={miNota > 0} size={20} />{miNota > 0 && <span>{miNota}</span>}</button>
           {!musica && <button className={`icon heart ${s.episode.liked ? "on" : ""}`} onClick={P.toggleLike}
             title={s.episode.liked ? "Quitar el corazón" : "Me gusta"} aria-pressed={!!s.episode.liked}><Heart on={!!s.episode.liked} /></button>}
           <select value={s.rate} onChange={(e) => P.setRate(Number(e.target.value))} aria-label="Velocidad">
@@ -135,6 +142,12 @@ export function PlayerBar() {
           <button className={`icon ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Capítulos y cola"><Chapters /></button>
         </div>
       </footer>
+      {nota && (
+        <Modal title="Tu nota" onClose={() => setNota(false)}>
+          <p className="muted">{s.episode.title}</p>
+          <Estrellas valor={miNota} onChange={valorar} size={26} />
+        </Modal>
+      )}
       {info && <InfoModal podcastId={s.episode.podcast_id} episodioId={s.episode.id} onClose={() => setInfo(false)} />}
       {dormir && (
         <Modal title="Temporizador para dormir" onClose={() => setDormir(false)} className="sleep-dialog" actions={<>

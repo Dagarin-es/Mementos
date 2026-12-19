@@ -241,7 +241,7 @@ fun Segmented(options: List<Segmento>, selected: Int, onSelect: (Int) -> Unit, m
                     o.label, maxLines = 1,
                     color = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface,
                     fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = if (options.size >= 6) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                 )
                 if (o.count > 0 && o.label.isNotEmpty()) { androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp)); CountBadge(o.count) }
             }
@@ -273,6 +273,7 @@ enum class Seccion(val label: String, val icon: androidx.compose.ui.graphics.vec
     MUSICA("Música", androidx.compose.material.icons.Icons.Default.MusicNote),
     SERIES("Series", androidx.compose.material.icons.Icons.Default.Tv),
     PELICULAS("Películas", androidx.compose.material.icons.Icons.Default.Movie),
+    LIBROS("Libros", androidx.compose.material.icons.Icons.Default.MenuBook),
 }
 
 /** Menú inferior: píldora de cristal con las secciones (como la barra de Agendario). */

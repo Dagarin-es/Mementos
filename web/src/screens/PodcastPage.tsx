@@ -1,3 +1,4 @@
+import { Estrellas, NotaChip, notaTxt } from "../notas";
 import { useEffect, useState } from "react";
 import { api, duracion, duracionLarga, fecha, type Chapter, type Episode, type Lista, type PodcastDetail } from "../api";
 import { notify } from "../App";
@@ -107,6 +108,7 @@ export function PodcastPage({ id }: { id: number }) {
         <div className="podcast-info">
           <h1>{p.title}</h1>
           {p.author && <p className="muted">{p.author}</p>}
+          {!!p.valorados && <p className="small"><Estrellas valor={p.nota_media ?? 0} size={16} texto={false} /> <b>{notaTxt(p.nota_media ?? 0)}</b> <span className="muted">de media · {p.valorados === 1 ? "1 episodio valorado" : `${p.valorados} episodios valorados`}</span></p>}
           {p.last_error && <p className="error small">Última actualización fallida: {p.last_error}</p>}
           {p.description && <p className="desc clamp">{p.description}</p>}
           <div className="podcast-bar">
@@ -164,6 +166,7 @@ export function PodcastPage({ id }: { id: number }) {
                   <button className="ep-title" onClick={() => setOpenId(openId === e.id ? null : e.id)}>{e.title}</button>
                   <div className="muted small">
                     {fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}{!!e.has_transcript && <> <CcBadge /></>}
+                    <NotaChip valor={e.rating} />
                     {e.is_new ? <span className="tag new" title="En Novedades"><Sparkle /> nuevo</span> : null}
                     {e.has_chapters ? (
                       <button className={`tag tag-btn${caps?.id === e.id ? " is-open" : ""}`} aria-expanded={caps?.id === e.id}

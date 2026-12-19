@@ -3,6 +3,8 @@ export interface Podcast {
   id: number; feed_url: string; title: string; author: string | null; image_url: string | null;
   last_error: string | null; nuevos: number; in_news: number; latest: number | null;
   description: string | null; total: number; sin_escuchar: number;
+  /** Media de las notas de sus episodios valorados (null si ninguno) y cuántos son. */
+  nota_media?: number | null; valorados?: number;
 }
 export interface PodcastDetail extends Podcast {
   link: string | null; refreshed_at: number | null; listas: number[];
@@ -10,14 +12,14 @@ export interface PodcastDetail extends Podcast {
 export interface Episode {
   id: number; podcast_id: number; title: string; description: string | null; pub_date: number;
   audio_url: string; image_url: string | null; duration_sec: number; has_chapters: number;
-  position_ms: number; played: number; liked?: number; updated_at: number; is_new: number;
+  position_ms: number; played: number; liked?: number; /** Tu nota de 1 a 10 (0 = sin nota). */ rating?: number; updated_at: number; is_new: number;
   /** Cuándo se escuchó entero (0 = no consta; marcar a mano no la guarda). */
   listened_at?: number; has_transcript?: number;
   podcast_title?: string; podcast_image?: string | null;
 }
 export interface InfoEpisodio {
   id: number; podcast_id: number; title: string; description: string | null; pub_date: number; duration_sec: number;
-  listened_at: number; played: number; tags_json: string | null; podcast_title: string; podcast_author: string | null;
+  listened_at: number; played: number; rating?: number; tags_json: string | null; podcast_title: string; podcast_author: string | null;
   podcast_description: string | null; feed_url: string; podcast_tags: string | null;
 }
 export interface InfoPodcast { id: number; title: string; author: string | null; description: string | null; feed_url: string; link: string | null; tags_json: string | null }
@@ -42,6 +44,7 @@ export interface Cancion { id: string; titulo: string; artista: string; album: s
 export interface AlbumM { id: string; nombre: string; artista: string; artistaId: string | null; anio: number; caratula: string | null; canciones: number; segundos: number }
 export interface ArtistaM { id: string; nombre: string; caratula: string | null; albumes: number }
 export interface ListaM { id: string; nombre: string; canciones: number; segundos: number; caratula: string | null }
+export interface NotaMusica { song_id: string; rating: number; title: string; artist: string; album: string; album_id: string | null; cover: string | null; seconds: number }
 export interface Contadores { novedades: number; listas: Record<number, number>; podcasts: Record<number, number> }
 
 export class ApiError extends Error {
@@ -93,6 +96,7 @@ export const api = {
 
   corazones: () => call<Episode[]>("GET", "/api/corazones"),
   corazon: (id: number, si: boolean) => call("PUT", `/api/episodios/${id}/corazon`, { si }),
+  notaEpisodio: (id: number, nota: number) => call("PUT", `/api/episodios/${id}/nota`, { nota }),
   ocultarContinuar: (id: number) => call("POST", `/api/episodios/${id}/ocultar-continuar`, {}),
   continuar: () => call<Episode[]>("GET", "/api/continuar"),
   infoEpisodio: (id: number) => call<InfoEpisodio>("GET", `/api/episodios/${id}/info`),
@@ -116,6 +120,9 @@ export const api = {
     return resp;
   },
   escucha: (c: { id: string; title: string; artist: string; album: string; ms: number; reproduccion: boolean }) => call("POST", "/api/musica/escucha", c, { keepalive: true }),
+  notasMusica: (min = 1) => call<NotaMusica[]>("GET", `/api/musica/notas?min=${min}`),
+  notaCancion: (c: { id: string; nota: number; titulo?: string; artista?: string; album?: string; albumId?: string | null; caratula?: string | null; segundos?: number }) =>
+    call<{ ok: boolean; navidrome: boolean }>("PUT", "/api/musica/nota", c),
   estadisticaCancion: (id: string) => call<{ plays: number; last_played: number; listened_ms: number } | null>("GET", `/api/musica/estadisticas?id=${encodeURIComponent(id)}`),
   estadisticasMusica: () => call<{ reproducciones: number; tiempo_ms: number; canciones: number; top: { song_id: string; title: string; artist: string; plays: number }[] }>("GET", "/api/musica/estadisticas"),
   subirCaratulaLista: async (id: string, png: Blob) => {

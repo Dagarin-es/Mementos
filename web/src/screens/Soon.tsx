@@ -3,6 +3,7 @@ const TEXTO: Record<string, string> = {
   Música: "Tu biblioteca de música por Subsonic/OpenSubsonic (la misma que lees con Symfonium), con su diario de escuchas.",
   Series: "El diario de lo que ves: historial y puntuaciones de series.",
   Películas: "El diario de lo que ves: historial y puntuaciones de películas.",
+  Libros: "El diario de lo que lees: libros leídos y tus notas.",
 };
 export function Soon({ seccion, musicaConfigurada }: { seccion: string; musicaConfigurada?: boolean }) {
   if (seccion === "Música" && musicaConfigurada === false) {

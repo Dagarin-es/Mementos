@@ -128,7 +128,7 @@ app.post("/api/podcasts", async (req) => {
 app.get("/api/podcasts/:id", async (req) => {
   const p = store.getPodcast(id(req));
   if (!p) throw new HttpError(404, "No existe ese podcast");
-  return { ...p, listas: store.lists().filter((l) => l.podcasts.includes(p.id)).map((l) => l.id) };
+  return { ...p, ...store.notaMedia(p.id), listas: store.lists().filter((l) => l.podcasts.includes(p.id)).map((l) => l.id) };
 });
 app.delete("/api/podcasts/:id", async (req) => {
   store.deletePodcast(id(req));
@@ -180,6 +180,10 @@ app.post("/api/refrescar", async () => ({ fallidos: await store.refreshAll() }))
 app.get("/api/corazones", async () => store.likedEpisodes());
 app.put("/api/episodios/:id/corazon", async (req) => {
   store.setLiked(id(req), body<{ si?: boolean }>(req).si !== false);
+  return { ok: true };
+});
+app.put("/api/episodios/:id/nota", async (req) => {
+  try { store.setRating(id(req), store.notaValida(body<{ nota?: number }>(req).nota)); } catch (e) { throw new HttpError(400, (e as Error).message); }
   return { ok: true };
 });
 app.get("/api/continuar", async () => store.inProgress());
@@ -285,6 +289,16 @@ app.get("/api/musica/letra", async (req) => {
   try {
     return await letras.letraDe({ id: q.id, titulo: q.titulo ?? "", artista: q.artista ?? "", album: q.album ?? "", segundos: Number(q.segundos) || 0 });
   } catch (e) { throw new HttpError(502, (e as Error).message); }
+});
+app.put("/api/musica/nota", async (req) => {
+  const b = body<{ id?: string; nota?: number; titulo?: string; artista?: string; album?: string; albumId?: string | null; caratula?: string | null; segundos?: number }>(req);
+  try { musica.guardarNota({ ...b, id: String(b.id ?? ""), nota: Number(b.nota) }); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  const navidrome = await musica.notaANavidromeEnviar(String(b.id), Number(b.nota));
+  return { ok: true, navidrome };
+});
+app.get("/api/musica/notas", async (req) => {
+  const min = Number((req.query as { min?: string }).min ?? 1);
+  return musica.notasCanciones(Number.isFinite(min) ? min : 1);
 });
 app.get("/api/musica/estadisticas", async (req) => {
   const id = (req.query as { id?: string }).id;

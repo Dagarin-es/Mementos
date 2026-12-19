@@ -144,3 +144,21 @@ test("Seguir escuchando: quitar conserva la posición y vuelve al reproducir", (
   store.setProgress(e, 6000);
   assert.ok(esta(), "al volver a reproducir sale otra vez");
 });
+
+test("valoración de episodios: media del podcast, validación y copia de seguridad", () => {
+  const id = Number(db.prepare("INSERT INTO podcasts (feed_url, title, added_at) VALUES ('https://ej.es/nota', 'N', 0)").run().lastInsertRowid);
+  store.savePodcast(id, feed([ep("n1", 1000), ep("n2", 2000), ep("n3", 3000)]));
+  const ids = (db.prepare("SELECT id FROM episodes WHERE podcast_id = ? ORDER BY pub_date").all(id) as { id: number }[]).map((r) => r.id);
+  store.setRating(ids[0], 8);
+  store.setRating(ids[1], 7);
+  const p = store.listPodcasts().find((x) => (x as { id: number }).id === id) as unknown as { nota_media: number; valorados: number };
+  assert.equal(p.valorados, 2);
+  assert.equal(p.nota_media, 7.5, "la media sale de las notas de sus episodios (el que no tiene nota no cuenta)");
+  assert.equal((store.episodes(id) as { rating: number }[]).find((e) => e.rating === 7) !== undefined, true);
+  assert.throws(() => store.setRating(ids[2], 7.5), /sin medias/);
+  assert.throws(() => store.setRating(ids[2], 11), /sin medias/);
+  const copia = store.exportBackup() as { episodios: { guid: string; nota: number }[] };
+  assert.deepEqual(copia.episodios.filter((e) => e.nota > 0).map((e) => [e.guid, e.nota]).sort(), [["n1", 8], ["n2", 7]]);
+  store.setRating(ids[0], 0);
+  assert.equal(store.listPodcasts().length > 0, true);
+});

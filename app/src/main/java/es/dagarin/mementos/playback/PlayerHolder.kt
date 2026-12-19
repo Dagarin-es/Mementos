@@ -10,7 +10,9 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import es.dagarin.mementos.data.Chapter
+import es.dagarin.mementos.app
 import es.dagarin.mementos.data.Repository
+import es.dagarin.mementos.playback.toMediaItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +34,8 @@ data class PlayerUi(
     val hasNext: Boolean = false,
     val hasPrevious: Boolean = false,
     val liked: Boolean = false,
+    /** Tu nota de 1 a 10 de lo que suena (0 = sin nota). */
+    val rating: Int = 0,
     val shuffle: Boolean = false,
     val esMusica: Boolean = false,
 )
@@ -47,6 +51,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     private var controller: MediaController? = null
     private var chaptersFor: String? = null
     private var likedJob: Job? = null
+    private var ratingJob: Job? = null
 
     private val _state = MutableStateFlow(PlayerUi())
     val state: StateFlow<PlayerUi> = _state
@@ -70,8 +75,40 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
                 controller = c
                 c.addListener(listener)
                 refresh(c)
+                restaurarMusica(c)
             }
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    /**
+     * Si lo último que sonó fue música y no hay nada en el reproductor, se deja la cola preparada y en pausa en la misma canción
+     * y el mismo punto. Las canciones se arman con la ficha guardada en el móvil; si falta alguna, se pide al servidor de música.
+     */
+    private fun restaurarMusica(c: MediaController) {
+        if (c.mediaItemCount > 0) return
+        val prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
+        if (prefs.getString("ultimoTipo", null) != "musica") return
+        val ids = prefs.getString("musicaIds", null)?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+        if (ids.isEmpty()) return
+        val idx = prefs.getInt("musicaIdx", 0).coerceIn(0, ids.lastIndex)
+        val pos = prefs.getLong("musicaPos", 0)
+        scope.launch {
+            val api = context.app.musica
+            val items = ArrayList<MediaItem>(ids.size)
+            var start = 0
+            val guardadas = runCatching { repo.dao.musicSongs(ids) }.getOrDefault(emptyList()).associateBy { it.id }
+            for ((i, id) in ids.withIndex()) {
+                val fila = guardadas[id]
+                val cancion = fila?.toCancion() ?: if (i == idx) runCatching { api.cancionPorId(id) }.getOrNull() else null
+                if (cancion == null) continue
+                if (i == idx) start = items.size
+                items.add(cancion.toMediaItem(api))
+            }
+            if (items.isEmpty() || controller == null || c.mediaItemCount > 0) return@launch
+            c.setMediaItems(items, start, if (items.size > start && ids.getOrNull(idx) == items[start].mediaId.removePrefix("song:")) pos else 0L)
+            c.prepare()
+            c.pause()
+        }
     }
 
     private fun withController(block: (MediaController) -> Unit) {
@@ -117,15 +154,20 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
             hasNext = c.hasNextMediaItem(),
             hasPrevious = c.hasPreviousMediaItem(),
             liked = _state.value.liked && _state.value.mediaId == id,
+            rating = if (_state.value.mediaId == id) _state.value.rating else 0,
             shuffle = c.shuffleModeEnabled,
             esMusica = id?.startsWith("song:") == true,
         )
         if (id != chaptersFor) {
             chaptersFor = id
             _chapters.value = emptyList()
+            ratingJob?.cancel()
+            val cancionId = id?.takeIf { it.startsWith("song:") }?.removePrefix("song:")
+            if (cancionId != null) ratingJob = scope.launch { repo.dao.musicRatings().collect { l -> _state.value = _state.value.copy(rating = l.firstOrNull { it.id == cancionId }?.rating ?: 0) } }
             val epId = id?.episodeIdOrNull() ?: return
             likedJob?.cancel()
             likedJob = scope.launch { repo.dao.likedFlow(epId).collect { l -> _state.value = _state.value.copy(liked = l == true) } }
+            ratingJob = scope.launch { repo.dao.ratingFlow(epId).collect { r -> _state.value = _state.value.copy(rating = r ?: 0) } }
             scope.launch {
                 val ep = repo.dao.episode(epId) ?: return@launch
                 val list = repo.chapters(ep)
@@ -250,6 +292,19 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     fun chapterNext() = withController { it.seekToNext() }
     fun chapterPrevious() = withController { it.seekToPrevious() }
     fun toggleLike() { state.value.mediaId?.episodeIdOrNull()?.let { id -> scope.launch(Dispatchers.IO) { repo.toggleLike(id) } } }
+    /** Pone (o quita, con 0) la nota de lo que suena. En una canción se avisa también al servidor de música. Devuelve un aviso si algo falló. */
+    suspend fun rate(nota: Int): String? {
+        val id = state.value.mediaId ?: return null
+        val epId = id.episodeIdOrNull()
+        if (epId != null) { repo.setRating(epId, nota); return null }
+        val cid = id.removePrefix("song:")
+        val api = context.app.musica
+        // Se completa la ficha (álbum, carátula…) con lo que sabe el servidor; si no responde, se guarda con lo que hay
+        val c = runCatching { api.cancionPorId(cid) }.getOrNull()
+            ?: es.dagarin.mementos.data.Cancion(cid, state.value.title, state.value.podcast, "", null, 0, 0, 0, null)
+        val ok = api.valorarCancion(repo.dao, c, nota)
+        return if (ok) null else "Nota guardada en Mementos; no se pudo avisar al servidor de música"
+    }
     fun setSpeed(speed: Float) = withController { it.setPlaybackSpeed(speed) }
 
     // ── Temporizador para dormir ──

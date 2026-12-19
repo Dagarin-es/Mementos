@@ -4,6 +4,7 @@ import { notify } from "../App";
 import { confirmar, Cover, Modal, SortMenu } from "../ui";
 import { leerGuardado, ordenarPodcasts, ORDENES_PODCASTS, type Orden } from "../orden";
 import { onProgressSaved, play } from "../player";
+import { NotaChip } from "../notas";
 import { Check, Close, DoneAll, Grid, Play, Plus, Refresh, Rows, Search, Trash, Warn } from "../icons";
 import { refreshCounters, useCounters } from "../counters";
 
@@ -230,6 +231,7 @@ export function Home() {
                     <span className="small">
                       {p.sin_escuchar > 0 && <span className="accent-text"><b>{p.sin_escuchar} sin escuchar</b> · </span>}
                       <span className="muted">{p.total === 1 ? "1 episodio" : `${p.total} episodios`}{p.latest ? ` · último: ${fecha(p.latest)}` : ""}</span>
+                      <NotaChip valor={p.nota_media} media n={p.valorados} />
                       {p.last_error && <span className="error" title={p.last_error}> · no se pudo actualizar</span>}
                     </span>
                   </span>

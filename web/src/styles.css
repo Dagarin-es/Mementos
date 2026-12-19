@@ -668,12 +668,53 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
 .cambios-li code { font-size: .85em; background: var(--surface2); padding: 0 .25em; border-radius: 5px; }
 
 /* Minirreproductor (ventana flotante Picture-in-Picture) */
-.mini-body { margin: 0; padding: 10px; background: var(--surface); color: var(--text); overflow: hidden; }
-.mini { display: flex; gap: 12px; align-items: center; height: 100%; }
-.mini .cover { flex-shrink: 0; border-radius: 14px; }
+.mini-body { margin: 0; padding: 10px; background: var(--surface); color: var(--text); overflow: hidden; height: 100vh; container: mini / size; }
+.mini { display: flex; flex-direction: column; gap: 10px; height: 100%; }
+.mini-top { display: flex; gap: 12px; align-items: center; min-height: 0; flex-shrink: 0; }
+/* La carátula crece y se encoge con la ventana */
+.mini .cover { flex-shrink: 0; width: clamp(40px, min(26cqw, 70cqh), 150px); height: clamp(40px, min(26cqw, 70cqh), 150px); border-radius: 14px; }
 .mini-main { display: grid; gap: 3px; min-width: 0; flex: 1; }
 .mini-titulo, .mini-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-titulo { font-size: clamp(.8rem, 4.2cqw, 1.05rem); }
 .mini-barra { width: 100%; accent-color: var(--accent); margin: 2px 0; }
 .mini-fila { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .mini-botones { display: inline-flex; align-items: center; gap: 4px; }
+/* Pequeña: se quitan los tiempos y se aprietan los botones */
+@container mini (max-width: 300px) { .mini-tiempo { display: none; } .mini-fila { justify-content: center; } .mini-sub { display: none; } }
+@container mini (max-width: 230px) { .mini-top { gap: 8px; } .mini .icon svg { width: 18px; height: 18px; } .mini-botones { gap: 0; } }
+@container mini (max-height: 110px) { .mini-barra { margin: 0; } .mini-sub { display: none; } }
+/* Grande: debajo aparece la cola */
+.mini-cola { display: none; min-height: 0; flex: 1; overflow: hidden auto; }
+@container mini (min-height: 270px) { .mini-cola { display: block; } }
+.mini-cola h3 { margin: 0 0 .3rem; font-size: .85rem; color: var(--muted); }
+.mini-cola ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.mini-cola li { display: flex; align-items: center; gap: 4px; }
+.mini-cola-play { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 3px 4px; border-radius: 10px; cursor: pointer; }
+.mini-cola-play:hover { background: var(--surface2); }
+.mini-cola-play > span { display: grid; min-width: 0; }
+.mini-cola-play strong, .mini-cola-play .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-cola .cover { width: 32px; height: 32px; border-radius: 8px; }
 .mini-vacio { padding: 1.5rem; text-align: center; }
+
+/* ───────── Valoración (10 estrellas) ───────── */
+.estrellas { display: inline-flex; align-items: center; gap: 1px; vertical-align: middle; }
+.estrella-caja { position: relative; display: inline-flex; }
+.estrella { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linejoin: round; opacity: .7; transition: fill .12s, stroke .12s, opacity .12s; }
+.estrella.llena { fill: var(--accent); stroke: var(--accent); opacity: 1; }
+.estrella-boton { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 6px; }
+.estrella-boton:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.estrellas-nota { margin-left: 8px; font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2.2em; }
+.nota-chip { display: inline-flex; align-items: center; gap: 2px; margin-left: .45rem; font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.nota-chip svg { fill: var(--accent); stroke: none; }
+.nota-reproductor { display: flex; align-items: center; gap: .5rem; margin: .4rem 0 .2rem; flex-wrap: wrap; }
+.icon.nota-btn { display: inline-flex; align-items: center; gap: 3px; font-size: .85rem; font-weight: 700; width: auto; padding: 0 .55rem; }
+.icon.nota-btn svg { fill: none; }
+.icon.nota-btn.on svg { fill: var(--accent); stroke: var(--accent); }
+.modal .estrellas { margin: .2rem 0 .6rem; }
+@media (max-width: 480px) { .estrellas-nota { min-width: 0; } }
+
+/* Música tiene seis pestañas: en pantallas estrechas se aprietan para que quepan todas */
+@media (max-width: 520px) {
+  .seg { padding-left: 9px; padding-right: 9px; font-size: 14px; gap: 4px; }
+  .seg-icon { padding: 7px 9px; }
+}

@@ -15,6 +15,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import es.dagarin.mementos.ui.LocalNotasMusica
+import es.dagarin.mementos.ui.LocalNotasPodcast
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -54,7 +64,7 @@ class MainActivity : ComponentActivity() {
         atenderWidget(intent)
     }
 
-    /** Lo que se pidió desde un widget: un episodio (con su cola), música aleatoria o una playlist. */
+    /** Lo que se pidió desde un widget: un episodio (con su cola) o abrir una sección. */
     private fun atenderWidget(i: android.content.Intent?) {
         i ?: return
         val ep = i.getLongExtra("widget_episodio", 0L)
@@ -63,17 +73,15 @@ class MainActivity : ComponentActivity() {
             if (cola != null && cola.isNotEmpty()) app.player.playQueue(cola.toList(), ep) else app.player.playEpisode(ep)
             i.removeExtra("widget_episodio"); i.removeExtra("widget_cola")
         }
-        i.getStringExtra("widget_musica")?.let { m ->
-            i.removeExtra("widget_musica")
-            lifecycleScope.launch {
-                runCatching {
-                    val canciones = if (m == "aleatorio") app.musica.aleatorias(60) else app.musica.lista(m.removePrefix("lista:")).second
-                    if (canciones.isNotEmpty()) app.player.playSongs(canciones.map { it.toMediaItem(app.musica) }, 0, aleatorio = m != "aleatorio")
-                }
-            }
+        i.getStringExtra("widget_seccion")?.let { sec ->
+            i.removeExtra("widget_seccion")
+            PeticionSeccion.valor = sec
         }
     }
 }
+
+/** Sección que ha pedido un widget (el menú inferior la abre en cuanto la pantalla está lista). */
+object PeticionSeccion { var valor by androidx.compose.runtime.mutableStateOf<String?>(null) }
 
 @Composable
 private fun Root() {
@@ -97,8 +105,41 @@ private fun Root() {
     }
     // Ajustes se abre en la pestaña de la sección en la que estás: Música 2, Podcasts 1, el resto General (el reproductor, según lo que suena)
     val abrirAjustes = { nav.navigate("settings?tab=" + when { seccion == Seccion.MUSICA -> 2; seccion == Seccion.PODCASTS -> 1; route == "player" -> if (state.esMusica) 2 else 1; else -> 0 }) }
+    val notasMusica by app.repo.dao.musicRatings().collectAsStateWithLifecycle(emptyList())
+    val notasPodcast by app.repo.dao.podcastRatings().collectAsStateWithLifecycle(emptyList())
+    val mapaMusica = remember(notasMusica) { notasMusica.filter { it.rating > 0 }.associate { it.id to it.rating } }
+    val mapaPodcast = remember(notasPodcast) { notasPodcast.associateBy { it.id } }
+    val irASeccion: (Seccion) -> Unit = { s ->
+        if (s == Seccion.PODCASTS) { nav.popBackStack("home", false) }
+        else nav.navigate("seccion/${s.name}") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
+    }
+    LaunchedEffect(PeticionSeccion.valor) {
+        PeticionSeccion.valor?.let { n -> runCatching { Seccion.valueOf(n) }.getOrNull()?.let(irASeccion) }
+        PeticionSeccion.valor = null
+    }
+    // Deslizar a izquierda o derecha en una pantalla principal cambia de sección. Solo cuenta si nadie ha usado ya el gesto
+    // (listas horizontales, asas de arrastre, deslizadores): se mira en la pasada final, cuando los hijos ya han consumido.
+    val deslizar = if (seccion != null && (route == "home" || route?.startsWith("seccion/") == true)) Modifier.pointerInput(seccion) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var dx = 0f; var dy = 0f; var consumido = false
+            while (true) {
+                val ev = awaitPointerEvent(PointerEventPass.Final)
+                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                if (ch.isConsumed) consumido = true
+                dx += ch.positionChange().x; dy += ch.positionChange().y
+                if (!ch.pressed) break
+            }
+            val umbral = 90.dp.toPx()
+            if (!consumido && kotlin.math.abs(dx) > umbral && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2.2f) {
+                val i = Seccion.entries.indexOf(seccion) + if (dx < 0) 1 else -1
+                Seccion.entries.getOrNull(i)?.let(irASeccion)
+            }
+        }
+    } else Modifier
+    CompositionLocalProvider(LocalNotasMusica provides mapaMusica, LocalNotasPodcast provides mapaPodcast) {
     Ambiente {
-        Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().navigationBarsPadding().then(deslizar)) {
             NavHost(nav, startDestination = "home", modifier = Modifier.weight(1f)) {
                 composable("home") {
                     HomeScreen(
@@ -139,16 +180,11 @@ private fun Root() {
                 Dock(
                     current = seccion, badge = counts.sumOf { it.n },
                     // Pulsar una sección lleva siempre a su página principal (se cierra lo que hubiera abierto dentro de ella)
-                    onSelect = { s ->
-                        if (s == Seccion.PODCASTS) nav.popBackStack("home", false)
-                        else nav.navigate("seccion/${s.name}") {
-                            popUpTo("home") { inclusive = false }
-                            launchSingleTop = true
-                        }
-                    },
+                    onSelect = irASeccion,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
                 )
             }
         }
+    }
     }
 }
