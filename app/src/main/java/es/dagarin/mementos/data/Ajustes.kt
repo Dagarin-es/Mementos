@@ -120,6 +120,11 @@ class Ajustes(context: Context) {
         get() = prefs.getString("trakt.sesion", null)?.let { Secretos.descifrar(it) } ?: ""
         set(v) { prefs.edit().apply { if (v.isBlank()) remove("trakt.sesion") else putString("trakt.sesion", Secretos.cifrar(v)) }.apply() }
 
+    /** Última sincronización con Trakt (ms); 0 = nunca. */
+    var traktUltima: Long
+        get() = prefs.getLong("trakt.ultima", 0L)
+        set(v) { prefs.edit().putLong("trakt.ultima", v).apply() }
+
     /** Pestañas del menú inferior que se ven (nombres de `Seccion`). Por defecto, todas. */
     private val _pestanas = MutableStateFlow(
         prefs.getString("pestanas", null)?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: Seccion.entries.map { it.name }.toSet(),

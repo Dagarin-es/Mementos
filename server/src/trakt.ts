@@ -18,7 +18,7 @@ const secreto = () => { const c = leer("trakt_secret"); return c ? descifrar(c) 
 const leerToken = (): Token | null => { const c = leer("trakt_token"); if (!c) return null; try { return JSON.parse(descifrar(c) ?? "null"); } catch { return null; } };
 const guardarToken = (t: Token | null) => (t ? escribir("trakt_token", cifrar(JSON.stringify(t))) : quitar("trakt_token"));
 
-export const estado = () => ({ tieneApp: clientId() !== "", conectado: leerToken() !== null, usuario: leerToken()?.usuario ?? "" });
+export const estado = () => ({ tieneApp: clientId() !== "", conectado: leerToken() !== null, usuario: leerToken()?.usuario ?? "", ultima: Number(leer("trakt_ultima") ?? 0) });
 
 export function guardarApp(id: string, secret: string) {
   const a = id.trim(), b = secret.trim();
@@ -102,6 +102,8 @@ async function get(ruta: string): Promise<any[]> {
 export interface Plan {
   tipo: "tv" | "movie"; tmdbId: number; titulo: string; anio: number; estado: diario.Estado; nota: number; visto_en: number;
   eps: string[]; eps_fechas: Record<string, number>;
+  /** Trakt dice que has visto todos los capítulos ya emitidos (aired_episodes de Trakt, sin especiales). */
+  completa: boolean;
 }
 
 const ms = (s?: string) => { const t = s ? Date.parse(s) : NaN; return Number.isFinite(t) ? t : 0; };
@@ -115,7 +117,7 @@ export function planDe(d: { vistasPelis: any[]; vistasSeries: any[]; notasPelis:
     if (!tmdbId) { sinId++; return null; }
     const k = `${tipo}:${tmdbId}`;
     let p = mapa.get(k);
-    if (!p) { p = { tipo, tmdbId, titulo: String(x.title ?? ""), anio: Number(x.year ?? 0), estado: "pendiente", nota: 0, visto_en: 0, eps: [], eps_fechas: {} }; mapa.set(k, p); }
+    if (!p) { p = { tipo, tmdbId, titulo: String(x.title ?? ""), anio: Number(x.year ?? 0), estado: "pendiente", nota: 0, visto_en: 0, eps: [], eps_fechas: {}, completa: false }; mapa.set(k, p); }
     return p;
   };
   for (const e of d.pendPelis) entrada("movie", e.movie);
@@ -129,6 +131,8 @@ export function planDe(d: { vistasPelis: any[]; vistasSeries: any[]; notasPelis:
       for (const c of t.episodes ?? []) { const k = `${t.number}x${c.number}`; p.eps.push(k); const f = ms(c.last_watched_at); if (f) p.eps_fechas[k] = f; }
     }
     p.visto_en = ms(e.last_watched_at);
+    const emitidos = Number(e.show?.aired_episodes ?? 0);
+    if (emitidos > 0 && p.eps.length >= emitidos) { p.completa = true; p.estado = "visto"; p.visto_en = Math.max(0, ...Object.values(p.eps_fechas)) || p.visto_en; }
   }
   for (const e of d.notasPelis) { const p = entrada("movie", e.movie); if (p) { p.nota = Number(e.rating) || 0; if (p.estado === "pendiente") { p.estado = "visto"; p.visto_en = ms(e.rated_at); } } }
   for (const e of d.notasSeries) { const p = entrada("tv", e.show); if (p) { p.nota = Number(e.rating) || 0; if (p.estado === "pendiente") { p.estado = "visto"; p.visto_en = ms(e.rated_at); } } }
@@ -144,7 +148,8 @@ export async function aplicar(p: Plan): Promise<"nuevo" | "actualizado" | "igual
     const total = (meta as any).totalEps ?? 0;
     let estado = p.estado, visto = p.visto_en;
     if (p.tipo === "tv" && p.eps.length > 0) {
-      if (total > 0 && p.eps.length >= total) { estado = "visto"; visto = Math.max(0, ...Object.values(p.eps_fechas)) || visto; } else { estado = p.estado === "visto" && total === 0 ? "visto" : "viendo"; visto = estado === "visto" ? visto : 0; }
+      if (p.completa) { estado = "visto"; visto = p.visto_en; }
+      else if (total > 0 && p.eps.length >= total) { estado = "visto"; visto = Math.max(0, ...Object.values(p.eps_fechas)) || visto; } else { estado = p.estado === "visto" && total === 0 ? "visto" : "viendo"; visto = estado === "visto" ? visto : 0; }
     }
     diario.crear({ tipo: p.tipo, tmdb_id: p.tmdbId, titulo: meta.titulo || p.titulo, anio: meta.anio || p.anio, poster: meta.poster ?? null, sinopsis: meta.sinopsis ?? "", estreno: meta.estreno ?? "",
       estado, nota: p.nota, visto_en: estado === "visto" ? visto || Date.now() : 0, eps: p.eps, eps_fechas: p.eps_fechas, total_eps: total });
@@ -159,9 +164,26 @@ export async function aplicar(p: Plan): Promise<"nuevo" | "actualizado" | "igual
     const eps = [...new Set([...it.eps, ...p.eps])];
     if (eps.length !== it.eps.length) { cambios.eps = eps; cambios.eps_fechas = { ...p.eps_fechas, ...it.eps_fechas }; }
   } else if (it.estado === "pendiente" && p.estado === "visto") { cambios.estado = "visto"; cambios.visto_en = p.visto_en || Date.now(); }
-  if (Object.keys(cambios).length === 0) return "igual";
-  diario.cambiar(ya.id, cambios);
+  // Trakt dice que la serie está completa y aquí sigue en «viendo»: pasa a «vista» con la fecha del último capítulo (una nota o un «visto» tuyo no se toca)
+  const pasaAVista = p.tipo === "tv" && p.completa && it.estado !== "visto";
+  if (Object.keys(cambios).length === 0 && !pasaAVista) return "igual";
+  if (Object.keys(cambios).length) diario.cambiar(ya.id, cambios);
+  if (pasaAVista) {
+    const f = diario.uno(ya.id)!;
+    diario.cambiar(ya.id, { estado: "visto", visto_en: Math.max(0, ...Object.values(f.eps_fechas)) || p.visto_en || Date.now() });
+  }
   return "actualizado";
+}
+
+const ULTIMA = "trakt_ultima";
+export const ultimaSincronizacion = () => Number(leer(ULTIMA) ?? 0);
+
+/** Sincronización automática: cada 6 horas, si Trakt está conectado. */
+export const SEIS_HORAS = 6 * 3600 * 1000;
+export function iniciarAuto() {
+  const vuelta = () => { if (leerToken() && Date.now() - ultimaSincronizacion() > SEIS_HORAS - 60_000) traer(); };
+  setTimeout(vuelta, 30_000).unref?.();
+  setInterval(vuelta, 30 * 60 * 1000).unref?.();
 }
 
 export interface Progreso { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; nuevos: number; actualizados: number; sinId: number; mensaje: string }
@@ -175,7 +197,7 @@ export function traer(): Progreso {
   (async () => {
     try {
       const [vistasPelis, vistasSeries, notasPelis, notasSeries, pendPelis, pendSeries] = await Promise.all([
-        get("/sync/watched/movies"), get("/sync/watched/shows"), get("/sync/ratings/movies"), get("/sync/ratings/shows"), get("/sync/watchlist/movies"), get("/sync/watchlist/shows"),
+        get("/sync/watched/movies"), get("/sync/watched/shows?extended=full"), get("/sync/ratings/movies"), get("/sync/ratings/shows"), get("/sync/watchlist/movies"), get("/sync/watchlist/shows"),
       ]);
       const { plan, sinId } = planDe({ vistasPelis, vistasSeries, notasPelis, notasSeries, pendPelis, pendSeries });
       progreso.total = plan.length; progreso.sinId = sinId; progreso.mensaje = "Añadiendo al diario…";
@@ -188,7 +210,7 @@ export function traer(): Progreso {
         }
       };
       await Promise.all([obrero(), obrero(), obrero(), obrero()]);
-      progreso.estado = "listo"; progreso.mensaje = "";
+      progreso.estado = "listo"; progreso.mensaje = ""; escribir(ULTIMA, String(Date.now()));
     } catch (e) { progreso.estado = "error"; progreso.mensaje = e instanceof Error ? e.message : String(e); }
   })();
   return progreso;

@@ -129,9 +129,12 @@ fun TraktCard() {
         } else {
             Text("✓ Conectado${if (usuario.isNotBlank()) " como $usuario" else ""}.", fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = prog.estado != "corriendo", onClick = { scope.launch { trakt.traer() } }) { Text("Traer de Trakt ahora") }
+                Button(enabled = prog.estado != "corriendo", onClick = { scope.launch { trakt.traer() } }) { Text("Sincronizar ahora") }
                 OutlinedButton(onClick = { scope.launch { runCatching { trakt.desconectar() }; conectado = false; usuario = ""; msg = "Desconectado." } }) { Text("Desconectar") }
             }
+            val ultima = ajustes.traktUltima
+            Text("Se sincroniza solo cada 6 horas. " + if (ultima > 0) "Última vez: " + java.time.Instant.ofEpochMilli(ultima).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", java.util.Locale("es", "ES"))) + "." else "Todavía no se ha sincronizado.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when (prog.estado) {
                 "corriendo" -> {
                     if (prog.total > 0) LinearProgressIndicator(progress = { prog.hechos / prog.total.toFloat() }, modifier = Modifier.fillMaxWidth())

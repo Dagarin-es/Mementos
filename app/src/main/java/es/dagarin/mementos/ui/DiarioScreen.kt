@@ -205,12 +205,15 @@ private fun AnadirDialog(tipo: String, onAjustes: () -> Unit, onDismiss: () -> U
 @Composable
 private fun EstadosVertical(estado: String, onSelect: (String) -> Unit) {
     val acento = LocalAcentoTexto.current
-    Column(Modifier.glass().padding(3.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("pendiente", "viendo", "visto").forEach { e ->
             val on = e == estado
-            Box(Modifier.clip(RoundedCornerShape(18.dp)).background(if (on) acento.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent)
-                .clickable { onSelect(e) }.padding(horizontal = 18.dp, vertical = 9.dp).widthIn(min = 120.dp)) {
-                Text(nombreEstado(e), fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) acento else MaterialTheme.colorScheme.onSurface)
+            val forma = RoundedCornerShape(14.dp)
+            Box(Modifier.width(150.dp).height(38.dp).clip(forma)
+                .background(if (on) acento.copy(alpha = .22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
+                .border(if (on) 1.5.dp else 1.dp, if (on) acento else MaterialTheme.colorScheme.onSurface.copy(alpha = .14f), forma)
+                .clickable { onSelect(e) }, contentAlignment = Alignment.Center) {
+                Text(nombreEstado(e), style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) acento else MaterialTheme.colorScheme.onSurface)
             }
         }
     }

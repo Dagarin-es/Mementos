@@ -13,7 +13,7 @@ const d = await import("./diario.js");
 const vacio = { vistasPelis: [], vistasSeries: [], notasPelis: [], notasSeries: [], pendPelis: [], pendSeries: [] };
 
 test("la aplicación y el token no salen en claro y se puede desconectar", async () => {
-  assert.deepEqual(t.estado(), { tieneApp: false, conectado: false, usuario: "" });
+  assert.deepEqual(t.estado(), { tieneApp: false, conectado: false, usuario: "", ultima: 0 });
   t.guardarApp(" id1 ", " sec1 ");
   assert.equal(t.estado().tieneApp, true);
   t.guardarApp("", "");
@@ -48,8 +48,8 @@ test("plan: película vista con nota y fecha, serie a medias, pendiente y títul
 });
 
 test("aplicar: crea lo nuevo y, si ya existe, no pisa tu nota y rellena lo que falta", async () => {
-  const [heat, solo] = [{ tipo: "movie" as const, tmdbId: 949, titulo: "Heat", anio: 1995, estado: "visto" as const, nota: 9, visto_en: 1000, eps: [], eps_fechas: {} },
-    { tipo: "tv" as const, tmdbId: 5, titulo: "Serie", anio: 2020, estado: "viendo" as const, nota: 0, visto_en: 0, eps: ["1x1"], eps_fechas: { "1x1": 2000 } }];
+  const [heat, solo] = [{ tipo: "movie" as const, tmdbId: 949, titulo: "Heat", anio: 1995, estado: "visto" as const, nota: 9, visto_en: 1000, eps: [], eps_fechas: {}, completa: false },
+    { tipo: "tv" as const, tmdbId: 5, titulo: "Serie", anio: 2020, estado: "viendo" as const, nota: 0, visto_en: 0, eps: ["1x1"], eps_fechas: { "1x1": 2000 }, completa: false }];
   assert.equal(await t.aplicar(heat), "nuevo");
   assert.equal(await t.aplicar(heat), "igual");
   const h = d.lista("movie").find((x) => x.tmdb_id === 949)!;
@@ -98,4 +98,22 @@ test("sin Client Secret (apps nuevas): código con PKCE, sondeo con verificador 
     assert.ok(llamadas[1].cuerpo.code_verifier.length >= 43);
     assert.equal(llamadas[1].cuerpo.client_secret, undefined);
   } finally { globalThis.fetch = real; t.guardarApp("", ""); }
+});
+
+test("serie completa según Trakt (aired_episodes) queda vista con la fecha del último capítulo, aunque TMDB cuente más", async () => {
+  const { plan } = t.planDe({ ...vacio, vistasSeries: [{ last_watched_at: "2024-06-01T00:00:00.000Z", show: { title: "Fin", year: 2019, ids: { tmdb: 900 }, aired_episodes: 2 },
+    seasons: [{ number: 1, episodes: [{ number: 1, last_watched_at: "2024-05-01T10:00:00.000Z" }, { number: 2, last_watched_at: "2024-05-02T10:00:00.000Z" }] }] },
+    { show: { title: "A medias", year: 2019, ids: { tmdb: 901 }, aired_episodes: 8 }, seasons: [{ number: 1, episodes: [{ number: 1, last_watched_at: "2024-05-01T10:00:00.000Z" }] }] }] });
+  const fin = plan.find((p) => p.tmdbId === 900)!;
+  assert.deepEqual([fin.completa, fin.estado, fin.visto_en], [true, "visto", Date.parse("2024-05-02T10:00:00.000Z")]);
+  assert.equal(plan.find((p) => p.tmdbId === 901)!.estado, "viendo");
+  // nueva
+  assert.equal(await t.aplicar({ ...fin, estado: "visto" }), "nuevo");
+  const a = d.lista("tv").find((x) => x.tmdb_id === 900)!;
+  assert.deepEqual([a.estado, a.visto_en], ["visto", fin.visto_en]);
+  // ya existía como «viendo» (importación antigua): se corrige
+  d.cambiar(a.id, { estado: "viendo" });
+  assert.equal(await t.aplicar(fin), "actualizado");
+  const b = d.uno(a.id)!;
+  assert.deepEqual([b.estado, b.visto_en], ["visto", fin.visto_en]);
 });

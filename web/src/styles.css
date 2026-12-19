@@ -745,8 +745,9 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
 .comentario textarea, .mano input, .buscar-form input { font: inherit; color: inherit; background: color-mix(in oklab, var(--surface) 70%, transparent); border: 1px solid var(--border); border-radius: 14px; padding: .55rem .8rem; }
 .pestanas-lista { display: grid; gap: .5rem; margin-top: .6rem; }
 /* 0.18: diario — estados en vertical, vistas, corazón, calendario */
-.estados { display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 22px; width: max-content; max-width: 100%; margin: .4rem 0; }
-.estados .seg { justify-content: flex-start; min-width: 8.5rem; text-align: left; }
+.estados { display: flex; flex-direction: column; gap: 6px; width: max-content; max-width: 100%; margin: .4rem 0; }
+.estados .seg { justify-content: center; width: 9.5rem; min-height: 38px; border-radius: 14px; border: 1px solid color-mix(in oklab, currentColor 14%, transparent); background: color-mix(in oklab, currentColor 7%, transparent); }
+.estados .seg.is-on { border: 1.5px solid var(--accent-text); background: color-mix(in oklab, var(--accent) 22%, transparent); }
 .ficha-meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .ficha-meta p { margin: 0; }
 .glass-btn.corazon.is-on { color: var(--accent-text); }

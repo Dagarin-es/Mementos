@@ -153,3 +153,6 @@ Dos entregas por versión, con el mismo número:
 ## Hecho en la 0.18.2 (decisiones)
 - Conexión con Trakt: botones Copiar código, Abrir Trakt y Comprobar ya (app y web); el sondeo automático sigue.
 
+## Hecho en la 0.18.3 (decisiones)
+- Importación de Trakt: una serie está **vista** si Trakt dice que lo está (capítulos vistos ≥ `aired_episodes`, pidiendo `/sync/watched/shows?extended=full`), no por el total de TMDB; fecha = la del último capítulo. Si aquí estaba en «Viendo», pasa a «Vista». La app y el servidor actualizan sin pasar por las reglas de `guardar/cambiar`.
+- Sincronización automática con Trakt cada 6 h (servidor: `iniciarAuto`; app: `TraktApi.iniciarAuto`), más «Sincronizar ahora» y «Última vez» en Ajustes.

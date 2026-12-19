@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.18.3 — 19 dic 2026
+- **Importación de Trakt arreglada**: las series que en Trakt están completas (todos los capítulos emitidos vistos) ya entran como **Vistas**, con la fecha del último capítulo; antes quedaban en «Viendo» cuando el total de TMDB no coincidía. Al volver a sincronizar, las que se importaron mal como «Viendo» pasan a «Vista» (tus notas y lo que hayas marcado a mano no se tocan).
+- **Sincronización automática con Trakt cada 6 horas** (app, mientras está abierta o en segundo plano activo, y servidor). El botón de Ajustes ahora es **«Sincronizar ahora»** y enseña la fecha de la última sincronización.
+- Botones **Pendiente / Viendo / Visto** rehechos: tres botones sueltos, sin el óvalo. App y web.
+- Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).
+
 ## 0.18.2 — 19 dic 2026
 - **Conectar con Trakt, más cómodo** (app y web): botón **Copiar código**, botón **Abrir Trakt** (lleva a la página donde se escribe), botón **Comprobar ya** (pregunta a Trakt al momento si has autorizado, sin esperar) y, en la web, **Pedir otro código** si caduca.
 - Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).

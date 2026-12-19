@@ -437,4 +437,5 @@ process.on("SIGTERM", close);
 process.on("SIGINT", close);
 
 await app.listen({ port: PORT, host: "0.0.0.0" });
+trakt.iniciarAuto();
 app.log.info(`Mementos ${APP_VERSION} escuchando en el puerto ${PORT}`);

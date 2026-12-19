@@ -328,6 +328,8 @@ function TraktCard() {
     catch { setAviso("No he podido copiarlo: selecciónalo a mano."); }
   };
 
+  useEffect(() => { if (prog?.estado === "listo") cargar(); }, [prog?.estado]);
+
   // Seguir el progreso de «Traer de Trakt»
   useEffect(() => {
     if (prog?.estado !== "corriendo") return;
@@ -374,10 +376,11 @@ function TraktCard() {
       )}
       {st?.conectado && (
         <div className="row">
-          <button className="primary pill-strong" disabled={prog?.estado === "corriendo"} onClick={traer}>Traer de Trakt ahora</button>
+          <button className="primary pill-strong" disabled={prog?.estado === "corriendo"} onClick={traer}>Sincronizar ahora</button>
           <button className="glass-btn glass pill" onClick={async () => { setSt(await api.traktDesconectar()); setAviso("Trakt desconectado."); }}>Desconectar</button>
         </div>
       )}
+      {st?.conectado && <p className="muted small">Se sincroniza solo cada 6 horas. {st.ultima ? `Última vez: ${new Date(st.ultima).toLocaleString("es-ES")}.` : "Todavía no se ha sincronizado."}</p>}
       {prog && prog.estado !== "libre" && (
         <p className="small">
           {prog.estado === "corriendo" ? `${prog.mensaje || "Trayendo…"} ${prog.total ? `${prog.hechos}/${prog.total}` : ""}`

@@ -214,7 +214,7 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
             <p className="muted small">{[item.anio || null, item.tmdb_id ? "TMDB" : "A mano"].filter(Boolean).join(" · ")}</p>
             <button className={`glass-btn glass corazon${item.liked ? " is-on" : ""}`} onClick={() => cambiar({ liked: !item.liked })} aria-pressed={item.liked} title={item.liked ? "Quitar de favoritas" : "Marcar como favorita"} aria-label={item.liked ? "Quitar de favoritas" : "Marcar como favorita"}><Heart on={item.liked} /></button>
           </div>
-          <div className="estados glass" role="radiogroup" aria-label="Estado">
+          <div className="estados" role="radiogroup" aria-label="Estado">
             {(["pendiente", "viendo", "visto"] as EstadoMedia[]).map((e) => (
               <button key={e} role="radio" aria-checked={item.estado === e} className={`seg${item.estado === e ? " is-on" : ""}`} onClick={() => alEstado(e)}>{TXT_ESTADO[e]}</button>
             ))}

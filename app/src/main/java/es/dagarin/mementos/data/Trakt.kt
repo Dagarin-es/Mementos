@@ -24,6 +24,8 @@ class TraktError(mensaje: String) : Exception(mensaje)
 /** Lo que dice Trakt de un título, ya junto: visto, nota, pendiente y capítulos con su fecha. */
 class PlanTrakt(val tipo: String, val tmdbId: Long, val titulo: String, val anio: Int) {
     var estado = "pendiente"; var nota = 0; var vistoEn = 0L
+    /** Trakt dice que has visto todos los capítulos ya emitidos (aired_episodes de Trakt, sin especiales). */
+    var completa = false
     val eps = mutableListOf<String>(); val fechas = mutableMapOf<String, Long>()
 }
 
@@ -143,6 +145,8 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
                 }
             }
             p.vistoEn = ms(e.optString("last_watched_at"))
+            val emitidos = e.optJSONObject("show")?.optInt("aired_episodes") ?: 0
+            if (emitidos > 0 && p.eps.size >= emitidos) { p.completa = true; p.estado = "visto"; p.vistoEn = p.fechas.values.maxOrNull() ?: p.vistoEn }
         }
         lista(np).forEach { e -> entrada("movie", e.optJSONObject("movie"))?.let { it.nota = e.optInt("rating"); if (it.estado == "pendiente") { it.estado = "visto"; it.vistoEn = ms(e.optString("rated_at")) } } }
         lista(ns).forEach { e -> entrada("tv", e.optJSONObject("show"))?.let { it.nota = e.optInt("rating"); if (it.estado == "pendiente") { it.estado = "visto"; it.vistoEn = ms(e.optString("rated_at")) } } }
@@ -157,7 +161,8 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
             val total = det?.totalEps ?: 0
             var estado = p.estado; var visto = p.vistoEn
             if (p.tipo == "tv" && p.eps.isNotEmpty()) {
-                if (total > 0 && p.eps.size >= total) { estado = "visto"; visto = p.fechas.values.maxOrNull() ?: visto }
+                if (p.completa) { estado = "visto"; visto = p.vistoEn }
+                else if (total > 0 && p.eps.size >= total) { estado = "visto"; visto = p.fechas.values.maxOrNull() ?: visto }
                 else { estado = if (p.estado == "visto" && total == 0) "visto" else "viendo"; if (estado != "visto") visto = 0 }
             }
             Diario.crear(dao, MediaItemDiario(tipo = p.tipo, tmdbId = p.tmdbId, titulo = meta.titulo.ifBlank { p.titulo }, anio = if (meta.anio > 0) meta.anio else p.anio,
@@ -172,8 +177,10 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
             val eps = (n.capitulos + p.eps).toList()
             if (eps.size != n.capitulos.size) n = n.copy(eps = eps.joinToString(","), epsFechas = fechasATexto(p.fechas + n.fechas))
         } else if (n.estado == "pendiente" && p.estado == "visto") n = n.copy(estado = "visto", vistoEn = if (p.vistoEn > 0) p.vistoEn else System.currentTimeMillis())
+        // Trakt dice que la serie está completa y aquí sigue en «viendo»: pasa a «vista» con la fecha del último capítulo
+        if (p.tipo == "tv" && p.completa && n.estado != "visto") n = n.copy(estado = "visto", vistoEn = n.fechas.values.maxOrNull() ?: p.vistoEn.takeIf { it > 0 } ?: System.currentTimeMillis())
         if (n == ya) return "igual"
-        Diario.guardar(dao, ya, n)
+        dao.diarioUpdate(n.copy(updatedAt = System.currentTimeMillis())) // sin las reglas de Diario.guardar: aquí manda lo que dice Trakt
         return "actualizado"
     }
 
@@ -183,7 +190,7 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
         _progreso.value = ProgresoTrakt("corriendo", mensaje = "Leyendo Trakt…")
         try {
             val (plan, sinId) = coroutineScope {
-                val r = listOf("/sync/watched/movies", "/sync/watched/shows", "/sync/ratings/movies", "/sync/ratings/shows", "/sync/watchlist/movies", "/sync/watchlist/shows").map { async { get(it) } }.map { it.await() }
+                val r = listOf("/sync/watched/movies", "/sync/watched/shows?extended=full", "/sync/ratings/movies", "/sync/ratings/shows", "/sync/watchlist/movies", "/sync/watchlist/shows").map { async { get(it) } }.map { it.await() }
                 planDe(r[0], r[1], r[2], r[3], r[4], r[5])
             }
             _progreso.value = _progreso.value.copy(total = plan.size, sinId = sinId, mensaje = "Añadiendo al diario…")
@@ -197,8 +204,19 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
                     }
                 } }
             }
-            _progreso.value = _progreso.value.copy(estado = "listo", mensaje = "")
+            _progreso.value = _progreso.value.copy(estado = "listo", mensaje = ""); ajustes.traktUltima = System.currentTimeMillis()
         } catch (e: Exception) { _progreso.value = _progreso.value.copy(estado = "error", mensaje = e.message ?: "Error") }
+    }
+
+    /** Sincronización automática: al abrir la app y cada 30 min se mira si pasaron 6 horas desde la última. */
+    fun iniciarAuto(scope: kotlinx.coroutines.CoroutineScope) {
+        scope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(20_000)
+            while (true) {
+                if (conectado && System.currentTimeMillis() - ajustes.traktUltima > 6 * 3600_000L - 60_000L) runCatching { traer() }
+                kotlinx.coroutines.delay(30 * 60_000L)
+            }
+        }
     }
 
     // ── Enviar ──

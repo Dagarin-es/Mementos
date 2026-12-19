@@ -50,6 +50,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
         musica = es.dagarin.mementos.data.MusicaApi(this, ajustes)
         tmdb = es.dagarin.mementos.data.TmdbApi(ajustes)
         trakt = es.dagarin.mementos.data.TraktApi(ajustes, tmdb, db.dao())
+        trakt.iniciarAuto(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
 
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
