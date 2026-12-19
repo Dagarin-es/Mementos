@@ -642,6 +642,9 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
 .letra-completa .muted.small { font-size: .9rem; }
 
 /* Seguir escuchando: quitar y marcar escuchado */
-.cont-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; align-items: center; }
-.cont-acciones { display: grid; gap: .3rem; }
-.cont-acciones .glass-btn { min-width: 38px; height: 38px; }
+.cont-item { position: relative; }
+.cont-acciones { position: absolute; top: 6px; right: 8px; display: flex; gap: .3rem; }
+.cont-acciones .glass-btn { min-width: 28px; width: 28px; height: 28px; padding: 0; }
+.cont-acciones .glass-btn svg { width: 15px; height: 15px; }
+.cont-item .cont-card { width: 100%; }
+.cont-item .cont-card > span:nth-child(2) strong { padding-right: 64px; }
