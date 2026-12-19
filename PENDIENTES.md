@@ -265,3 +265,9 @@ Reparto acordado (cada trozo, una versión):
 - [ ] Web: botón de minirreproductor flotante (Chrome o Edge); móvil: reproductor y Novedades sin solapes.
 - [ ] Android Auto (apartado aparte): raíz Podcasts | Música, capítulos, carátulas, botones, Corazones y carpeta Música.
 - Formato del checklist en PDF: casillas **en blanco**, **Android Auto en un apartado independiente**, y dejar lo marcado por Daniel como está.
+
+## Aparcado (no hacer hasta que Daniel lo pida)
+- Minirreproductor web como **ventana propia que tenga el audio** (popup), para poder cerrar la página principal sin cortar la música. De momento vale instalar la web como aplicación (Chrome/Edge → icono de instalar). El PiP actual necesita la pestaña abierta.
+
+## Pedido para la 0.16
+- [ ] **Música: recordar lo último que sonaba al cerrar la app y la web** (canción, cola y posición), como hacen los podcasts; al volver a abrir, queda listo para seguir (sin arrancar solo). App y web.
