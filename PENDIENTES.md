@@ -305,21 +305,15 @@ Reparto acordado (cada trozo, una versión):
 - [ ] Android Auto (apartado aparte): raíz Podcasts | Música, capítulos, carátulas, botones de salto, corazón y siguiente, Corazones y carpeta Música.
 - Formato del checklist en PDF: casillas **en blanco**, **Android Auto en un apartado independiente**, y dejar lo marcado por Daniel como está.
 
-## Pedido el 19-dic (23:13), sin generar: series «dejadas» (app y web)
-- [ ] **Poder marcar una serie como «dejada de ver»** (Daniel: series que no va a terminar porque no le gustan). Es un estado nuevo, distinto de Viendo y de Visto: **no cuenta como vista** (sus capítulos no se marcan como vistos ni salen en el calendario) y **tampoco queda pendiente** (no sale en Pendiente ni en Viendo). Se conservan los capítulos que ya había visto, con sus fechas.
-- Propuesta: nuevo estado `dejada` (servidor `ESTADOS`, Room, copia de seguridad, app y web), cuarto botón vertical en la ficha y **pestaña nueva «Dejadas»** en el filtro de Series **y también en Películas** (decidido por Daniel, 19-dic).
-- **Trakt (decidido por Daniel, 19-dic):** lo único que no quiere es que **Trakt la deje como pendiente/en curso**. En Mementos la dejada guarda como fecha la del último capítulo (o lo último) que vio (`visto_en`) y la sincronización no le cambia el estado. Para Trakt: **ocultarla del progreso** (Trakt tiene «ocultar de progreso», endpoint `/users/hidden/progress_watched`; **comprobar en la documentación actual al hacerlo**), sin marcar como vistos los capítulos que no vio. Si eso no sirviera, queda a decidir con Daniel (p. ej. marcar como vistos los que faltan con la fecha del último).
+## Versión 0.18.8 (hecho, 20-dic-2026)
+- [x] Estado «Dejada» (Series y Películas), «Visto» con el estreno de cada capítulo, ficha rediseñada y más ancha, botón Sincronizar con Trakt, lista con más datos, paginación de Trakt, hover web. Ver CHANGELOG.
 
-## Pedido el 19-dic (23:22), sin generar: ficha y botón de sincronizar (app y web)
-- [ ] **Ficha de Series/Películas más grande**: menos margen en los laterales y algo más alta/ancha (hoy deja mucho hueco a los lados en el móvil).
-- [ ] **Botón «Sincronizar con Trakt» arriba, junto al calendario** (en la barra de Series y de Películas; hoy solo está en Ajustes). Icono de sincronizar; que enseñe que está trabajando y el resultado (si Trakt no está conectado, llevar a Ajustes → Trakt).
-- [ ] **Fallo visto en la captura de la ficha (app)**: «Terminada el 29 mar 2024» sale muy separada de los botones (hueco grande) y el enlace «cambiar» no se ve. Colocar la fecha justo debajo de los botones y con «cambiar» visible.
-- [ ] **Web, Series/Películas en mosaico: efecto al pasar el ratón** (Daniel, 19-dic, captura de «Pluribus»): hoy sale un **óvalo** enorme y feo detrás del título y debajo de la carátula (el hover del cristal con radio muy grande). Cambiarlo por otro efecto sobre la **carátula** (p. ej. elevarla un poco con sombra y aro del color de acento) o sobre **la ficha entera** con esquinas normales. Revisar también el mosaico de Podcasts y Música por si tiene el mismo fallo. Solo web (la app no tiene hover).
-- [ ] Ejemplos de series que **siguen en «Viendo»** tras sincronizar y que hay que revisar con la línea de diagnóstico: «Los años nuevos», «Yakarta» y «Pluribus» (a ver si en Trakt les falta algún capítulo por marcar, o no tienen id de TMDB).
-
-
-## Pedido el 19-dic (23:40), sin generar: lista de Series con más información a la derecha (app y web)
-- [ ] **Vista de lista de Series (y Películas, con lo que aplique)**: aprovechar la parte derecha de cada fila con: **temporadas** (n.º), **capítulos vistos/total**, **última fecha vista** si existe, **valoración** (estrellas o n/10), **corazón** si lo tiene y, si la serie está en emisión, **fecha de la próxima temporada o capítulo** (de TMDB: `next_episode_to_air` / temporada futura). Películas: año, fecha vista, nota y corazón.
-- [ ] **La valoración debe traerse de Trakt**: Daniel ve que no llega (p. ej. «Los años nuevos» tiene 4 estrellas en Trakt y en Mementos sale sin nota). Es el mismo síntoma que «sigue en Viendo con 0/10»: esa serie no se está cruzando con Trakt. Resolver junto al diagnóstico de la 0.18.5 (Ajustes → Trakt → «Comprobar una serie»): id de TMDB distinto o ausente, o la nota no se rellena aunque el id coincida. Recordar que las notas de Trakt (1–10) deben rellenar el hueco si aquí no hay nota.
-- Dudas a preguntar a Daniel al hacerlo: qué columnas caben en el móvil (si apretado, dejar solo capítulos, nota y corazón y el resto en la ficha).
-- [ ] **«Los años nuevos» (tmdb 238106)**: en Mementos viendo, 0/10, nota 8 (la nota sí llegó de Trakt); el diagnóstico 0.18.5 no la encontró en Trakt por título (Trakt guarda título original/inglés). Diagnóstico ya cruzado también por id de TMDB (sin versionar aún); falta ver qué dice Trakt de sus capítulos.
+## Probar la 0.18.8 (lo primero)
+- [ ] Serie con varias temporadas → Visto → «Día de estreno de cada capítulo»: cada capítulo con su fecha; si quedan sin emitir, sigue en Viendo con aviso.
+- [ ] Estado «Dejada» en Series y Películas (pestaña «Dejadas»); en Trakt aparece oculta/dejada y no como pendiente (**orden `POST /users/hidden/dropped` sin confirmar**; si falla, usa `progress_watched`).
+- [ ] Trakt «Traer ahora»: ahora trae todas las páginas (comprobar que llegan más series/notas que antes) y las dejadas en Trakt entran como «Dejada».
+- [ ] Ficha: fecha bajo la carátula, corazón junto al título, botones a la derecha centrados, «cambiar» visible (app y web).
+- [ ] Botón Sincronizar junto al calendario (app y web).
+- [ ] Lista de series: temporadas, capítulos, última vez, nota, corazón y próxima emisión.
+- [ ] Web: sin óvalo al pasar el ratón por los mosaicos.
+- [ ] Android Auto (apartado aparte): sigue sin probar.

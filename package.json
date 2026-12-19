@@ -1,6 +1,6 @@
 {
   "name": "mementos",
-  "version": "0.18.7",
+  "version": "0.18.8",
   "private": true,
   "description": "Mementos: servidor y web (la app de Android está en app/)",
   "workspaces": ["server", "web"],

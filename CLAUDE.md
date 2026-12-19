@@ -160,3 +160,11 @@ Dos entregas por versión, con el mismo número:
 ## Hecho en la 0.18.4–0.18.7 (decisiones)
 - 0.18.4: línea de diagnóstico tras sincronizar con Trakt (`detalle`). 0.18.5–0.18.6: «Comprobar una serie» en Ajustes → Trakt (web), cruzando por título **y por id de TMDB** (Trakt guarda el título original).
 - 0.18.7: si `/sync/watched/shows` da una serie con `plays` pero sin capítulos (caso «Los años nuevos»), se piden por `/shows/{id}/progress/watched?specials=false&hidden=true` (`rellenarSinCapitulos`, servidor y app). **Sin confirmar contra Trakt real**: comprobar que la serie sale con capítulos y como Vista.
+
+## Hecho en la 0.18.8 (decisiones)
+- **Estado `dejada`** (Series y Películas, pestaña «Dejadas»): ni vista ni pendiente; conserva capítulos y fechas; `visto_en` = fecha del último capítulo visto; la sincronización con Trakt nunca cambia una dejada (solo entra como dejada si estaba pendiente/viendo y Trakt la tiene en `/users/hidden/dropped`). Hacia Trakt: `POST /users/hidden/dropped` (y `/remove` al salir) **sin confirmar**; si falla, `progress_watched`. Es texto plano: sin migración.
+- **Visto en series con TMDB** = `marcarSerieEntera`: cada capítulo emitido con su fecha de estreno (o la elegida); conserva las fechas existentes; si quedan sin emitir, estado Viendo + aviso; si TMDB falla, una sola fecha.
+- **Trakt pagina** (jul-2026): `getTodo` recorre `page`/`limit=100` (cabecera `X-Pagination-Page-Count`) y reintenta en 429. `/sync/watched/shows` ya no trae temporadas: el progreso por serie (`rellenarSinCapitulos`) se pide para todas las que vengan sin capítulos.
+- Ficha: carátula + fecha a la izquierda, `EstadosVertical` a la derecha centrado, corazón en la cabecera; `PanelDialog(ancha=true)`. Lista de series: `InfoSerie` de TMDB (temporadas, próxima emisión) en caché de memoria 12 h (`GET /api/diario/info-series`), sin cambios de base de datos.
+- Botón Sincronizar con Trakt junto al calendario (app y web).
+

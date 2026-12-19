@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,9 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.dagarin.mementos.app
 import es.dagarin.mementos.data.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private val ESTADOS = listOf("todo" to "Todo", "viendo" to "Viendo", "pendiente" to "Pendiente", "visto" to "Visto", "corazon" to "")
+private val ESTADOS = listOf("todo" to "Todo", "viendo" to "Viendo", "pendiente" to "Pendiente", "visto" to "Visto", "dejada" to "Dejadas", "corazon" to "")
 
 
 // ───────── Fechas (a mediodía local, para que ningún huso horario cambie el día) ─────────
@@ -67,12 +70,34 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
     var calendario by remember { mutableStateOf(false) }
     var abierto by remember { mutableStateOf<Long?>(null) }
     var lista by remember { mutableStateOf(app.ajustes.diarioEnLista) }
+    val ctx = LocalContext.current
+    val prog by app.trakt.progreso.collectAsStateWithLifecycle()
+    val sincronizando = prog.estado == "corriendo"
+    val info = remember { mutableStateMapOf<Long, InfoSerie>() }
+    // Para la vista de lista de series: temporadas y próxima emisión (de TMDB, de 4 en 4, guardadas en memoria)
+    LaunchedEffect(lista, items.size) {
+        if (tipo == "tv" && lista && app.tmdb.configurado) {
+            val faltan = items.map { it.tmdbId }.filter { it > 0 && it !in info }.distinct()
+            coroutineScope { faltan.chunked(4).forEach { g -> g.map { id -> async { app.tmdb.infoSerie(id)?.let { info[id] = it } } }.forEach { it.await() } } }
+        }
+    }
+    @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+    fun sincronizar() {
+        if (!app.trakt.conectado) { aviso(ctx, "Trakt no está conectado: se conecta en Ajustes → Trakt."); onAjustesGenerales(); return }
+        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            app.trakt.traer()
+            val p = app.trakt.progreso.value
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { aviso(ctx, if (p.estado == "error") p.mensaje else "Trakt: ${p.nuevos} nuevos y ${p.actualizados} actualizados.") }
+        }
+    }
     val mostrados = remember(items, filtro) { items.filter { filtro == 0 || (ESTADOS[filtro].first == "corazon" && it.liked) || it.estado == ESTADOS[filtro].first } }
     val actual = items.firstOrNull { it.id == abierto }
     fun sub(m: MediaItemDiario) = listOfNotNull(m.anio.takeIf { it > 0 }?.toString(), nombreEstado(m.estado)).joinToString(" · ")
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
         SectionHeader(seccion.label) {
+            if (sincronizando) Box(Modifier.size(44.dp).glass(), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+            else GlassIconButton(Icons.Default.Sync, "Sincronizar con Trakt") { sincronizar() }
             GlassIconButton(Icons.Default.CalendarMonth, "Calendario de lo visto") { calendario = true }
             GlassIconButton(if (lista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList, if (lista) "Ver en mosaico" else "Ver en lista") { lista = !lista; app.ajustes.diarioEnLista = lista }
             GlassIconButton(Icons.Default.Add, "Añadir $uno") { anadiendo = true }
@@ -89,11 +114,10 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { abierto = m.id }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Cover(m.poster, m.titulo, Modifier.width(48.dp).aspectRatio(2f / 3f), corner = 8.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(m.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                        Text(m.titulo, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                         Text(sub(m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (m.estado == "visto" && m.nota > 0) NotaChip(m.nota)
-                    if (m.liked) Icon(Icons.Default.Favorite, "Favorita", tint = LocalAcentoTexto.current, modifier = Modifier.size(18.dp))
+                    DatosFila(m, info[m.tmdbId])
                 }
             }
         } else LazyVerticalGrid(
@@ -109,7 +133,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
                     Text(m.titulo, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(sub(m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
-                        if (m.estado == "visto" && m.nota > 0) { Spacer(Modifier.width(6.dp)); NotaChip(m.nota) }
+                        if (m.nota > 0) { Spacer(Modifier.width(6.dp)); NotaChip(m.nota) }
                     }
                 }
             }
@@ -120,7 +144,28 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
     if (actual != null) FichaDiario(actual) { abierto = null }
 }
 
-private fun nombreEstado(e: String) = when (e) { "visto" -> "Visto"; "viendo" -> "Viendo"; else -> "Pendiente" }
+private fun nombreEstado(e: String) = when (e) { "visto" -> "Visto"; "viendo" -> "Viendo"; "dejada" -> "Dejada"; else -> "Pendiente" }
+
+/** Parte derecha de cada fila de la lista: temporadas, capítulos, última vez, próxima emisión, nota y corazón. */
+@Composable
+private fun DatosFila(m: MediaItemDiario, inf: InfoSerie?) {
+    val ult = maxOf(m.vistoEn, m.fechas.values.maxOrNull() ?: 0L)
+    val prox = if (m.tipo == "tv" && inf != null && inf.proxima.isNotBlank() && m.estado != "dejada") estrenoMs(inf.proxima) else 0L
+    val gris = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.widthIn(max = 150.dp), horizontalAlignment = Alignment.End) {
+            if (m.tipo == "tv") Text((if (inf != null) "${inf.temporadas} ${if (inf.temporadas == 1) "temporada" else "temporadas"} · " else "") + "${m.capitulos.size}" + (if (m.totalEps > 0) "/${m.totalEps}" else "") + " cap.",
+                style = MaterialTheme.typography.labelSmall, color = gris, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (ult > 0) Text((if (m.estado == "dejada") "Dejada tras: " else "Última vez: ") + fechaCorta(ult), style = MaterialTheme.typography.labelSmall, color = gris, maxLines = 1)
+            if (prox > 0) Text("Próxima: ${fechaCorta(prox)}" + (if (inf!!.proximaT > 0) " (T${inf.proximaT}·E${inf.proximaE})" else ""),
+                style = MaterialTheme.typography.labelSmall, color = LocalAcentoTexto.current, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (m.nota > 0) NotaChip(m.nota)
+            if (m.liked) Icon(Icons.Default.Favorite, "Favorita", tint = LocalAcentoTexto.current, modifier = Modifier.size(18.dp))
+        }
+    }
+}
 
 /** Pregunta la fecha: día de estreno, hoy u otra. `onElegir` recibe los milisegundos, o -1 para «el estreno de cada uno». */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -206,7 +251,7 @@ private fun AnadirDialog(tipo: String, onAjustes: () -> Unit, onDismiss: () -> U
 private fun EstadosVertical(estado: String, onSelect: (String) -> Unit) {
     val acento = LocalAcentoTexto.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("pendiente", "viendo", "visto").forEach { e ->
+        listOf("pendiente", "viendo", "visto", "dejada").forEach { e ->
             val on = e == estado
             val forma = RoundedCornerShape(14.dp)
             Box(Modifier.width(150.dp).height(38.dp).clip(forma)
@@ -239,30 +284,58 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = { scope.launch { app.repo.dao.diarioBorrar(m.id); onDismiss() } }) { Text("Quitar") } },
         dismissButton = { TextButton(onClick = { borrar = false }) { Text("Cancelar") } })
     val f0 = estrenoMs(m.estreno)
+    val conCapitulos = m.tipo == "tv" && m.tmdbId > 0
+    var ocupado by remember(inicial.id) { mutableStateOf(false) }
+
+    /** Marca todos los capítulos ya emitidos: con la fecha de estreno de cada uno (e = -1) o con la fecha elegida. Los que ya tenían fecha la conservan. */
+    fun marcarSerieEntera(e: Long) { ocupado = true; scope.launch {
+        try {
+            val det = app.tmdb.detalleSerie(m.tmdbId); val hoy = hoyMs()
+            val eps = m.capitulos.toMutableSet(); val f = m.fechas.toMutableMap(); val ultima = det.temporadas.lastOrNull()?.n; var sin = 0
+            for (t in det.temporadas) for (c in app.tmdb.temporada(m.tmdbId, t.n)) {
+                val k = "${t.n}x${c.n}"; val est = estrenoMs(c.fecha)
+                if (est > hoy || (est == 0L && t.n == ultima)) { sin++; continue } // todavía sin emitir
+                eps += k; if (k !in f) f[k] = if (e == -1L) (if (est > 0) est else hoy) else e
+            }
+            cambiar(m.copy(estado = "viendo", eps = eps.joinToString(","), epsFechas = fechasATexto(f), totalEps = det.totalEps))
+            if (sin > 0) aviso(ctx, "Hay $sin capítulos sin emitir: la serie sigue en «Viendo».")
+        } catch (x: Exception) {
+            aviso(ctx, "No se han podido leer los capítulos (${x.message}). Se marca como vista con una sola fecha.")
+            cambiar(m.copy(estado = "visto", vistoEn = if (e == -1L) (if (f0 > 0) f0 else hoyMs()) else e))
+        }
+        ocupado = false
+    } }
     pidiendo?.let { que ->
         PedirFecha(if (que == "visto") (if (m.tipo == "tv") "¿Cuándo la terminaste?" else "¿Cuándo la viste?") else "Cambiar la fecha",
-            if (f0 > 0) "Día de estreno (${fechaTxt(f0)})" else null, { e -> val ms = if (e == -1L) f0 else e; pidiendo = null
-                cambiar(if (que == "visto") m.copy(estado = "visto", vistoEn = ms) else m.copy(vistoEn = ms)) }, { pidiendo = null })
+            if (que == "visto" && conCapitulos) "Día de estreno de cada capítulo" else if (f0 > 0) "Día de estreno (${fechaTxt(f0)})" else null,
+            { e -> pidiendo = null
+                if (que == "visto" && conCapitulos) marcarSerieEntera(e)
+                else { val ms = if (e == -1L) f0 else e; cambiar(if (que == "visto") m.copy(estado = "visto", vistoEn = ms) else m.copy(vistoEn = ms)) } }, { pidiendo = null })
     }
 
-    PanelDialog(m.titulo, { if (comentario != m.comentario) cambiar(m.copy(comentario = comentario)); onDismiss() },
+    PanelDialog(m.titulo, { if (comentario != m.comentario) cambiar(m.copy(comentario = comentario)); onDismiss() }, ancha = true,
         actions = {
             IconButton(onClick = { cambiar(m.copy(liked = !m.liked)) }) { Icon(if (m.liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (m.liked) "Quitar de favoritas" else "Marcar como favorita", tint = LocalAcentoTexto.current) }
             IconButton(onClick = { borrar = true }) { Icon(Icons.Default.Delete, "Quitar", tint = MaterialTheme.colorScheme.error) }
         }) {
-        Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Cover(m.poster, m.titulo, Modifier.width(96.dp).aspectRatio(2f / 3f), corner = 12.dp)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(listOfNotNull(m.anio.takeIf { it > 0 }?.toString(), if (m.tmdbId > 0) "TMDB" else "A mano").joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    EstadosVertical(m.estado) { e -> if (e == m.estado) Unit else if (e == "visto") pidiendo = "visto" else cambiar(m.copy(estado = e)) }
-                    if (m.estado == "visto" && m.vistoEn > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text((if (m.tipo == "tv") "Terminada el " else "Vista el ") + fechaCorta(m.vistoEn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(onClick = { pidiendo = "fecha" }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("cambiar") }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(listOfNotNull(m.anio.takeIf { it > 0 }?.toString(), if (m.tmdbId > 0) "TMDB" else "A mano").joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Carátula con la fecha debajo a la izquierda; los botones de estado a la derecha, centrados con ese conjunto
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.width(116.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Cover(m.poster, m.titulo, Modifier.fillMaxWidth().aspectRatio(2f / 3f), corner = 12.dp)
+                    if ((m.estado == "visto" || m.estado == "dejada") && m.vistoEn > 0) {
+                        Text((if (m.estado == "dejada") "Dejada tras ver el " else if (m.tipo == "tv") "Terminada el " else "Vista el ") + fechaCorta(m.vistoEn),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (m.estado == "visto") Text("cambiar", Modifier.clip(RoundedCornerShape(8.dp)).clickable { pidiendo = "fecha" }.padding(vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall, color = LocalAcentoTexto.current, fontWeight = FontWeight.SemiBold)
                     }
                 }
+                Spacer(Modifier.weight(1f))
+                EstadosVertical(m.estado) { e -> if (ocupado || e == m.estado) Unit else if (e == "visto") pidiendo = "visto" else cambiar(m.copy(estado = e)) }
             }
+            if (ocupado) Text("Marcando los capítulos con su fecha de estreno…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (m.sinopsis.isNotBlank()) Text(m.sinopsis, style = MaterialTheme.typography.bodyMedium)
             if (m.estado == "visto") {
                 Text("Tu nota", fontWeight = FontWeight.Bold)

@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.18.8 — 20 dic 2026
+- **Series: «Visto» marca cada capítulo en su fecha de estreno.** Antes, al marcar como vista una serie con varias temporadas solo salía una fecha. Ahora la opción «Día de estreno de cada capítulo» (o la fecha que elijas) marca todos los capítulos ya emitidos, cada uno con su fecha; los que ya tenían fecha la conservan. Si quedan capítulos sin emitir, la serie sigue en «Viendo» y se avisa.
+- **Nuevo estado «Dejada»** (Series y Películas, con su pestaña «Dejadas»): no vista y no pendiente. Conserva los capítulos vistos con sus fechas. En Trakt se marca como oculta (dejada) y, al importar, las series dejadas en Trakt entran como «Dejada». *(La orden para ocultar en Trakt está sin confirmar contra Trakt real.)*
+- **Trakt: importación completa.** Trakt pagina ahora sus listas (100 por página): se leen todas las páginas de vistos, notas y pendientes, y se reintenta si Trakt pide esperar (429). El progreso por serie se pide para todas las series que vengan sin capítulos.
+- **Ficha rediseñada** (app y web): más ancha y con menos margen; la fecha debajo de la carátula, el corazón a la altura del título y los botones de estado a la derecha, centrados con carátula y fecha.
+- **Botón «Sincronizar con Trakt»** junto al calendario (app y web).
+- **Vista de lista de series con más datos a la derecha**: temporadas y capítulos, última fecha vista, nota, corazón y fecha de la próxima emisión (datos de TMDB, en memoria 12 h).
+- Web: el óvalo al pasar el ratón por los mosaicos ya no tapa la carátula; arreglados mosaicos sin carátula.
+- Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).
+
 ## 0.18.7 — 19 dic 2026
 - **Trakt: series vistas que no traían capítulos** (caso «Los años nuevos»: Trakt la daba con 14 reproducciones y nota 8 pero sin lista de capítulos, y quedaba en «Viendo» con 0/10). Ahora, si una serie viene como vista pero sin capítulos, se piden aparte a Trakt por el progreso de esa serie y se importan con sus fechas (app y servidor).
 - El diagnóstico de Trakt (web) enseña además el progreso de la serie y las claves que manda Trakt.

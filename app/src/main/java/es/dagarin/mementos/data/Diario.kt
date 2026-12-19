@@ -11,6 +11,8 @@ import java.util.concurrent.TimeUnit
 data class ResultadoTmdb(val tmdbId: Long, val tipo: String, val titulo: String, val anio: Int, val poster: String?, val sinopsis: String, val estreno: String = "")
 data class TemporadaTmdb(val n: Int, val capitulos: Int)
 data class DetalleTmdb(val temporadas: List<TemporadaTmdb>) { val totalEps get() = temporadas.sumOf { it.capitulos } }
+/** Temporadas y próxima emisión de una serie, para la vista de lista (se guardan en memoria 12 horas). */
+data class InfoSerie(val temporadas: Int, val proxima: String, val proximaT: Int, val proximaE: Int)
 data class CapituloTmdb(val n: Int, val titulo: String, val fecha: String = "")
 
 class TmdbError(mensaje: String) : Exception(mensaje)
@@ -57,6 +59,19 @@ class TmdbApi(private val ajustes: Ajustes) {
         }
     }
 
+    private val cacheInfo = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, InfoSerie>>()
+    suspend fun infoSerie(id: Long): InfoSerie? {
+        cacheInfo[id]?.let { (t, v) -> if (System.currentTimeMillis() - t < 12 * 3600_000L) return v }
+        val j = runCatching { pedir("/tv/$id") }.getOrNull() ?: return null
+        val a = j.optJSONArray("seasons")
+        val n = j.optJSONObject("next_episode_to_air")
+        val v = InfoSerie(
+            (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.count { it.optInt("season_number") > 0 && (it.optInt("episode_count") > 0 || it.optString("air_date").isNotBlank()) },
+            n?.optString("air_date").orEmpty().takeIf { it != "null" }.orEmpty(), n?.optInt("season_number") ?: 0, n?.optInt("episode_number") ?: 0)
+        cacheInfo[id] = System.currentTimeMillis() to v
+        return v
+    }
+
     suspend fun detalleSerie(id: Long): DetalleTmdb {
         val a = pedir("/tv/$id").optJSONArray("seasons") ?: return DetalleTmdb(emptyList())
         return DetalleTmdb((0 until a.length()).map { a.getJSONObject(it) }
@@ -94,11 +109,14 @@ object Diario {
         val ahora = System.currentTimeMillis()
         var n = m.copy(nota = m.nota.coerceIn(0, 10), updatedAt = ahora)
         if (n.estado == "visto" && n.vistoEn == 0L) n = n.copy(vistoEn = ahora)
-        if (n.estado != antes.estado && n.estado != "visto") n = n.copy(vistoEn = 0)
+        // «Dejada» guarda la fecha de lo último que viste (el último capítulo con fecha); los demás estados que no son «visto» no tienen fecha
+        if (n.estado != antes.estado && n.estado == "dejada") n = n.copy(vistoEn = n.fechas.values.maxOrNull() ?: 0L)
+        else if (n.estado != antes.estado && n.estado != "visto") n = n.copy(vistoEn = 0)
         n = n.copy(epsFechas = fechasATexto(n.fechas.filterKeys { it in n.capitulos }))
         if (n.tipo == "tv" && n.eps != antes.eps) {
             val vistos = n.capitulos.size
             if (n.totalEps > 0 && vistos >= n.totalEps) n = n.copy(estado = "visto", vistoEn = n.fechas.values.maxOrNull() ?: n.vistoEn.takeIf { it > 0 } ?: ahora)
+            else if (n.estado == "dejada") n = n.copy(vistoEn = n.fechas.values.maxOrNull() ?: n.vistoEn) // una serie dejada sigue dejada aunque marques o quites capítulos
             else if (vistos > 0 && n.totalEps > 0 && (n.estado == "pendiente" || n.estado == "visto")) n = n.copy(estado = "viendo", vistoEn = 0)
             else if (vistos > 0 && n.estado == "pendiente") n = n.copy(estado = "viendo")
         }

@@ -90,25 +90,25 @@ private fun enlace(url: String, texto: String = url): AnnotatedString {
 
 /** Ventana alta con el estilo de la app, con desplazamiento y un botón de cerrar. */
 @Composable
-fun PanelDialog(title: String, onDismiss: () -> Unit, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+fun PanelDialog(title: String, onDismiss: () -> Unit, actions: @Composable RowScope.() -> Unit = {}, ancha: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val cs = MaterialTheme.colorScheme
     val c = LocalCristal.current
     val shape = RoundedCornerShape(28.dp)
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = !ancha)) {
         Column(
-            Modifier.fillMaxWidth().heightIn(max = 640.dp)
+            Modifier.fillMaxWidth().then(if (ancha) Modifier.padding(horizontal = 8.dp) else Modifier).heightIn(max = if (ancha) 780.dp else 640.dp)
                 .shadow(24.dp, shape, ambientColor = c.sombra, spotColor = c.sombra)
                 .clip(shape).background(cs.surfaceContainer)
                 .background(Brush.verticalGradient(listOf(cs.primary.copy(alpha = if (c.oscuro) .10f else .07f), Color.Transparent)))
                 .border(1.dp, Brush.linearGradient(listOf(c.canto, c.canto.copy(alpha = c.canto.alpha * .3f), c.canto)), shape)
                 .padding(top = 18.dp, bottom = 12.dp),
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = if (ancha) 14.dp else 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 actions()
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Cerrar") }
             }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp), content = content)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = if (ancha) 14.dp else 20.dp, vertical = 6.dp), content = content)
         }
     }
 }

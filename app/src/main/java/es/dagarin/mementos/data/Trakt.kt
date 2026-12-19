@@ -26,6 +26,8 @@ class PlanTrakt(val tipo: String, val tmdbId: Long, val titulo: String, val anio
     var estado = "pendiente"; var nota = 0; var vistoEn = 0L
     /** Trakt dice que has visto todos los capítulos ya emitidos (aired_episodes de Trakt, sin especiales). */
     var completa = false
+    /** Trakt la tiene como «dropped» (dejada de ver). */
+    var dejada = false
     val eps = mutableListOf<String>(); val fechas = mutableMapOf<String, Long>()
 }
 
@@ -110,50 +112,66 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
         return s.getString("access_token")
     }
 
-    private suspend fun get(ruta: String): JSONArray {
+    /** Pide una ruta: devuelve el texto y el número de páginas que dice Trakt. Si Trakt pide esperar (429), espera y reintenta. */
+    private suspend fun pedirTexto(ruta: String): Pair<String, Int> {
         val tk = token()
-        return withContext(Dispatchers.IO) {
-            try { cli.newCall(req(ruta, tk).build()).execute().use { r ->
-                if (!r.isSuccessful) throw TraktError("Trakt respondió ${r.code} en $ruta")
-                JSONArray(r.body?.string().orEmpty()) } }
-            catch (e: java.io.IOException) { throw TraktError("No se pudo conectar con Trakt") }
-        }
-    }
-
-    private suspend fun getObj(ruta: String): JSONObject {
-        val tk = token()
-        return withContext(Dispatchers.IO) {
-            try { cli.newCall(req(ruta, tk).build()).execute().use { r ->
-                if (!r.isSuccessful) throw TraktError("Trakt respondió ${r.code} en $ruta")
-                JSONObject(r.body?.string().orEmpty()) } }
-            catch (e: java.io.IOException) { throw TraktError("No se pudo conectar con Trakt") }
-        }
-    }
-
-    /** Si Trakt da una serie como vista (reproducciones) pero sin lista de capítulos, se piden por el progreso de esa serie. */
-    private suspend fun rellenarSinCapitulos(vs: JSONArray): Int {
-        var hechas = 0
-        for (i in 0 until vs.length()) {
-            val e = vs.getJSONObject(i)
-            if (e.optInt("plays") <= 0) continue
-            val tieneCaps = (0 until (e.optJSONArray("seasons")?.length() ?: 0)).any { j ->
-                val t = e.getJSONArray("seasons").getJSONObject(j); t.optInt("number") > 0 && (t.optJSONArray("episodes")?.length() ?: 0) > 0 }
-            val trakt = e.optJSONObject("show")?.optJSONObject("ids")?.optLong("trakt") ?: 0L
-            if (tieneCaps || trakt <= 0) continue
-            runCatching {
-                val pr = getObj("/shows/$trakt/progress/watched?specials=false&hidden=true")
-                val seasons = JSONArray()
-                val ts = pr.optJSONArray("seasons") ?: JSONArray()
-                for (a in 0 until ts.length()) {
-                    val t = ts.getJSONObject(a); val eps = JSONArray()
-                    val cs = t.optJSONArray("episodes") ?: JSONArray()
-                    for (b in 0 until cs.length()) { val c = cs.getJSONObject(b); if (c.optBoolean("completed")) eps.put(JSONObject().put("number", c.optInt("number")).put("last_watched_at", c.optString("last_watched_at"))) }
-                    if (eps.length() > 0) seasons.put(JSONObject().put("number", t.optInt("number")).put("episodes", eps))
-                }
-                if (seasons.length() > 0) { e.put("seasons", seasons); hechas++ }
+        var intento = 0
+        while (true) {
+            val res = withContext(Dispatchers.IO) {
+                try { cli.newCall(req(ruta, tk).build()).execute().use { r ->
+                    Triple(r.code, r.body?.string().orEmpty(), (r.header("X-Pagination-Page-Count")?.toIntOrNull() ?: 0) to (r.header("Retry-After")?.toLongOrNull() ?: 5L)) } }
+                catch (e: java.io.IOException) { throw TraktError("No se pudo conectar con Trakt") }
             }
+            if (res.first == 429 && intento < 3) { intento++; kotlinx.coroutines.delay(minOf(30L, res.third.second) * 1000); continue }
+            if (res.first !in 200..299) throw TraktError("Trakt respondió ${res.first} en $ruta")
+            return res.second to res.third.first
         }
-        return hechas
+    }
+    private suspend fun getObj(ruta: String): JSONObject = JSONObject(pedirTexto(ruta).first)
+
+    /** Desde julio de 2026 Trakt pagina las listas (sin `page` solo da la primera, 100 elementos): se piden todas las páginas. */
+    private suspend fun getTodo(ruta: String): JSONArray {
+        val todo = JSONArray(); var antes = ""
+        for (pagina in 1..200) {
+            val (txt, paginas) = pedirTexto("$ruta${if (ruta.contains("?")) "&" else "?"}page=$pagina&limit=100")
+            val j = JSONArray(txt); if (j.length() == 0) break
+            val huella = j.get(0).toString(); if (huella == antes) break // el servidor no pagina: devolvió lo mismo
+            antes = huella
+            for (i in 0 until j.length()) todo.put(j.get(i))
+            if (paginas > 0 && pagina >= paginas) break
+            if (paginas == 0 && j.length() < 100) break
+        }
+        return todo
+    }
+
+    /** Desde 2026 la lista de series vistas ya no trae los capítulos: se piden por el progreso de cada serie (con los emitidos), 4 a la vez. */
+    private suspend fun rellenarSinCapitulos(vs: JSONArray): Int {
+        val faltan = (0 until vs.length()).map { vs.getJSONObject(it) }.filter { e ->
+            val ts = e.optJSONArray("seasons")
+            val tiene = (0 until (ts?.length() ?: 0)).any { j -> val t = ts!!.getJSONObject(j); t.optInt("number") > 0 && (t.optJSONArray("episodes")?.length() ?: 0) > 0 }
+            !tiene && (e.optJSONObject("show")?.optJSONObject("ids")?.optLong("trakt") ?: 0L) > 0
+        }
+        val i = AtomicInteger(0); val hechas = AtomicInteger(0)
+        coroutineScope {
+            repeat(4) { launch(Dispatchers.IO) {
+                while (true) {
+                    val k = i.getAndIncrement(); if (k >= faltan.size) break
+                    val e = faltan[k]; val show = e.getJSONObject("show")
+                    runCatching {
+                        val pr = getObj("/shows/${show.getJSONObject("ids").getLong("trakt")}/progress/watched?specials=false&hidden=true")
+                        val seasons = JSONArray(); val ts = pr.optJSONArray("seasons") ?: JSONArray()
+                        for (a in 0 until ts.length()) {
+                            val t = ts.getJSONObject(a); val eps = JSONArray(); val cs = t.optJSONArray("episodes") ?: JSONArray()
+                            for (b in 0 until cs.length()) { val c = cs.getJSONObject(b); if (c.optBoolean("completed")) eps.put(JSONObject().put("number", c.optInt("number")).put("last_watched_at", c.optString("last_watched_at"))) }
+                            if (eps.length() > 0) seasons.put(JSONObject().put("number", t.optInt("number")).put("episodes", eps))
+                        }
+                        if (pr.optInt("aired") > 0) show.put("aired_episodes", pr.optInt("aired"))
+                        if (seasons.length() > 0) { e.put("seasons", seasons); hechas.incrementAndGet() }
+                    }
+                }
+            } }
+        }
+        return hechas.get()
     }
 
     // ── Traer ──
@@ -161,7 +179,7 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
     private fun lista(a: JSONArray) = (0 until a.length()).map { a.getJSONObject(it) }
 
     /** Junta lo que dice Trakt en una entrada por título con id de TMDB; los demás se cuentan aparte. */
-    fun planDe(vp: JSONArray, vs: JSONArray, np: JSONArray, ns: JSONArray, pp: JSONArray, ps: JSONArray): Pair<List<PlanTrakt>, Int> {
+    fun planDe(vp: JSONArray, vs: JSONArray, np: JSONArray, ns: JSONArray, pp: JSONArray, ps: JSONArray, dj: JSONArray = JSONArray()): Pair<List<PlanTrakt>, Int> {
         val mapa = linkedMapOf<String, PlanTrakt>(); var sinId = 0
         fun entrada(tipo: String, x: JSONObject?): PlanTrakt? {
             val id = x?.optJSONObject("ids")?.optLong("tmdb") ?: 0L
@@ -184,6 +202,7 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
             val emitidos = e.optJSONObject("show")?.optInt("aired_episodes") ?: 0
             if (emitidos > 0 && p.eps.size >= emitidos) { p.completa = true; p.estado = "visto"; p.vistoEn = p.fechas.values.maxOrNull() ?: p.vistoEn }
         }
+        lista(dj).forEach { e -> val x = e.optJSONObject("show") ?: e; if ((x.optJSONObject("ids")?.optLong("tmdb") ?: 0L) > 0) entrada("tv", x)?.dejada = true }
         lista(np).forEach { e -> entrada("movie", e.optJSONObject("movie"))?.let { it.nota = e.optInt("rating"); if (it.estado == "pendiente") { it.estado = "visto"; it.vistoEn = ms(e.optString("rated_at")) } } }
         lista(ns).forEach { e -> entrada("tv", e.optJSONObject("show"))?.let { it.nota = e.optInt("rating"); if (it.estado == "pendiente") { it.estado = "visto"; it.vistoEn = ms(e.optString("rated_at")) } } }
         return mapa.values.toList() to sinId
@@ -201,9 +220,10 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
                 else if (total > 0 && p.eps.size >= total) { estado = "visto"; visto = p.fechas.values.maxOrNull() ?: visto }
                 else { estado = if (p.estado == "visto" && total == 0) "visto" else "viendo"; if (estado != "visto") visto = 0 }
             }
+            if (p.tipo == "tv" && p.dejada && estado != "visto") { estado = "dejada"; visto = p.fechas.values.maxOrNull() ?: 0L }
             Diario.crear(dao, MediaItemDiario(tipo = p.tipo, tmdbId = p.tmdbId, titulo = meta.titulo.ifBlank { p.titulo }, anio = if (meta.anio > 0) meta.anio else p.anio,
                 poster = meta.poster, sinopsis = meta.sinopsis, estreno = meta.estreno, estado = estado, nota = p.nota,
-                vistoEn = if (estado == "visto") (if (visto > 0) visto else System.currentTimeMillis()) else 0, eps = p.eps.joinToString(","), epsFechas = fechasATexto(p.fechas), totalEps = total))
+                vistoEn = if (estado == "visto") (if (visto > 0) visto else System.currentTimeMillis()) else if (estado == "dejada") visto else 0, eps = p.eps.joinToString(","), epsFechas = fechasATexto(p.fechas), totalEps = total))
             return "nuevo"
         }
         var n = ya
@@ -214,7 +234,9 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
             if (eps.size != n.capitulos.size) n = n.copy(eps = eps.joinToString(","), epsFechas = fechasATexto(p.fechas + n.fechas))
         } else if (n.estado == "pendiente" && p.estado == "visto") n = n.copy(estado = "visto", vistoEn = if (p.vistoEn > 0) p.vistoEn else System.currentTimeMillis())
         // Trakt dice que la serie está completa y aquí sigue en «viendo»: pasa a «vista» con la fecha del último capítulo
-        if (p.tipo == "tv" && p.completa && n.estado != "visto") n = n.copy(estado = "visto", vistoEn = n.fechas.values.maxOrNull() ?: p.vistoEn.takeIf { it > 0 } ?: System.currentTimeMillis())
+        if (p.tipo == "tv" && p.completa && n.estado != "visto" && n.estado != "dejada") n = n.copy(estado = "visto", vistoEn = n.fechas.values.maxOrNull() ?: p.vistoEn.takeIf { it > 0 } ?: System.currentTimeMillis())
+        // Trakt la tiene como «dropped»: aquí pasa a «dejada» (si no estaba ya vista)
+        if (p.tipo == "tv" && p.dejada && (n.estado == "pendiente" || n.estado == "viendo")) n = n.copy(estado = "dejada", vistoEn = n.fechas.values.maxOrNull() ?: 0L)
         if (n == ya) return "igual"
         dao.diarioUpdate(n.copy(updatedAt = System.currentTimeMillis())) // sin las reglas de Diario.guardar: aquí manda lo que dice Trakt
         return "actualizado"
@@ -227,10 +249,11 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
         try {
             var resumen = ""; var rellenadas = 0
             val (plan, sinId) = coroutineScope {
-                val r = listOf("/sync/watched/movies", "/sync/watched/shows?extended=full", "/sync/ratings/movies", "/sync/ratings/shows", "/sync/watchlist/movies", "/sync/watchlist/shows").map { async { get(it) } }.map { it.await() }
+                val r = listOf("/sync/watched/movies", "/sync/watched/shows?extended=full", "/sync/ratings/movies", "/sync/ratings/shows", "/sync/watchlist/movies", "/sync/watchlist/shows").map { async { getTodo(it) } }.map { it.await() }
+                val dj = runCatching { getTodo("/users/hidden/dropped?type=show") }.getOrDefault(JSONArray())
                 rellenadas = rellenarSinCapitulos(r[1])
                 resumen = "Trakt: ${r[0].length()} películas vistas, ${r[1].length()} series con capítulos vistos, ${r[2].length() + r[3].length()} notas, ${r[4].length() + r[5].length()} pendientes."
-                planDe(r[0], r[1], r[2], r[3], r[4], r[5])
+                planDe(r[0], r[1], r[2], r[3], r[4], r[5], dj)
             }
             val series = plan.filter { it.tipo == "tv" }
             resumen += " Completas según Trakt: ${series.count { it.completa }}. En el plan: ${plan.size - series.size} películas y ${series.size} series." + (if (rellenadas > 0) " Capítulos pedidos aparte a Trakt para $rellenadas series." else "")
@@ -279,6 +302,9 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
             if (porTemp.isNotEmpty()) out += "/sync/history" to JSONObject().put("shows", JSONArray().put(JSONObject().put("ids", ids())
                 .put("seasons", JSONArray(porTemp.map { (n, eps) -> JSONObject().put("number", n).put("episodes", eps) }))))
         }
+        // «Dejada»: en Trakt se oculta de «Dropped»/progreso (el historial se conserva); nunca se marca como pendiente. Al volver a verla, se quita de ahí.
+        if (d.tipo == "tv" && d.estado == "dejada" && antes?.estado != "dejada") out += "/users/hidden/dropped" to JSONObject().put("shows", JSONArray().put(JSONObject().put("ids", ids()).put("hidden_at", iso(0))))
+        if (d.tipo == "tv" && d.estado != "dejada" && antes?.estado == "dejada") out += "/users/hidden/dropped/remove" to JSONObject().put("shows", JSONArray().put(JSONObject().put("ids", ids())))
         val clave = if (d.tipo == "movie") "movies" else "shows"
         if (d.nota != (antes?.nota ?: 0)) {
             if (d.nota > 0) out += "/sync/ratings" to JSONObject().put(clave, JSONArray().put(JSONObject().put("ids", ids()).put("rating", d.nota).put("rated_at", iso(0))))
@@ -290,6 +316,10 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
     /** Manda los cambios a Trakt si está conectado. Si Trakt no responde, el diario no se resiente. */
     suspend fun empujar(antes: MediaItemDiario?, d: MediaItemDiario) {
         if (!conectado) return
-        runCatching { val tk = token(); for ((ruta, cuerpo) in cargas(antes, d)) post(ruta, cuerpo, tk) }
+        runCatching { val tk = token(); for ((ruta, cuerpo) in cargas(antes, d)) {
+            val r = post(ruta, cuerpo, tk)
+            // Si Trakt no conoce «dropped», se oculta del progreso (misma idea, otra sección)
+            if (r.first !in 200..299 && ruta.startsWith("/users/hidden/dropped")) post(ruta.replace("/dropped", "/progress_watched"), cuerpo, tk)
+        } }
     }
 }
