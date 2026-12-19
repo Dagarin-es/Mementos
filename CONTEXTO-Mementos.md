@@ -1,0 +1,32 @@
+# Mementos: contexto del proyecto (actualizado 20 dic 2026, versión 0.18.8)
+
+Resumen para que cualquier chat nuevo arranque sabiendo todo. Detalle de decisiones por versión: `CLAUDE.md`. Tareas y comprobaciones: `PENDIENTES.md`. Cambios: `CHANGELOG.md`.
+
+## La idea
+- App de Android (Kotlin + Jetpack Compose + Media3) que empezó como reproductor de **podcasts**, hoy también **música** (Subsonic/OpenSubsonic, Navidrome) y **diario de Series y Películas** (TMDB + Trakt). Meta (fase 3): un **diario de escuchas y visionados** unido (línea de tiempo con podcasts, música, series, películas y más adelante libros), con puntuaciones.
+- **Servidor propio** (Docker en su Proxmox, tras Nginx Proxy Manager; Node 26 + Fastify + SQLite) que sirve la **web** (React/Vite) y sincroniza. **La app de Android funciona del todo sola; el servidor es opcional.**
+- Quizá app de Windows (la web empaquetada).
+
+## Quién y cómo
+- Daniel («Dagarin»), castellano de España, claro y sin rodeos. **No programa y no usa Android Studio**: GitHub Actions compila y firma la APK al subir la etiqueta `vX.Y.Z` (la crea `/opt/actualizar-mementos.sh` al instalar el zip). Trabaja como root: **nunca `sudo`**.
+- Un chat por versión. Repo `Dagarin-es/Mementos`, rama `main` = fuente de verdad. No se genera versión hasta que diga «genera».
+- Seguridad: nunca claves, `.jks`, `keystore.properties`, `.env` ni `local.properties` en el código ni en los zips; revisar el zip antes de entregar.
+
+## Historia resumida
+- 0.1–0.9: podcasts (feeds, carátula por episodio, capítulos con imagen, Android Auto, Novedades, corazón, cola, Podcasting 2.0, copia de seguridad), web con servidor Docker, estilo «Liquid Glass» de Agendario.
+- 0.10–0.15: música por Subsonic (biblioteca, cola, playlists, descargas solo wifi, estadísticas, letras, cristal 3D), widgets (Seguir escuchando, Novedades), minirreproductor web.
+- 0.16–0.17: valoración 1–10 enteras; menú inferior (Podcasts, Música, Series, Películas, Libros); pestañas a elegir; Series y Películas con TMDB.
+- 0.18–0.18.8: corazón y fechas de visionado (por capítulo en series), calendario, Trakt por la API (PKCE, sin secreto), importación con paginación, estado «Dejada», marcado de serie con el estreno de cada capítulo, ficha rediseñada, botón Sincronizar, lista con más datos.
+
+## Decisiones que no hay que reabrir
+- Sin escritura de etiquetas ni carpeta de música (eliminado en la 0.14). Valoración 10 estrellas enteras, sin medias. Favoritas de música = 8 o más.
+- Las **fechas de visionado/escucha son la base del diario**: no perderlas ni sobrescribirlas (Trakt solo rellena huecos), conservarlas en copias y sincronización.
+- Todo cambio de estilo va a la vez en la app y en la web. Libros llevará corazón.
+- Podcasts: feed pegado o búsqueda por título (Apple Podcasts y fyyd); Podcast Index descartado.
+- Dependencias congeladas: Media3 1.9.4, Compose BOM 2026.06.01, Glance 1.1.1 (subir exige AGP 9.1, versión propia).
+
+## Estado a 20 dic 2026
+- 0.18.8 entregada y subida a `main` (zip + PDF de comprobaciones). Daniel confirmó que la importación de series de Trakt ya funciona (0.18.7).
+- Sin confirmar contra servicios reales: orden de Trakt para ocultar series dejadas (`POST /users/hidden/dropped`, con alternativa `progress_watched`), subida de carátula de playlist a Navidrome 0.65.
+- **Android Auto entero sin probar** (apartado aparte en el PDF).
+- Pendientes de futuro: sección Libros, diario/línea de tiempo unida, app de Windows, episodio de «Están locos estos romanos» que no suena en la web (aparcado).
