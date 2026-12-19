@@ -279,3 +279,8 @@ Reparto acordado (cada trozo, una versión):
 - [ ] **Novedades**: carátulas **bastante más grandes**; tocar un episodio lo pone en **play o pausa** según estuviera; **barra de progreso a lo ancho de toda la línea**, debajo del que se esté reproduciendo.
 - [ ] **Música rápida**: **eliminar** el widget.
 - [ ] **Nuevo widget con dos botones, Música y Podcasts**: llevan directamente a la app a esa sección.
+
+## Más cambios pedidos el 19-dic (para la 0.16)
+- [ ] **Música: «En cola» como icono** (como en Podcasts), no como texto. App y web.
+- [ ] **Música: pestaña de favoritos con corazón** (solo icono), con las canciones valoradas con **5 estrellas o más** (umbral exacto por confirmar con Daniel, porque la nota va de 1 a 10). Depende de la valoración.
+- [ ] **App: deslizar a izquierda/derecha en la pantalla principal** cambia de sección (Podcasts ↔ Música ↔ Series ↔ Películas) y vuelve. No debe estorbar a las listas con desplazamiento horizontal ni al arrastre con asa.
