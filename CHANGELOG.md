@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.18.7 — 19 dic 2026
+- **Trakt: series vistas que no traían capítulos** (caso «Los años nuevos»: Trakt la daba con 14 reproducciones y nota 8 pero sin lista de capítulos, y quedaba en «Viendo» con 0/10). Ahora, si una serie viene como vista pero sin capítulos, se piden aparte a Trakt por el progreso de esa serie y se importan con sus fechas (app y servidor).
+- El diagnóstico de Trakt (web) enseña además el progreso de la serie y las claves que manda Trakt.
+- Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).
+
 ## 0.18.6 — 19 dic 2026
 - **Diagnóstico de Trakt (web, Ajustes → Trakt)**: «Comprobar una serie» ahora cruza también por el id de TMDB que tiene la serie en Mementos, porque Trakt guarda el título original o en inglés y no salía.
 - Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).

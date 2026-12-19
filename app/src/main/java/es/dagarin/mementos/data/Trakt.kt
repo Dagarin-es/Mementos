@@ -120,6 +120,42 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
         }
     }
 
+    private suspend fun getObj(ruta: String): JSONObject {
+        val tk = token()
+        return withContext(Dispatchers.IO) {
+            try { cli.newCall(req(ruta, tk).build()).execute().use { r ->
+                if (!r.isSuccessful) throw TraktError("Trakt respondió ${r.code} en $ruta")
+                JSONObject(r.body?.string().orEmpty()) } }
+            catch (e: java.io.IOException) { throw TraktError("No se pudo conectar con Trakt") }
+        }
+    }
+
+    /** Si Trakt da una serie como vista (reproducciones) pero sin lista de capítulos, se piden por el progreso de esa serie. */
+    private suspend fun rellenarSinCapitulos(vs: JSONArray): Int {
+        var hechas = 0
+        for (i in 0 until vs.length()) {
+            val e = vs.getJSONObject(i)
+            if (e.optInt("plays") <= 0) continue
+            val tieneCaps = (0 until (e.optJSONArray("seasons")?.length() ?: 0)).any { j ->
+                val t = e.getJSONArray("seasons").getJSONObject(j); t.optInt("number") > 0 && (t.optJSONArray("episodes")?.length() ?: 0) > 0 }
+            val trakt = e.optJSONObject("show")?.optJSONObject("ids")?.optLong("trakt") ?: 0L
+            if (tieneCaps || trakt <= 0) continue
+            runCatching {
+                val pr = getObj("/shows/$trakt/progress/watched?specials=false&hidden=true")
+                val seasons = JSONArray()
+                val ts = pr.optJSONArray("seasons") ?: JSONArray()
+                for (a in 0 until ts.length()) {
+                    val t = ts.getJSONObject(a); val eps = JSONArray()
+                    val cs = t.optJSONArray("episodes") ?: JSONArray()
+                    for (b in 0 until cs.length()) { val c = cs.getJSONObject(b); if (c.optBoolean("completed")) eps.put(JSONObject().put("number", c.optInt("number")).put("last_watched_at", c.optString("last_watched_at"))) }
+                    if (eps.length() > 0) seasons.put(JSONObject().put("number", t.optInt("number")).put("episodes", eps))
+                }
+                if (seasons.length() > 0) { e.put("seasons", seasons); hechas++ }
+            }
+        }
+        return hechas
+    }
+
     // ── Traer ──
     private fun ms(s: String?) = runCatching { Instant.parse(s).toEpochMilli() }.getOrDefault(0L)
     private fun lista(a: JSONArray) = (0 until a.length()).map { a.getJSONObject(it) }
@@ -189,14 +225,15 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
         if (_progreso.value.estado == "corriendo") return
         _progreso.value = ProgresoTrakt("corriendo", mensaje = "Leyendo Trakt…")
         try {
-            var resumen = ""
+            var resumen = ""; var rellenadas = 0
             val (plan, sinId) = coroutineScope {
                 val r = listOf("/sync/watched/movies", "/sync/watched/shows?extended=full", "/sync/ratings/movies", "/sync/ratings/shows", "/sync/watchlist/movies", "/sync/watchlist/shows").map { async { get(it) } }.map { it.await() }
+                rellenadas = rellenarSinCapitulos(r[1])
                 resumen = "Trakt: ${r[0].length()} películas vistas, ${r[1].length()} series con capítulos vistos, ${r[2].length() + r[3].length()} notas, ${r[4].length() + r[5].length()} pendientes."
                 planDe(r[0], r[1], r[2], r[3], r[4], r[5])
             }
             val series = plan.filter { it.tipo == "tv" }
-            resumen += " Completas según Trakt: ${series.count { it.completa }}. En el plan: ${plan.size - series.size} películas y ${series.size} series."
+            resumen += " Completas según Trakt: ${series.count { it.completa }}. En el plan: ${plan.size - series.size} películas y ${series.size} series." + (if (rellenadas > 0) " Capítulos pedidos aparte a Trakt para $rellenadas series." else "")
             var errores = 0; var primero = ""
             _progreso.value = _progreso.value.copy(total = plan.size, sinId = sinId, mensaje = "Añadiendo al diario…", detalle = resumen)
             val i = AtomicInteger(0)

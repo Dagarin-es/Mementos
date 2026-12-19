@@ -156,3 +156,7 @@ Dos entregas por versión, con el mismo número:
 ## Hecho en la 0.18.3 (decisiones)
 - Importación de Trakt: una serie está **vista** si Trakt dice que lo está (capítulos vistos ≥ `aired_episodes`, pidiendo `/sync/watched/shows?extended=full`), no por el total de TMDB; fecha = la del último capítulo. Si aquí estaba en «Viendo», pasa a «Vista». La app y el servidor actualizan sin pasar por las reglas de `guardar/cambiar`.
 - Sincronización automática con Trakt cada 6 h (servidor: `iniciarAuto`; app: `TraktApi.iniciarAuto`), más «Sincronizar ahora» y «Última vez» en Ajustes.
+
+## Hecho en la 0.18.4–0.18.7 (decisiones)
+- 0.18.4: línea de diagnóstico tras sincronizar con Trakt (`detalle`). 0.18.5–0.18.6: «Comprobar una serie» en Ajustes → Trakt (web), cruzando por título **y por id de TMDB** (Trakt guarda el título original).
+- 0.18.7: si `/sync/watched/shows` da una serie con `plays` pero sin capítulos (caso «Los años nuevos»), se piden por `/shows/{id}/progress/watched?specials=false&hidden=true` (`rellenarSinCapitulos`, servidor y app). **Sin confirmar contra Trakt real**: comprobar que la serie sale con capítulos y como Vista.

@@ -91,7 +91,7 @@ async function tokenValido(): Promise<string> {
   return n.access_token;
 }
 
-async function get(ruta: string): Promise<any[]> {
+async function get(ruta: string): Promise<any> {
   const tk = await tokenValido();
   const r = await fetch(API + ruta, { headers: cabeceras(clientId(), tk), signal: AbortSignal.timeout(60_000) });
   if (!r.ok) throw new Error(`Trakt respondió ${r.status} en ${ruta}`);
@@ -199,14 +199,35 @@ export async function comprobarTitulo(q: string): Promise<string[]> {
   for (const e of vistas.filter(coincide)) {
     const regulares = (e.seasons ?? []).filter((t: any) => Number(t.number) > 0);
     const vistos = regulares.reduce((a: number, t: any) => a + (t.episodes ?? []).length, 0);
-    const nota = notas.find((x) => x?.show?.ids?.trakt === e.show?.ids?.trakt)?.rating ?? "sin nota";
+    const nota = notas.find((x: any) => x?.show?.ids?.trakt === e.show?.ids?.trakt)?.rating ?? "sin nota";
     out.push(`Trakt (visto): «${e.show.title}» ${e.show.year ?? ""}, id TMDB ${e.show?.ids?.tmdb ?? "NINGUNO"}, emitidos ${e.show?.aired_episodes ?? "?"}, capítulos vistos ${vistos} (temporadas: ${regulares.map((t: any) => `${t.number}:${(t.episodes ?? []).length}`).join(" ") || "ninguna"}), reproducciones ${e.plays ?? "?"}, nota ${nota}.`);
   }
-  for (const e of notas.filter(coincide)) if (!vistas.some((v) => v?.show?.ids?.trakt === e.show?.ids?.trakt)) out.push(`Trakt (solo nota): «${e.show.title}», id TMDB ${e.show?.ids?.tmdb ?? "NINGUNO"}, nota ${e.rating}. No consta con capítulos vistos.`);
+  for (const e of vistas.filter(coincide)) {
+    if (!e.show?.ids?.trakt) continue;
+    try {
+      const pr = await get(`/shows/${e.show.ids.trakt}/progress/watched?specials=false&hidden=true`);
+      out.push(`Trakt (progreso de «${e.show.title}»): emitidos ${pr.aired ?? "?"}, completados ${pr.completed ?? "?"}, último visto ${pr.last_watched_at ?? "nunca"}, temporadas: ${(pr.seasons ?? []).map((t: any) => `${t.number}:${(t.episodes ?? []).filter((c: any) => c.completed).length}/${(t.episodes ?? []).length}`).join(" ") || "ninguna"}. Claves de la entrada de «visto»: ${Object.keys(e).join(", ")}.`);
+    } catch (err) { out.push(`Trakt (progreso) falló: ${err instanceof Error ? err.message : String(err)}`); }
+  }
+  for (const e of notas.filter(coincide)) if (!vistas.some((v: any) => v?.show?.ids?.trakt === e.show?.ids?.trakt)) out.push(`Trakt (solo nota): «${e.show.title}», id TMDB ${e.show?.ids?.tmdb ?? "NINGUNO"}, nota ${e.rating}. No consta con capítulos vistos.`);
   for (const e of pend.filter(coincide)) out.push(`Trakt (pendiente/watchlist): «${e.show.title}», id TMDB ${e.show?.ids?.tmdb ?? "NINGUNO"}.`);
   if (!out.length) out.push("Trakt no tiene ninguna serie con ese título ni con el id de TMDB de la de Mementos (ni vista, ni con nota, ni pendiente).");
   for (const it of mias) out.push(`Mementos: «${it.titulo}» id TMDB ${it.tmdb_id}, estado ${it.estado}, capítulos ${it.eps.length}/${it.total_eps}, nota ${it.nota}.`);
   return out;
+}
+
+/** Si Trakt da una serie como vista (reproducciones) pero sin lista de capítulos, se piden sus capítulos por el progreso de esa serie. */
+export async function rellenarSinCapitulos(vistasSeries: any[]): Promise<number> {
+  const faltan = vistasSeries.filter((e) => Number(e.plays ?? 0) > 0 && !(e.seasons ?? []).some((t: any) => Number(t.number) > 0 && (t.episodes ?? []).length > 0) && e.show?.ids?.trakt);
+  let hechas = 0;
+  for (const e of faltan) {
+    try {
+      const pr = await get(`/shows/${e.show.ids.trakt}/progress/watched?specials=false&hidden=true`);
+      const seasons = (pr.seasons ?? []).map((t: any) => ({ number: t.number, episodes: (t.episodes ?? []).filter((c: any) => c.completed).map((c: any) => ({ number: c.number, last_watched_at: c.last_watched_at })) })).filter((t: any) => t.episodes.length);
+      if (seasons.length) { e.seasons = seasons; hechas++; }
+    } catch { /* se queda sin capítulos */ }
+  }
+  return hechas;
 }
 
 export interface Progreso { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; nuevos: number; actualizados: number; sinId: number; mensaje: string; detalle: string }
@@ -222,10 +243,11 @@ export function traer(): Progreso {
       const [vistasPelis, vistasSeries, notasPelis, notasSeries, pendPelis, pendSeries] = await Promise.all([
         get("/sync/watched/movies"), get("/sync/watched/shows?extended=full"), get("/sync/ratings/movies"), get("/sync/ratings/shows"), get("/sync/watchlist/movies"), get("/sync/watchlist/shows"),
       ]);
+      const rellenadas = await rellenarSinCapitulos(vistasSeries);
       const { plan, sinId } = planDe({ vistasPelis, vistasSeries, notasPelis, notasSeries, pendPelis, pendSeries });
       progreso.total = plan.length; progreso.sinId = sinId; progreso.mensaje = "Añadiendo al diario…";
       const series = plan.filter((p) => p.tipo === "tv"), pelis = plan.filter((p) => p.tipo === "movie");
-      progreso.detalle = `Trakt: ${vistasPelis.length} películas vistas, ${vistasSeries.length} series con capítulos vistos (${series.filter((p) => p.completa).length} completas según Trakt), ${notasPelis.length + notasSeries.length} notas, ${pendPelis.length + pendSeries.length} pendientes. En el plan: ${pelis.length} películas y ${series.length} series.`;
+      progreso.detalle = `Trakt: ${vistasPelis.length} películas vistas, ${vistasSeries.length} series con capítulos vistos (${series.filter((p) => p.completa).length} completas según Trakt), ${notasPelis.length + notasSeries.length} notas, ${pendPelis.length + pendSeries.length} pendientes. En el plan: ${pelis.length} películas y ${series.length} series.${rellenadas ? ` Capítulos pedidos aparte a Trakt para ${rellenadas} series.` : ""}`;
       let errores = 0, primero = "";
       let i = 0;
       const obrero = async () => {
