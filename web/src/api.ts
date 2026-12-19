@@ -116,6 +116,12 @@ export const api = {
   escucha: (c: { id: string; title: string; artist: string; album: string; ms: number; reproduccion: boolean }) => call("POST", "/api/musica/escucha", c, { keepalive: true }),
   estadisticaCancion: (id: string) => call<{ plays: number; last_played: number; listened_ms: number } | null>("GET", `/api/musica/estadisticas?id=${encodeURIComponent(id)}`),
   estadisticasMusica: () => call<{ reproducciones: number; tiempo_ms: number; canciones: number; top: { song_id: string; title: string; artist: string; plays: number }[] }>("GET", "/api/musica/estadisticas"),
+  subirCaratulaLista: async (id: string, png: Blob) => {
+    const r = await fetch(`/api/musica/caratula/${encodeURIComponent(id)}`, { method: "POST", headers: { "content-type": "image/png", "X-Mementos": "1" }, body: png, credentials: "same-origin" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error ?? j.message ?? `Error ${r.status}`);
+    return j as { ok: boolean; texto: string };
+  },
   probarMusica: (c: MusicaCfg & { password?: string }) => call<ResultadoPing[]>("POST", "/api/musica/probar", c),
 
   listas: () => call<Lista[]>("GET", "/api/listas"),

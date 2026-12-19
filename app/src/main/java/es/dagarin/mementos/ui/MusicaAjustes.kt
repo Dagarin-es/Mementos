@@ -50,8 +50,7 @@ fun MusicaCard() {
     }
 
     Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        var toques by remember { mutableIntStateOf(0) }
-        Text("Música", Modifier.clickable { toques++ }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Música", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(
             "Tu servidor de música (Subsonic u OpenSubsonic: Navidrome, Gonic…). La contraseña se guarda cifrada en el móvil y no va a la copia de seguridad.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -109,7 +108,7 @@ fun MusicaCard() {
                 color = if (r.ok) LocalAcentoTexto.current else MaterialTheme.colorScheme.error)
         }
         MusicaEstadisticas()
-        if (toques >= 7) PruebaCaratula()
+        PruebaCaratula()
     }
 }
 
@@ -128,7 +127,7 @@ private fun MusicaEstadisticas() {
     }
 }
 
-/** Prueba oculta: intenta subir una carátula (montón de polaroids) a una playlist de Navidrome por su API propia y enseña la respuesta. */
+/** Subir al servidor (Navidrome) las carátulas de playlist que dibuja Mementos: una playlist o todas. Usa la API propia de Navidrome. */
 @Composable
 private fun PruebaCaratula() {
     val app = LocalContext.current.app
@@ -137,47 +136,37 @@ private fun PruebaCaratula() {
     var elegida by remember { mutableStateOf<es.dagarin.mementos.data.ListaM?>(null) }
     var resultado by remember { mutableStateOf<String?>(null) }
     var trabajando by remember { mutableStateOf(false) }
-    Text("Prueba: subir carátula a Navidrome", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-    Text("Elige una playlist que no te importe modificar: si el servidor lo admite, su carátula pasará a ser el montón de polaroids.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Carátulas de playlist en el servidor", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    Text("Mementos dibuja el montón de polaroids con las portadas de cada playlist; aquí puedes subirlo a Navidrome para que lo vean también las demás apps. Sustituye la carátula que tenga esa playlist en el servidor.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (listas == null) OutlinedButton(onClick = { scope.launch { listas = runCatching { app.musica.listas() }.getOrDefault(emptyList()) } }) { Text("Elegir playlist") }
     listas?.forEach { l ->
         TextButton(onClick = { elegida = l }) { Text((if (elegida?.id == l.id) "✔ " else "") + l.nombre) }
     }
-    Button(enabled = elegida != null && !trabajando, onClick = {
-        val l = elegida ?: return@Button
-        trabajando = true; resultado = null
-        scope.launch {
-            resultado = try {
-                val ids = app.musica.lista(l.id).second.mapNotNull { it.caratula }.distinct().take(4)
-                val imgs = ids.mapNotNull { app.musica.bytesCaratula(it) }
-                if (imgs.isEmpty()) "La playlist no tiene portadas con las que dibujar" else app.musica.subirCaratulaLista(l.id, componerPolaroids(imgs))
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Error: ${e.message}" }
-            trabajando = false
-        }
-    }) { Text(if (trabajando) "Subiendo…" else "Subir carátula de prueba") }
-    resultado?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-}
-
-/** Dibuja el montón de polaroids (como la carátula de Mementos) en un PNG de 600×600. */
-private fun componerPolaroids(portadas: List<ByteArray>): ByteArray {
-    val t = 600
-    val bmp = android.graphics.Bitmap.createBitmap(t, t, android.graphics.Bitmap.Config.ARGB_8888)
-    val c = android.graphics.Canvas(bmp)
-    c.drawColor(0xFFEDE9FB.toInt())
-    val pos = listOf(Triple(-0.17f, -0.15f, -9f), Triple(0.17f, -0.11f, 7f), Triple(-0.11f, 0.15f, 4f), Triple(0.12f, 0.13f, -5f))
-    val lado = t * .56f
-    val marco = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFDF8.toInt(); setShadowLayer(10f, 0f, 4f, 0x55000000) }
-    portadas.take(4).forEachIndexed { i, b ->
-        val (fx, fy, ang) = if (portadas.size == 1) Triple(0f, 0f, -4f) else pos[i]
-        val foto = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) ?: return@forEachIndexed
-        c.save()
-        c.translate(t / 2f + t * fx, t / 2f + t * fy); c.rotate(ang)
-        c.drawRoundRect(-lado / 2, -lado / 2, lado / 2, lado / 2, 8f, 8f, marco)
-        val m = lado * .06f
-        c.drawBitmap(foto, null, android.graphics.RectF(-lado / 2 + m, -lado / 2 + m, lado / 2 - m, lado / 2 - lado * .2f), null)
-        c.restore()
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(enabled = elegida != null && !trabajando, onClick = {
+            val l = elegida ?: return@Button
+            trabajando = true; resultado = null
+            scope.launch {
+                resultado = try { app.musica.subirPolaroids(l) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Error: ${e.message}" }
+                trabajando = false
+            }
+        }) { Text(if (trabajando) "Subiendo…" else "Subir esta") }
+        OutlinedButton(enabled = !trabajando, onClick = {
+            trabajando = true; resultado = "Subiendo…"
+            scope.launch {
+                var bien = 0; var mal = 0; var primero: String? = null
+                try {
+                    for (l in app.musica.listas()) {
+                        val r = try { app.musica.subirPolaroids(l) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Error: ${e.message}" }
+                        if (r.startsWith("HTTP 2")) bien++ else { mal++; if (primero == null) primero = "${l.nombre}: $r" }
+                    }
+                    resultado = "$bien subidas, $mal con error" + (primero?.let { ". Primer error → $it" } ?: "")
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { resultado = "Error: ${e.message}" }
+                trabajando = false
+            }
+        }) { Text("Subir todas") }
     }
-    return java.io.ByteArrayOutputStream().also { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    resultado?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
 
 @Composable

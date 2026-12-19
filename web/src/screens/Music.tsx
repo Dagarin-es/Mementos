@@ -100,6 +100,37 @@ export function PortadaLista({ l }: { l: ListaM }) {
   );
 }
 
+export const listasMusica = () => M.listas();
+
+// ───────── Carátula de playlist al servidor ─────────
+function cargarImagen(src: string): Promise<HTMLImageElement> {
+  return new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error("No se pudo cargar una portada")); i.src = src; });
+}
+
+/** Dibuja el montón de polaroids (600×600) y lo sube a Navidrome por el servidor de Mementos. Devuelve lo que contestó Navidrome. */
+export async function subirPolaroids(l: ListaM): Promise<string> {
+  const ids = (portadasListas.get(l.id) ?? [...new Set((await M.lista(l.id))[1].map((c) => c.caratula).filter((x): x is string => !!x))].slice(0, 4)).slice(0, 4);
+  if (!ids.length) return "Sin portadas con las que dibujarla";
+  const imgs = await Promise.all(ids.map((u) => cargarImagen(P.caratulaUrl(u, 300)!)));
+  const t = 600, cv = document.createElement("canvas");
+  cv.width = cv.height = t;
+  const c = cv.getContext("2d")!;
+  c.fillStyle = "#EDE9FB"; c.fillRect(0, 0, t, t);
+  const pos = [[-.17, -.15, -9], [.17, -.11, 7], [-.11, .15, 4], [.12, .13, -5]];
+  const lado = t * .56, m = lado * .06;
+  imgs.forEach((img, i) => {
+    const [fx, fy, ang] = imgs.length === 1 ? [0, 0, -4] : pos[i];
+    c.save(); c.translate(t / 2 + t * fx, t / 2 + t * fy); c.rotate((ang * Math.PI) / 180);
+    c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 10; c.shadowOffsetY = 4;
+    c.fillStyle = "#FFFDF8"; c.fillRect(-lado / 2, -lado / 2, lado, lado);
+    c.shadowColor = "transparent";
+    c.drawImage(img, -lado / 2 + m, -lado / 2 + m, lado - 2 * m, lado * .74 - m);
+    c.restore();
+  });
+  const png = await new Promise<Blob>((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error("No se pudo dibujar"))), "image/png"));
+  return (await api.subirCaratulaLista(l.id, png)).texto;
+}
+
 // ───────── Menú de cola ─────────
 const contenidoListas = new Map<string, Set<string>>();
 /** Nombres de las playlists que contienen la canción (se lee cada playlist una vez). */
@@ -384,6 +415,7 @@ function ListaPage({ id }: { id: string }) {
             detalle={[nCanciones(cs.length), cs.length ? duracionTxt(cs.reduce((t, x) => t + x.segundos, 0)) : ""].filter(Boolean).join(" · ")} canciones={cs} />
           <div className="musica-cab-btns">
             <button className={`glass-btn glass pill${editar ? " is-on" : ""}`} onClick={() => setEditar(!editar)}>{editar ? "Terminar de editar" : "Editar playlist"}</button>
+            <button className="glass-btn glass pill" onClick={() => { notify("Subiendo la carátula…"); subirPolaroids(l).then((t) => notify(t.startsWith("HTTP 2") ? "Carátula subida al servidor" : `No se pudo: ${t}`), (e) => notify((e as Error).message)); }}>Carátula al servidor</button>
             {editar && <button className="glass-btn glass pill" onClick={() => {
               const n = prompt("Nuevo nombre de la playlist", l.nombre)?.trim();
               if (n && n !== l.nombre) aplicar(() => api.sub("updatePlaylist", { playlistId: l.id, name: n }));

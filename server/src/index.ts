@@ -272,6 +272,11 @@ app.post("/api/musica/escucha", async (req) => {
   } catch (e) { throw new HttpError(400, (e as Error).message); }
   return { ok: true };
 });
+app.addContentTypeParser("image/png", { parseAs: "buffer", bodyLimit: 2_100_000 }, (_req, b, done) => done(null, b));
+app.post("/api/musica/caratula/:id", async (req) => {
+  try { return await musica.subirCaratulaLista((req.params as { id: string }).id, req.body as Buffer); }
+  catch (e) { throw new HttpError(400, (e as Error).message); }
+});
 app.get("/api/musica/estadisticas", async (req) => {
   const id = (req.query as { id?: string }).id;
   return id ? musica.estadisticaCancion(id) ?? null : musica.estadisticasMusica();

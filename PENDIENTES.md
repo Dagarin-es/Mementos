@@ -217,3 +217,8 @@ Reparto acordado (cada trozo, una versión):
 
 ## Pedido el 19-dic-2026 (sin generar)
 - [x] Icono del temporizador de dormir: unas «zzz» en vez de la luna (parecía modo oscuro). App y web.
+
+## Pedido el 19-dic-2026 (a la 0.13)
+- [x] Fallo: las polaroids de las carátulas de playlist salían **en blanco en la app** (se pasaba el id de la portada y no su dirección). Arreglado; la web estaba bien.
+- [x] Opción para **subir al servidor (Navidrome) las carátulas que dibuja Mementos**: en una playlist, botón «Carátula al servidor»; en Ajustes → Música (app y web), «Subir esta / todas». La web dibuja el PNG en el navegador y lo sube el servidor de Mementos (`POST /api/musica/caratula/:id`). Sigue sin confirmar que Navidrome 0.65 acepte esa ruta: el resultado se enseña tal cual.
+

@@ -218,6 +218,14 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         cli.newCall(subida).execute().use { r -> "HTTP ${r.code}: " + r.body?.string().orEmpty().take(200) }
     }
 
+    /** Dibuja el montón de polaroids de una playlist y lo sube a Navidrome. Devuelve la respuesta del servidor (empieza por «HTTP 2» si salió bien). */
+    suspend fun subirPolaroids(lista: ListaM): String {
+        val ids = portadasDeLista(lista.id)
+        val imgs = ids.mapNotNull { bytesCaratula(it) }
+        if (imgs.isEmpty()) return "Sin portadas con las que dibujarla"
+        return subirCaratulaLista(lista.id, componerPolaroids(imgs))
+    }
+
     /** Bytes de una carátula (para componer la de una playlist). */
     suspend fun bytesCaratula(id: String, tam: Int = 300): ByteArray? = withContext(Dispatchers.IO) {
         val u = url("getCoverArt", resolverBase(), mapOf("id" to id, "size" to tam.toString())) ?: return@withContext null

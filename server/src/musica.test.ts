@@ -138,3 +138,32 @@ test("las estadísticas de música suman reproducciones y tiempo", () => {
   assert.equal(m.estadisticasMusica().top[0].song_id, "s1");
   assert.throws(() => m.apuntarEscucha({ id: "", title: "x", ms: 1, reproduccion: false }));
 });
+
+test("sube la carátula de una playlist a la API propia de Navidrome", async () => {
+  const http = await import("node:http");
+  const vistos: { url: string; auth?: string; cuerpo: string }[] = [];
+  const srv = http.createServer((req, res) => {
+    const t: Buffer[] = [];
+    req.on("data", (c) => t.push(c));
+    req.on("end", () => {
+      vistos.push({ url: req.url ?? "", auth: req.headers["x-nd-authorization"] as string | undefined, cuerpo: Buffer.concat(t).toString("latin1") });
+      res.setHeader("content-type", "application/json");
+      res.end(req.url === "/auth/login" ? JSON.stringify({ token: "TK" }) : "{}");
+    });
+  });
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+  const puerto = (srv.address() as { port: number }).port;
+  m.guardar({ ...m.CONFIG_INICIAL, urlLocal: `http://127.0.0.1:${puerto}`, usuario: "dani" }, "sesame");
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("datos")]);
+  const r = await m.subirCaratulaLista("pl-1", png);
+  srv.close();
+  assert.equal(r.ok, true);
+  assert.match(r.texto, /^HTTP 200/);
+  assert.equal(vistos[0].url, "/auth/login");
+  assert.match(vistos[0].cuerpo, /"username":"dani"/);
+  assert.equal(vistos[1].url, "/api/playlist/pl-1/image");
+  assert.equal(vistos[1].auth, "Bearer TK");
+  assert.match(vistos[1].cuerpo, /name="image"; filename="portada.png"/);
+  await assert.rejects(() => m.subirCaratulaLista("../x", png), /no válida/);
+  await assert.rejects(() => m.subirCaratulaLista("pl-1", Buffer.from("no es png")), /PNG/);
+});

@@ -278,3 +278,62 @@ export function estadisticasMusica() {
   const top = db.prepare("SELECT * FROM music_stats WHERE plays > 0 ORDER BY plays DESC, last_played DESC LIMIT 10").all() as unknown as EstadisticaCancion[];
   return { ...t, top };
 }
+
+// ---------- Carátula propia de una playlist (API propia de Navidrome ≥ 0.61; experimental) ----------
+interface Respuesta { status: number; texto: string }
+
+function peticion(url: URL, opts: { method: string; headers: Record<string, string | number>; body?: Buffer; certPropio: boolean; timeoutMs: number }): Promise<Respuesta> {
+  return new Promise((resolve, reject) => {
+    const mod = url.protocol === "https:" ? https : http;
+    const req = mod.request(url, {
+      method: opts.method, headers: opts.headers, timeout: opts.timeoutMs,
+      ...(url.protocol === "https:" ? { rejectUnauthorized: !opts.certPropio } : {}),
+    }, (res) => {
+      const trozos: Buffer[] = [];
+      res.on("data", (t: Buffer) => trozos.push(t));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, texto: Buffer.concat(trozos).toString("utf8").slice(0, 400) }));
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error("no responde a tiempo")));
+    req.on("error", reject);
+    if (opts.body) req.write(opts.body);
+    req.end();
+  });
+}
+
+/** Cuerpo multipart/form-data con un único campo de archivo. */
+export function multipartImagen(campo: string, nombre: string, png: Buffer, limite = `----mementos${randomBytes(8).toString("hex")}`) {
+  const cab = Buffer.from(`--${limite}\r\nContent-Disposition: form-data; name="${campo}"; filename="${nombre}"\r\nContent-Type: image/png\r\n\r\n`);
+  const pie = Buffer.from(`\r\n--${limite}--\r\n`);
+  return { limite, cuerpo: Buffer.concat([cab, png, pie]) };
+}
+
+/** Sube `png` como carátula de la playlist. Devuelve lo que contestó Navidrome («HTTP 200: …» si salió bien). */
+export async function subirCaratulaLista(id: string, png: Buffer): Promise<{ ok: boolean; texto: string }> {
+  if (!/^[\w-]{1,100}$/.test(id)) throw new Error("Playlist no válida");
+  if (png.length < 8 || png.length > 2_000_000 || png.readUInt32BE(0) !== 0x89504e47) throw new Error("La imagen debe ser un PNG de menos de 2 MB");
+  const cfg = config();
+  const bases = [cfg.urlLocal, cfg.urlExterna].map((b) => normalizar(b)).filter((b): b is string => !!b);
+  if (!cfg.usuario || bases.length === 0) throw new Error("Falta configurar el servidor de música");
+  let ultimo = "";
+  for (const base of bases) {
+    try {
+      const ms = (bases.length > 1 ? Math.min(cfg.timeoutSeg, 8) : cfg.timeoutSeg) * 1000;
+      const login = await peticion(new URL(`${base}/auth/login`), {
+        method: "POST", certPropio: cfg.certPropio, timeoutMs: ms,
+        headers: { "content-type": "application/json" }, body: Buffer.from(JSON.stringify({ username: cfg.usuario, password: password() })),
+      });
+      if (login.status < 200 || login.status >= 300) return { ok: false, texto: `No se pudo entrar en la API de Navidrome (HTTP ${login.status})` };
+      let tk = "";
+      try { tk = String(JSON.parse(login.texto).token ?? ""); } catch { /* sin ficha */ }
+      if (!tk) return { ok: false, texto: "Navidrome no devolvió ficha de acceso" };
+      const { limite, cuerpo } = multipartImagen("image", "portada.png", png);
+      const r = await peticion(new URL(`${base}/api/playlist/${id}/image`), {
+        method: "POST", certPropio: cfg.certPropio, timeoutMs: ms, body: cuerpo,
+        headers: { "x-nd-authorization": `Bearer ${tk}`, "content-type": `multipart/form-data; boundary=${limite}`, "content-length": cuerpo.length },
+      });
+      return { ok: r.status >= 200 && r.status < 300, texto: `HTTP ${r.status}: ${r.texto}` };
+    } catch (e) { ultimo = (e as Error).message; }
+  }
+  throw new Error(ultimo || "No se pudo conectar con el servidor de música");
+}

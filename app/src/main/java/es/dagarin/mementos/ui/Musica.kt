@@ -105,7 +105,7 @@ fun PortadaLista(lista: ListaM, modifier: Modifier = Modifier, corner: androidx.
                         .shadow(5.dp, RoundedCornerShape(3.dp))
                         .background(Color(0xFFFFFDF8), RoundedCornerShape(3.dp))
                         .padding(start = lado * .06f, end = lado * .06f, top = lado * .06f, bottom = lado * .2f),
-                ) { Cover(urls[i], null, Modifier.fillMaxSize(), corner = 1.dp) }
+                ) { Cover(api.caratula(urls[i], 300), null, Modifier.fillMaxSize(), corner = 1.dp) }
             }
             Box(Modifier.fillMaxSize().reflejo(inner))
         }
@@ -494,6 +494,13 @@ fun ListaScreen(id: String, onBack: () -> Unit, onSettings: () -> Unit) {
                         GrupoDl(MusicaDescargas.idLista(l.id), l.nombre, l.caratula))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = { editar = !editar }) { Icon(if (editar) Icons.Default.Check else Icons.Default.Edit, null); Spacer(Modifier.width(4.dp)); Text(if (editar) "Terminar" else "Editar playlist") }
+                        TextButton(onClick = {
+                            scope.launch {
+                                aviso(ctx, "Subiendo la carátula…")
+                                val r = try { api.subirPolaroids(l) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Error: ${e.message}" }
+                                aviso(ctx, if (r.startsWith("HTTP 2")) "Carátula subida al servidor" else "No se pudo: $r")
+                            }
+                        }) { Text("Carátula al servidor") }
                         if (editar) {
                             TextButton(onClick = { renombrando = l.nombre }) { Text("Renombrar") }
                             TextButton(onClick = { borrando = true }) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
