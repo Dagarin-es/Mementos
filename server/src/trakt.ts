@@ -186,6 +186,26 @@ export function iniciarAuto() {
   setInterval(vuelta, 30 * 60 * 1000).unref?.();
 }
 
+/** Diagnóstico de un título: qué dice Trakt (id de TMDB, capítulos emitidos y vistos, nota) y qué hay en el diario. */
+export async function comprobarTitulo(q: string): Promise<string[]> {
+  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const n = norm(q); if (!n) return ["Escribe un título."];
+  const [vistas, notas, pend] = await Promise.all([get("/sync/watched/shows?extended=full"), get("/sync/ratings/shows"), get("/sync/watchlist/shows")]);
+  const out: string[] = [];
+  const coincide = (x: any) => norm(String(x?.show?.title ?? "")).includes(n);
+  for (const e of vistas.filter(coincide)) {
+    const regulares = (e.seasons ?? []).filter((t: any) => Number(t.number) > 0);
+    const vistos = regulares.reduce((a: number, t: any) => a + (t.episodes ?? []).length, 0);
+    const nota = notas.find((x) => x?.show?.ids?.trakt === e.show?.ids?.trakt)?.rating ?? "sin nota";
+    out.push(`Trakt (visto): «${e.show.title}» ${e.show.year ?? ""}, id TMDB ${e.show?.ids?.tmdb ?? "NINGUNO"}, emitidos ${e.show?.aired_episodes ?? "?"}, capítulos vistos ${vistos} (temporadas: ${regulares.map((t: any) => `${t.number}:${(t.episodes ?? []).length}`).join(" ") || "ninguna"}), reproducciones ${e.plays ?? "?"}, nota ${nota}.`);
+  }
+  for (const e of notas.filter(coincide)) if (!vistas.some((v) => v?.show?.ids?.trakt === e.show?.ids?.trakt)) out.push(`Trakt (solo nota): «${e.show.title}», id TMDB ${e.show?.ids?.tmdb ?? "NINGUNO"}, nota ${e.rating}. No consta con capítulos vistos.`);
+  for (const e of pend.filter(coincide)) out.push(`Trakt (pendiente/watchlist): «${e.show.title}», id TMDB ${e.show?.ids?.tmdb ?? "NINGUNO"}.`);
+  if (!out.length) out.push("Trakt no tiene ninguna serie con ese título (ni vista, ni con nota, ni pendiente).");
+  for (const it of diario.lista("tv").filter((x) => norm(x.titulo).includes(n))) out.push(`Mementos: «${it.titulo}» id TMDB ${it.tmdb_id}, estado ${it.estado}, capítulos ${it.eps.length}/${it.total_eps}, nota ${it.nota}.`);
+  return out;
+}
+
 export interface Progreso { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; nuevos: number; actualizados: number; sinId: number; mensaje: string; detalle: string }
 let progreso: Progreso = { estado: "libre", hechos: 0, total: 0, nuevos: 0, actualizados: 0, sinId: 0, mensaje: "", detalle: "" };
 export const verProgreso = () => progreso;

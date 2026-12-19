@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.18.5 — 19 dic 2026
+- **Web, Ajustes → Trakt: «Comprobar una serie (diagnóstico)»**: escribes un título y enseña lo que dice Trakt (id de TMDB, capítulos emitidos y vistos, nota) junto a lo que hay en Mementos (estado, capítulos, id de TMDB), para ver por qué una serie no cuadra.
+- Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).
+
 ## 0.18.4 — 19 dic 2026
 - **Sincronización con Trakt: línea de diagnóstico** (app y web, Ajustes → Trakt): tras sincronizar, dice cuántas películas y series trae Trakt, cuántas series están completas según Trakt, cuántas entran en el plan y, si alguna ficha falla, cuántas y la primera con su error. Antes los fallos de una ficha se tragaban sin avisar.
 - Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).

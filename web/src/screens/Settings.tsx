@@ -339,6 +339,9 @@ function TraktCard() {
 
   const guardar = async (a: string, b: string) => { try { setSt(await api.traktApp(a, b)); setId(""); setSec(""); setAviso(a ? "Datos guardados." : "Trakt desconectado y datos borrados."); } catch (e) { setAviso((e as Error).message); } };
   const conectar = async () => { try { setAviso(null); setCod(await api.traktCodigo()); } catch (e) { setAviso((e as Error).message); } };
+  const [qSerie, setQSerie] = useState("");
+  const [resSerie, setResSerie] = useState<string[] | null>(null);
+  const comprobarSerie = async () => { try { setResSerie(await api.traktComprobar(qSerie)); } catch (e) { setResSerie([(e as Error).message]); } };
   const traer = async () => { try { setAviso(null); setProg(await api.traktTraer()); } catch (e) { setAviso((e as Error).message); } };
   return (
     <section className="card">
@@ -389,6 +392,13 @@ function TraktCard() {
         </p>
       )}
       {prog?.detalle && <p className="muted small">{prog.detalle}</p>}
+      {st?.conectado && (
+        <details>
+          <summary className="small">Comprobar una serie (diagnóstico)</summary>
+          <div className="row"><input value={qSerie} onChange={(e) => setQSerie(e.target.value)} placeholder="Título, p. ej. Los años nuevos" /><button className="glass-btn glass pill" onClick={comprobarSerie}>Comprobar</button></div>
+          {resSerie?.map((l, i) => <p key={i} className="muted small">{l}</p>)}
+        </details>
+      )}
       {st?.tieneApp && <div className="row"><button className="link" onClick={() => guardar("", "")}>Borrar los datos de Trakt</button></div>}
       {aviso && <p className="muted small">{aviso}</p>}
       <p className="muted small">Para ponerles título y carátula en español, Mementos usa TMDB: configura antes su clave. Los datos de Trakt se guardan cifrados en el servidor; la app de Android tiene los suyos.</p>

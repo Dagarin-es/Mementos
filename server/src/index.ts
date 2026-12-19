@@ -285,6 +285,7 @@ app.post("/api/trakt/codigo", async () => envolver(() => trakt.pedirCodigo()));
 app.post("/api/trakt/sondear", async (req) => envolver(() => trakt.sondear(String(((req.body ?? {}) as Record<string, unknown>).device_code ?? ""))));
 app.delete("/api/trakt/sesion", async () => { await trakt.desconectar(); return trakt.estado(); });
 app.post("/api/trakt/traer", async () => trakt.traer());
+app.get("/api/trakt/comprobar", async (req) => envolver(() => trakt.comprobarTitulo(String(((req.query ?? {}) as Record<string, unknown>).q ?? ""))));
 app.get("/api/trakt/progreso", async () => trakt.verProgreso());
 app.delete("/api/diario/:id", async (req) => { diario.borrar(Number((req.params as Record<string, string>).id)); return { ok: true }; });
 

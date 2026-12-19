@@ -147,6 +147,7 @@ export const api = {
   traktSondear: (device_code: string) => call<{ estado: "pendiente" | "ok" | "caducado" | "denegado"; usuario?: string }>("POST", "/api/trakt/sondear", { device_code }),
   traktDesconectar: () => call<EstadoTrakt>("DELETE", "/api/trakt/sesion"),
   traktTraer: () => call<ProgresoTrakt>("POST", "/api/trakt/traer"),
+  traktComprobar: (q: string) => call<string[]>("GET", `/api/trakt/comprobar?q=${encodeURIComponent(q)}`),
   traktProgreso: () => call<ProgresoTrakt>("GET", "/api/trakt/progreso"),
   diarioBorrar: (id: number) => call<{ ok: boolean }>("DELETE", `/api/diario/${id}`),
   notasMusica: (min = 1) => call<NotaMusica[]>("GET", `/api/musica/notas?min=${min}`),
