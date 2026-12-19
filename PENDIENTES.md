@@ -286,3 +286,11 @@ Reparto acordado (cada trozo, una versión):
 - [ ] **App: deslizar a izquierda/derecha en la pantalla principal** cambia de sección (Podcasts ↔ Música ↔ Series ↔ Películas) y vuelve. No debe estorbar a las listas con desplazamiento horizontal ni al arrastre con asa.
 - [ ] **Menú ⋮, versión y cambios**: cambiar el orden y el tamaño. Arriba «Mementos X.Y.Z» con el tamaño que tiene ahora «Cambios de la versión»; debajo, «Cambios de la versión» más pequeño. App (`ItemCambios`) y, si procede, web.
 - [ ] **Menú inferior: añadir «Libros»** (app y web), tras Películas. Orden: Podcasts, Música, Series, Películas, Libros (también para deslizar entre secciones).
+
+## Arreglo pedido el 19-dic (para la 0.16)
+- [ ] **Web: el podcast «Están locos estos romanos» no suena** (en la app sí). El feed es `media.rss.com/estan-locos-estos-romanos/feed.xml`; el audio va por `op3.dev/e/content.rss.com/…mp3` y en un navegador normal carga bien (1:58:08), incluso con `Referrer-Policy: no-referrer`. Sospecha: dirección guardada antigua tras la migración del servidor. Comprobar con Daniel el mensaje exacto y refrescar el podcast.
+
+## Versión 0.17 (decidido 19-dic): pestañas a elegir, Libros y Series/Películas con TMDB
+- [ ] **Ajustes → General: elegir qué pestañas se ven** (Podcasts, Música, Series, Películas, Libros). Cualquiera se puede quitar; si se quitan todas, el menú ⋮ con Ajustes sigue visible y la pantalla vacía lleva un botón a Ajustes. El menú inferior y el deslizar entre secciones usan solo las activas. App y web.
+- [ ] **Series y Películas con TMDB**: búsqueda, carátulas, sinopsis y **títulos en español de TMDB** (no los de Trakt), diario propio con la nota de 10 estrellas con medias y comentarios, progreso por capítulo, y **«añadir a mano»** como último recurso. La clave de TMDB se pega en Ajustes (cifrada, nunca en el código ni en el zip; app y servidor, cada uno la suya, sin sincronizar). Tarjeta con los pasos para conseguirla, como en Música. Clave del diario: id de TMDB. La app funciona sola, sin servidor.
+- **Trakt: aparcado para otra fase** (sincronización en los dos sentidos: historial, progreso y notas; inicio de sesión por código; notas de Trakt de 1 a 10 sin medios, se redondea). Antes de hacerlo, comprobar el límite de una sola aplicación conectada en cuentas gratuitas.
