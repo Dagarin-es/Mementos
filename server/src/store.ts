@@ -370,6 +370,7 @@ export function exportBackup() {
     diario: (db.prepare("SELECT * FROM media_items ORDER BY id").all() as Record<string, unknown>[]).map((m) => ({
       tipo: m.tipo, tmdbId: m.tmdb_id, titulo: m.titulo, anio: m.anio, poster: m.poster, sinopsis: m.sinopsis, estado: m.estado, nota: m.nota,
       comentario: m.comentario, vistoEn: m.visto_en, eps: JSON.parse(String(m.eps)), totalEps: m.total_eps,
+      liked: !!m.liked, estreno: m.estreno, epsFechas: JSON.parse(String(m.eps_fechas ?? "{}")),
     })),
   };
 }
@@ -416,7 +417,8 @@ export async function importBackup(b: ReturnType<typeof exportBackup> | Record<s
       if (ya) continue;
       try {
         diario.crear({ tipo: m.tipo, tmdb_id: m.tmdbId, titulo: m.titulo, anio: m.anio, poster: m.poster, sinopsis: m.sinopsis, estado: m.estado, nota: m.nota,
-          comentario: m.comentario, visto_en: m.vistoEn, eps: m.eps, total_eps: m.totalEps });
+          comentario: m.comentario, visto_en: m.vistoEn, eps: m.eps, total_eps: m.totalEps,
+          liked: m.liked, estreno: m.estreno, eps_fechas: m.epsFechas });
       } catch { /* una ficha rara no impide importar el resto */ }
     }
     for (const t of (o.escucha ?? []) as { feed: string; guid: string; day: string; ms: number }[]) {

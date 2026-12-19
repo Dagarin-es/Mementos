@@ -1,0 +1,214 @@
+// Trakt: conexión por código de dispositivo, traer lo ya visto/puntuado y enviar lo nuevo.
+// El «Client ID» y el «Client Secret» de la aplicación de Trakt de Daniel y el token se guardan cifrados (como la clave de TMDB).
+import { db } from "./db.js";
+import { cifrar, descifrar } from "./musica.js";
+import * as diario from "./diario.js";
+
+const API = "https://api.trakt.tv";
+const leer = (k: string) => (db.prepare("SELECT value FROM settings WHERE key = ?").get(k) as { value: string } | undefined)?.value;
+const escribir = (k: string, v: string) => db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(k, v);
+const quitar = (k: string) => db.prepare("DELETE FROM settings WHERE key = ?").run(k);
+
+interface Token { access_token: string; refresh_token: string; expires_at: number; usuario: string }
+
+const clientId = () => leer("trakt_id") ?? "";
+const secreto = () => { const c = leer("trakt_secret"); return c ? descifrar(c) ?? "" : ""; };
+const leerToken = (): Token | null => { const c = leer("trakt_token"); if (!c) return null; try { return JSON.parse(descifrar(c) ?? "null"); } catch { return null; } };
+const guardarToken = (t: Token | null) => (t ? escribir("trakt_token", cifrar(JSON.stringify(t))) : quitar("trakt_token"));
+
+export const estado = () => ({ tieneApp: clientId() !== "" && secreto() !== "", conectado: leerToken() !== null, usuario: leerToken()?.usuario ?? "" });
+
+export function guardarApp(id: string, secret: string) {
+  const a = id.trim(), b = secret.trim();
+  if (!a && !b) { quitar("trakt_id"); quitar("trakt_secret"); guardarToken(null); return; }
+  escribir("trakt_id", a); escribir("trakt_secret", cifrar(b));
+}
+
+export const cabeceras = (id: string, token?: string): Record<string, string> => ({
+  "Content-Type": "application/json", "trakt-api-version": "2", "trakt-api-key": id, ...(token ? { Authorization: `Bearer ${token}` } : {}),
+});
+
+async function post(ruta: string, cuerpo: unknown, token?: string) {
+  return fetch(API + ruta, { method: "POST", headers: cabeceras(clientId(), token), body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(20_000) });
+}
+
+// ---------- Conexión por código ----------
+export async function pedirCodigo() {
+  if (!clientId()) throw new Error("Falta el Client ID de Trakt (Ajustes → General)");
+  const r = await post("/oauth/device/code", { client_id: clientId() });
+  if (!r.ok) throw new Error(`Trakt respondió ${r.status} al pedir el código. Revisa el Client ID`);
+  const j = (await r.json()) as any;
+  return { device_code: String(j.device_code), user_code: String(j.user_code), verification_url: String(j.verification_url), interval: Number(j.interval ?? 5), expires_in: Number(j.expires_in ?? 600) };
+}
+
+export async function sondear(device_code: string): Promise<{ estado: "pendiente" | "ok" | "caducado" | "denegado"; usuario?: string }> {
+  const r = await post("/oauth/device/token", { code: device_code, client_id: clientId(), client_secret: secreto() });
+  if (r.status === 200) {
+    const j = (await r.json()) as any;
+    const t: Token = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Number(j.created_at ?? Date.now() / 1000) + Number(j.expires_in ?? 7_776_000), usuario: "" };
+    try {
+      const u = await fetch(API + "/users/settings", { headers: cabeceras(clientId(), t.access_token), signal: AbortSignal.timeout(15_000) });
+      if (u.ok) t.usuario = String(((await u.json()) as any)?.user?.username ?? "");
+    } catch { /* el nombre es solo informativo */ }
+    guardarToken(t);
+    return { estado: "ok", usuario: t.usuario };
+  }
+  if (r.status === 400 || r.status === 429) return { estado: "pendiente" };
+  if (r.status === 418) return { estado: "denegado" };
+  if (r.status === 404 || r.status === 409 || r.status === 410) return { estado: "caducado" };
+  throw new Error(`Trakt respondió ${r.status}`);
+}
+
+export async function desconectar() {
+  const t = leerToken();
+  if (t) { try { await post("/oauth/revoke", { token: t.access_token, client_id: clientId(), client_secret: secreto() }); } catch { /* da igual */ } }
+  guardarToken(null);
+}
+
+async function tokenValido(): Promise<string> {
+  const t = leerToken();
+  if (!t) throw new Error("Trakt no está conectado");
+  if (t.expires_at - Date.now() / 1000 > 86_400) return t.access_token;
+  const r = await post("/oauth/token", { refresh_token: t.refresh_token, client_id: clientId(), client_secret: secreto(), redirect_uri: "urn:ietf:wg:oauth:2.0:oob", grant_type: "refresh_token" });
+  if (!r.ok) { guardarToken(null); throw new Error("La sesión de Trakt ha caducado: vuelve a conectar"); }
+  const j = (await r.json()) as any;
+  const n: Token = { ...t, access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Number(j.created_at ?? Date.now() / 1000) + Number(j.expires_in ?? 7_776_000) };
+  guardarToken(n);
+  return n.access_token;
+}
+
+async function get(ruta: string): Promise<any[]> {
+  const tk = await tokenValido();
+  const r = await fetch(API + ruta, { headers: cabeceras(clientId(), tk), signal: AbortSignal.timeout(60_000) });
+  if (!r.ok) throw new Error(`Trakt respondió ${r.status} en ${ruta}`);
+  return (await r.json()) as any[];
+}
+
+// ---------- Traer ----------
+export interface Plan {
+  tipo: "tv" | "movie"; tmdbId: number; titulo: string; anio: number; estado: diario.Estado; nota: number; visto_en: number;
+  eps: string[]; eps_fechas: Record<string, number>;
+}
+
+const ms = (s?: string) => { const t = s ? Date.parse(s) : NaN; return Number.isFinite(t) ? t : 0; };
+
+/** Junta lo que dice Trakt (visto, notas, pendientes) en una entrada por título, con su id de TMDB. Los títulos sin id de TMDB se cuentan aparte. */
+export function planDe(d: { vistasPelis: any[]; vistasSeries: any[]; notasPelis: any[]; notasSeries: any[]; pendPelis: any[]; pendSeries: any[] }): { plan: Plan[]; sinId: number } {
+  const mapa = new Map<string, Plan>();
+  let sinId = 0;
+  const entrada = (tipo: "tv" | "movie", x: any): Plan | null => {
+    const tmdbId = Number(x?.ids?.tmdb ?? 0);
+    if (!tmdbId) { sinId++; return null; }
+    const k = `${tipo}:${tmdbId}`;
+    let p = mapa.get(k);
+    if (!p) { p = { tipo, tmdbId, titulo: String(x.title ?? ""), anio: Number(x.year ?? 0), estado: "pendiente", nota: 0, visto_en: 0, eps: [], eps_fechas: {} }; mapa.set(k, p); }
+    return p;
+  };
+  for (const e of d.pendPelis) entrada("movie", e.movie);
+  for (const e of d.pendSeries) entrada("tv", e.show);
+  for (const e of d.vistasPelis) { const p = entrada("movie", e.movie); if (p) { p.estado = "visto"; p.visto_en = ms(e.last_watched_at) || ms(e.last_updated_at); } }
+  for (const e of d.vistasSeries) {
+    const p = entrada("tv", e.show); if (!p) continue;
+    p.estado = "viendo";
+    for (const t of e.seasons ?? []) {
+      if (!Number(t.number)) continue; // los especiales (temporada 0) no cuentan
+      for (const c of t.episodes ?? []) { const k = `${t.number}x${c.number}`; p.eps.push(k); const f = ms(c.last_watched_at); if (f) p.eps_fechas[k] = f; }
+    }
+    p.visto_en = ms(e.last_watched_at);
+  }
+  for (const e of d.notasPelis) { const p = entrada("movie", e.movie); if (p) { p.nota = Number(e.rating) || 0; if (p.estado === "pendiente") { p.estado = "visto"; p.visto_en = ms(e.rated_at); } } }
+  for (const e of d.notasSeries) { const p = entrada("tv", e.show); if (p) { p.nota = Number(e.rating) || 0; if (p.estado === "pendiente") { p.estado = "visto"; p.visto_en = ms(e.rated_at); } } }
+  return { plan: [...mapa.values()], sinId };
+}
+
+/** Mete una entrada de Trakt en el diario: si ya existe solo rellena lo que falta (lo tuyo manda); si no, la crea con título y carátula de TMDB. */
+export async function aplicar(p: Plan): Promise<"nuevo" | "actualizado" | "igual"> {
+  const ya = db.prepare("SELECT id FROM media_items WHERE tipo = ? AND tmdb_id = ?").get(p.tipo, p.tmdbId) as { id: number } | undefined;
+  if (!ya) {
+    let meta: Partial<diario.Resultado> & { totalEps?: number } = { titulo: p.titulo, anio: p.anio };
+    try { meta = await diario.detalle(p.tipo, p.tmdbId); } catch { /* sin clave de TMDB o fallo: se queda el título de Trakt */ }
+    const total = (meta as any).totalEps ?? 0;
+    let estado = p.estado, visto = p.visto_en;
+    if (p.tipo === "tv" && p.eps.length > 0) {
+      if (total > 0 && p.eps.length >= total) { estado = "visto"; visto = Math.max(0, ...Object.values(p.eps_fechas)) || visto; } else { estado = p.estado === "visto" && total === 0 ? "visto" : "viendo"; visto = estado === "visto" ? visto : 0; }
+    }
+    diario.crear({ tipo: p.tipo, tmdb_id: p.tmdbId, titulo: meta.titulo || p.titulo, anio: meta.anio || p.anio, poster: meta.poster ?? null, sinopsis: meta.sinopsis ?? "", estreno: meta.estreno ?? "",
+      estado, nota: p.nota, visto_en: estado === "visto" ? visto || Date.now() : 0, eps: p.eps, eps_fechas: p.eps_fechas, total_eps: total });
+    return "nuevo";
+  }
+  const it = diario.uno(ya.id)!;
+  const cambios: Record<string, unknown> = {};
+  if (it.nota === 0 && p.nota > 0) cambios.nota = p.nota;
+  if (p.tipo === "movie") {
+    if (it.estado === "pendiente" && p.estado === "visto") { cambios.estado = "visto"; cambios.visto_en = p.visto_en || Date.now(); }
+  } else if (p.eps.length > 0) {
+    const eps = [...new Set([...it.eps, ...p.eps])];
+    if (eps.length !== it.eps.length) { cambios.eps = eps; cambios.eps_fechas = { ...p.eps_fechas, ...it.eps_fechas }; }
+  } else if (it.estado === "pendiente" && p.estado === "visto") { cambios.estado = "visto"; cambios.visto_en = p.visto_en || Date.now(); }
+  if (Object.keys(cambios).length === 0) return "igual";
+  diario.cambiar(ya.id, cambios);
+  return "actualizado";
+}
+
+export interface Progreso { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; nuevos: number; actualizados: number; sinId: number; mensaje: string }
+let progreso: Progreso = { estado: "libre", hechos: 0, total: 0, nuevos: 0, actualizados: 0, sinId: 0, mensaje: "" };
+export const verProgreso = () => progreso;
+
+/** Trae todo de Trakt en segundo plano; el progreso se consulta con verProgreso(). */
+export function traer(): Progreso {
+  if (progreso.estado === "corriendo") return progreso;
+  progreso = { estado: "corriendo", hechos: 0, total: 0, nuevos: 0, actualizados: 0, sinId: 0, mensaje: "Leyendo Trakt…" };
+  (async () => {
+    try {
+      const [vistasPelis, vistasSeries, notasPelis, notasSeries, pendPelis, pendSeries] = await Promise.all([
+        get("/sync/watched/movies"), get("/sync/watched/shows"), get("/sync/ratings/movies"), get("/sync/ratings/shows"), get("/sync/watchlist/movies"), get("/sync/watchlist/shows"),
+      ]);
+      const { plan, sinId } = planDe({ vistasPelis, vistasSeries, notasPelis, notasSeries, pendPelis, pendSeries });
+      progreso.total = plan.length; progreso.sinId = sinId; progreso.mensaje = "Añadiendo al diario…";
+      let i = 0;
+      const obrero = async () => {
+        while (i < plan.length) {
+          const p = plan[i++];
+          try { const r = await aplicar(p); if (r === "nuevo") progreso.nuevos++; else if (r === "actualizado") progreso.actualizados++; } catch { /* una ficha rara no para el resto */ }
+          progreso.hechos++;
+        }
+      };
+      await Promise.all([obrero(), obrero(), obrero(), obrero()]);
+      progreso.estado = "listo"; progreso.mensaje = "";
+    } catch (e) { progreso.estado = "error"; progreso.mensaje = e instanceof Error ? e.message : String(e); }
+  })();
+  return progreso;
+}
+
+// ---------- Enviar ----------
+const iso = (t: number) => new Date(t || Date.now()).toISOString();
+
+/** Lo que hay que mandar a Trakt al cambiar una ficha: película vista, capítulos nuevos y nota. Nunca borra nada de Trakt salvo quitar una nota. */
+export function cargas(antes: diario.Item | undefined, d: diario.Item) {
+  if (!d.tmdb_id) return [];
+  const out: { ruta: string; cuerpo: unknown }[] = [];
+  const ids = { tmdb: d.tmdb_id };
+  if (d.tipo === "movie" && d.estado === "visto" && antes?.estado !== "visto") out.push({ ruta: "/sync/history", cuerpo: { movies: [{ ids, watched_at: iso(d.visto_en) }] } });
+  if (d.tipo === "tv") {
+    const nuevos = d.eps.filter((k) => !(antes?.eps ?? []).includes(k));
+    if (nuevos.length) {
+      const porTemp = new Map<number, { number: number; watched_at: string }[]>();
+      for (const k of nuevos) { const [t, e] = k.split("x").map(Number); if (!t || !e) continue; (porTemp.get(t) ?? porTemp.set(t, []).get(t)!).push({ number: e, watched_at: iso(d.eps_fechas[k] ?? 0) }); }
+      if (porTemp.size) out.push({ ruta: "/sync/history", cuerpo: { shows: [{ ids, seasons: [...porTemp].map(([number, episodes]) => ({ number, episodes })) }] } });
+    }
+  }
+  const clave = d.tipo === "movie" ? "movies" : "shows";
+  if (d.nota !== (antes?.nota ?? 0)) {
+    if (d.nota > 0) out.push({ ruta: "/sync/ratings", cuerpo: { [clave]: [{ ids, rating: d.nota, rated_at: iso(0) }] } });
+    else out.push({ ruta: "/sync/ratings/remove", cuerpo: { [clave]: [{ ids }] } });
+  }
+  return out;
+}
+
+export async function empujar(antes: diario.Item | undefined, d: diario.Item) {
+  if (!leerToken()) return;
+  try {
+    const tk = await tokenValido();
+    for (const c of cargas(antes, d)) await fetch(API + c.ruta, { method: "POST", headers: cabeceras(clientId(), tk), body: JSON.stringify(c.cuerpo), signal: AbortSignal.timeout(20_000) });
+  } catch { /* si Trakt no responde, el diario no se resiente */ }
+}

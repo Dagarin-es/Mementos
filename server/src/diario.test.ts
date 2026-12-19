@@ -67,3 +67,22 @@ test("la copia de seguridad lleva el diario y al importarla no duplica", async (
   await store.importBackup(JSON.parse(JSON.stringify(copia)));
   assert.equal(d.lista().length, antes);
 });
+
+test("corazón, estreno y fecha por capítulo; al completar la serie la fecha es la del último capítulo", () => {
+  const s = d.crear({ tipo: "tv", tmdb_id: 77, titulo: "Con fechas", total_eps: 2, estreno: "2020-01-02" });
+  assert.equal(s.liked, false);
+  assert.equal(d.cambiar(s.id, { liked: true }).liked, true);
+  const a = d.cambiar(s.id, { eps: ["1x1"], eps_fechas: { "1x1": 1000, "9x9": 5 } });
+  assert.deepEqual(a.eps_fechas, { "1x1": 1000 });
+  assert.equal(a.estado, "viendo");
+  const fin = d.cambiar(s.id, { eps: ["1x1", "1x2"], eps_fechas: { "1x1": 1000, "1x2": 3000 } });
+  assert.equal(fin.estado, "visto");
+  assert.equal(fin.visto_en, 3000);
+  const menos = d.cambiar(s.id, { eps: ["1x1"], eps_fechas: { "1x1": 1000 } });
+  assert.equal(menos.estado, "viendo");
+  assert.equal(menos.visto_en, 0);
+  const peli = d.crear({ tipo: "movie", tmdb_id: 78, titulo: "Peli" });
+  const v = d.cambiar(peli.id, { estado: "visto", visto_en: 5000 });
+  assert.equal(v.visto_en, 5000);
+  assert.equal(d.cambiar(peli.id, { estado: "viendo" }).visto_en, 0);
+});

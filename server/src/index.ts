@@ -13,6 +13,7 @@ import { buscar } from "./buscar.js";
 import * as musica from "./musica.js";
 import * as letras from "./letras.js";
 import * as diario from "./diario.js";
+import * as trakt from "./trakt.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const COOKIE = "mementos_sesion";
@@ -266,7 +267,25 @@ app.get("/api/tmdb/tv/:id/temporada/:n", async (req) => {
 });
 app.get("/api/diario", async (req) => diario.lista((req.query as Record<string, string>).tipo));
 app.post("/api/diario", async (req) => envolver(() => diario.crear((req.body ?? {}) as Record<string, unknown>)));
-app.put("/api/diario/:id", async (req) => envolver(() => diario.cambiar(Number((req.params as Record<string, string>).id), (req.body ?? {}) as Record<string, unknown>)));
+app.put("/api/diario/:id", async (req) => envolver(() => {
+  const id = Number((req.params as Record<string, string>).id);
+  const antes = diario.uno(id);
+  const ahora = diario.cambiar(id, (req.body ?? {}) as Record<string, unknown>);
+  void trakt.empujar(antes, ahora); // a Trakt, si está conectado; sin esperar
+  return ahora;
+}));
+// Trakt: la aplicación (Client ID + Secret), la conexión por código, traer lo ya visto
+app.get("/api/trakt", async () => trakt.estado());
+app.put("/api/trakt", async (req) => {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  trakt.guardarApp(typeof b.client_id === "string" ? b.client_id : "", typeof b.client_secret === "string" ? b.client_secret : "");
+  return trakt.estado();
+});
+app.post("/api/trakt/codigo", async () => envolver(() => trakt.pedirCodigo()));
+app.post("/api/trakt/sondear", async (req) => envolver(() => trakt.sondear(String(((req.body ?? {}) as Record<string, unknown>).device_code ?? ""))));
+app.delete("/api/trakt/sesion", async () => { await trakt.desconectar(); return trakt.estado(); });
+app.post("/api/trakt/traer", async () => trakt.traer());
+app.get("/api/trakt/progreso", async () => trakt.verProgreso());
 app.delete("/api/diario/:id", async (req) => { diario.borrar(Number((req.params as Record<string, string>).id)); return { ok: true }; });
 
 app.get("/api/musica", async () => ({ ...musica.config(), tienePassword: musica.tienePassword() }));

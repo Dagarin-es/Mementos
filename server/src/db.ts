@@ -68,6 +68,10 @@ const MIGRATIONS: string[] = [
      nota INTEGER NOT NULL DEFAULT 0, comentario TEXT NOT NULL DEFAULT '', visto_en INTEGER NOT NULL DEFAULT 0,
      eps TEXT NOT NULL DEFAULT '[]', total_eps INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0);
    CREATE INDEX media_items_tipo ON media_items (tipo, estado);`,
+  // 0.18: corazón, día de estreno (YYYY-MM-DD) y fecha en que se vio cada capítulo (JSON {"TxE": ms}).
+  `ALTER TABLE media_items ADD COLUMN liked INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE media_items ADD COLUMN estreno TEXT NOT NULL DEFAULT '';
+   ALTER TABLE media_items ADD COLUMN eps_fechas TEXT NOT NULL DEFAULT '{}';`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
