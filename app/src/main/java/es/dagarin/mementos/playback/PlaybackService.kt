@@ -118,7 +118,10 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(object : Player.Listener {
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) = updateChapter()
 
+            override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = apuntarWidget(player)
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                apuntarWidget(player)
                 if (isPlaying) { if (playingSince == null) playingSince = android.os.SystemClock.elapsedRealtime() }
                 else { flushListening(currentId, false); saveNow(player) }
             }
@@ -171,6 +174,22 @@ class PlaybackService : MediaLibraryService() {
                 if (player.isPlaying) { flushListening(currentId, true); saveNow(player) }
             }
         }
+    }
+
+    /** Lo que suena, para los widgets de la pantalla de inicio. */
+    private fun apuntarWidget(player: Player) {
+        val item = player.currentMediaItem
+        val ex = item?.mediaMetadata?.extras
+        val ahora = item?.let {
+            es.dagarin.mementos.widget.WidgetEstado.Ahora(
+                ex?.getString(EX_TITLE) ?: it.mediaMetadata.title?.toString().orEmpty(),
+                ex?.getString(EX_PODCAST) ?: it.mediaMetadata.artist?.toString().orEmpty(),
+                ex?.getString(EX_ART) ?: it.mediaMetadata.artworkUri?.toString(),
+                player.isPlaying,
+            )
+        }
+        es.dagarin.mementos.widget.WidgetEstado.guardarAhora(applicationContext, ahora)
+        es.dagarin.mementos.widget.Widgets.actualizar(applicationContext)
     }
 
     // ── Capítulos y botones de Android Auto ──

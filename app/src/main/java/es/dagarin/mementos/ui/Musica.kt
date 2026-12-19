@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -236,6 +237,7 @@ private const val T_ALBUMES = 0
 private const val T_ARTISTAS = 1
 private const val T_LISTAS = 2
 private const val T_COLA = 3
+private const val T_BUSCAR = 4
 
 @Composable
 fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: () -> Unit, onAlbum: (String) -> Unit, onArtista: (String) -> Unit, onLista: (String) -> Unit) {
@@ -264,31 +266,35 @@ fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: 
             GlassIconButton(Icons.Default.Refresh, "Volver a leer la biblioteca") { api.olvidar(); recarga++ }
             MenuAjustes(onSettings)
         }
-        Campo(consulta, { consulta = it }, "Buscar canción, álbum, artista, playlist o año", Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        if (consulta.isBlank()) {
-            Segmented(
-                listOf(Segmento("Álbumes", icon = Icons.Default.Album), Segmento("Artistas", icon = Icons.Default.Person), Segmento("Playlists", icon = Icons.AutoMirrored.Filled.QueueMusic), Segmento("Cola", icon = Icons.Default.QueuePlayNext)),
-                tab, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            when (tab) {
-                T_ALBUMES -> {
-                    val c by cargar(recarga) { api.albumesCache ?: api.albumes().also { api.albumesCache = it } }
-                    Estado(c, { api.olvidar(); recarga++ }) { l -> Coleccion(l.size, enLista, { it }, l, { it.id }, { it.nombre }, { listOf(it.artista, it.anio.takeIf { y -> y > 0 }?.toString()).filterNotNull().joinToString(" · ") }, { api.caratula(it.caratula, 400) }, { onAlbum(it.id) }) }
-                }
-                T_ARTISTAS -> {
-                    val c by cargar(recarga) { api.artistasCache ?: api.artistas().also { api.artistasCache = it } }
-                    Estado(c, { api.olvidar(); recarga++ }) { l -> Coleccion(l.size, enLista, { it }, l, { it.id }, { it.nombre }, { if (it.albumes == 1) "1 álbum" else "${it.albumes} álbumes" }, { api.caratula(it.caratula, 400) }, { onArtista(it.id) }) }
-                }
-                T_LISTAS -> {
-                    val c by cargar(recarga) { api.listasCache ?: api.listas().also { api.listasCache = it } }
-                    Estado(c, { api.olvidar(); recarga++ }) { l -> ColeccionListas(l, enLista, onLista) }
-                }
-                else -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ColaAcciones() }
-                    ColaLista(Modifier.weight(1f).padding(bottom = 8.dp), "No hay nada en la cola. Pon música y verás aquí lo que viene.")
-                }
+        Segmented(
+            listOf(Segmento("Álbumes"), Segmento("Artistas"), Segmento("Playlists"), Segmento("En cola"), Segmento("", icon = Icons.Default.Search)),
+            tab, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        when (tab) {
+            T_ALBUMES -> {
+                val c by cargar(recarga) { api.albumesCache ?: api.albumes().also { api.albumesCache = it } }
+                Estado(c, { api.olvidar(); recarga++ }) { l -> Coleccion(l.size, enLista, { it }, l, { it.id }, { it.nombre }, { listOf(it.artista, it.anio.takeIf { y -> y > 0 }?.toString()).filterNotNull().joinToString(" · ") }, { api.caratula(it.caratula, 400) }, { onAlbum(it.id) }) }
             }
-        } else Busqueda(consulta, onAlbum, onArtista, onLista)
+            T_ARTISTAS -> {
+                val c by cargar(recarga) { api.artistasCache ?: api.artistas().also { api.artistasCache = it } }
+                Estado(c, { api.olvidar(); recarga++ }) { l -> Coleccion(l.size, enLista, { it }, l, { it.id }, { it.nombre }, { if (it.albumes == 1) "1 álbum" else "${it.albumes} álbumes" }, { api.caratula(it.caratula, 400) }, { onArtista(it.id) }) }
+            }
+            T_LISTAS -> {
+                val c by cargar(recarga) { api.listasCache ?: api.listas().also { api.listasCache = it } }
+                Estado(c, { api.olvidar(); recarga++ }) { l -> ColeccionListas(l, enLista, onLista) }
+            }
+            T_COLA -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ColaAcciones(musica = true) }
+                ColaLista(Modifier.weight(1f).padding(bottom = 8.dp), "No hay nada en la cola de música. Pon música y verás aquí lo que viene.", musica = true)
+            }
+            else -> Column(Modifier.fillMaxSize()) {
+                val foco = remember { androidx.compose.ui.focus.FocusRequester() }
+                LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
+                Campo(consulta, { consulta = it }, "Buscar canción, álbum, artista o playlist", Modifier.padding(horizontal = 16.dp, vertical = 4.dp).focusRequester(foco))
+                if (consulta.isBlank()) Text("Escribe para buscar en tu música.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else Busqueda(consulta, onAlbum, onArtista, onLista)
+            }
+        }
     }
 }
 
@@ -414,13 +420,11 @@ private fun Busqueda(q: String, onAlbum: (String) -> Unit, onArtista: (String) -
         value = try {
             val r = api.buscar(q.trim())
             val listas = (api.listasCache ?: api.listas().also { api.listasCache = it }).filter { it.nombre.contains(q.trim(), true) }
-            // Un año («1994») también encuentra los álbumes de ese año
-            val anio = q.trim().takeIf { Regex("\\d{4}").matches(it) }?.toInt()?.let { runCatching { api.albumesDelAnio(it) }.getOrDefault(emptyList()) } ?: emptyList()
-            Carga.Ok(Triple(r, listas, anio))
+            Carga.Ok(Triple(r, listas, emptyList<AlbumM>()))
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Carga.Error(e.message ?: "Error al buscar") }
     }
     Estado(estado) { (r, listas, anio) ->
-        val albumes = (anio + r.albumes).distinctBy { it.id }
+        val albumes = r.albumes.distinctBy { it.id }
         if (listas.isEmpty() && r.artistas.isEmpty() && albumes.isEmpty() && r.canciones.isEmpty()) {
             Text("Sin resultados para «$q».", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant); return@Estado
         }

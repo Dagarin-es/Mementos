@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Mementos</string>
+    <string name="widget_ahora_desc">Lo que suena, con anterior, play/pausa y siguiente.</string>
+    <string name="widget_seguir_desc">El último episodio a medias, con su progreso.</string>
+    <string name="widget_novedades_desc">Los episodios nuevos de tus podcasts; toca uno para escucharlo.</string>
+    <string name="widget_musica_desc">Música aleatoria y tus playlists a un toque.</string>
 </resources>

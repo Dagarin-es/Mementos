@@ -138,6 +138,12 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
     suspend fun listas(): List<ListaM> =
         llamar("getPlaylists").optJSONObject("playlists")?.optJSONArray("playlist").objs()
             .map { ListaM(it.s("id"), it.s("name"), it.i("songCount"), it.i("duration"), it.s("coverArt").ifEmpty { null }) }
+            // Las primeras se apuntan para el widget «Música rápida»
+            .also { l -> es.dagarin.mementos.widget.WidgetEstado.guardarListas(context, l.map { it.id to it.nombre }); es.dagarin.mementos.widget.Widgets.actualizar(context) }
+
+    /** Canciones al azar de toda la biblioteca (widget «Aleatorio»). */
+    suspend fun aleatorias(n: Int = 60): List<Cancion> =
+        llamar("getRandomSongs", mapOf("size" to "$n")).optJSONObject("randomSongs")?.optJSONArray("song").objs().map(::cancion)
 
     suspend fun lista(id: String): Pair<ListaM, List<Cancion>> {
         val p = llamar("getPlaylist", mapOf("id" to id)).getJSONObject("playlist")

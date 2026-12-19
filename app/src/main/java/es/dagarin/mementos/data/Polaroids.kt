@@ -1,11 +1,10 @@
 package es.dagarin.mementos.data
 
-/** Dibuja el montón de polaroids (como la carátula de Mementos) en un PNG de 600×600. */
+/** Dibuja el montón de polaroids (como la carátula de Mementos) en un PNG transparente de 600×600. */
 fun componerPolaroids(portadas: List<ByteArray>): ByteArray {
     val t = 600
     val bmp = android.graphics.Bitmap.createBitmap(t, t, android.graphics.Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(bmp)
-    c.drawColor(0xFFEDE9FB.toInt())
     val pos = listOf(Triple(-0.17f, -0.15f, -9f), Triple(0.17f, -0.11f, 7f), Triple(-0.11f, 0.15f, 4f), Triple(0.12f, 0.13f, -5f))
     val lado = t * .56f
     val marco = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFDF8.toInt(); setShadowLayer(10f, 0f, 4f, 0x55000000) }

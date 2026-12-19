@@ -44,9 +44,11 @@ import es.dagarin.mementos.playback.QueueEntry
 
 /** Lo que viene después de lo que suena: tocar salta ahí, el asa reordena y la X quita. Sirve para el diálogo y para la pestaña Cola. */
 @Composable
-fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada después de lo que suena.") {
+fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada después de lo que suena.", musica: Boolean? = null) {
     val player = LocalContext.current.app.player
-    val queue by player.queue.collectAsStateWithLifecycle()
+    val toda by player.queue.collectAsStateWithLifecycle()
+    // Cada sección enseña solo lo suyo: lo que suena de la otra no se mezcla
+    val queue = if (musica == null) toda else toda.filter { it.mediaId.startsWith("song:") == musica }
     val estado = rememberLazyListState()
     val r = rememberReordenar<QueueEntry>(estado) { it.mediaId + "#" + it.index }
     val shown = r.trabajo ?: queue
@@ -81,11 +83,12 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu�
 
 /** Botones de la cola (aleatorio en música, vaciar). */
 @Composable
-fun ColaAcciones() {
+fun ColaAcciones(musica: Boolean? = null) {
     val player = LocalContext.current.app.player
-    val queue by player.queue.collectAsStateWithLifecycle()
+    val toda by player.queue.collectAsStateWithLifecycle()
+    val queue = if (musica == null) toda else toda.filter { it.mediaId.startsWith("song:") == musica }
     val st by player.state.collectAsStateWithLifecycle()
-    if (st.esMusica) TextButton(onClick = { player.toggleShuffle() }) {
+    if (musica == true || (musica == null && st.esMusica)) if (st.esMusica) TextButton(onClick = { player.toggleShuffle() }) {
         Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp), tint = if (st.shuffle) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(4.dp)); Text(if (st.shuffle) "Aleatorio: sí" else "Aleatorio: no", color = if (st.shuffle) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
     }
@@ -104,7 +107,7 @@ fun QueueDialog(onDismiss: () -> Unit) {
                 .glass(shape, elevation = false).padding(top = 18.dp, bottom = 12.dp, start = 14.dp, end = 14.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Cola", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("En cola", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 ColaAcciones()
                 GlassIconButton(Icons.Default.Close, "Cerrar") { onDismiss() }
             }

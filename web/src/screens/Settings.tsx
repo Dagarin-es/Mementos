@@ -1,3 +1,4 @@
+import { abrirCambios } from "../Cambios";
 import { useEffect, useRef, useState } from "react";
 import { api, type Estadisticas, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
 import { notify } from "../App";
@@ -142,7 +143,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
         <h2>Como aplicación</h2>
         <p className="muted">En Chrome o Edge, el icono de instalar de la barra de direcciones abre Mementos en su propia ventana, como una app de Windows.</p>
       </section>
-      <p className="muted small">Mementos web {__APP_VERSION__} · <a href="https://github.com/Dagarin-es/Mementos/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Ver los cambios (changelog)</a></p>
+      <p className="muted small">Mementos web {__APP_VERSION__} · <a href="#" onClick={(e) => { e.preventDefault(); abrirCambios(); }}>Ver los cambios (changelog)</a></p>
       </>)}
     </div>
   );
@@ -174,21 +175,6 @@ function MusicaCard() {
   const [tienePass, setTienePass] = useState(false);
   const [res, setRes] = useState<ResultadoPing[] | null>(null);
   const [probando, setProbando] = useState(false);
-  const [subiendo, setSubiendo] = useState(false);
-  const [subidas, setSubidas] = useState<string | null>(null);
-  const subirTodas = async () => {
-    setSubiendo(true); setSubidas(null);
-    let bien = 0, mal = 0, primero = "";
-    try {
-      const Mus = await import("./Music");
-      for (const l of await Mus.listasMusica()) {
-        const r = await Mus.subirPolaroids(l).catch((e: Error) => `Error: ${e.message}`);
-        if (r.startsWith("HTTP 2")) bien++; else { mal++; if (!primero) primero = `${l.nombre}: ${r}`; }
-      }
-      setSubidas(`${bien} subidas, ${mal} con error${primero ? `. Primer error → ${primero}` : ""}`);
-    } catch (e) { setSubidas(`Error: ${(e as Error).message}`); }
-    setSubiendo(false);
-  };
   const [delServidor, setDelServidor] = useState(localStorage.getItem("musicaCaratulaServidor") === "1");
   useEffect(() => { api.musica().then(({ tienePassword, ...c }) => { setCfg(c); setTienePass(tienePassword); }, () => {}); }, []);
   const cambia = <K extends keyof MusicaCfg>(k: K, v: MusicaCfg[K]) => { setCfg((c) => ({ ...c, [k]: v })); setRes(null); };
@@ -233,12 +219,6 @@ function MusicaCard() {
       <label className="check"><input type="checkbox" checked={cfg.certPropio} onChange={(e) => cambia("certPropio", e.target.checked)} /> Certificado propio (autofirmado): acepta el de tus direcciones</label>
       <label className="check"><input type="checkbox" checked={cfg.scrobble} onChange={(e) => cambia("scrobble", e.target.checked)} /> Registrar lo que escuchas en el servidor (scrobble)</label>
       <label className="check"><input type="checkbox" checked={delServidor} onChange={(e) => { localStorage.setItem("musicaCaratulaServidor", e.target.checked ? "1" : "0"); setDelServidor(e.target.checked); }} /> Carátulas de playlist del servidor (apagado: montón de polaroids de Mementos; solo en este navegador)</label>
-      <h3>Carátulas de playlist en el servidor</h3>
-      <p className="muted small">Mementos dibuja el montón de polaroids con las portadas de cada playlist; aquí puedes subirlas a Navidrome para que las vean también las demás apps. Sustituye la carátula que tenga cada playlist.</p>
-      <div className="row-actions">
-        <button type="button" className="glass-btn glass pill" disabled={subiendo} onClick={subirTodas}>{subiendo ? "Subiendo…" : "Subir las de todas las playlists"}</button>
-      </div>
-      {subidas && <p className="small">{subidas}</p>}
       <div className="segmented glass" role="radiogroup" aria-label="Tiempo de espera">
         {TIEMPOS.map((v) => <button type="button" key={v} role="radio" aria-checked={cfg.timeoutSeg === v} className={`seg${cfg.timeoutSeg === v ? " is-on" : ""}`} onClick={() => cambia("timeoutSeg", v)}>{v} s</button>)}
       </div>

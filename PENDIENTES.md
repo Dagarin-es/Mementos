@@ -247,12 +247,21 @@ Reparto acordado (cada trozo, una versión):
 - [ ] Pendientes anteriores sin marcar: lista de la 0.12, 0.11 y 0.9 (Android Auto en coche, descargas, Tags 2.0, copia de seguridad…).
 - Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.
 
-## Pedido el 19-dic tras la 0.14 (para la próxima «genera»)
-- [ ] **En cola** (antes «Cola»): un botón «En cola» en cada sección. Podcasts → muestra su cola (Novedades/«Reproducir a continuación»); Música → muestra la suya. Cada una independiente, aunque suene la otra cosa. App y web.
-- [ ] Carátula de playlist subida a Navidrome: el recuadro bajo las polaroids sale de un color extraño. Probar fondo transparente; si Navidrome no lo admite, fondo **negro**. (En app y web se ve bien, transparente.)
-- [ ] Ajustes → Música: quitar «Subir todas las carátulas de playlist» (ya está en la zona de playlists).
-- [ ] Versión y «Cambios» en el ⋮ en **todas** las secciones (ahora solo sale en Música). El changelog se ve en una **ventana propia de la app** (y de la web), no con enlace externo.
-- [ ] Música, búsqueda: una **lupa** junto a Álbumes/Artistas/Playlists/En cola; al pulsarla se despliega el cuadro de búsqueda debajo del menú. **Sin búsqueda por año.**
-- [ ] Contacto de la landing: `mementos@dagarin.com` es correcto (no cambiar).
-- [ ] Checklist en PDF: Android Auto en un **apartado independiente** (pendiente de probar: raíz Podcasts | Música, capítulos, carátulas, botones, Corazones, carpeta Música).
-- [ ] Ideas a decidir: widgets de Android y minirreproductor web con Picture-in-Picture (ver propuesta en el chat).
+## Versión 0.15 (hecho, 19-dic-2026)
+- [x] «En cola» por sección (Podcasts y Música, cada una la suya), lupa de búsqueda sin año, versión y «Cambios» en el ⋮ de todas las secciones con ventana propia, fuera la subida de carátulas de Ajustes, carátula subida transparente, web móvil (reproductor y Novedades), 4 widgets de Android y minirreproductor web (PiP). Ver CHANGELOG.
+- Contacto de la landing: `mementos@dagarin.com` es el correcto.
+- No comprobado aún: los widgets en un móvil real (sobre todo los botones de «Ahora suena», que mandan la tecla multimedia al servicio), PiP en Chrome/Edge reales, que Navidrome 0.65 acepte la carátula transparente (si la muestra con fondo negro, está bien; si da error, avisar).
+
+## Para la versión siguiente (0.16)
+- [ ] **Valoración**: estrellas de 1 a 10 con medios (1, 1,5, 2… 10), opcional, para lo que suena (canción o episodio). Se ve en las listas; la media de un podcast sale de la nota de sus episodios. App y web, guardado también en el servidor. Preguntar antes: dónde se pone (reproductor y ficha), cómo se muestran 10 estrellas (¿5 con medias y cuartos, o 10 enteras?), y si la nota de una canción se manda también a Navidrome (setRating, 1–5).
+
+## Probar la 0.15 (lo primero)
+- [ ] Widgets: mantener pulsado en la pantalla de inicio → Widgets → Mementos: Ahora suena, Seguir escuchando, Novedades, Música rápida. Probar play/pausa, anterior y siguiente del primero (sin abrir la app).
+- [ ] Widget Música rápida: abrir antes Música → Playlists (para que salgan sus dos primeras playlists) y probar Aleatorio y una playlist.
+- [ ] «En cola»: Podcasts (icono junto al corazón) y Música (pestaña): cada una enseña solo su cola.
+- [ ] Música: lupa junto a las pestañas, abre el cuadro de búsqueda debajo; no busca por año.
+- [ ] ⋮ de cada sección: versión y «Cambios de la versión» (ventana propia).
+- [ ] Carátula de playlist subida a Navidrome: ¿fondo transparente o negro? (contar el «HTTP …» si falla).
+- [ ] Web: botón de minirreproductor flotante (Chrome o Edge); móvil: reproductor y Novedades sin solapes.
+- [ ] Android Auto (apartado aparte): raíz Podcasts | Música, capítulos, carátulas, botones, Corazones y carpeta Música.
+- Formato del checklist en PDF: casillas **en blanco**, **Android Auto en un apartado independiente**, y dejar lo marcado por Daniel como está.

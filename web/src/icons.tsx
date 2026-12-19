@@ -53,3 +53,4 @@ export const Descargando = ({ size = 26 }: { size?: number }) => (
     </svg>
   </span>
 );
+export const PipIcon = () => <I d="M3 5h18v14H3zM12 12h7v5h-7z" />;

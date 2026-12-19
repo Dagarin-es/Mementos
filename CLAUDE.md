@@ -111,3 +111,13 @@ Dos entregas por versión, con el mismo número:
 - Cristal 3D: `Modifier.glass()` con luz arriba/sombra abajo/filo; `PlayButton` con degradado y sombra; `BotonCristal` para acciones sueltas. Web: variables `--g3d-*` en `styles.css`.
 - «Seguir escuchando» (web, no existe en la app): X = `POST /api/episodios/:id/ocultar-continuar` (columna `cont_oculto`, migración 13; se limpia al volver a guardar posición); ✓ = marcar escuchado.
 - Servidor: `tx()` es reentrante (importar copia con listas fallaba).
+
+## Hecho en la 0.15 (decisiones)
+- **En cola** (antes «Cola») en cada sección: Podcasts (icono junto al corazón; web `#/cola`) y Música (pestaña). Cada una filtra la cola del reproductor por tipo (`song:` = música); si suena la otra cosa, sale vacía. `ColaLista(musica=…)`, `ColaAcciones(musica=…)`; web `ColaVista`.
+- Búsqueda de música: lupa como última pestaña (app y web); sin búsqueda por año.
+- «Cambios de la versión»: ventana propia (`ui/Cambios.kt`, web `Cambios.tsx`). El CHANGELOG.md va dentro de la APK (tarea Gradle `copiarCambios` → assets) y de la web (`__CHANGELOG__` en `vite.config.ts`; el Dockerfile copia `CHANGELOG.md`). `ItemCambios` está en todos los ⋮.
+- Carátula de playlist subida a Navidrome: PNG **transparente** (si Navidrome no lo admite, fondo negro). Se quita de Ajustes la subida; queda en cada playlist y en la selección múltiple.
+- **Widgets** (Glance 1.1.1, `widget/Widgets.kt`): Ahora suena (instantánea en SharedPreferences `widget`, escrita por `PlaybackService.apuntarWidget`; botones = tecla multimedia al servicio), Seguir escuchando (`playback/last`), Novedades (`dao.newsNow()`), Música rápida (Aleatorio con `getRandomSongs` + 2 primeras playlists guardadas al leerlas). Los toques en episodios y música entran por `MainActivity.atenderWidget` (extras `widget_episodio`, `widget_cola`, `widget_musica`).
+- **Minirreproductor web** con Document Picture-in-Picture (`MiniPip.tsx`; solo Chrome/Edge de escritorio). Media Session ya existía.
+- **Pendiente 0.16**: valoración 1–10 con medios (opcional), visible en listas; la media del podcast sale de la de sus episodios.
+

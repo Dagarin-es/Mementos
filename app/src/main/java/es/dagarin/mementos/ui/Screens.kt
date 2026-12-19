@@ -642,7 +642,7 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
                     SegAccion("CC", Icons.Default.Subtitles, if (hayLetra) "Ir a la letra" else if (tiene) "Ir a los subtítulos" else "Este episodio no trae subtítulos", activo = tiene || hayLetra, enabled = tiene || hayLetra) {
                         alPanel.launch { listState.animateScrollToItem(5) }
                     }
-                    SegAccion(if (inCola.isNotEmpty()) "Cola ${inCola.size}" else "Cola", Icons.AutoMirrored.Filled.QueueMusic, "Cola") { cola = true }
+                    SegAccion(if (inCola.isNotEmpty()) "En cola ${inCola.size}" else "En cola", Icons.AutoMirrored.Filled.QueueMusic, "En cola") { cola = true }
                 }
                 val ep = episodio
                 if (info && ep != null) InfoDialog(ep.podcastId, ep.id) { info = false }

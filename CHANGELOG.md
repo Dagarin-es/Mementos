@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.15.0 — 19 dic 2026
+- **Widgets de Android** (con Jetpack Glance, colores del sistema y el ámbar de Mementos): **Ahora suena** (carátula, título, anterior, play/pausa y siguiente), **Seguir escuchando** (último episodio a medias con su progreso y un play), **Novedades** (los 4 primeros episodios nuevos; tocar uno lo reproduce con el resto como cola) y **Música rápida** (Aleatorio y tus dos primeras playlists). Se añaden desde la pantalla de inicio del móvil (mantener pulsado → Widgets → Mementos).
+- **Minirreproductor flotante en la web** (Chrome y Edge de escritorio): botón en el reproductor que saca una ventana flotante (Picture-in-Picture) con carátula, título, progreso y controles, siempre encima mientras usas otras pestañas o aplicaciones. Con el mismo tema claro u oscuro. Las teclas multimedia y la pantalla de bloqueo ya funcionaban (Media Session).
+- **En cola** (antes «Cola») en **cada sección**: Podcasts tiene su botón de cola (icono) y Música su pestaña «En cola». Cada una enseña solo lo suyo: si suena un podcast, la cola de música no la muestra, y al revés. App y web.
+- **Búsqueda de música** con **lupa** en el menú (Álbumes, Artistas, Playlists, En cola): al pulsarla se despliega el cuadro de búsqueda debajo. **Ya no se busca por año.** App y web.
+- **Versión y «Cambios de la versión»** en el menú ⋮ de **todas** las secciones. Los cambios se ven en una **ventana propia** de la app (y de la web), sin abrir ningún enlace; el CHANGELOG va dentro de la app y de la web.
+- **Carátulas de playlist subidas a Navidrome**: la imagen es ahora **transparente** (antes llevaba un fondo lila que se veía como un recuadro raro). Se quita de Ajustes → Música (app y web) el bloque «Carátulas de playlist en el servidor»: se sube desde cada playlist, o con la selección múltiple.
+- Web móvil: el reproductor cabe en tres filas sin tapar el título, y los botones de cada episodio bajan debajo del título.
+- Dependencias: se añade Glance 1.1.1 (widgets). Media3 1.9.4 y Compose BOM 2026.06.01 se quedan (lo nuevo pide AGP 9.1).
+
 ## 0.14.0 — 19 dic 2026
 - **Importar una copia en la web** con listas ya no da «cannot start a transaction within a transaction» (servidor: transacciones anidadas).
 - **Fuera la edición de etiquetas y la carpeta de música**: se quitan de la 0.13 las etiquetas en los archivos, MusicBrainz, «Deshacer», `ffmpeg` del Docker, el volumen `/musica` y `MEMENTOS_USUARIO` del compose. Se mantienen letras y subida de carátulas.

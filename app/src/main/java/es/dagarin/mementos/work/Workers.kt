@@ -23,6 +23,7 @@ import java.io.IOException
 class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         applicationContext.app.repo.refreshAll()
+        es.dagarin.mementos.widget.Widgets.actualizar(applicationContext)
         return Result.success()
     }
 }

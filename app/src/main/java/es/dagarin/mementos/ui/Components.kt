@@ -228,7 +228,7 @@ fun Segmented(options: List<Segmento>, selected: Int, onSelect: (Int) -> Unit, m
             androidx.compose.foundation.layout.Row(
                 Modifier.weight(if (o.label.isEmpty()) .55f else 1f).height(40.dp).clip(RoundedCornerShape(50))
                     .background(if (on) c.activo else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable { onSelect(i) }.padding(horizontal = 12.dp),
+                    .clickable { onSelect(i) }.padding(horizontal = if (options.size >= 5) 6.dp else 12.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {

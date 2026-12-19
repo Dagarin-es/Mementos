@@ -2,10 +2,11 @@ import { useState } from "react";
 import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
-import { Back10, Chapters, Close, Descargando, Down, Fwd30, Heart, InfoIcon, Next, Pause, Play, Prev, Subtitles, Up, Zzz } from "./icons";
+import { Back10, Chapters, Close, Descargando, Down, Fwd30, Heart, InfoIcon, Next, Pause, Play, PipIcon, Prev, Subtitles, Up, Zzz } from "./icons";
 import { ASA_ICONO, useReordenar } from "./Reordenar";
 import { Enlazado, InfoModal, LetraPanel, TranscriptPanel } from "./Info";
 import { Modal } from "./ui";
+import { abrirMini, hayMini } from "./MiniPip";
 
 const SPEEDS = [0.8, 1, 1.1, 1.2, 1.3, 1.5, 1.75, 2];
 
@@ -130,6 +131,7 @@ export function PlayerBar() {
           {musica ? <button className="icon cc-on" onClick={irASubtitulos} title="Ir a la letra"><Subtitles /></button> : s.episode.has_transcript
             ? <button className="icon cc-on" onClick={irASubtitulos} title="Ir a los subtítulos"><Subtitles /></button>
             : <button className="icon" disabled title="Este episodio no trae subtítulos"><Subtitles /></button>}
+          {hayMini() && <button className="icon" onClick={abrirMini} title="Minirreproductor flotante" aria-label="Minirreproductor flotante"><PipIcon /></button>}
           <button className={`icon ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Capítulos y cola"><Chapters /></button>
         </div>
       </footer>

@@ -106,6 +106,8 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
 
     // 0 = Novedades, 1 = Podcasts
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var cambiosAbiertos by remember { mutableStateOf(false) }
+    if (cambiosAbiertos) CambiosDialog { cambiosAbiertos = false }
     // -1 = todos los podcasts; si no, el id de la lista elegida
     var selected by rememberSaveable { mutableLongStateOf(-1L) }
     val current = lists.firstOrNull { it.id == selected }
@@ -247,16 +249,17 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                             leadingIcon = { Icon(Icons.Default.Settings, null) },
                             onClick = { menu = false; onSettings() },
                         )
+                        ItemCambios { menu = false; cambiosAbiertos = true }
                     }
                 }
             }
             Spacer(Modifier.height(2.dp))
             Segmented(
-                listOf(Segmento("Novedades", total, Icons.Default.AutoAwesome), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("", 0, Icons.Default.Favorite)), tab, { tab = it },
+                listOf(Segmento("Novedades", total, Icons.Default.AutoAwesome), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("", 0, Icons.Default.Favorite), Segmento("", 0, Icons.Default.QueuePlayNext)), tab, { tab = it },
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
             )
             if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
-            if (lists.isNotEmpty() && tab != 2) {
+            if (lists.isNotEmpty() && tab < 2) {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -271,7 +274,10 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                 }
             } else Spacer(Modifier.height(10.dp))
 
-            if (tab == 2) {
+            if (tab == 3) Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ColaAcciones(musica = false) }
+                ColaLista(Modifier.weight(1f).padding(bottom = 8.dp), "No hay nada en la cola de podcasts. Empieza un episodio y verás aquí lo que viene.", musica = false)
+            } else if (tab == 2) {
                 val liked by app.repo.dao.likedList().collectAsStateWithLifecycle(emptyList())
                 if (liked.isEmpty()) EmptyState(
                     "Todavía no has marcado ningún corazón.\nPulsa el corazón en el reproductor para guardar aquí un episodio.", "Ir a Novedades",
@@ -589,9 +595,24 @@ internal fun EmptyState(text: String, action: String, onAction: () -> Unit) {
 // ───────────────────────── Secciones que llegarán más adelante ─────────────────────────
 
 /** Menú de tres puntos que está siempre arriba a la derecha; como mínimo lleva «Ajustes». */
+/** Opción «Cambios de la versión» (con el número de versión debajo) para cualquier menú ⋮. */
+@Composable
+fun ItemCambios(onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
+    DropdownMenuItem(
+        text = { Column { Text("Cambios de la versión"); Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+        leadingIcon = { Icon(Icons.Default.Info, null) },
+        onClick = onClick,
+    )
+}
+
+/** Menú de tres puntos que está siempre arriba a la derecha; como mínimo lleva «Ajustes» y la versión con sus cambios. */
 @Composable
 fun MenuAjustes(onSettings: () -> Unit) {
     var abierto by remember { mutableStateOf(false) }
+    var cambios by remember { mutableStateOf(false) }
+    if (cambios) CambiosDialog { cambios = false }
     Box {
         GlassIconButton(Icons.Default.MoreVert, "Más") { abierto = true }
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }, shape = RoundedCornerShape(18.dp)) {
@@ -601,13 +622,7 @@ fun MenuAjustes(onSettings: () -> Unit) {
                 onClick = { abierto = false; onSettings() },
             )
             HorizontalDivider()
-            val ctx = LocalContext.current
-            val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
-            DropdownMenuItem(
-                text = { Column { Text("Cambios de la versión"); Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
-                leadingIcon = { Icon(Icons.Default.Info, null) },
-                onClick = { abierto = false; runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/Dagarin-es/Mementos/blob/main/CHANGELOG.md"))) } },
-            )
+            ItemCambios { abierto = false; cambios = true }
         }
     }
 }

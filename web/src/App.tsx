@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { api, setUnauthorizedHandler } from "./api";
 import { ConfirmHost, Toast } from "./ui";
+import { MiniHost } from "./MiniPip";
+import { CambiosHost, abrirCambios } from "./Cambios";
 import { PlayerBar } from "./PlayerBar";
 import { Home } from "./screens/Home";
 import { PodcastPage } from "./screens/PodcastPage";
@@ -8,12 +10,13 @@ import { ListsPage } from "./screens/Lists";
 import { Settings, type PestanaAjustes } from "./screens/Settings";
 import { NewsPage } from "./screens/News";
 import { HeartsPage } from "./screens/Hearts";
+import { ColaPage } from "./screens/Cola";
 import { Soon } from "./screens/Soon";
 import { MusicaPage } from "./screens/Music";
 import { stop } from "./player";
 import { useCounters } from "./counters";
 import { useTema, iconoUrl } from "./theme";
-import { Film, Gear, Heart, Mic, Music, Tv } from "./icons";
+import { Film, Gear, Heart, Mic, Music, QueueNext, Tv } from "./icons";
 
 // Avisos breves en la parte de abajo.
 let toastListener: (t: string) => void = () => {};
@@ -69,6 +72,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   if (section === "podcast" && Number(arg) > 0) page = <PodcastPage key={arg} id={Number(arg)} />;
   else if (section === "novedades") page = <NewsPage />;
   else if (section === "corazones") page = <HeartsPage />;
+  else if (section === "cola") page = <ColaPage />;
   else if (section === "listas") page = <ListsPage />;
   else if (section === "ajustes") page = <Settings user={user} onLogout={onLogout} pestana={(["podcasts", "musica"].includes(arg) ? arg : "general") as PestanaAjustes} />;
   else if (section === "musica" && musicaOk) page = <MusicaPage sub={arg} arg={arg2} />;
@@ -94,6 +98,8 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
             {sub("#/listas", "Listas", section === "listas")}
             <a href="#/corazones" className={`seg seg-icon${section === "corazones" ? " is-on" : ""}`} title="Corazones" aria-label="Corazones"
               aria-current={section === "corazones" ? "page" : undefined}><Heart on={section === "corazones"} /></a>
+            <a href="#/cola" className={`seg seg-icon${section === "cola" ? " is-on" : ""}`} title="En cola" aria-label="En cola"
+              aria-current={section === "cola" ? "page" : undefined}><QueueNext /></a>
           </nav>
         )}
         {page}
@@ -111,8 +117,10 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
       </nav>
       <PlayerBar />
       {toast && <Toast text={toast} onDone={clearToast} />}
-      <div className="app-version glass">Mementos v{__APP_VERSION__} · <a href="https://github.com/Dagarin-es/Mementos/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Cambios</a></div>
+      <div className="app-version glass">Mementos v{__APP_VERSION__} · <a href="#" onClick={(e) => { e.preventDefault(); abrirCambios(); }}>Cambios</a></div>
       <ConfirmHost />
+      <CambiosHost />
+      <MiniHost />
     </div>
   );
 }

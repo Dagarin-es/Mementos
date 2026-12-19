@@ -59,7 +59,6 @@ const M = {
     }
     return todos;
   },
-  albumesDelAnio: async (y: number) => arr((await api.sub("getAlbumList2", { type: "byYear", fromYear: y, toYear: y, size: 200 })).albumList2?.album).map(album),
   artistas: async () => arr((await api.sub("getArtists")).artists?.index).flatMap((i) => arr(i.artist)).map(artista),
   artista: async (id: string): Promise<[ArtistaM, AlbumM[]]> => { const a = (await api.sub("getArtist", { id })).artist; return [artista(a), arr(a.album).map(album)]; },
   album: async (id: string): Promise<[AlbumM, Cancion[]]> => { const a = (await api.sub("getAlbum", { id })).album; return [album(a), arr(a.song).map(cancion)]; },
@@ -116,7 +115,7 @@ export async function subirPolaroids(l: ListaM): Promise<string> {
   const t = 600, cv = document.createElement("canvas");
   cv.width = cv.height = t;
   const c = cv.getContext("2d")!;
-  c.fillStyle = "#EDE9FB"; c.fillRect(0, 0, t, t);
+  c.clearRect(0, 0, t, t); // fondo transparente
   const pos = [[-.17, -.15, -9], [.17, -.11, 7], [-.11, .15, 4], [.12, .13, -5]];
   const lado = t * .56, m = lado * .06;
   imgs.forEach((img, i) => {
@@ -212,7 +211,7 @@ function MenuCola({ canciones, una }: { canciones: () => Cancion[]; una?: Cancio
 }
 
 // ───────── Pantalla principal ─────────
-type Pestana = "albumes" | "artistas" | "listas" | "cola";
+type Pestana = "albumes" | "artistas" | "listas" | "cola" | "buscar";
 let cacheAlbumes: AlbumM[] | null = null, cacheArtistas: ArtistaM[] | null = null, cacheListas: ListaM[] | null = null;
 
 export function MusicaPage({ sub, arg }: { sub?: string; arg?: string }) {
@@ -238,22 +237,24 @@ function Biblioteca() {
           <button className="glass-btn glass" onClick={releer} title="Volver a leer la biblioteca" aria-label="Volver a leer la biblioteca"><Refresh /></button>
         </span>
       </div>
-      <label className="musica-buscar glass">
-        <Search />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar canción, álbum, artista, playlist o año" aria-label="Buscar" />
-        {q && <button className="icon" onClick={() => setQ("")} aria-label="Borrar"><Close /></button>}
-      </label>
-      {q.trim() ? <Busqueda q={q.trim()} /> : (
+      <nav className="segmented glass" aria-label="Música">
+        {([["albumes", "Álbumes"], ["artistas", "Artistas"], ["listas", "Playlists"], ["cola", "En cola"]] as const).map(([id, n]) => (
+          <button key={id} className={`seg${tab === id ? " is-on" : ""}`} onClick={() => setTab(id)}>{n}</button>
+        ))}
+        <button className={`seg seg-icon${tab === "buscar" ? " is-on" : ""}`} onClick={() => setTab("buscar")} title="Buscar" aria-label="Buscar"><Search /></button>
+      </nav>
+      {tab === "albumes" && <ListaAlbumes enLista={enLista} recarga={recarga} />}
+      {tab === "artistas" && <ListaArtistas enLista={enLista} recarga={recarga} />}
+      {tab === "listas" && <ListaListas enLista={enLista} recarga={recarga} />}
+      {tab === "cola" && <ColaVista musica />}
+      {tab === "buscar" && (
         <>
-          <nav className="segmented glass" aria-label="Música">
-            {([["albumes", "Álbumes"], ["artistas", "Artistas"], ["listas", "Playlists"], ["cola", "Cola"]] as const).map(([id, n]) => (
-              <button key={id} className={`seg${tab === id ? " is-on" : ""}`} onClick={() => setTab(id)}>{n}</button>
-            ))}
-          </nav>
-          {tab === "albumes" && <ListaAlbumes enLista={enLista} recarga={recarga} />}
-          {tab === "artistas" && <ListaArtistas enLista={enLista} recarga={recarga} />}
-          {tab === "listas" && <ListaListas enLista={enLista} recarga={recarga} />}
-          {tab === "cola" && <ColaMusica />}
+          <label className="musica-buscar glass">
+            <Search />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar canción, álbum, artista o playlist" aria-label="Buscar" />
+            {q && <button className="icon" onClick={() => setQ("")} aria-label="Borrar"><Close /></button>}
+          </label>
+          {q.trim() ? <Busqueda q={q.trim()} /> : <p className="muted center-pad">Escribe para buscar en tu música.</p>}
         </>
       )}
     </section>
@@ -354,8 +355,7 @@ function Busqueda({ q }: { q: string }) {
       try {
         const r = await M.buscar(q);
         const todas = cacheListas ?? (cacheListas = await M.listas());
-        const anio = /^\d{4}$/.test(q) ? await M.albumesDelAnio(Number(q)).catch(() => []) : [];
-        const albumes = [...anio, ...r.albumes].filter((a, i, l) => l.findIndex((x) => x.id === a.id) === i);
+        const albumes = r.albumes.filter((a, i, l) => l.findIndex((x) => x.id === a.id) === i);
         if (vivo) setC({ estado: "ok", datos: { listas: todas.filter((l) => l.nombre.toLowerCase().includes(q.toLowerCase())), artistas: r.artistas, albumes, canciones: r.canciones } });
       } catch (e) { if (vivo) setC({ estado: "error", mensaje: (e as Error).message }); }
     }, 350);
@@ -447,11 +447,12 @@ function Canciones({ canciones, conPista, edicion, reordenar }: {
   );
 }
 
-/** La cola de reproducción como pestaña de Música: lo que suena y lo que viene, con asa para reordenar. */
-function ColaMusica() {
+/** La cola de reproducción (pestaña «En cola» de Música y de Podcasts): lo que suena y lo que viene, con asa para reordenar. */
+export function ColaVista({ musica }: { musica: boolean }) {
   const s = P.usePlayer();
   const ro = useReordenar((a, b) => P.moveQueueTo(a, b));
-  if (!s.episode) return <p className="muted center-pad">No hay nada sonando. Pon algo y aquí verás la cola.</p>;
+  // Cada sección enseña la suya: si suena la otra cosa, aquí no hay cola
+  if (!s.episode || P.esCancion(s.episode) !== musica) return <p className="muted center-pad">{musica ? "No hay nada en la cola de música. Pon música y aquí verás lo que viene." : "No hay nada en la cola de podcasts. Empieza un episodio y aquí verás lo que viene."}</p>;
   const resto = s.queue.slice(s.index + 1);
   return (
     <div className="cola-musica">

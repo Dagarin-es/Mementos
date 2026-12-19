@@ -97,6 +97,23 @@
             </intent-filter>
         </service>
 
+        <receiver android:name=".widget.AhoraReceiver" android:exported="true" android:label="Mementos · Ahora suena">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ahora" />
+        </receiver>
+        <receiver android:name=".widget.SeguirReceiver" android:exported="true" android:label="Mementos · Seguir escuchando">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_seguir" />
+        </receiver>
+        <receiver android:name=".widget.NovedadesReceiver" android:exported="true" android:label="Mementos · Novedades">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_novedades" />
+        </receiver>
+        <receiver android:name=".widget.MusicaReceiver" android:exported="true" android:label="Mementos · Música rápida">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_musica" />
+        </receiver>
+
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

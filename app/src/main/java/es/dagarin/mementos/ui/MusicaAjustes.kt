@@ -108,7 +108,6 @@ fun MusicaCard() {
                 color = if (r.ok) LocalAcentoTexto.current else MaterialTheme.colorScheme.error)
         }
         MusicaEstadisticas()
-        PruebaCaratula()
     }
 }
 
@@ -125,48 +124,6 @@ private fun MusicaEstadisticas() {
     top.forEachIndexed { i, c ->
         Text("${i + 1}. ${c.titulo}${if (c.artista.isNotBlank()) " — ${c.artista}" else ""} (${c.plays})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
-}
-
-/** Subir al servidor (Navidrome) las carátulas de playlist que dibuja Mementos: una playlist o todas. Usa la API propia de Navidrome. */
-@Composable
-private fun PruebaCaratula() {
-    val app = LocalContext.current.app
-    val scope = rememberCoroutineScope()
-    var listas by remember { mutableStateOf<List<es.dagarin.mementos.data.ListaM>?>(null) }
-    var elegida by remember { mutableStateOf<es.dagarin.mementos.data.ListaM?>(null) }
-    var resultado by remember { mutableStateOf<String?>(null) }
-    var trabajando by remember { mutableStateOf(false) }
-    Text("Carátulas de playlist en el servidor", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-    Text("Mementos dibuja el montón de polaroids con las portadas de cada playlist; aquí puedes subirlo a Navidrome para que lo vean también las demás apps. Sustituye la carátula que tenga esa playlist en el servidor.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (listas == null) OutlinedButton(onClick = { scope.launch { listas = runCatching { app.musica.listas() }.getOrDefault(emptyList()) } }) { Text("Elegir playlist") }
-    listas?.forEach { l ->
-        TextButton(onClick = { elegida = l }) { Text((if (elegida?.id == l.id) "✔ " else "") + l.nombre) }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(enabled = elegida != null && !trabajando, onClick = {
-            val l = elegida ?: return@Button
-            trabajando = true; resultado = null
-            scope.launch {
-                resultado = try { app.musica.subirPolaroids(l) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Error: ${e.message}" }
-                trabajando = false
-            }
-        }) { Text(if (trabajando) "Subiendo…" else "Subir esta") }
-        OutlinedButton(enabled = !trabajando, onClick = {
-            trabajando = true; resultado = "Subiendo…"
-            scope.launch {
-                var bien = 0; var mal = 0; var primero: String? = null
-                try {
-                    for (l in app.musica.listas()) {
-                        val r = try { app.musica.subirPolaroids(l) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Error: ${e.message}" }
-                        if (r.startsWith("HTTP 2")) bien++ else { mal++; if (primero == null) primero = "${l.nombre}: $r" }
-                    }
-                    resultado = "$bien subidas, $mal con error" + (primero?.let { ". Primer error → $it" } ?: "")
-                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { resultado = "Error: ${e.message}" }
-                trabajando = false
-            }
-        }) { Text("Subir todas") }
-    }
-    resultado?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
 
 @Composable

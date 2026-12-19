@@ -17,12 +17,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import es.dagarin.mementos.playback.toMediaItem
+import kotlinx.coroutines.launch
 import es.dagarin.mementos.ui.Ambiente
 import es.dagarin.mementos.ui.AlbumScreen
 import es.dagarin.mementos.ui.ArtistaScreen
@@ -43,6 +46,32 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         app.player.connect()
         setContent { MementosTheme { Root() } }
+        atenderWidget(intent)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        atenderWidget(intent)
+    }
+
+    /** Lo que se pidió desde un widget: un episodio (con su cola), música aleatoria o una playlist. */
+    private fun atenderWidget(i: android.content.Intent?) {
+        i ?: return
+        val ep = i.getLongExtra("widget_episodio", 0L)
+        if (ep > 0) {
+            val cola = i.getLongArrayExtra("widget_cola")
+            if (cola != null && cola.isNotEmpty()) app.player.playQueue(cola.toList(), ep) else app.player.playEpisode(ep)
+            i.removeExtra("widget_episodio"); i.removeExtra("widget_cola")
+        }
+        i.getStringExtra("widget_musica")?.let { m ->
+            i.removeExtra("widget_musica")
+            lifecycleScope.launch {
+                runCatching {
+                    val canciones = if (m == "aleatorio") app.musica.aleatorias(60) else app.musica.lista(m.removePrefix("lista:")).second
+                    if (canciones.isNotEmpty()) app.player.playSongs(canciones.map { it.toMediaItem(app.musica) }, 0, aleatorio = m != "aleatorio")
+                }
+            }
+        }
     }
 }
 

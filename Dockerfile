@@ -7,6 +7,7 @@ COPY web/package.json web/
 RUN npm ci --no-audit --no-fund
 COPY server server
 COPY web web
+COPY CHANGELOG.md ./
 RUN npm run build && npm test && npm prune --omit=dev
 
 FROM node:26-alpine
