@@ -137,4 +137,4 @@ Dos entregas por versión, con el mismo número:
 - **Pestañas a elegir** (Ajustes → General): app `Ajustes.pestanas` (nombres de `Seccion`), web `localStorage mementos-pestanas`. Dock y deslizar usan solo las visibles; si Podcasts está oculta se entra por la primera visible; sin ninguna, `SinPestanas` con botón a Ajustes.
 - **Widgets**: solo Seguir escuchando y Novedades (el de Música y Podcasts se quitó).
 - **Trakt: otra fase.** Libros sigue «próximamente».
-
+- **Corazón también en Libros** (Daniel, 19-dic-2026): al diseñar la sección Libros, incluir `liked` y la vista de corazones como en Series y Películas.

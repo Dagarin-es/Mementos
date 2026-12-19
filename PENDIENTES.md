@@ -286,6 +286,7 @@ Reparto acordado (cada trozo, una versión):
 
 ## Pedido el 19-dic (sin generar)
 - [ ] **Corazón en Series y Películas** (como en podcasts y música): marcar favoritas y filtro/pestaña de corazones. Campo `liked` en el diario (servidor, app Room, web, copia de seguridad). App y web.
+- [ ] **Libros: también llevará corazón** (Daniel, 19-dic). La sección aún no está empezada; tenerlo en cuenta al diseñarla (mismo `liked` y pestaña de corazones que en Series y Películas).
 - [ ] **Traer de Trakt lo ya puntuado**: notas, **fecha en que lo vi** y estado. **Decidido por Daniel (19-dic): conexión con la API de Trakt** (inicio de sesión por código, no importar exportación). Trae notas (1–10 enteras), fecha de visionado y estado. Entra en la fase Trakt de abajo.
 
 ## Trakt (aparcado, otra fase)
