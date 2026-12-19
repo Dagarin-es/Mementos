@@ -244,9 +244,11 @@ function PestanasCard() {
     <section className="card">
       <h2>Pestañas</h2>
       <p className="muted small">Elige las que quieres ver en el menú inferior. Ajustes siempre está disponible, aunque quites todas.</p>
+      <div className="pestanas-lista">
       {TODAS.map((id) => (
         <label key={id} className="check"><input type="checkbox" checked={visibles.includes(id)} onChange={(e) => cambia(id, e.target.checked)} /> {NOMBRES_PESTANA[id]}</label>
       ))}
+      </div>
     </section>
   );
 }

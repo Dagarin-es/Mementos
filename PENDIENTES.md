@@ -289,5 +289,8 @@ Reparto acordado (cada trozo, una versión):
 - [ ] **Libros: también llevará corazón** (Daniel, 19-dic). La sección aún no está empezada; tenerlo en cuenta al diseñarla (mismo `liked` y pestaña de corazones que en Series y Películas).
 - [ ] **Traer de Trakt lo ya puntuado**: notas, **fecha en que lo vi** y estado. **Decidido por Daniel (19-dic): conexión con la API de Trakt** (inicio de sesión por código, no importar exportación). Trae notas (1–10 enteras), fecha de visionado y estado. Entra en la fase Trakt de abajo.
 
+## Arreglos web tras la 0.17 (hechos, sin versión nueva)
+- Ajustes: el engranaje de la cabecera se veía casi invisible al estar en Ajustes (ahora con aro de color y icono claro). Fichas y búsqueda de Series/Películas: el aro de enfoque del cuadro de texto salía recortado. Pestañas en Ajustes en columna.
+
 ## Trakt (aparcado, otra fase)
 - Sincronización en los dos sentidos: historial, progreso y notas; inicio de sesión por código; notas de Trakt de 1 a 10 sin medios. Antes, comprobar el límite de una sola aplicación conectada en cuentas gratuitas.
