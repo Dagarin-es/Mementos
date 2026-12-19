@@ -233,3 +233,14 @@ Reparto acordado (cada trozo, una versión):
 - [ ] **Modo claro**: el efecto liquid glass apenas se nota en los botones del reproductor; reforzarlo (brillo del borde, reflejo, sombra y fondo con más contraste en claro). App y web.
 - [ ] **Ventana de la cola** (app y web): demasiado sobria; darle más estilo liquid glass (panel de cristal, filas con cristal, cabecera).
 - [ ] **Asa de arrastre en cada elemento de la cola** para reordenar arrastrando (hoy solo flechas); mantener las flechas y la X para quitar. Interpretado como «reordenar con el asa».
+
+## Pedido el 19-dic-2026 (segunda tanda, a la 0.14, sin generar)
+- [ ] **Borrar playlist**: hoy solo sale dentro de «Editar playlist» (escondido). Ponerlo también en el ⋮ de la propia playlist (con confirmación). App y web.
+- [ ] **Ajustes abre la pestaña de la sección**: al pulsar Ajustes (⋮) desde Música, abrir Ajustes → Música; desde Podcasts, Ajustes → Podcasts; en el resto, General. App (`settings?tab=N`) y web (`#/ajustes/…`).
+- [ ] **Subir carátulas al servidor, varias a la vez**: selección múltiple de playlists (casillas) y «Subir las marcadas»; la misma opción **«Carátula al servidor»** en el ⋮ de cada playlist. Y revisar **todas las pantallas** para que esos botones/menús tengan el toque glass (app y web).
+- [ ] **Icono de letra en la lista de canciones** (vista de lista): fuerte si tiene letra, difuminado si no. Requiere saber qué canciones la tienen (consulta ligera y caché).
+- [ ] **Letra más grande** y opción de **pantalla completa** con letra aún más grande (app y web).
+- [ ] **Reproductor (podcast y música, el mismo): más efecto 3D en el glass** (profundidad, brillo, sombra), sobre todo en modo claro. Va con lo anotado antes: cola más glass y asa de arrastre.
+- [ ] **Menú ⋮ (donde está Ajustes)**: añadir el **número de versión** y un enlace al **changelog**. App y web.
+- [ ] **Quitar la carpeta de música y la edición de etiquetas** (decisión de Daniel, 19-dic-2026): no quiere montar carpeta en Mementos. Eliminar de la 0.13: edición de etiquetas, MusicBrainz, deshacer, ffmpeg del Dockerfile, volumen `/musica` y `MEMENTOS_USUARIO` del compose, sección de WEB.md y `etiquetas.ts`/`metadatos.ts`. Se mantienen letras y carátulas.
+- Duda respondida: la letra **no se guarda** en la app ni en Navidrome desde Mementos: se pide cada vez (Navidrome solo la da si está incrustada en el archivo o en un .lrc). Valorar **caché de letras** (app: archivo/Room; web: ya hay caché en memoria de 500).
