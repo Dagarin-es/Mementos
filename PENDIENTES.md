@@ -271,3 +271,4 @@ Reparto acordado (cada trozo, una versión):
 
 ## Pedido para la 0.16
 - [ ] **Música: recordar lo último que sonaba al cerrar la app y la web** (canción, cola y posición), como hacen los podcasts; al volver a abrir, queda listo para seguir (sin arrancar solo). App y web.
+- [ ] **Minirreproductor web adaptable (0.16)**: al agrandar la ventana flotante enseña más (la cola: «a continuación», con asa/quitar si cabe); al reducirla, los elementos se ajustan (carátula, textos, botones) mientras sea posible, hasta un mínimo. Con consultas de contenedor en CSS.
