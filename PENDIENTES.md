@@ -296,6 +296,10 @@ Reparto acordado (cada trozo, una versión):
 - [ ] **Botones de estado Pendiente / Viendo / Visto**: se confunden («Vi…»); ponerlos **en vertical** (uno debajo de otro) para que se lean bien.
 - Con Trakt (otra fase) estas fechas serán las de visionado que se traigan.
 
+## Pedido el 19-dic (21:38), sin generar: vistas y calendario en Series y Películas (app y web)
+- [ ] **Vista de mosaico y de lista** en Series y en Películas (selector como en Música; recordar la elección).
+- [ ] **Icono de calendario en la barra de la sección**: abre un calendario por el que moverse (mes a mes) con **marcados los días en que se vio algo**; tocar un día enseña lo visto ese día. Usa las fechas de visionado (`visto_en`, y las de cada capítulo de las series), así que depende del pedido anterior (fecha al marcar Visto). Ver si el calendario es por sección (Series / Películas) o junto: por decidir al hacerlo.
+
 ## Arreglos web tras la 0.17 (hechos, sin versión nueva)
 - Ajustes: el engranaje de la cabecera se veía casi invisible al estar en Ajustes (ahora con aro de color y icono claro). Fichas y búsqueda de Series/Películas: el aro de enfoque del cuadro de texto salía recortado. Pestañas en Ajustes en columna.
 
