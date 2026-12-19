@@ -744,3 +744,34 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
 @media (max-width: 520px) { .ficha-cab { grid-template-columns: 84px 1fr; } }
 .comentario textarea, .mano input, .buscar-form input { font: inherit; color: inherit; background: color-mix(in oklab, var(--surface) 70%, transparent); border: 1px solid var(--border); border-radius: 14px; padding: .55rem .8rem; }
 .pestanas-lista { display: grid; gap: .5rem; margin-top: .6rem; }
+/* 0.18: diario — estados en vertical, vistas, corazón, calendario */
+.estados { display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 22px; width: max-content; max-width: 100%; margin: .4rem 0; }
+.estados .seg { justify-content: flex-start; min-width: 8.5rem; text-align: left; }
+.ficha-meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.ficha-meta p { margin: 0; }
+.glass-btn.corazon.is-on { color: var(--accent-text); }
+.diario-caja { position: relative; display: block; }
+.diario-cor { display: inline-flex; color: var(--accent-text); }
+.diario-cor.sobre { position: absolute; top: 6px; right: 6px; background: color-mix(in oklab, var(--surface) 75%, transparent); border-radius: 999px; padding: 4px; }
+.diario-lista { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .4rem; }
+.diario-fila { display: flex; align-items: center; gap: .7rem; width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: .3rem; border-radius: 14px; cursor: pointer; }
+.diario-fila:hover { background: color-mix(in oklab, var(--accent) 8%, transparent); }
+.diario-fila .diario-poster { width: 46px; flex: none; border-radius: 8px; box-shadow: none; }
+.diario-fila-txt { display: grid; flex: 1; min-width: 0; }
+.diario-fila-txt strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fecha-opciones { display: grid; gap: .6rem; min-width: min(320px, 80vw); }
+.fecha-opciones .glass-btn { justify-content: center; }
+.fecha-otra { display: flex; gap: .5rem; align-items: center; }
+.fecha-otra input { flex: 1; font: inherit; padding: .5rem .7rem; border-radius: 14px; }
+.cal-cab { display: flex; align-items: center; justify-content: space-between; }
+.cal-sub { margin: .2rem 0 .6rem; }
+.cal-rejilla { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-dow { text-align: center; font-size: .8rem; color: var(--muted); padding: 2px 0; }
+.cal-dia { position: relative; aspect-ratio: 1; min-height: 38px; padding: 0; justify-content: center; border-radius: 12px; background: none; border: 1px solid transparent; }
+.cal-dia.hoy { border-color: var(--border); }
+.cal-dia.con { background: color-mix(in oklab, var(--accent) 16%, transparent); font-weight: 700; }
+.cal-dia.sel { border-color: var(--accent); }
+.cal-punto { position: absolute; bottom: 3px; right: 5px; font-style: normal; font-size: .65rem; color: var(--accent-text); }
+.calendario .modal-body { max-height: 74vh; }
+.codigo-trakt { font-size: 2rem; font-weight: 800; letter-spacing: .25em; text-align: center; color: var(--accent-text); }
+.card-interior { display: grid; gap: .4rem; padding: .8rem; border: 1px solid var(--border); border-radius: 16px; }

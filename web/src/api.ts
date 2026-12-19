@@ -50,8 +50,12 @@ export type EstadoMedia = "pendiente" | "viendo" | "visto";
 export interface ItemDiario {
   id: number; tipo: TipoMedia; tmdb_id: number; titulo: string; anio: number; poster: string | null; sinopsis: string;
   estado: EstadoMedia; nota: number; comentario: string; visto_en: number; eps: string[]; total_eps: number;
+  liked: boolean; estreno: string; eps_fechas: Record<string, number>;
 }
-export interface ResultadoTmdb { tmdbId: number; tipo: TipoMedia; titulo: string; anio: number; poster: string | null; sinopsis: string }
+export interface ResultadoTmdb { tmdbId: number; tipo: TipoMedia; titulo: string; anio: number; poster: string | null; sinopsis: string; estreno: string }
+export interface EstadoTrakt { tieneApp: boolean; conectado: boolean; usuario: string }
+export interface CodigoTrakt { device_code: string; user_code: string; verification_url: string; interval: number; expires_in: number }
+export interface ProgresoTrakt { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; nuevos: number; actualizados: number; sinId: number; mensaje: string }
 export interface DetalleTmdb extends ResultadoTmdb { temporadas: { n: number; capitulos: number; nombre: string }[]; totalEps: number }
 export interface CapituloTmdb { n: number; titulo: string; fecha: string }
 export interface Contadores { novedades: number; listas: Record<number, number>; podcasts: Record<number, number> }
@@ -137,6 +141,13 @@ export const api = {
   diario: (tipo: TipoMedia) => call<ItemDiario[]>("GET", `/api/diario?tipo=${tipo}`),
   diarioNuevo: (b: Partial<ItemDiario>) => call<ItemDiario>("POST", "/api/diario", b),
   diarioCambiar: (id: number, b: Partial<ItemDiario>) => call<ItemDiario>("PUT", `/api/diario/${id}`, b),
+  trakt: () => call<EstadoTrakt>("GET", "/api/trakt"),
+  traktApp: (client_id: string, client_secret: string) => call<EstadoTrakt>("PUT", "/api/trakt", { client_id, client_secret }),
+  traktCodigo: () => call<CodigoTrakt>("POST", "/api/trakt/codigo"),
+  traktSondear: (device_code: string) => call<{ estado: "pendiente" | "ok" | "caducado" | "denegado"; usuario?: string }>("POST", "/api/trakt/sondear", { device_code }),
+  traktDesconectar: () => call<EstadoTrakt>("DELETE", "/api/trakt/sesion"),
+  traktTraer: () => call<ProgresoTrakt>("POST", "/api/trakt/traer"),
+  traktProgreso: () => call<ProgresoTrakt>("GET", "/api/trakt/progreso"),
   diarioBorrar: (id: number) => call<{ ok: boolean }>("DELETE", `/api/diario/${id}`),
   notasMusica: (min = 1) => call<NotaMusica[]>("GET", `/api/musica/notas?min=${min}`),
   notaCancion: (c: { id: string; nota: number; titulo?: string; artista?: string; album?: string; albumId?: string | null; caratula?: string | null; segundos?: number }) =>

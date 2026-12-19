@@ -1,6 +1,6 @@
 import { abrirCambios } from "../Cambios";
 import { useEffect, useRef, useState } from "react";
-import { api, type Estadisticas, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
+import { api, type CodigoTrakt, type Estadisticas, type EstadoTrakt, type ProgresoTrakt, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
 import { notify } from "../App";
 import { confirmar } from "../ui";
 import { TODAS, ponerPestanas, usePestanas, type IdPestana } from "../tabs";
@@ -90,6 +90,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
       </section>
       <PestanasCard />
       <TmdbCard />
+      <TraktCard />
       <section className="card">
         <h2>Estadísticas de escucha</h2>
         {stats ? (
@@ -279,6 +280,91 @@ function TmdbCard() {
       </div>
       {aviso && <p className="muted small">{aviso}</p>}
       <p className="muted small">Cada sitio guarda la suya: esta es la del servidor; la app de Android tiene la suya en su propio Ajustes. La clave no va en las copias de seguridad.</p>
+    </section>
+  );
+}
+
+/** Ajustes → General: conectar Trakt (código de dispositivo), traer lo ya visto y puntuado, y enviar lo nuevo. Todo desde el servidor. */
+function TraktCard() {
+  const [st, setSt] = useState<EstadoTrakt | null>(null);
+  const [id, setId] = useState("");
+  const [sec, setSec] = useState("");
+  const [cod, setCod] = useState<CodigoTrakt | null>(null);
+  const [prog, setProg] = useState<ProgresoTrakt | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const cargar = () => api.trakt().then(setSt, () => setSt(null));
+  useEffect(() => { cargar(); api.traktProgreso().then((p) => p.estado === "corriendo" && setProg(p), () => {}); }, []);
+
+  // Esperar a que apruebes el código en trakt.tv/activate
+  useEffect(() => {
+    if (!cod) return;
+    let vivo = true;
+    const t = setInterval(async () => {
+      try {
+        const r = await api.traktSondear(cod.device_code);
+        if (!vivo || r.estado === "pendiente") return;
+        setCod(null);
+        setAviso(r.estado === "ok" ? `Conectado como ${r.usuario || "tu usuario"}.` : r.estado === "denegado" ? "Has rechazado la conexión en Trakt." : "El código ha caducado: vuelve a pedir otro.");
+        cargar();
+      } catch (e) { if (vivo) { setCod(null); setAviso((e as Error).message); } }
+    }, Math.max(3, cod.interval) * 1000);
+    return () => { vivo = false; clearInterval(t); };
+  }, [cod]);
+
+  // Seguir el progreso de «Traer de Trakt»
+  useEffect(() => {
+    if (prog?.estado !== "corriendo") return;
+    const t = setInterval(() => api.traktProgreso().then(setProg, () => {}), 1500);
+    return () => clearInterval(t);
+  }, [prog?.estado]);
+
+  const guardar = async (a: string, b: string) => { try { setSt(await api.traktApp(a, b)); setId(""); setSec(""); setAviso(a ? "Datos guardados." : "Trakt desconectado y datos borrados."); } catch (e) { setAviso((e as Error).message); } };
+  const conectar = async () => { try { setAviso(null); setCod(await api.traktCodigo()); } catch (e) { setAviso((e as Error).message); } };
+  const traer = async () => { try { setAviso(null); setProg(await api.traktTraer()); } catch (e) { setAviso((e as Error).message); } };
+  return (
+    <section className="card">
+      <h2>Trakt</h2>
+      <p className="muted small">Trae lo que ya tienes visto y puntuado en Trakt (con la fecha en que lo viste) y manda a Trakt lo nuevo que marques aquí. Mementos nunca borra nada de Trakt, salvo una nota que quites.</p>
+      {!st?.tieneApp && (
+        <ol className="muted small pasos">
+          <li>Entra en <a href="https://trakt.tv/oauth/applications/new" target="_blank" rel="noreferrer">trakt.tv/oauth/applications/new</a> con tu cuenta.</li>
+          <li>Ponle de nombre «Mementos», y en «Redirect uri» escribe <code>urn:ietf:wg:oauth:2.0:oob</code>. Deja lo demás y guarda.</li>
+          <li>Copia el «Client ID» y el «Client Secret» y pégalos aquí.</li>
+        </ol>
+      )}
+      <p className="small">{st === null ? "" : st.conectado ? `✓ Conectado${st.usuario ? ` como ${st.usuario}` : ""}.` : st.tieneApp ? "Datos guardados; falta conectar." : "Aún no hay datos de la aplicación."}</p>
+      {!st?.tieneApp && (
+        <>
+          <label>Client ID<input value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" /></label>
+          <label>Client Secret<input type="password" value={sec} onChange={(e) => setSec(e.target.value)} autoComplete="off" /></label>
+          <div className="row"><button className="primary pill-strong" disabled={!id.trim() || !sec.trim()} onClick={() => guardar(id, sec)}>Guardar</button></div>
+        </>
+      )}
+      {st?.tieneApp && !st.conectado && !cod && <div className="row"><button className="primary pill-strong" onClick={conectar}>Conectar con Trakt</button></div>}
+      {cod && (
+        <div className="card-interior">
+          <p>Abre <a href={cod.verification_url} target="_blank" rel="noreferrer">{cod.verification_url}</a> y escribe este código:</p>
+          <p className="codigo-trakt">{cod.user_code}</p>
+          <p className="muted small">Esperando a que lo apruebes… (caduca en {Math.round(cod.expires_in / 60)} minutos)</p>
+          <button className="glass-btn glass pill" onClick={() => setCod(null)}>Cancelar</button>
+        </div>
+      )}
+      {st?.conectado && (
+        <div className="row">
+          <button className="primary pill-strong" disabled={prog?.estado === "corriendo"} onClick={traer}>Traer de Trakt ahora</button>
+          <button className="glass-btn glass pill" onClick={async () => { setSt(await api.traktDesconectar()); setAviso("Trakt desconectado."); }}>Desconectar</button>
+        </div>
+      )}
+      {prog && prog.estado !== "libre" && (
+        <p className="small">
+          {prog.estado === "corriendo" ? `${prog.mensaje || "Trayendo…"} ${prog.total ? `${prog.hechos}/${prog.total}` : ""}`
+            : prog.estado === "listo" ? `Hecho: ${prog.nuevos} nuevas, ${prog.actualizados} actualizadas${prog.sinId ? `, ${prog.sinId} sin id de TMDB (no se pueden traer)` : ""}.`
+            : `Error: ${prog.mensaje}`}
+        </p>
+      )}
+      {st?.tieneApp && <div className="row"><button className="link" onClick={() => guardar("", "")}>Borrar los datos de Trakt</button></div>}
+      {aviso && <p className="muted small">{aviso}</p>}
+      <p className="muted small">Para ponerles título y carátula en español, Mementos usa TMDB: configura antes su clave. Los datos de Trakt se guardan cifrados en el servidor; la app de Android tiene los suyos.</p>
     </section>
   );
 }
