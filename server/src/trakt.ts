@@ -192,7 +192,10 @@ export async function comprobarTitulo(q: string): Promise<string[]> {
   const n = norm(q); if (!n) return ["Escribe un título."];
   const [vistas, notas, pend] = await Promise.all([get("/sync/watched/shows?extended=full"), get("/sync/ratings/shows"), get("/sync/watchlist/shows")]);
   const out: string[] = [];
-  const coincide = (x: any) => norm(String(x?.show?.title ?? "")).includes(n);
+  const mias = diario.lista("tv").filter((x) => norm(x.titulo).includes(n));
+  const ids = new Set(mias.map((x) => x.tmdb_id).filter((x) => x > 0));
+  // Trakt guarda el título original/inglés: se cruza también por el id de TMDB de lo que hay en Mementos
+  const coincide = (x: any) => norm(String(x?.show?.title ?? "")).includes(n) || ids.has(Number(x?.show?.ids?.tmdb));
   for (const e of vistas.filter(coincide)) {
     const regulares = (e.seasons ?? []).filter((t: any) => Number(t.number) > 0);
     const vistos = regulares.reduce((a: number, t: any) => a + (t.episodes ?? []).length, 0);
@@ -201,8 +204,8 @@ export async function comprobarTitulo(q: string): Promise<string[]> {
   }
   for (const e of notas.filter(coincide)) if (!vistas.some((v) => v?.show?.ids?.trakt === e.show?.ids?.trakt)) out.push(`Trakt (solo nota): «${e.show.title}», id TMDB ${e.show?.ids?.tmdb ?? "NINGUNO"}, nota ${e.rating}. No consta con capítulos vistos.`);
   for (const e of pend.filter(coincide)) out.push(`Trakt (pendiente/watchlist): «${e.show.title}», id TMDB ${e.show?.ids?.tmdb ?? "NINGUNO"}.`);
-  if (!out.length) out.push("Trakt no tiene ninguna serie con ese título (ni vista, ni con nota, ni pendiente).");
-  for (const it of diario.lista("tv").filter((x) => norm(x.titulo).includes(n))) out.push(`Mementos: «${it.titulo}» id TMDB ${it.tmdb_id}, estado ${it.estado}, capítulos ${it.eps.length}/${it.total_eps}, nota ${it.nota}.`);
+  if (!out.length) out.push("Trakt no tiene ninguna serie con ese título ni con el id de TMDB de la de Mementos (ni vista, ni con nota, ni pendiente).");
+  for (const it of mias) out.push(`Mementos: «${it.titulo}» id TMDB ${it.tmdb_id}, estado ${it.estado}, capítulos ${it.eps.length}/${it.total_eps}, nota ${it.nota}.`);
   return out;
 }
 
