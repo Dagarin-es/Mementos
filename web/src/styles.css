@@ -643,8 +643,7 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
 
 /* Seguir escuchando: quitar y marcar escuchado */
 .cont-item { position: relative; }
-.cont-acciones { position: absolute; top: 6px; right: 8px; display: flex; gap: .3rem; }
-.cont-acciones .glass-btn { min-width: 28px; width: 28px; height: 28px; padding: 0; }
-.cont-acciones .glass-btn svg { width: 15px; height: 15px; }
-.cont-item .cont-card { width: 100%; }
-.cont-item .cont-card > span:nth-child(2) strong { padding-right: 64px; }
+.cont-item .cont-card { width: 100%; padding-right: 58px; }
+.cont-acciones { position: absolute; top: 0; bottom: 0; right: 8px; display: flex; flex-direction: column; justify-content: center; gap: .35rem; }
+.cont-acciones .glass-btn { min-width: 34px; width: 34px; height: 34px; padding: 0; }
+.cont-acciones .glass-btn svg { width: 16px; height: 16px; }
