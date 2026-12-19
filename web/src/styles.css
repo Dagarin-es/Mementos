@@ -582,3 +582,19 @@ button.pill-strong { border-radius: 999px; padding: 0 1.2rem; }
 .info-cancion { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .glass-btn.danger { color: var(--danger, #dc2626); }
 .glass-btn.is-on { background: var(--elegido, rgb(255 255 255 / .6)); }
+
+/* 0.13: etiquetas y letra */
+.musica-seleccion { display: flex; gap: .5rem; flex-wrap: wrap; margin: .4rem 0 .6rem; }
+.musica-check { width: 1.2rem; height: 1.2rem; margin: 0 .2rem; accent-color: var(--accent); flex: none; }
+.etiquetas-form { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem .8rem; }
+.etiquetas-form label { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; }
+.etiquetas-form input { font: inherit; padding: .45rem .6rem; border-radius: 10px; }
+.etiquetas-mb { margin-top: .9rem; display: flex; flex-direction: column; gap: .5rem; }
+.mb-lista { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.mb-lista button { width: 100%; display: flex; align-items: center; gap: .6rem; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; padding: .3rem; border-radius: 10px; cursor: pointer; }
+.mb-lista img { border-radius: 6px; object-fit: cover; flex: none; }
+.mb-extra ul { max-height: 140px; overflow-y: auto; margin: .3rem 0 0; padding-left: 1rem; }
+.lotes { list-style: none; padding: 0; margin: .3rem 0 1rem; display: flex; flex-direction: column; gap: .4rem; }
+.lotes li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; font-size: .85rem; }
+.transcript li.on button span { color: var(--accent-text, var(--accent)); font-weight: 600; }
+@media (max-width: 520px) { .etiquetas-form { grid-template-columns: 1fr; } }

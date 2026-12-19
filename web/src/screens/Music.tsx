@@ -4,6 +4,7 @@ import { Back, Grid, Refresh, Rows, Search, Close } from "../icons";
 import { Cover, GlassCover, Modal, confirmar } from "../ui";
 import { notify } from "../App";
 import * as P from "../player";
+import { EditarEtiquetas, useEtiquetasDisponibles } from "./Etiquetas";
 
 // ───────── Lectura con estado ─────────
 type Carga<T> = { estado: "cargando" } | { estado: "error"; mensaje: string } | { estado: "ok"; datos: T };
@@ -337,16 +338,34 @@ function Busqueda({ q }: { q: string }) {
 }
 
 // ───────── Detalle ─────────
-function Canciones({ canciones, conPista, edicion }: { canciones: Cancion[]; conPista: boolean; edicion?: { mover: (i: number, d: -1 | 1) => void; quitar: (i: number) => void } }) {
+function Canciones({ canciones, conPista, edicion, onCambio }: { canciones: Cancion[]; conPista: boolean; edicion?: { mover: (i: number, d: -1 | 1) => void; quitar: (i: number) => void }; onCambio?: () => void }) {
   const s = P.usePlayer();
+  const puedeEtiquetar = useEtiquetasDisponibles() && !edicion;
+  const [sel, setSel] = useState<Set<number> | null>(null);
+  const [etiquetando, setEtiquetando] = useState(false);
+  const alternar = (i: number) => setSel((x) => { const n = new Set(x); n.has(i) ? n.delete(i) : n.add(i); return n; });
   const sonando = s.episode && s.episode.id < 0 ? s.episode.audio_url : "";
   return (
+    <>
+    {puedeEtiquetar && (
+      <div className="musica-seleccion">
+        {sel === null ? <button className="glass-btn glass pill" onClick={() => setSel(new Set())}>Seleccionar canciones</button> : (
+          <>
+            <button className="glass-btn glass pill" onClick={() => setSel(new Set(canciones.map((_, i) => i)))}>Todas</button>
+            <button className="primary" disabled={sel.size === 0} onClick={() => setEtiquetando(true)}>Editar etiquetas ({sel.size})</button>
+            <button className="glass-btn glass pill" onClick={() => setSel(null)}>Cancelar</button>
+          </>
+        )}
+      </div>
+    )}
+    {etiquetando && sel && <EditarEtiquetas canciones={[...sel].sort((a, b) => a - b).map((i) => canciones[i])} onClose={() => setEtiquetando(false)} onHecho={() => { setSel(null); onCambio?.(); }} />}
     <ol className="musica-canciones">
       {canciones.map((c, i) => {
         const on = sonando.endsWith(`id=${encodeURIComponent(c.id)}`);
         return (
           <li key={`${i}-${c.id}`} className={on ? "current" : ""}>
-            <button className="musica-cancion" onClick={() => P.playSongs(canciones, i)}>
+            {sel && <input type="checkbox" className="musica-check" checked={sel.has(i)} onChange={() => alternar(i)} aria-label={`Seleccionar ${c.titulo}`} />}
+            <button className="musica-cancion" onClick={() => (sel ? alternar(i) : P.playSongs(canciones, i))}>
               {conPista ? <span className="musica-pista muted">{c.pista || ""}</span> : <Cover src={P.caratulaUrl(c.caratula, 100)} alt="" size={40} />}
               <span className="musica-textos"><strong>{c.titulo}</strong><span className="muted small">{conPista ? c.artista : [c.artista, c.album].filter(Boolean).join(" · ")}</span></span>
               <span className="muted small">{mmss(c.segundos)}</span>
@@ -362,6 +381,7 @@ function Canciones({ canciones, conPista, edicion }: { canciones: Cancion[]; con
         );
       })}
     </ol>
+    </>
   );
 }
 

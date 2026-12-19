@@ -164,6 +164,8 @@ export function playQueueAt(i: number) {
 // ── Música: una canción se trata como un «episodio» con número negativo (no se guarda posición ni corazón) ──
 const idsCancion = new Map<string, number>();
 const metaCancion = new Map<number, Cancion>();
+/** La canción (de Subsonic) que corresponde a un «episodio» de música, si lo es. */
+export const cancionDe = (episodeId: number): Cancion | undefined => metaCancion.get(episodeId);
 // Lo escuchado de la canción que suena (para estadísticas y scrobble): cuenta como reproducción al pasar de 30 s o la mitad.
 let cMs = 0, cContada = false, cUltimo: number | null = null, cId: number | null = null;
 function cFlush() {

@@ -3,7 +3,7 @@ import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
 import { Back10, Chapters, Close, Descargando, Down, Fwd30, Heart, InfoIcon, Next, Pause, Play, Prev, Subtitles, Up, Zzz } from "./icons";
-import { Enlazado, InfoModal, TranscriptPanel } from "./Info";
+import { Enlazado, InfoModal, LetraPanel, TranscriptPanel } from "./Info";
 import { Modal } from "./ui";
 
 const SPEEDS = [0.8, 1, 1.1, 1.2, 1.3, 1.5, 1.75, 2];
@@ -52,6 +52,7 @@ export function PlayerBar() {
               <p className="muted">{s.episode.has_chapters ? "Cargando capítulos…" : "Este episodio no tiene capítulos."}</p>
             )}
             {!!s.episode.has_transcript && <TranscriptPanel episodioId={s.episode.id} />}
+            {musica && P.cancionDe(s.episode.id) && <LetraPanel cancion={P.cancionDe(s.episode.id)!} episodioId={s.episode.id} />}
             {s.episode.description && (
               <>
                 <h3>Notas del episodio</h3>
@@ -123,7 +124,7 @@ export function PlayerBar() {
             <Zzz />{s.sleepLeft !== null && <span className="sleep-left">{duracion(s.sleepLeft)}</span>}
           </button>
           {!musica && <button className="icon" onClick={() => setInfo(true)} title="Información del episodio"><InfoIcon /></button>}
-          {musica ? null : s.episode.has_transcript
+          {musica ? <button className="icon cc-on" onClick={irASubtitulos} title="Ir a la letra"><Subtitles /></button> : s.episode.has_transcript
             ? <button className="icon cc-on" onClick={irASubtitulos} title="Ir a los subtítulos"><Subtitles /></button>
             : <button className="icon" disabled title="Este episodio no trae subtítulos"><Subtitles /></button>}
           <button className={`icon ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Capítulos y cola"><Chapters /></button>

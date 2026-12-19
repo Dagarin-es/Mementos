@@ -1,6 +1,6 @@
 // Ventanas de información (Tags 2.0 y datos del feed) y de subtítulos (transcripción) de un podcast o episodio.
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, duracion, fecha, type Chapter, type Etiqueta, type InfoEpisodio, type InfoPodcast, type LineaTranscripcion, type Tags2 } from "./api";
+import { api, duracion, fecha, type Cancion, type Chapter, type Letra, type Etiqueta, type InfoEpisodio, type InfoPodcast, type LineaTranscripcion, type Tags2 } from "./api";
 import { Cover, Modal } from "./ui";
 import { seek, usePlayer } from "./player";
 
@@ -167,6 +167,45 @@ export function TranscriptPanel({ episodioId }: { episodioId: number }) {
               </li>
             ))}
           </ol>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Letra de la canción que suena: sincronizada (la línea que suena va resaltada; pulsar salta) o sin tiempos. */
+export function LetraPanel({ cancion, episodioId }: { cancion: Cancion; episodioId: number }) {
+  const [letra, setLetra] = useState<Letra | null | undefined>(undefined);
+  const [seguir, setSeguir] = useState(true);
+  const s = usePlayer();
+  const caja = useRef<HTMLDivElement>(null);
+  const actual = useRef<HTMLLIElement>(null);
+  useEffect(() => { setLetra(undefined); api.letra(cancion).then(setLetra, () => setLetra(null)); }, [cancion.id]);
+  const t = s.episode?.id === episodioId ? s.time * 1000 : -1;
+  let idx = -1;
+  if (letra?.sincronizada && t >= 0) letra.lineas.forEach((l, i) => { if (l.startMs <= t) idx = i; });
+  useEffect(() => {
+    const c = caja.current, li = actual.current;
+    if (seguir && c && li) c.scrollTo({ top: li.offsetTop - c.clientHeight / 3, behavior: "smooth" });
+  }, [idx, seguir]);
+  return (
+    <section className="np-subs glass" id="np-subtitulos" aria-label="Letra">
+      <div className="np-subs-head">
+        <h3>Letra</h3>
+        {letra?.sincronizada && <button className="glass-btn glass pill" onClick={() => setSeguir(!seguir)} aria-pressed={seguir}>{seguir ? "Siguiendo" : "Seguir la línea"}</button>}
+      </div>
+      <div className="np-subs-body" ref={caja}>
+        {letra === undefined ? <p className="muted">Buscando la letra…</p> : letra === null || letra.lineas.length === 0 ? <p className="muted">No he encontrado la letra de esta canción.</p> : (
+          <>
+            <ol className="transcript">
+              {letra.lineas.map((l, i) => (
+                <li key={i} ref={i === idx ? actual : undefined} className={i === idx ? "on" : ""}>
+                  <button onClick={() => l.startMs >= 0 && (setSeguir(true), seek(l.startMs / 1000))} disabled={l.startMs < 0}><span>{l.text || "\u00a0"}</span></button>
+                </li>
+              ))}
+            </ol>
+            <p className="muted small">{letra.sincronizada ? "Sincronizada" : "Sin sincronizar"} · {letra.origen}</p>
+          </>
         )}
       </div>
     </section>

@@ -23,6 +23,11 @@ export interface InfoEpisodio {
 export interface InfoPodcast { id: number; title: string; author: string | null; description: string | null; feed_url: string; link: string | null; tags_json: string | null }
 export interface Etiqueta { name: string; attrs: Record<string, string>; text: string; children: Etiqueta[] }
 export interface Tags2 { tags: Etiqueta[]; info: Record<string, string | string[]> }
+export interface Letra { lineas: { startMs: number; text: string }[]; sincronizada: boolean; origen: string }
+export interface CamposEtiqueta { title?: string; artist?: string; album?: string; albumArtist?: string; year?: string; genre?: string; track?: string; disc?: string }
+export interface EstadoEtiquetas { disponible: boolean; motivo: string; carpeta: string; lotes: { id: string; fecha: number; canciones: number; deshecho: boolean }[] }
+export interface ReleaseMb { mbid: string; titulo: string; artista: string; fecha: string; pais: string; pistas: number }
+export interface ReleaseDetalleMb { mbid: string; album: string; albumArtista: string; anio: string; genero: string; pistas: { disco: number; pista: number; titulo: string; artista: string }[] }
 export interface LineaTranscripcion { startMs: number; speaker: string | null; text: string }
 export interface Chapter { startMs: number; title: string; imageUrl: string | null; url: string | null }
 export interface Hallazgo { title: string; author: string | null; feedUrl: string; imageUrl: string | null; fuente: string }
@@ -122,6 +127,12 @@ export const api = {
     if (!r.ok) throw new Error(j.error ?? j.message ?? `Error ${r.status}`);
     return j as { ok: boolean; texto: string };
   },
+  letra: (c: Cancion) => call<Letra | null>("GET", `/api/musica/letra?${new URLSearchParams({ id: c.id, titulo: c.titulo, artista: c.artista, album: c.album, segundos: String(c.segundos) })}`),
+  etiquetas: () => call<EstadoEtiquetas>("GET", "/api/musica/etiquetas"),
+  aplicarEtiquetas: (cambios: { id: string; campos: CamposEtiqueta }[]) => call<{ lote: string | null; cambiadas: number; errores: { id: string; error: string }[] }>("POST", "/api/musica/etiquetas", { cambios }),
+  deshacerEtiquetas: (lote: string) => call<{ restauradas: number; errores: string[] }>("POST", "/api/musica/etiquetas/deshacer", { lote }),
+  buscarMb: (artista: string, album: string) => call<ReleaseMb[]>("GET", `/api/musica/metadatos?${new URLSearchParams({ artista, album })}`),
+  releaseMb: (mbid: string) => call<ReleaseDetalleMb>("GET", `/api/musica/metadatos?mbid=${encodeURIComponent(mbid)}`),
   probarMusica: (c: MusicaCfg & { password?: string }) => call<ResultadoPing[]>("POST", "/api/musica/probar", c),
 
   listas: () => call<Lista[]>("GET", "/api/listas"),

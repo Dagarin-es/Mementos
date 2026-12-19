@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Estadisticas, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
 import { notify } from "../App";
 import { confirmar } from "../ui";
+import { CambiosEnArchivos } from "./Etiquetas";
 import { ICONOS, iconoUrl, setIcono, setModo, useTema, type Modo } from "../theme";
 
 export type PestanaAjustes = "general" | "podcasts" | "musica";
@@ -233,6 +234,7 @@ function MusicaCard() {
       <label className="check"><input type="checkbox" checked={cfg.certPropio} onChange={(e) => cambia("certPropio", e.target.checked)} /> Certificado propio (autofirmado): acepta el de tus direcciones</label>
       <label className="check"><input type="checkbox" checked={cfg.scrobble} onChange={(e) => cambia("scrobble", e.target.checked)} /> Registrar lo que escuchas en el servidor (scrobble)</label>
       <label className="check"><input type="checkbox" checked={delServidor} onChange={(e) => { localStorage.setItem("musicaCaratulaServidor", e.target.checked ? "1" : "0"); setDelServidor(e.target.checked); }} /> Carátulas de playlist del servidor (apagado: montón de polaroids de Mementos; solo en este navegador)</label>
+      <CambiosEnArchivos />
       <h3>Carátulas de playlist en el servidor</h3>
       <p className="muted small">Mementos dibuja el montón de polaroids con las portadas de cada playlist; aquí puedes subirlas a Navidrome para que las vean también las demás apps. Sustituye la carátula que tenga cada playlist.</p>
       <div className="row-actions">
