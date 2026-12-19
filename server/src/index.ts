@@ -257,6 +257,7 @@ app.get("/api/tmdb/buscar", async (req) => {
   const q = req.query as Record<string, string>;
   return envolver(() => diario.buscar(q.q ?? "", tipoDe(q.tipo)));
 });
+app.get("/api/diario/info-series", async () => envolver(() => diario.infoSeries(diario.lista("tv").filter((x) => x.tmdb_id > 0).map((x) => x.tmdb_id))));
 app.get("/api/tmdb/:tipo/:id", async (req) => {
   const p = req.params as Record<string, string>;
   return envolver(() => diario.detalle(tipoDe(p.tipo), Number(p.id)));

@@ -721,12 +721,12 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
 
 /* ───────── Series y películas (diario) ───────── */
 .diario-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-.diario-tile { display: flex; flex-direction: column; gap: .25rem; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.diario-tile { width: 100%; display: flex; flex-direction: column; gap: .25rem; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
 .diario-poster { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 14px; display: block; background: var(--surface); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
 .diario-poster.sin { display: grid; place-items: center; font-size: 2.2rem; font-weight: 800; color: var(--accent-text); }
 .diario-tile .tile-title { font-weight: 600; font-size: .95rem; }
-.diario-modal { max-width: min(640px, 94vw); }
-.diario-modal .modal-body { max-height: 68vh; overflow-y: auto; padding: 6px; margin: -6px; }
+.modal.diario-modal { width: min(780px, 97vw); max-width: none; padding: 1.1rem .9rem; max-height: 94vh; }
+.diario-modal .modal-body { max-height: 78vh; overflow-y: auto; padding: 6px; margin: -6px; }
 .buscar-form { display: flex; gap: .5rem; margin-bottom: .6rem; }
 .buscar-form input { flex: 1; }
 .resultados { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
@@ -734,24 +734,28 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
 .resultado:hover { background: color-mix(in oklab, var(--accent) 8%, transparent); }
 .resultado .diario-poster { border-radius: 8px; box-shadow: none; }
 .mano { display: grid; gap: .6rem; margin: .6rem 0; }
-.ficha-cab { display: grid; grid-template-columns: 110px 1fr; gap: 1rem; align-items: start; }
+.ficha-cab { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: .4rem 0 .8rem; }
+.ficha-izq { display: grid; gap: .45rem; width: 9.5rem; flex: none; }
+.ficha-fecha { margin: 0; line-height: 1.3; }
+.modal-cab { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .1rem; }
+.modal-cab h2 { margin: 0; }
 .sinopsis { font-size: .92rem; line-height: 1.45; }
 .comentario { display: grid; gap: .3rem; margin-top: .6rem; }
 .comentario textarea { width: 100%; resize: vertical; }
 .temporada-cab { display: flex; justify-content: space-between; width: 100%; background: none; border: 0; color: inherit; padding: .5rem .2rem; border-bottom: 1px solid var(--border); cursor: pointer; font-weight: 600; }
 .temporada-caps { display: grid; gap: .3rem; padding: .5rem .2rem; }
 .pasos { padding-left: 1.2rem; display: grid; gap: .3rem; }
-@media (max-width: 520px) { .ficha-cab { grid-template-columns: 84px 1fr; } }
+@media (max-width: 520px) { .ficha-izq { width: 7.5rem; } }
 .comentario textarea, .mano input, .buscar-form input { font: inherit; color: inherit; background: color-mix(in oklab, var(--surface) 70%, transparent); border: 1px solid var(--border); border-radius: 14px; padding: .55rem .8rem; }
 .pestanas-lista { display: grid; gap: .5rem; margin-top: .6rem; }
 /* 0.18: diario — estados en vertical, vistas, corazón, calendario */
-.estados { display: flex; flex-direction: column; gap: 6px; width: max-content; max-width: 100%; margin: .4rem 0; }
+.estados { display: flex; flex-direction: column; gap: 6px; width: max-content; max-width: 100%; margin: 0 0 0 auto; align-self: center; }
 .estados .seg { justify-content: center; width: 9.5rem; min-height: 38px; border-radius: 14px; border: 1px solid color-mix(in oklab, currentColor 14%, transparent); background: color-mix(in oklab, currentColor 7%, transparent); }
 .estados .seg.is-on { border: 1.5px solid var(--accent-text); background: color-mix(in oklab, var(--accent) 22%, transparent); }
-.ficha-meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.ficha-meta p { margin: 0; }
+.ficha-meta { margin: 0 0 .2rem; }
 .glass-btn.corazon.is-on { color: var(--accent-text); }
-.diario-caja { position: relative; display: block; }
+.diario-caja { position: relative; display: block; width: 100%; }
+.diario-tile { align-items: stretch; }
 .diario-cor { display: inline-flex; color: var(--accent-text); }
 .diario-cor.sobre { position: absolute; top: 6px; right: 6px; background: color-mix(in oklab, var(--surface) 75%, transparent); border-radius: 999px; padding: 4px; }
 .diario-lista { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .4rem; }
@@ -776,3 +780,16 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
 .calendario .modal-body { max-height: 74vh; }
 .codigo-trakt { font-size: 2rem; font-weight: 800; letter-spacing: .25em; text-align: center; color: var(--accent-text); }
 .card-interior { display: grid; gap: .4rem; padding: .8rem; border: 1px solid var(--border); border-radius: 16px; }
+
+/* 0.18.8: lista con más datos, sin óvalo al pasar el ratón, botón de sincronizar */
+.diario-tile:hover:not(:disabled) { background: none; }
+.diario-tile .diario-poster { transition: transform .14s, box-shadow .14s; }
+.diario-tile:hover .diario-poster, .diario-tile:focus-visible .diario-poster { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0,0,0,.38), 0 0 0 2px var(--accent); }
+.diario-fila:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 8%, transparent); }
+.diario-der { display: flex; align-items: center; gap: .7rem; margin-left: auto; text-align: right; flex: none; max-width: 52%; }
+.diario-datos { display: grid; gap: 1px; justify-items: end; }
+.diario-prox { color: var(--accent-text); font-weight: 600; }
+.diario-marcas { display: flex; flex-direction: column; align-items: center; gap: .3rem; min-width: 2.2rem; }
+@media (max-width: 560px) { .diario-der { max-width: 58%; gap: .4rem; } .diario-datos { font-size: .72rem; } }
+@keyframes gira { to { transform: rotate(360deg); } }
+.glass-btn.girando svg { animation: gira 1s linear infinite; }

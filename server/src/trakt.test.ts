@@ -117,3 +117,30 @@ test("serie completa según Trakt (aired_episodes) queda vista con la fecha del 
   const b = d.uno(a.id)!;
   assert.deepEqual([b.estado, b.visto_en], ["visto", fin.visto_en]);
 });
+
+test("dejada: Trakt la marca como dropped → pasa a «dejada» con la fecha del último capítulo; una vista no se toca; al dejarla se oculta en Trakt y no queda pendiente", async () => {
+  const caps = { seasons: [{ number: 1, episodes: [{ number: 1, last_watched_at: "2024-03-01T10:00:00.000Z" }, { number: 2, last_watched_at: "2024-03-05T10:00:00.000Z" }] }] };
+  const { plan } = t.planDe({ ...vacio,
+    vistasSeries: [{ show: { title: "Dejada", year: 2020, ids: { tmdb: 950 }, aired_episodes: 10 }, ...caps }, { show: { title: "Normal", year: 2020, ids: { tmdb: 951 }, aired_episodes: 10 }, ...caps }],
+    dejadas: [{ type: "show", show: { title: "Dejada", year: 2020, ids: { tmdb: 950 } } }] });
+  const dej = plan.find((p) => p.tmdbId === 950)!;
+  assert.equal(dej.dejada, true);
+  assert.equal(plan.find((p) => p.tmdbId === 951)!.dejada, undefined);
+  assert.equal(await t.aplicar(dej), "nuevo");
+  const a = d.lista("tv").find((x) => x.tmdb_id === 950)!;
+  assert.deepEqual([a.estado, a.visto_en, a.eps.length], ["dejada", Date.parse("2024-03-05T10:00:00.000Z"), 2]);
+  // Trakt nunca la pone pendiente ni viendo: sigue dejada al volver a sincronizar
+  assert.equal(await t.aplicar(dej), "igual");
+  assert.equal(d.uno(a.id)!.estado, "dejada");
+  // marcar un capítulo más no la saca de «dejada»
+  const mas = d.cambiar(a.id, { eps: [...a.eps, "1x3"], eps_fechas: { ...a.eps_fechas, "1x3": Date.parse("2024-03-09T10:00:00.000Z") }, total_eps: 10 });
+  assert.deepEqual([mas.estado, mas.visto_en], ["dejada", Date.parse("2024-03-09T10:00:00.000Z")]);
+  // a Trakt: ocultar (dropped) al dejarla y quitarlo al volver a verla; los capítulos vistos no se tocan
+  const viendo = d.cambiar(a.id, { estado: "viendo" });
+  const antesDej = d.cambiar(a.id, { estado: "dejada" });
+  const c1 = t.cargas(viendo, antesDej);
+  assert.equal(c1.length, 1);
+  assert.equal(c1[0].ruta, "/users/hidden/dropped");
+  const c2 = t.cargas(antesDej, d.cambiar(a.id, { estado: "viendo" }));
+  assert.equal(c2.some((c) => c.ruta === "/users/hidden/dropped/remove"), true);
+});

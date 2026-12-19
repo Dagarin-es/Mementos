@@ -13,7 +13,7 @@ export function Cover({ src, alt, size }: { src: string | null | undefined; alt:
 }
 
 /** Ventana modal con <dialog>. */
-export function Modal({ title, onClose, children, actions, className }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; className?: string }) {
+export function Modal({ title, onClose, children, actions, className, cabecera }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; className?: string; cabecera?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -24,7 +24,7 @@ export function Modal({ title, onClose, children, actions, className }: { title:
   }, []);
   return (
     <dialog ref={ref} className={`modal${className ? ` ${className}` : ""}`} onCancel={(e) => { e.preventDefault(); onClose(); }}>
-      <h2>{title}</h2>
+      {cabecera ? <div className="modal-cab"><h2>{title}</h2>{cabecera}</div> : <h2>{title}</h2>}
       {children && <div className="modal-body">{children}</div>}
       <div className="modal-actions">{actions ?? <button onClick={onClose}>Cerrar</button>}</div>
     </dialog>

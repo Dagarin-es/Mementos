@@ -91,17 +91,43 @@ async function tokenValido(): Promise<string> {
   return n.access_token;
 }
 
-async function get(ruta: string): Promise<any> {
+async function pedir(ruta: string): Promise<Response> {
   const tk = await tokenValido();
-  const r = await fetch(API + ruta, { headers: cabeceras(clientId(), tk), signal: AbortSignal.timeout(60_000) });
-  if (!r.ok) throw new Error(`Trakt respondió ${r.status} en ${ruta}`);
-  return (await r.json()) as any[];
+  for (let intento = 0; ; intento++) {
+    const r = await fetch(API + ruta, { headers: cabeceras(clientId(), tk), signal: AbortSignal.timeout(60_000) });
+    if (r.status === 429 && intento < 3) { await new Promise((ok) => setTimeout(ok, Math.min(30, Number(r.headers.get("retry-after") ?? 5)) * 1000)); continue; }
+    if (!r.ok) throw new Error(`Trakt respondió ${r.status} en ${ruta}`);
+    return r;
+  }
+}
+
+async function get(ruta: string): Promise<any> {
+  return (await pedir(ruta)).json();
+}
+
+/** Desde julio de 2026 Trakt pagina las listas (sin `page` solo da la primera, 100 elementos): se piden todas las páginas. */
+async function getTodo(ruta: string): Promise<any[]> {
+  const todo: any[] = [];
+  let antes = "";
+  for (let pagina = 1; pagina <= 200; pagina++) {
+    const r = await pedir(`${ruta}${ruta.includes("?") ? "&" : "?"}page=${pagina}&limit=100`);
+    const j = (await r.json()) as any;
+    if (!Array.isArray(j) || j.length === 0) break;
+    const huella = JSON.stringify(j[0]);
+    if (huella === antes) break; // el servidor no pagina: devolvió lo mismo
+    antes = huella;
+    todo.push(...j);
+    const paginas = Number(r.headers.get("x-pagination-page-count") ?? 0);
+    if (paginas > 0 && pagina >= paginas) break;
+    if (paginas === 0 && j.length < 100) break;
+  }
+  return todo;
 }
 
 // ---------- Traer ----------
 export interface Plan {
   tipo: "tv" | "movie"; tmdbId: number; titulo: string; anio: number; estado: diario.Estado; nota: number; visto_en: number;
-  eps: string[]; eps_fechas: Record<string, number>;
+  eps: string[]; eps_fechas: Record<string, number>; dejada?: boolean;
   /** Trakt dice que has visto todos los capítulos ya emitidos (aired_episodes de Trakt, sin especiales). */
   completa: boolean;
 }
@@ -109,7 +135,7 @@ export interface Plan {
 const ms = (s?: string) => { const t = s ? Date.parse(s) : NaN; return Number.isFinite(t) ? t : 0; };
 
 /** Junta lo que dice Trakt (visto, notas, pendientes) en una entrada por título, con su id de TMDB. Los títulos sin id de TMDB se cuentan aparte. */
-export function planDe(d: { vistasPelis: any[]; vistasSeries: any[]; notasPelis: any[]; notasSeries: any[]; pendPelis: any[]; pendSeries: any[] }): { plan: Plan[]; sinId: number } {
+export function planDe(d: { vistasPelis: any[]; vistasSeries: any[]; notasPelis: any[]; notasSeries: any[]; pendPelis: any[]; pendSeries: any[]; dejadas?: any[] }): { plan: Plan[]; sinId: number } {
   const mapa = new Map<string, Plan>();
   let sinId = 0;
   const entrada = (tipo: "tv" | "movie", x: any): Plan | null => {
@@ -134,6 +160,7 @@ export function planDe(d: { vistasPelis: any[]; vistasSeries: any[]; notasPelis:
     const emitidos = Number(e.show?.aired_episodes ?? 0);
     if (emitidos > 0 && p.eps.length >= emitidos) { p.completa = true; p.estado = "visto"; p.visto_en = Math.max(0, ...Object.values(p.eps_fechas)) || p.visto_en; }
   }
+  for (const e of d.dejadas ?? []) { const x = e?.show ?? e; const p = x?.ids?.tmdb ? entrada("tv", x) : null; if (p) p.dejada = true; }
   for (const e of d.notasPelis) { const p = entrada("movie", e.movie); if (p) { p.nota = Number(e.rating) || 0; if (p.estado === "pendiente") { p.estado = "visto"; p.visto_en = ms(e.rated_at); } } }
   for (const e of d.notasSeries) { const p = entrada("tv", e.show); if (p) { p.nota = Number(e.rating) || 0; if (p.estado === "pendiente") { p.estado = "visto"; p.visto_en = ms(e.rated_at); } } }
   return { plan: [...mapa.values()], sinId };
@@ -151,8 +178,9 @@ export async function aplicar(p: Plan): Promise<"nuevo" | "actualizado" | "igual
       if (p.completa) { estado = "visto"; visto = p.visto_en; }
       else if (total > 0 && p.eps.length >= total) { estado = "visto"; visto = Math.max(0, ...Object.values(p.eps_fechas)) || visto; } else { estado = p.estado === "visto" && total === 0 ? "visto" : "viendo"; visto = estado === "visto" ? visto : 0; }
     }
+    if (p.tipo === "tv" && p.dejada && estado !== "visto") { estado = "dejada"; visto = Math.max(0, ...Object.values(p.eps_fechas)); }
     diario.crear({ tipo: p.tipo, tmdb_id: p.tmdbId, titulo: meta.titulo || p.titulo, anio: meta.anio || p.anio, poster: meta.poster ?? null, sinopsis: meta.sinopsis ?? "", estreno: meta.estreno ?? "",
-      estado, nota: p.nota, visto_en: estado === "visto" ? visto || Date.now() : 0, eps: p.eps, eps_fechas: p.eps_fechas, total_eps: total });
+      estado, nota: p.nota, visto_en: estado === "visto" ? visto || Date.now() : estado === "dejada" ? visto : 0, eps: p.eps, eps_fechas: p.eps_fechas, total_eps: total });
     return "nuevo";
   }
   const it = diario.uno(ya.id)!;
@@ -165,13 +193,16 @@ export async function aplicar(p: Plan): Promise<"nuevo" | "actualizado" | "igual
     if (eps.length !== it.eps.length) { cambios.eps = eps; cambios.eps_fechas = { ...p.eps_fechas, ...it.eps_fechas }; }
   } else if (it.estado === "pendiente" && p.estado === "visto") { cambios.estado = "visto"; cambios.visto_en = p.visto_en || Date.now(); }
   // Trakt dice que la serie está completa y aquí sigue en «viendo»: pasa a «vista» con la fecha del último capítulo (una nota o un «visto» tuyo no se toca)
-  const pasaAVista = p.tipo === "tv" && p.completa && it.estado !== "visto";
-  if (Object.keys(cambios).length === 0 && !pasaAVista) return "igual";
+  const pasaAVista = p.tipo === "tv" && p.completa && it.estado !== "visto" && it.estado !== "dejada";
+  // Trakt la tiene como «dropped»: aquí pasa a «dejada» (si no estaba ya vista)
+  const pasaADejada = p.tipo === "tv" && !!p.dejada && (it.estado === "pendiente" || it.estado === "viendo") && !pasaAVista;
+  if (Object.keys(cambios).length === 0 && !pasaAVista && !pasaADejada) return "igual";
   if (Object.keys(cambios).length) diario.cambiar(ya.id, cambios);
   if (pasaAVista) {
     const f = diario.uno(ya.id)!;
     diario.cambiar(ya.id, { estado: "visto", visto_en: Math.max(0, ...Object.values(f.eps_fechas)) || p.visto_en || Date.now() });
   }
+  if (pasaADejada) diario.cambiar(ya.id, { estado: "dejada" });
   return "actualizado";
 }
 
@@ -190,7 +221,7 @@ export function iniciarAuto() {
 export async function comprobarTitulo(q: string): Promise<string[]> {
   const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   const n = norm(q); if (!n) return ["Escribe un título."];
-  const [vistas, notas, pend] = await Promise.all([get("/sync/watched/shows?extended=full"), get("/sync/ratings/shows"), get("/sync/watchlist/shows")]);
+  const [vistas, notas, pend] = await Promise.all([getTodo("/sync/watched/shows?extended=full"), getTodo("/sync/ratings/shows"), getTodo("/sync/watchlist/shows")]);
   const out: string[] = [];
   const mias = diario.lista("tv").filter((x) => norm(x.titulo).includes(n));
   const ids = new Set(mias.map((x) => x.tmdb_id).filter((x) => x > 0));
@@ -216,17 +247,22 @@ export async function comprobarTitulo(q: string): Promise<string[]> {
   return out;
 }
 
-/** Si Trakt da una serie como vista (reproducciones) pero sin lista de capítulos, se piden sus capítulos por el progreso de esa serie. */
+/** Desde 2026 la lista de series vistas ya no trae los capítulos: se piden por el progreso de cada serie (con los emitidos). */
 export async function rellenarSinCapitulos(vistasSeries: any[]): Promise<number> {
-  const faltan = vistasSeries.filter((e) => Number(e.plays ?? 0) > 0 && !(e.seasons ?? []).some((t: any) => Number(t.number) > 0 && (t.episodes ?? []).length > 0) && e.show?.ids?.trakt);
-  let hechas = 0;
-  for (const e of faltan) {
-    try {
-      const pr = await get(`/shows/${e.show.ids.trakt}/progress/watched?specials=false&hidden=true`);
-      const seasons = (pr.seasons ?? []).map((t: any) => ({ number: t.number, episodes: (t.episodes ?? []).filter((c: any) => c.completed).map((c: any) => ({ number: c.number, last_watched_at: c.last_watched_at })) })).filter((t: any) => t.episodes.length);
-      if (seasons.length) { e.seasons = seasons; hechas++; }
-    } catch { /* se queda sin capítulos */ }
-  }
+  const faltan = vistasSeries.filter((e) => !(e.seasons ?? []).some((t: any) => Number(t.number) > 0 && (t.episodes ?? []).length > 0) && e.show?.ids?.trakt);
+  let hechas = 0, i = 0;
+  const obrero = async () => {
+    while (i < faltan.length) {
+      const e = faltan[i++];
+      try {
+        const pr = await get(`/shows/${e.show.ids.trakt}/progress/watched?specials=false&hidden=true`);
+        const seasons = (pr.seasons ?? []).map((t: any) => ({ number: t.number, episodes: (t.episodes ?? []).filter((c: any) => c.completed).map((c: any) => ({ number: c.number, last_watched_at: c.last_watched_at })) })).filter((t: any) => t.episodes.length);
+        if (Number(pr.aired) > 0) e.show.aired_episodes = Number(pr.aired);
+        if (seasons.length) { e.seasons = seasons; hechas++; }
+      } catch { /* se queda sin capítulos */ }
+    }
+  };
+  await Promise.all([obrero(), obrero(), obrero(), obrero()]);
   return hechas;
 }
 
@@ -241,10 +277,11 @@ export function traer(): Progreso {
   (async () => {
     try {
       const [vistasPelis, vistasSeries, notasPelis, notasSeries, pendPelis, pendSeries] = await Promise.all([
-        get("/sync/watched/movies"), get("/sync/watched/shows?extended=full"), get("/sync/ratings/movies"), get("/sync/ratings/shows"), get("/sync/watchlist/movies"), get("/sync/watchlist/shows"),
+        getTodo("/sync/watched/movies"), getTodo("/sync/watched/shows?extended=full"), getTodo("/sync/ratings/movies"), getTodo("/sync/ratings/shows"), getTodo("/sync/watchlist/movies"), getTodo("/sync/watchlist/shows"),
       ]);
+      const dejadas = await getTodo("/users/hidden/dropped?type=show").catch(() => [] as any[]);
       const rellenadas = await rellenarSinCapitulos(vistasSeries);
-      const { plan, sinId } = planDe({ vistasPelis, vistasSeries, notasPelis, notasSeries, pendPelis, pendSeries });
+      const { plan, sinId } = planDe({ vistasPelis, vistasSeries, notasPelis, notasSeries, pendPelis, pendSeries, dejadas });
       progreso.total = plan.length; progreso.sinId = sinId; progreso.mensaje = "Añadiendo al diario…";
       const series = plan.filter((p) => p.tipo === "tv"), pelis = plan.filter((p) => p.tipo === "movie");
       progreso.detalle = `Trakt: ${vistasPelis.length} películas vistas, ${vistasSeries.length} series con capítulos vistos (${series.filter((p) => p.completa).length} completas según Trakt), ${notasPelis.length + notasSeries.length} notas, ${pendPelis.length + pendSeries.length} pendientes. En el plan: ${pelis.length} películas y ${series.length} series.${rellenadas ? ` Capítulos pedidos aparte a Trakt para ${rellenadas} series.` : ""}`;
@@ -282,6 +319,9 @@ export function cargas(antes: diario.Item | undefined, d: diario.Item) {
       if (porTemp.size) out.push({ ruta: "/sync/history", cuerpo: { shows: [{ ids, seasons: [...porTemp].map(([number, episodes]) => ({ number, episodes })) }] } });
     }
   }
+  // «Dejada»: en Trakt se oculta de «Dropped»/progreso (el historial se conserva); nunca se marca como pendiente. Al volver a verla, se quita de ahí.
+  if (d.tipo === "tv" && d.estado === "dejada" && antes?.estado !== "dejada") out.push({ ruta: "/users/hidden/dropped", cuerpo: { shows: [{ ids, hidden_at: iso(0) }] } });
+  if (d.tipo === "tv" && d.estado !== "dejada" && antes?.estado === "dejada") out.push({ ruta: "/users/hidden/dropped/remove", cuerpo: { shows: [{ ids }] } });
   const clave = d.tipo === "movie" ? "movies" : "shows";
   if (d.nota !== (antes?.nota ?? 0)) {
     if (d.nota > 0) out.push({ ruta: "/sync/ratings", cuerpo: { [clave]: [{ ids, rating: d.nota, rated_at: iso(0) }] } });
@@ -294,6 +334,10 @@ export async function empujar(antes: diario.Item | undefined, d: diario.Item) {
   if (!leerToken()) return;
   try {
     const tk = await tokenValido();
-    for (const c of cargas(antes, d)) await fetch(API + c.ruta, { method: "POST", headers: cabeceras(clientId(), tk), body: JSON.stringify(c.cuerpo), signal: AbortSignal.timeout(20_000) });
+    for (const c of cargas(antes, d)) {
+      const r = await fetch(API + c.ruta, { method: "POST", headers: cabeceras(clientId(), tk), body: JSON.stringify(c.cuerpo), signal: AbortSignal.timeout(20_000) });
+      // Si Trakt no conoce «dropped», se oculta del progreso (misma idea, otra sección)
+      if (!r.ok && c.ruta.startsWith("/users/hidden/dropped")) await fetch(API + c.ruta.replace("/dropped", "/progress_watched"), { method: "POST", headers: cabeceras(clientId(), tk), body: JSON.stringify(c.cuerpo), signal: AbortSignal.timeout(20_000) });
+    }
   } catch { /* si Trakt no responde, el diario no se resiente */ }
 }

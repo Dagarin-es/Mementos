@@ -46,7 +46,8 @@ export interface ArtistaM { id: string; nombre: string; caratula: string | null;
 export interface ListaM { id: string; nombre: string; canciones: number; segundos: number; caratula: string | null }
 export interface NotaMusica { song_id: string; rating: number; title: string; artist: string; album: string; album_id: string | null; cover: string | null; seconds: number }
 export type TipoMedia = "tv" | "movie";
-export type EstadoMedia = "pendiente" | "viendo" | "visto";
+export type EstadoMedia = "pendiente" | "viendo" | "visto" | "dejada";
+export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean }
 export interface ItemDiario {
   id: number; tipo: TipoMedia; tmdb_id: number; titulo: string; anio: number; poster: string | null; sinopsis: string;
   estado: EstadoMedia; nota: number; comentario: string; visto_en: number; eps: string[]; total_eps: number;
@@ -142,6 +143,7 @@ export const api = {
   diarioNuevo: (b: Partial<ItemDiario>) => call<ItemDiario>("POST", "/api/diario", b),
   diarioCambiar: (id: number, b: Partial<ItemDiario>) => call<ItemDiario>("PUT", `/api/diario/${id}`, b),
   trakt: () => call<EstadoTrakt>("GET", "/api/trakt"),
+  infoSeries: () => call<Record<number, InfoSerie>>("GET", "/api/diario/info-series"),
   traktApp: (client_id: string, client_secret: string) => call<EstadoTrakt>("PUT", "/api/trakt", { client_id, client_secret }),
   traktCodigo: () => call<CodigoTrakt>("POST", "/api/trakt/codigo"),
   traktSondear: (device_code: string) => call<{ estado: "pendiente" | "ok" | "caducado" | "denegado"; usuario?: string }>("POST", "/api/trakt/sondear", { device_code }),

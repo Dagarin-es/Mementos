@@ -1,10 +1,10 @@
 // Series y películas: tu diario (pendiente, viendo, visto), con corazón, fecha de visionado, la nota de 10 estrellas, un comentario y, en las series, los capítulos vistos.
 // Se busca en TMDB (títulos y carátulas en español); si no sale, se puede añadir a mano. Nota y comentario solo salen cuando está vista.
 import { useEffect, useMemo, useState } from "react";
-import { api, type CapituloTmdb, type DetalleTmdb, type EstadoMedia, type ItemDiario, type ResultadoTmdb, type TipoMedia } from "../api";
+import { api, type CapituloTmdb, type DetalleTmdb, type EstadoMedia, type InfoSerie, type ItemDiario, type ResultadoTmdb, type TipoMedia } from "../api";
 import { Estrellas, NotaChip } from "../notas";
 import { Modal, confirmar } from "../ui";
-import { Back, Calendar, Grid, Heart, Plus, Rows, Search, Trash } from "../icons";
+import { Back, Calendar, Grid, Heart, Plus, Rows, Search, Sync, Trash } from "../icons";
 import { notify } from "../App";
 
 const NOMBRES: Record<TipoMedia, { plural: string; uno: string }> = {
@@ -13,9 +13,9 @@ const NOMBRES: Record<TipoMedia, { plural: string; uno: string }> = {
 };
 type Filtro = EstadoMedia | "todo" | "corazon";
 const ESTADOS: { id: Filtro; nombre: string }[] = [
-  { id: "todo", nombre: "Todo" }, { id: "viendo", nombre: "Viendo" }, { id: "pendiente", nombre: "Pendiente" }, { id: "visto", nombre: "Visto" }, { id: "corazon", nombre: "" },
+  { id: "todo", nombre: "Todo" }, { id: "viendo", nombre: "Viendo" }, { id: "pendiente", nombre: "Pendiente" }, { id: "visto", nombre: "Visto" }, { id: "dejada", nombre: "Dejadas" }, { id: "corazon", nombre: "" },
 ];
-const TXT_ESTADO: Record<EstadoMedia, string> = { pendiente: "Pendiente", viendo: "Viendo", visto: "Visto" };
+const TXT_ESTADO: Record<EstadoMedia, string> = { pendiente: "Pendiente", viendo: "Viendo", visto: "Visto", dejada: "Dejada" };
 const errorTxt = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // ───────── Fechas (siempre a mediodía local, para que ningún huso horario cambie el día) ─────────
@@ -25,6 +25,9 @@ export const deInput = (s: string) => new Date(`${s}T12:00:00`).getTime();
 const fechaTxt = (ms: number) => new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
 const estrenoMs = (s: string) => (/^\d{4}-\d{2}-\d{2}/.test(s) ? deInput(s.slice(0, 10)) : 0);
 const hoyMs = () => deInput(aInput(Date.now()));
+const fCorta = (ms: number) => new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+/** Última vez que viste algo de ella: el último capítulo con fecha (series) o la fecha de visionado. */
+const ultimaVez = (i: ItemDiario) => Math.max(0, i.visto_en || 0, ...Object.values(i.eps_fechas ?? {}));
 
 export function Diario({ tipo }: { tipo: TipoMedia }) {
   const n = NOMBRES[tipo];
@@ -35,8 +38,23 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
   const [calendario, setCalendario] = useState(false);
   const [lista, setLista] = useState(localStorage.getItem("mementos-diario-vista") === "lista");
 
+  const [info, setInfo] = useState<Record<number, InfoSerie>>({});
+  const [sinc, setSinc] = useState(false);
   const cargar = () => api.diario(tipo).then(setItems, (e) => { notify(errorTxt(e)); setItems([]); });
-  useEffect(() => { setItems(null); setFiltro("todo"); cargar(); }, [tipo]);
+  useEffect(() => { setItems(null); setFiltro("todo"); setInfo({}); cargar(); if (tipo === "tv") api.infoSeries().then(setInfo, () => {}); }, [tipo]);
+  const sincronizar = async () => {
+    if (sinc) return;
+    try {
+      const t = await api.trakt();
+      if (!t.conectado) { notify("Trakt no está conectado: se conecta en Ajustes → Trakt."); location.hash = "#/ajustes"; return; }
+      setSinc(true);
+      let p = await api.traktTraer();
+      while (p.estado === "corriendo") { await new Promise((r) => setTimeout(r, 1500)); p = await api.traktProgreso(); }
+      await cargar();
+      notify(p.estado === "error" ? p.mensaje : `Trakt: ${p.nuevos} nuevos y ${p.actualizados} actualizados.`);
+    } catch (e) { notify(errorTxt(e)); }
+    setSinc(false);
+  };
 
   const vistos = useMemo(() => (items ?? []).filter((i) => filtro === "todo" || (filtro === "corazon" ? i.liked : i.estado === filtro)), [items, filtro]);
   const actual = items?.find((i) => i.id === abierto) ?? null;
@@ -49,6 +67,7 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
       <div className="toolbar">
         <h1 className="large-title">{n.plural}</h1>
         <div className="row">
+          <button className={`glass-btn glass${sinc ? " girando" : ""}`} onClick={sincronizar} disabled={sinc} title="Sincronizar con Trakt" aria-label="Sincronizar con Trakt"><Sync /></button>
           <button className="glass-btn glass" onClick={() => setCalendario(true)} title="Calendario de lo visto" aria-label="Calendario de lo visto"><Calendar /></button>
           <button className="glass-btn glass" onClick={cambiarVista} title={lista ? "Ver en mosaico" : "Ver en lista"} aria-label={lista ? "Ver en mosaico" : "Ver en lista"}>{lista ? <Grid /> : <Rows />}</button>
           <button className="glass-btn glass pill" onClick={() => setAnadiendo(true)}><Plus /> Añadir</button>
@@ -73,8 +92,7 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
               <button className="diario-fila" onClick={() => setAbierto(i.id)}>
                 <Poster src={i.poster} alt={i.titulo} />
                 <span className="diario-fila-txt"><strong>{i.titulo}</strong><span className="muted small">{sub(i)}</span></span>
-                <NotaChip valor={i.estado === "visto" ? i.nota : 0} />
-                {i.liked && <span className="diario-cor" aria-label="Favorita"><Heart on size={16} /></span>}
+                <Datos i={i} inf={info[i.tmdb_id]} />
               </button>
             </li>
           ))}
@@ -86,7 +104,7 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
               <span className="diario-caja"><Poster src={i.poster} alt={i.titulo} />{i.liked && <span className="diario-cor sobre" aria-label="Favorita"><Heart on size={16} /></span>}</span>
               <span className="tile-title">{i.titulo}</span>
               <span className="tile-sub muted small">{sub(i)}</span>
-              <NotaChip valor={i.estado === "visto" ? i.nota : 0} />
+              <NotaChip valor={i.nota} />
             </button>
           ))}
         </div>
@@ -95,6 +113,22 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
       {calendario && items && <Calendario items={items} tipo={tipo} onClose={() => setCalendario(false)} onAbrir={(id) => { setCalendario(false); setAbierto(id); }} />}
       {actual && <Ficha item={actual} onClose={() => setAbierto(null)} onCambio={reemplazar} onBorrado={() => { setAbierto(null); cargar(); }} />}
     </div>
+  );
+}
+
+/** Parte derecha de cada fila de la lista: temporadas, capítulos, última vez, próxima emisión, nota y corazón. */
+function Datos({ i, inf }: { i: ItemDiario; inf?: InfoSerie }) {
+  const ult = ultimaVez(i);
+  const prox = i.tipo === "tv" && inf?.proxima && i.estado !== "dejada" ? estrenoMs(inf.proxima) : 0;
+  return (
+    <span className="diario-der">
+      <span className="diario-datos small muted">
+        {i.tipo === "tv" && <span>{inf ? `${inf.temporadas} ${inf.temporadas === 1 ? "temporada" : "temporadas"} · ` : ""}{i.eps.length}{i.total_eps ? `/${i.total_eps}` : ""} cap.</span>}
+        {ult > 0 && <span>{i.estado === "dejada" ? "Dejada tras" : "Última vez"}: {fCorta(ult)}</span>}
+        {prox > 0 && <span className="diario-prox">Próxima: {fCorta(prox)}{inf!.proximaT ? ` (T${inf!.proximaT}·E${inf!.proximaE})` : ""}</span>}
+      </span>
+      <span className="diario-marcas"><NotaChip valor={i.nota} />{i.liked && <span className="diario-cor" aria-label="Favorita"><Heart on size={16} /></span>}</span>
+    </span>
   );
 }
 
@@ -194,6 +228,7 @@ function PedirFecha({ titulo, estreno, estrenoTxt, onElegir, onClose }: { titulo
 function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClose: () => void; onCambio: (i: ItemDiario) => void; onBorrado: () => void }) {
   const [comentario, setComentario] = useState(item.comentario);
   const [pidiendo, setPidiendo] = useState<"visto" | "fecha" | null>(null);
+  const [ocupado, setOcupado] = useState(false);
   useEffect(() => setComentario(item.comentario), [item.id]);
   const cambiar = (b: Partial<ItemDiario>) => api.diarioCambiar(item.id, b).then(onCambio, (e) => notify(errorTxt(e)));
   const borrar = async () => {
@@ -202,28 +237,62 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
     onBorrado();
   };
   const f0 = estrenoMs(item.estreno);
-  const elegida = (e: Eleccion) => { const ms = e === "estreno" ? f0 : e; setPidiendo(null); cambiar(pidiendo === "visto" ? { estado: "visto", visto_en: ms } : { visto_en: ms }); };
+  const conCapitulos = item.tipo === "tv" && item.tmdb_id > 0;
+
+  /** Marca todos los capítulos ya emitidos: con la fecha de estreno de cada uno, o con la fecha elegida. Los que ya tenían fecha la conservan. */
+  const marcarSerieEntera = async (e: Eleccion) => {
+    setOcupado(true);
+    try {
+      const det = await api.tmdbDetalle("tv", item.tmdb_id);
+      const hoy = hoyMs(); const eps = new Set(item.eps); const f = { ...item.eps_fechas };
+      const ultima = det.temporadas[det.temporadas.length - 1]?.n; let sinEmitir = 0;
+      for (const t of det.temporadas) {
+        const caps = await api.tmdbTemporada(item.tmdb_id, t.n);
+        for (const c of caps) {
+          const k = `${t.n}x${c.n}`; const est = estrenoMs(c.fecha);
+          if (est > hoy || (est === 0 && t.n === ultima)) { sinEmitir++; continue; } // todavía sin emitir
+          eps.add(k); if (!f[k]) f[k] = e === "estreno" ? est || hoy : e;
+        }
+      }
+      await cambiar({ estado: "viendo", eps: [...eps], eps_fechas: f, total_eps: det.totalEps });
+      if (sinEmitir) notify(`Hay ${sinEmitir} capítulos sin emitir: la serie sigue en «Viendo».`);
+    } catch (err) {
+      notify(`No se han podido leer los capítulos (${errorTxt(err)}). Se marca como vista con una sola fecha.`);
+      await cambiar({ estado: "visto", visto_en: e === "estreno" ? f0 || hoyMs() : e });
+    }
+    setOcupado(false);
+  };
+  const elegida = (e: Eleccion) => {
+    const modo = pidiendo; setPidiendo(null);
+    if (modo === "visto" && conCapitulos) { marcarSerieEntera(e); return; }
+    const ms = e === "estreno" ? f0 : e;
+    cambiar(modo === "visto" ? { estado: "visto", visto_en: ms } : { visto_en: ms });
+  };
   const alEstado = (e: EstadoMedia) => { if (e === item.estado) return; if (e === "visto") setPidiendo("visto"); else cambiar({ estado: e }); };
+  const corazon = (
+    <button className={`glass-btn glass corazon${item.liked ? " is-on" : ""}`} onClick={() => cambiar({ liked: !item.liked })} aria-pressed={item.liked} title={item.liked ? "Quitar de favoritas" : "Marcar como favorita"} aria-label={item.liked ? "Quitar de favoritas" : "Marcar como favorita"}><Heart on={item.liked} /></button>
+  );
   return (
-    <Modal title={item.titulo} onClose={onClose} className="diario-modal" actions={<>
+    <Modal title={item.titulo} cabecera={corazon} onClose={onClose} className="diario-modal" actions={<>
       <button className="danger" onClick={borrar}><Trash /> Quitar</button><button onClick={onClose}>Cerrar</button></>}>
+      <p className="muted small ficha-meta">{[item.anio || null, item.tmdb_id ? "TMDB" : "A mano"].filter(Boolean).join(" · ")}</p>
       <div className="ficha-cab">
-        <Poster src={item.poster} alt={item.titulo} />
-        <div>
-          <div className="ficha-meta">
-            <p className="muted small">{[item.anio || null, item.tmdb_id ? "TMDB" : "A mano"].filter(Boolean).join(" · ")}</p>
-            <button className={`glass-btn glass corazon${item.liked ? " is-on" : ""}`} onClick={() => cambiar({ liked: !item.liked })} aria-pressed={item.liked} title={item.liked ? "Quitar de favoritas" : "Marcar como favorita"} aria-label={item.liked ? "Quitar de favoritas" : "Marcar como favorita"}><Heart on={item.liked} /></button>
-          </div>
-          <div className="estados" role="radiogroup" aria-label="Estado">
-            {(["pendiente", "viendo", "visto"] as EstadoMedia[]).map((e) => (
-              <button key={e} role="radio" aria-checked={item.estado === e} className={`seg${item.estado === e ? " is-on" : ""}`} onClick={() => alEstado(e)}>{TXT_ESTADO[e]}</button>
-            ))}
-          </div>
-          {item.estado === "visto" && item.visto_en > 0 && (
-            <p className="muted small">{item.tipo === "tv" ? "Terminada" : "Vista"} el {fechaTxt(item.visto_en)} · <button className="link" onClick={() => setPidiendo("fecha")}>cambiar</button></p>
+        <div className="ficha-izq">
+          <Poster src={item.poster} alt={item.titulo} />
+          {(item.estado === "visto" || item.estado === "dejada") && item.visto_en > 0 && (
+            <p className="muted small ficha-fecha">
+              {item.estado === "dejada" ? "Dejada tras ver el" : item.tipo === "tv" ? "Terminada el" : "Vista el"} {fCorta(item.visto_en)}
+              {item.estado === "visto" && <> · <button className="link" onClick={() => setPidiendo("fecha")}>cambiar</button></>}
+            </p>
           )}
         </div>
+        <div className="estados" role="radiogroup" aria-label="Estado">
+          {(["pendiente", "viendo", "visto", "dejada"] as EstadoMedia[]).map((e) => (
+            <button key={e} role="radio" aria-checked={item.estado === e} disabled={ocupado} className={`seg${item.estado === e ? " is-on" : ""}`} onClick={() => alEstado(e)}>{TXT_ESTADO[e]}</button>
+          ))}
+        </div>
       </div>
+      {ocupado && <p className="muted small">Marcando los capítulos con su fecha de estreno…</p>}
       {item.sinopsis && <p className="sinopsis">{item.sinopsis}</p>}
       {item.estado === "visto" && (
         <>
@@ -235,7 +304,12 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
         </>
       )}
       {item.tipo === "tv" && <Progreso item={item} cambiar={cambiar} />}
-      {pidiendo && <PedirFecha titulo={pidiendo === "visto" ? `¿Cuándo ${item.tipo === "tv" ? "la terminaste" : "la viste"}?` : "Cambiar la fecha"} estreno={f0 > 0} estrenoTxt={f0 ? `Día de estreno (${fechaTxt(f0)})` : undefined} onElegir={elegida} onClose={() => setPidiendo(null)} />}
+      {pidiendo && (
+        <PedirFecha titulo={pidiendo === "visto" ? `¿Cuándo ${item.tipo === "tv" ? "la terminaste" : "la viste"}?` : "Cambiar la fecha"}
+          estreno={pidiendo === "visto" && conCapitulos ? true : f0 > 0}
+          estrenoTxt={pidiendo === "visto" && conCapitulos ? "Día de estreno de cada capítulo" : f0 ? `Día de estreno (${fechaTxt(f0)})` : undefined}
+          onElegir={elegida} onClose={() => setPidiendo(null)} />
+      )}
     </Modal>
   );
 }

@@ -4,7 +4,7 @@ import { db } from "./db.js";
 import { cifrar, descifrar } from "./musica.js";
 
 export type Tipo = "tv" | "movie";
-export type Estado = "pendiente" | "viendo" | "visto";
+export type Estado = "pendiente" | "viendo" | "visto" | "dejada";
 export interface Item {
   id: number; tipo: Tipo; tmdb_id: number; titulo: string; anio: number; poster: string | null; sinopsis: string;
   estado: Estado; nota: number; comentario: string; visto_en: number; eps: string[]; total_eps: number; created_at: number; updated_at: number;
@@ -77,6 +77,33 @@ export async function temporada(id: number, n: number) {
   return ((j.episodes ?? []) as any[]).map((e) => ({ n: Number(e.episode_number), titulo: String(e.name ?? ""), fecha: String(e.air_date ?? "") }));
 }
 
+/** Temporadas y próxima emisión de una serie, para la vista de lista. Se guarda en memoria 12 horas (no se toca la base de datos). */
+export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean }
+const cacheInfo = new Map<number, { t: number; v: InfoSerie }>();
+export async function infoSeries(ids: number[]): Promise<Record<number, InfoSerie>> {
+  const out: Record<number, InfoSerie> = {};
+  const faltan: number[] = [];
+  for (const id of ids) { const c = cacheInfo.get(id); if (c && Date.now() - c.t < 12 * 3600_000) out[id] = c.v; else faltan.push(id); }
+  let i = 0;
+  const obrero = async () => {
+    while (i < faltan.length) {
+      const id = faltan[i++];
+      try {
+        const j = await tmdb(`/tv/${id}`);
+        const n = j.next_episode_to_air;
+        const v: InfoSerie = {
+          temporadas: ((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0 && (s.episode_count > 0 || s.air_date)).length,
+          proxima: String(n?.air_date ?? ""), proximaT: Number(n?.season_number ?? 0), proximaE: Number(n?.episode_number ?? 0),
+          enEmision: j.in_production === true && j.status !== "Ended" && j.status !== "Canceled",
+        };
+        cacheInfo.set(id, { t: Date.now(), v }); out[id] = v;
+      } catch { /* sin datos de esa serie */ }
+    }
+  };
+  await Promise.all([obrero(), obrero(), obrero(), obrero(), obrero(), obrero()]);
+  return out;
+}
+
 // ---------- Diario ----------
 const json = <T,>(s: string, vacio: T): T => { try { return JSON.parse(s) ?? vacio; } catch { return vacio; } };
 const fila = (r: any): Item => ({ ...r, eps: json<string[]>(r.eps, []), eps_fechas: json<Record<string, number>>(r.eps_fechas, {}), liked: !!r.liked });
@@ -94,7 +121,7 @@ export const lista = (tipo?: string): Item[] =>
 export const uno = (id: number): Item | undefined => { const r = db.prepare("SELECT * FROM media_items WHERE id = ?").get(id); return r ? fila(r) : undefined; };
 
 const TIPOS = new Set(["tv", "movie"]);
-const ESTADOS = new Set(["pendiente", "viendo", "visto"]);
+const ESTADOS = new Set(["pendiente", "viendo", "visto", "dejada"]);
 
 export function notaValida(n: unknown): number {
   if (!Number.isInteger(n) || (n as number) < 0 || (n as number) > 10) throw new Error("La nota va de 1 a 10 estrellas, sin medias");
@@ -131,7 +158,9 @@ export function cambiar(id: number, b: Record<string, unknown>): Item {
     if (!ESTADOS.has(String(b.estado))) throw new Error("Estado no válido");
     n.estado = b.estado as Estado;
     if (n.estado === "visto" && !n.visto_en) n.visto_en = Date.now();
-    if (n.estado !== "visto") n.visto_en = 0;
+    // «Dejada»: guarda la fecha de lo último que viste (el último capítulo con fecha); sin capítulos, ninguna
+    if (n.estado === "dejada") n.visto_en = maxFecha(n.eps_fechas) || 0;
+    else if (n.estado !== "visto") n.visto_en = 0;
   }
   if (b.nota !== undefined) n.nota = notaValida(b.nota);
   if (b.comentario !== undefined) n.comentario = String(b.comentario);
@@ -147,6 +176,7 @@ export function cambiar(id: number, b: Record<string, unknown>): Item {
   // Una serie con todos los capítulos vistos está vista (con la fecha del último); con alguno, «viendo»; si quitas alguno, deja de estar vista
   if (n.tipo === "tv" && Array.isArray(b.eps)) {
     if (n.total_eps > 0 && n.eps.length >= n.total_eps) { n.estado = "visto"; n.visto_en = maxFecha(n.eps_fechas) || n.visto_en || Date.now(); }
+    else if (n.estado === "dejada") n.visto_en = maxFecha(n.eps_fechas) || n.visto_en; // una serie dejada sigue dejada aunque marques o quites capítulos
     else if (n.eps.length > 0 && (n.estado === "pendiente" || n.estado === "visto") && n.total_eps > 0) { n.estado = "viendo"; n.visto_en = 0; }
     else if (n.eps.length > 0 && n.estado === "pendiente") n.estado = "viendo";
   }
