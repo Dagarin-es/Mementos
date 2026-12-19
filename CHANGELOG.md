@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.18.6 — 19 dic 2026
+- **Diagnóstico de Trakt (web, Ajustes → Trakt)**: «Comprobar una serie» ahora cruza también por el id de TMDB que tiene la serie en Mementos, porque Trakt guarda el título original o en inglés y no salía.
+- Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).
+
 ## 0.18.5 — 19 dic 2026
 - **Web, Ajustes → Trakt: «Comprobar una serie (diagnóstico)»**: escribes un título y enseña lo que dice Trakt (id de TMDB, capítulos emitidos y vistos, nota) junto a lo que hay en Mementos (estado, capítulos, id de TMDB), para ver por qué una serie no cuadra.
 - Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).
