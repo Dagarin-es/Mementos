@@ -785,6 +785,8 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                     }
                 }
             }
+            if (pestana == 0) item { PestanasCard() }
+            if (pestana == 0) item { TmdbCard() }
             if (pestana == 1) item {
                 Column(Modifier.fillMaxWidth().tarjeta().padding(vertical = 8.dp)) {
                     Text("Novedades y descargas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
@@ -966,7 +968,7 @@ private fun EspacioCard() {
 }
 
 @Composable
-private fun SwitchRow(title: String, detail: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, detail: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

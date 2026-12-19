@@ -130,3 +130,11 @@ Dos entregas por versión, con el mismo número:
 - ⋮: «Mementos X.Y.Z» arriba, «Cambios de la versión» pequeño debajo.
 - Aparcado por Daniel: episodio de «Están locos estos romanos» que no suena en la web.
 - **0.17 decidida**: elegir pestañas en Ajustes → General, Libros, Series/Películas con TMDB (clave pegada en Ajustes, cifrada, no sincronizada). **Trakt, para otra fase.**
+
+## Hecho en la 0.17 (decisiones)
+- **Series y Películas = diario con TMDB** (`language=es-ES`). Modelo igual en servidor (`media_items`, migración 15), app (`MediaItemDiario`, Room v9) y web: tipo `tv|movie`, tmdbId (0 = a mano), título, año, carátula, sinopsis, estado `pendiente|viendo|visto`, nota **entera 0–10** (sin medias), comentario, capítulos vistos (`TxE`), total. Serie: pasa a `viendo` al ver un capítulo y a `visto` con todos. Copia de seguridad: clave `diario`, sin duplicados (por tmdbId o título+año).
+- **Clave de TMDB**: v3 (≤40 caracteres, en la URL) o token v4 (cabecera). App: `Ajustes.tmdbClave` cifrada con Keystore; servidor: ajuste `tmdb_clave` cifrado (AES-256-GCM). Cada sitio la suya, sin sincronizar y fuera de la copia. La app busca directo en TMDB (sin servidor); la web usa `/api/tmdb/*`.
+- **Pestañas a elegir** (Ajustes → General): app `Ajustes.pestanas` (nombres de `Seccion`), web `localStorage mementos-pestanas`. Dock y deslizar usan solo las visibles; si Podcasts está oculta se entra por la primera visible; sin ninguna, `SinPestanas` con botón a Ajustes.
+- **Widgets**: solo Seguir escuchando y Novedades (el de Música y Podcasts se quitó).
+- **Trakt: otra fase.** Libros sigue «próximamente».
+

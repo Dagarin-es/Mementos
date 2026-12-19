@@ -262,7 +262,7 @@ Reparto acordado (cada trozo, una versión):
 - [x] Valoración de 1 a 10 estrellas **enteras** (sin medias), en reproductor y ficha, visible en listas; media del podcast; Navidrome (10→5). Música ♥ (8+) y «En cola» como icono, Libros, deslizar entre secciones, música recordada al cerrar, minirreproductor web adaptable, ⋮ con versión primero, widgets nuevos. Ver CHANGELOG.
 - Podcast «Están locos estos romanos» (episodio «Exceso en la cadena de subcontratación») que no suena en la web (en la app sí): **aparcado por Daniel**; si vuelve a pasar con otro episodio, se retoma.
 
-## Probar la 0.16 (lo primero)
+## Probar la 0.16 (lo que sigue sin marcar)
 - [ ] Notas: poner estrellas en un episodio y en una canción (reproductor y ficha ⓘ); ver el chip en las listas y la media en el podcast. En Navidrome, la canción debe quedar con la nota convertida (7 → 4 estrellas).
 - [ ] Música: pestaña ♥ (8 o más) y «En cola» con icono; la lupa sigue al final.
 - [ ] Música recordada: poner una canción, cerrar la app (y la web) y volver a abrir: queda lista en pausa, en la misma canción y punto, con su cola.
@@ -272,7 +272,17 @@ Reparto acordado (cada trozo, una versión):
 - [ ] Web: minirreproductor flotante adaptable (agrandar y reducir) con la cola.
 - Formato del checklist en PDF: casillas **en blanco**, **Android Auto en un apartado independiente**, y dejar lo marcado por Daniel como está.
 
-## Versión 0.17 (decidido 19-dic): pestañas a elegir, Libros y Series/Películas con TMDB
-- [ ] **Ajustes → General: elegir qué pestañas se ven** (Podcasts, Música, Series, Películas, Libros). Cualquiera se puede quitar; si se quitan todas, el menú ⋮ con Ajustes sigue visible y la pantalla vacía lleva un botón a Ajustes. El menú inferior y el deslizar entre secciones usan solo las activas. App y web.
-- [ ] **Series y Películas con TMDB**: búsqueda, carátulas, sinopsis y **títulos en español de TMDB** (no los de Trakt), diario propio con la nota de 10 estrellas con medias y comentarios, progreso por capítulo, y **«añadir a mano»** como último recurso. La clave de TMDB se pega en Ajustes (cifrada, nunca en el código ni en el zip; app y servidor, cada uno la suya, sin sincronizar). Tarjeta con los pasos para conseguirla, como en Música. Clave del diario: id de TMDB. La app funciona sola, sin servidor.
-- **Trakt: aparcado para otra fase** (sincronización en los dos sentidos: historial, progreso y notas; inicio de sesión por código; notas de Trakt de 1 a 10 sin medios, se redondea). Antes de hacerlo, comprobar el límite de una sola aplicación conectada en cuentas gratuitas.
+## Versión 0.17 (hecho, 19-dic-2026)
+- [x] Series y Películas con TMDB (búsqueda, diario, nota 1–10 entera, comentario, capítulos, a mano), clave de TMDB en Ajustes, pestañas a elegir, widget Música y Podcasts quitado. Ver CHANGELOG.
+
+## Probar la 0.17 (lo primero)
+- [ ] Ajustes → General → Series y películas (TMDB): seguir los pasos, pegar la clave y guardar (app y web).
+- [ ] Series: buscar una serie, añadirla, ver sinopsis y carátula; marcar capítulos (pasa a «Viendo»; con todos, a «Visto»); poner nota y comentario.
+- [ ] Películas: buscar, añadir, marcar visto, nota y comentario. «Añadir a mano» con un título que no esté en TMDB.
+- [ ] Copia de seguridad: exportar e importar y comprobar que el diario vuelve (sin duplicados).
+- [ ] Ajustes → General → Pestañas: quitar Libros y Series; comprobar menú inferior y deslizar. Quitar todas: pantalla vacía con botón a Ajustes. Quitar Podcasts: se abre la primera que quede.
+- [ ] Widgets: ya no existe «Música y Podcasts»; Seguir escuchando y Novedades siguen.
+- [ ] Android Auto (apartado aparte): raíz Podcasts | Música, capítulos, carátulas, botones de salto, corazón y siguiente, Corazones y carpeta Música.
+
+## Trakt (aparcado, otra fase)
+- Sincronización en los dos sentidos: historial, progreso y notas; inicio de sesión por código; notas de Trakt de 1 a 10 sin medios. Antes, comprobar el límite de una sola aplicación conectada en cuentas gratuitas.

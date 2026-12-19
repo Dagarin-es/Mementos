@@ -1,0 +1,94 @@
+package es.dagarin.mementos.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+data class ResultadoTmdb(val tmdbId: Long, val tipo: String, val titulo: String, val anio: Int, val poster: String?, val sinopsis: String)
+data class TemporadaTmdb(val n: Int, val capitulos: Int)
+data class DetalleTmdb(val temporadas: List<TemporadaTmdb>) { val totalEps get() = temporadas.sumOf { it.capitulos } }
+data class CapituloTmdb(val n: Int, val titulo: String)
+
+class TmdbError(mensaje: String) : Exception(mensaje)
+
+/**
+ * Búsqueda en TMDB (títulos, sinopsis y carátulas en español). La clave la pega Daniel en Ajustes; se guarda cifrada en el móvil.
+ * Sirve la «clave de la API» (32 caracteres, va en la dirección) y el «token de acceso» (largo, va en una cabecera).
+ */
+class TmdbApi(private val ajustes: Ajustes) {
+    private val cli = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
+
+    val configurado get() = ajustes.tmdbClave.isNotBlank()
+
+    private suspend fun pedir(ruta: String, params: Map<String, String> = emptyMap()): JSONObject = withContext(Dispatchers.IO) {
+        val k = ajustes.tmdbClave
+        if (k.isBlank()) throw TmdbError("Falta la clave de TMDB (Ajustes → General)")
+        val b = "https://api.themoviedb.org/3$ruta".toHttpUrl().newBuilder().addQueryParameter("language", "es-ES")
+        params.forEach { (a, v) -> b.addQueryParameter(a, v) }
+        val rb = Request.Builder().header("Accept", "application/json")
+        if (k.length > 40) rb.header("Authorization", "Bearer $k") else b.addQueryParameter("api_key", k)
+        try {
+            cli.newCall(rb.url(b.build()).build()).execute().use { r ->
+                if (r.code == 401) throw TmdbError("TMDB no acepta la clave. Revísala en Ajustes → General")
+                if (!r.isSuccessful) throw TmdbError("TMDB respondió ${r.code}")
+                JSONObject(r.body?.string().orEmpty())
+            }
+        } catch (e: java.io.IOException) { throw TmdbError("No se pudo conectar con TMDB") }
+    }
+
+    private fun anio(f: String?) = f?.take(4)?.toIntOrNull() ?: 0
+    private fun poster(p: String?) = p?.takeIf { it.isNotBlank() && it != "null" }?.let { "https://image.tmdb.org/t/p/w342$it" }
+
+    suspend fun buscar(q: String, tipo: String): List<ResultadoTmdb> {
+        if (q.isBlank()) return emptyList()
+        val j = pedir("/search/$tipo", mapOf("query" to q.trim(), "include_adult" to "false"))
+        val a = j.optJSONArray("results") ?: return emptyList()
+        return (0 until minOf(a.length(), 20)).mapNotNull { i ->
+            val r = a.getJSONObject(i)
+            val titulo = (if (tipo == "tv") r.optString("name") else r.optString("title"))
+            val id = r.optLong("id")
+            if (id <= 0 || titulo.isBlank()) null
+            else ResultadoTmdb(id, tipo, titulo, anio(if (tipo == "tv") r.optString("first_air_date") else r.optString("release_date")),
+                poster(r.optString("poster_path")), r.optString("overview"))
+        }
+    }
+
+    suspend fun detalleSerie(id: Long): DetalleTmdb {
+        val a = pedir("/tv/$id").optJSONArray("seasons") ?: return DetalleTmdb(emptyList())
+        return DetalleTmdb((0 until a.length()).map { a.getJSONObject(it) }
+            .filter { it.optInt("season_number") > 0 && it.optInt("episode_count") > 0 }
+            .map { TemporadaTmdb(it.getInt("season_number"), it.getInt("episode_count")) })
+    }
+
+    suspend fun temporada(id: Long, n: Int): List<CapituloTmdb> {
+        val a = pedir("/tv/$id/season/$n").optJSONArray("episodes") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { CapituloTmdb(it.optInt("episode_number"), it.optString("name")) }
+    }
+}
+
+/** Reglas del diario: mismas que en el servidor (nota entera de 0 a 10, una serie con todos los capítulos está vista). */
+object Diario {
+    suspend fun crear(dao: MementosDao, m: MediaItemDiario): MediaItemDiario {
+        if (m.tmdbId > 0) dao.diarioPorTmdb(m.tipo, m.tmdbId)?.let { return it }
+        val ahora = System.currentTimeMillis()
+        val nuevo = m.copy(nota = m.nota.coerceIn(0, 10), vistoEn = if (m.estado == "visto" && m.vistoEn == 0L) ahora else m.vistoEn, updatedAt = ahora)
+        return nuevo.copy(id = dao.diarioInsert(nuevo))
+    }
+
+    /** Guarda [m] con los cambios ya hechos; si cambian los capítulos, ajusta el estado. */
+    suspend fun guardar(dao: MementosDao, antes: MediaItemDiario, m: MediaItemDiario): MediaItemDiario {
+        var n = m.copy(nota = m.nota.coerceIn(0, 10), updatedAt = System.currentTimeMillis())
+        if (n.estado == "visto" && n.vistoEn == 0L) n = n.copy(vistoEn = n.updatedAt)
+        if (n.tipo == "tv" && n.eps != antes.eps) {
+            val vistos = n.capitulos.size
+            if (n.totalEps > 0 && vistos >= n.totalEps) n = n.copy(estado = "visto", vistoEn = if (n.vistoEn == 0L) n.updatedAt else n.vistoEn)
+            else if (vistos > 0 && n.estado == "pendiente") n = n.copy(estado = "viendo")
+        }
+        dao.diarioUpdate(n)
+        return n
+    }
+}

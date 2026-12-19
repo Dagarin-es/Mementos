@@ -48,6 +48,11 @@ object Backup {
                 val ep = dao.episode(c.episodeId) ?: return@mapNotNull null
                 key(ep.podcastId, ep.guid).put("at", c.at)
             }))
+            .put("diario", JSONArray(dao.diarioTodo().map { m ->
+                JSONObject().put("tipo", m.tipo).put("tmdbId", m.tmdbId).put("titulo", m.titulo).put("anio", m.anio).put("poster", m.poster ?: JSONObject.NULL)
+                    .put("sinopsis", m.sinopsis).put("estado", m.estado).put("nota", m.nota).put("comentario", m.comentario).put("vistoEn", m.vistoEn)
+                    .put("eps", JSONArray(m.capitulos.toList())).put("totalEps", m.totalEps)
+            }))
             .put("miOrden", JSONArray(a.ordenManual.value.mapNotNull { id ->
                 val ep = dao.episode(id) ?: return@mapNotNull null
                 key(ep.podcastId, ep.guid)
@@ -117,6 +122,23 @@ object Backup {
             val e = ep(o) ?: continue
             val at = o.optLong("at")
             if (dao.completionExists(e.id, at) == 0) dao.insertCompletion(Completion(episodeId = e.id, podcastId = e.podcastId, at = at))
+        }
+        // 4b) Diario de series y películas: no se duplica lo que ya está
+        val di = root.optJSONArray("diario") ?: JSONArray()
+        for (i in 0 until di.length()) {
+            val o = di.getJSONObject(i)
+            val tipo = o.optString("tipo"); if (tipo != "tv" && tipo != "movie") continue
+            val titulo = o.optString("titulo").trim(); if (titulo.isEmpty()) continue
+            val tmdb = o.optLong("tmdbId"); val anio = o.optInt("anio")
+            val ya = if (tmdb > 0) dao.diarioPorTmdb(tipo, tmdb) else dao.diarioManual(tipo, titulo, anio)
+            if (ya != null) continue
+            val eps = o.optJSONArray("eps")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+            Diario.crear(dao, MediaItemDiario(
+                tipo = tipo, tmdbId = tmdb, titulo = titulo, anio = anio, poster = o.optString("poster").takeIf { it.isNotBlank() && it != "null" },
+                sinopsis = o.optString("sinopsis"), estado = o.optString("estado").takeIf { it in setOf("pendiente", "viendo", "visto") } ?: "pendiente",
+                nota = o.optInt("nota").coerceIn(0, 10), comentario = o.optString("comentario"), vistoEn = o.optLong("vistoEn"),
+                eps = eps.joinToString(","), totalEps = o.optInt("totalEps"),
+            ))
         }
         // 5) «Mi orden» y ajustes
         val mo = root.optJSONArray("miOrden")

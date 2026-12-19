@@ -45,6 +45,15 @@ export interface AlbumM { id: string; nombre: string; artista: string; artistaId
 export interface ArtistaM { id: string; nombre: string; caratula: string | null; albumes: number }
 export interface ListaM { id: string; nombre: string; canciones: number; segundos: number; caratula: string | null }
 export interface NotaMusica { song_id: string; rating: number; title: string; artist: string; album: string; album_id: string | null; cover: string | null; seconds: number }
+export type TipoMedia = "tv" | "movie";
+export type EstadoMedia = "pendiente" | "viendo" | "visto";
+export interface ItemDiario {
+  id: number; tipo: TipoMedia; tmdb_id: number; titulo: string; anio: number; poster: string | null; sinopsis: string;
+  estado: EstadoMedia; nota: number; comentario: string; visto_en: number; eps: string[]; total_eps: number;
+}
+export interface ResultadoTmdb { tmdbId: number; tipo: TipoMedia; titulo: string; anio: number; poster: string | null; sinopsis: string }
+export interface DetalleTmdb extends ResultadoTmdb { temporadas: { n: number; capitulos: number; nombre: string }[]; totalEps: number }
+export interface CapituloTmdb { n: number; titulo: string; fecha: string }
 export interface Contadores { novedades: number; listas: Record<number, number>; podcasts: Record<number, number> }
 
 export class ApiError extends Error {
@@ -120,6 +129,15 @@ export const api = {
     return resp;
   },
   escucha: (c: { id: string; title: string; artist: string; album: string; ms: number; reproduccion: boolean }) => call("POST", "/api/musica/escucha", c, { keepalive: true }),
+  tmdb: () => call<{ tieneClave: boolean }>("GET", "/api/tmdb"),
+  tmdbClave: (clave: string) => call<{ tieneClave: boolean }>("PUT", "/api/tmdb", { clave }),
+  tmdbBuscar: (q: string, tipo: TipoMedia) => call<ResultadoTmdb[]>("GET", `/api/tmdb/buscar?tipo=${tipo}&q=${encodeURIComponent(q)}`),
+  tmdbDetalle: (tipo: TipoMedia, id: number) => call<DetalleTmdb>("GET", `/api/tmdb/${tipo}/${id}`),
+  tmdbTemporada: (id: number, n: number) => call<CapituloTmdb[]>("GET", `/api/tmdb/tv/${id}/temporada/${n}`),
+  diario: (tipo: TipoMedia) => call<ItemDiario[]>("GET", `/api/diario?tipo=${tipo}`),
+  diarioNuevo: (b: Partial<ItemDiario>) => call<ItemDiario>("POST", "/api/diario", b),
+  diarioCambiar: (id: number, b: Partial<ItemDiario>) => call<ItemDiario>("PUT", `/api/diario/${id}`, b),
+  diarioBorrar: (id: number) => call<{ ok: boolean }>("DELETE", `/api/diario/${id}`),
   notasMusica: (min = 1) => call<NotaMusica[]>("GET", `/api/musica/notas?min=${min}`),
   notaCancion: (c: { id: string; nota: number; titulo?: string; artista?: string; album?: string; albumId?: string | null; caratula?: string | null; segundos?: number }) =>
     call<{ ok: boolean; navidrome: boolean }>("PUT", "/api/musica/nota", c),

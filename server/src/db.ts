@@ -61,6 +61,13 @@ const MIGRATIONS: string[] = [
    CREATE TABLE music_ratings (
      song_id TEXT PRIMARY KEY, rating REAL NOT NULL, title TEXT NOT NULL DEFAULT '', artist TEXT NOT NULL DEFAULT '',
      album TEXT NOT NULL DEFAULT '', album_id TEXT, cover TEXT, seconds INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0);`,
+  // 0.17: diario de series y películas. `eps` = capítulos vistos de una serie, como lista JSON de "TxE" (temporada x capítulo).
+  `CREATE TABLE media_items (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, tmdb_id INTEGER NOT NULL DEFAULT 0, titulo TEXT NOT NULL,
+     anio INTEGER NOT NULL DEFAULT 0, poster TEXT, sinopsis TEXT NOT NULL DEFAULT '', estado TEXT NOT NULL DEFAULT 'pendiente',
+     nota INTEGER NOT NULL DEFAULT 0, comentario TEXT NOT NULL DEFAULT '', visto_en INTEGER NOT NULL DEFAULT 0,
+     eps TEXT NOT NULL DEFAULT '[]', total_eps INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0);
+   CREATE INDEX media_items_tipo ON media_items (tipo, estado);`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

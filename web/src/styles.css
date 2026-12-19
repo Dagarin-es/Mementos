@@ -718,3 +718,28 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
   .seg { padding-left: 9px; padding-right: 9px; font-size: 14px; gap: 4px; }
   .seg-icon { padding: 7px 9px; }
 }
+
+/* ───────── Series y películas (diario) ───────── */
+.diario-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.diario-tile { display: flex; flex-direction: column; gap: .25rem; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.diario-poster { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 14px; display: block; background: var(--surface); box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.diario-poster.sin { display: grid; place-items: center; font-size: 2.2rem; font-weight: 800; color: var(--accent-text); }
+.diario-tile .tile-title { font-weight: 600; font-size: .95rem; }
+.diario-modal { max-width: min(640px, 94vw); }
+.diario-modal .modal-body { max-height: 68vh; overflow-y: auto; }
+.buscar-form { display: flex; gap: .5rem; margin-bottom: .6rem; }
+.buscar-form input { flex: 1; }
+.resultados { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.resultado { display: grid; grid-template-columns: 64px 1fr; gap: .7rem; width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: .3rem; border-radius: 14px; cursor: pointer; }
+.resultado:hover { background: color-mix(in oklab, var(--accent) 8%, transparent); }
+.resultado .diario-poster { border-radius: 8px; box-shadow: none; }
+.mano { display: grid; gap: .6rem; margin: .6rem 0; }
+.ficha-cab { display: grid; grid-template-columns: 110px 1fr; gap: 1rem; align-items: start; }
+.sinopsis { font-size: .92rem; line-height: 1.45; }
+.comentario { display: grid; gap: .3rem; margin-top: .6rem; }
+.comentario textarea { width: 100%; resize: vertical; }
+.temporada-cab { display: flex; justify-content: space-between; width: 100%; background: none; border: 0; color: inherit; padding: .5rem .2rem; border-bottom: 1px solid var(--border); cursor: pointer; font-weight: 600; }
+.temporada-caps { display: grid; gap: .3rem; padding: .5rem .2rem; }
+.pasos { padding-left: 1.2rem; display: grid; gap: .3rem; }
+@media (max-width: 520px) { .ficha-cab { grid-template-columns: 84px 1fr; } }
+.comentario textarea, .mano input, .buscar-form input { font: inherit; color: inherit; background: color-mix(in oklab, var(--surface) 70%, transparent); border: 1px solid var(--border); border-radius: 14px; padding: .55rem .8rem; }

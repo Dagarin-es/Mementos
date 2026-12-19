@@ -114,6 +114,20 @@ data class MusicSong(
     fun toCancion() = Cancion(id, titulo, artista, album, albumId, pista, anio, segundos, caratula)
 }
 
+/**
+ * Diario de series y películas (0.17). `tipo` = "tv" o "movie"; `estado` = pendiente, viendo o visto; `eps` = capítulos vistos
+ * de una serie como "1x1,1x2" (temporada x capítulo). `tmdbId` 0 = añadida a mano.
+ */
+@Entity(tableName = "media_items")
+data class MediaItemDiario(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tipo: String, val tmdbId: Long = 0, val titulo: String, val anio: Int = 0, val poster: String? = null,
+    val sinopsis: String = "", val estado: String = "pendiente", val nota: Int = 0, val comentario: String = "",
+    val vistoEn: Long = 0, val eps: String = "", val totalEps: Int = 0, val updatedAt: Long = 0,
+) {
+    val capitulos: Set<String> get() = eps.split(",").filter { it.isNotBlank() }.toSet()
+}
+
 /** Álbum, playlist o canción suelta que se ha pedido descargar (`al:ID`, `pl:ID`, `s:ID`) con las canciones que tenía entonces. */
 @Entity(tableName = "music_dl_groups")
 data class MusicDlGroup(@PrimaryKey val id: String, val nombre: String, val caratula: String?, val songIdsJson: String, val addedAt: Long)
@@ -189,6 +203,31 @@ interface MementosDao {
 
     @Query("SELECT * FROM music_songs WHERE rating >= :min ORDER BY rating DESC, lastPlayed DESC")
     suspend fun musicRatedNow(min: Int): List<MusicSong>
+
+    // ── Diario de series y películas ──
+    @Query("SELECT * FROM media_items WHERE tipo = :tipo ORDER BY updatedAt DESC")
+    fun diario(tipo: String): Flow<List<MediaItemDiario>>
+
+    @Query("SELECT * FROM media_items ORDER BY id")
+    suspend fun diarioTodo(): List<MediaItemDiario>
+
+    @Query("SELECT * FROM media_items WHERE id = :id")
+    suspend fun diarioUno(id: Long): MediaItemDiario?
+
+    @Query("SELECT * FROM media_items WHERE tipo = :tipo AND tmdbId = :tmdb AND tmdbId > 0 LIMIT 1")
+    suspend fun diarioPorTmdb(tipo: String, tmdb: Long): MediaItemDiario?
+
+    @Query("SELECT * FROM media_items WHERE tipo = :tipo AND tmdbId = 0 AND titulo = :titulo AND anio = :anio LIMIT 1")
+    suspend fun diarioManual(tipo: String, titulo: String, anio: Int): MediaItemDiario?
+
+    @Insert
+    suspend fun diarioInsert(m: MediaItemDiario): Long
+
+    @Update
+    suspend fun diarioUpdate(m: MediaItemDiario)
+
+    @Query("DELETE FROM media_items WHERE id = :id")
+    suspend fun diarioBorrar(id: Long)
 
     /** Devuelve el id de cada uno, o -1 si ya existía. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -415,7 +454,7 @@ interface MementosDao {
     suspend fun deleteMusicGroup(id: String)
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class], version = 8, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class], version = 9, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -458,6 +497,11 @@ abstract class MementosDb : RoomDatabase() {
         }
 
         /** 0.15 → 0.16: valoración de episodios y canciones. */
+        val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `media_items` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tipo` TEXT NOT NULL, `tmdbId` INTEGER NOT NULL, `titulo` TEXT NOT NULL, `anio` INTEGER NOT NULL, `poster` TEXT, `sinopsis` TEXT NOT NULL, `estado` TEXT NOT NULL, `nota` INTEGER NOT NULL, `comentario` TEXT NOT NULL, `vistoEn` INTEGER NOT NULL, `eps` TEXT NOT NULL, `totalEps` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)")
+            }
+        }
         val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `episodes` ADD COLUMN `rating` INTEGER NOT NULL DEFAULT 0")

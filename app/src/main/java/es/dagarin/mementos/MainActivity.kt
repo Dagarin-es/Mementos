@@ -73,15 +73,8 @@ class MainActivity : ComponentActivity() {
             if (cola != null && cola.isNotEmpty()) app.player.playQueue(cola.toList(), ep) else app.player.playEpisode(ep)
             i.removeExtra("widget_episodio"); i.removeExtra("widget_cola")
         }
-        i.getStringExtra("widget_seccion")?.let { sec ->
-            i.removeExtra("widget_seccion")
-            PeticionSeccion.valor = sec
-        }
     }
 }
-
-/** Sección que ha pedido un widget (el menú inferior la abre en cuanto la pantalla está lista). */
-object PeticionSeccion { var valor by androidx.compose.runtime.mutableStateOf<String?>(null) }
 
 @Composable
 private fun Root() {
@@ -109,13 +102,15 @@ private fun Root() {
     val notasPodcast by app.repo.dao.podcastRatings().collectAsStateWithLifecycle(emptyList())
     val mapaMusica = remember(notasMusica) { notasMusica.filter { it.rating > 0 }.associate { it.id to it.rating } }
     val mapaPodcast = remember(notasPodcast) { notasPodcast.associateBy { it.id } }
+    val elegidas by app.ajustes.pestanas.collectAsStateWithLifecycle()
+    val visibles = Seccion.entries.filter { it.name in elegidas }
     val irASeccion: (Seccion) -> Unit = { s ->
         if (s == Seccion.PODCASTS) { nav.popBackStack("home", false) }
         else nav.navigate("seccion/${s.name}") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
     }
-    LaunchedEffect(PeticionSeccion.valor) {
-        PeticionSeccion.valor?.let { n -> runCatching { Seccion.valueOf(n) }.getOrNull()?.let(irASeccion) }
-        PeticionSeccion.valor = null
+    // Si Podcasts (la pantalla de inicio) está oculta, se entra por la primera pestaña que se vea
+    LaunchedEffect(elegidas) {
+        if (Seccion.PODCASTS.name !in elegidas && route == "home") visibles.firstOrNull()?.let(irASeccion)
     }
     // Deslizar a izquierda o derecha en una pantalla principal cambia de sección. Solo cuenta si nadie ha usado ya el gesto
     // (listas horizontales, asas de arrastre, deslizadores): se mira en la pasada final, cuando los hijos ya han consumido.
@@ -132,8 +127,9 @@ private fun Root() {
             }
             val umbral = 90.dp.toPx()
             if (!consumido && kotlin.math.abs(dx) > umbral && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2.2f) {
-                val i = Seccion.entries.indexOf(seccion) + if (dx < 0) 1 else -1
-                Seccion.entries.getOrNull(i)?.let(irASeccion)
+                // Solo entre las pestañas que se ven
+                val i = visibles.indexOf(seccion) + if (dx < 0) 1 else -1
+                if (visibles.contains(seccion)) visibles.getOrNull(i)?.let(irASeccion)
             }
         }
     } else Modifier
@@ -142,7 +138,7 @@ private fun Root() {
         Column(Modifier.fillMaxSize().navigationBarsPadding().then(deslizar)) {
             NavHost(nav, startDestination = "home", modifier = Modifier.weight(1f)) {
                 composable("home") {
-                    HomeScreen(
+                    if (elegidas.isEmpty()) es.dagarin.mementos.ui.SinPestanas(abrirAjustes) else HomeScreen(
                         onOpen = { nav.navigate("podcast/$it") },
                         onSettings = abrirAjustes,
                         onPlayer = { nav.navigate("player") },
@@ -162,6 +158,7 @@ private fun Root() {
                         onSettings = abrirAjustes, onConfigurar = { nav.navigate("settings?tab=2") }, onDescargas = { nav.navigate("musica/descargas") },
                         onAlbum = { nav.navigate("musica/album/$it") }, onArtista = { nav.navigate("musica/artista/$it") }, onLista = { nav.navigate("musica/lista/$it") },
                     )
+                    else if (s == Seccion.SERIES || s == Seccion.PELICULAS) es.dagarin.mementos.ui.DiarioScreen(s, abrirAjustes) { nav.navigate("settings?tab=0") }
                     else SoonScreen(s, onSettings = abrirAjustes, onConfigurarMusica = { nav.navigate("settings?tab=2") })
                 }
                 composable("musica/descargas") { es.dagarin.mementos.ui.DescargasScreen({ nav.popBackStack() }, abrirAjustes) }
@@ -176,9 +173,9 @@ private fun Root() {
             if (state.mediaId != null && route != "player") {
                 MiniPlayer(onOpen = { nav.navigate("player") })
             }
-            if (seccion != null) {
+            if (seccion != null && visibles.isNotEmpty()) {
                 Dock(
-                    current = seccion, badge = counts.sumOf { it.n },
+                    secciones = visibles, current = seccion, badge = counts.sumOf { it.n },
                     // Pulsar una sección lleva siempre a su página principal (se cierra lo que hubiera abierto dentro de ella)
                     onSelect = irASeccion,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),

@@ -1,6 +1,7 @@
 package es.dagarin.mementos.data
 
 import android.content.Context
+import es.dagarin.mementos.ui.Seccion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -97,6 +98,18 @@ class Ajustes(context: Context) {
             .putString("musica.formatoDatos", c.formatoDatos.name).putInt("musica.kbpsDatos", c.kbpsDatos).apply() }
 
     /** Contraseña del servidor de música, cifrada con el almacén seguro de Android. Nunca va a la copia de seguridad. */
+    /** La clave de TMDB (series y películas), cifrada con el almacén seguro de Android. Cada sitio guarda la suya: no se sincroniza ni va en la copia. */
+    var tmdbClave: String
+        get() = prefs.getString("tmdb.clave", null)?.let { Secretos.descifrar(it) } ?: ""
+        set(v) { prefs.edit().apply { if (v.isBlank()) remove("tmdb.clave") else putString("tmdb.clave", Secretos.cifrar(v.trim())) }.apply() }
+
+    /** Pestañas del menú inferior que se ven (nombres de `Seccion`). Por defecto, todas. */
+    private val _pestanas = MutableStateFlow(
+        prefs.getString("pestanas", null)?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: Seccion.entries.map { it.name }.toSet(),
+    )
+    val pestanas: StateFlow<Set<String>> = _pestanas
+    fun setPestanas(v: Set<String>) { prefs.edit().putString("pestanas", v.joinToString(",")).apply(); _pestanas.value = v }
+
     var musicaPassword: String
         get() = prefs.getString("musica.password", null)?.let { Secretos.descifrar(it) } ?: ""
         set(v) { prefs.edit().apply { if (v.isEmpty()) remove("musica.password") else putString("musica.password", Secretos.cifrar(v)) }.apply() }

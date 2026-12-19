@@ -12,6 +12,7 @@ import { parseOpml, writeOpml } from "./opml.js";
 import { buscar } from "./buscar.js";
 import * as musica from "./musica.js";
 import * as letras from "./letras.js";
+import * as diario from "./diario.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const COOKIE = "mementos_sesion";
@@ -242,6 +243,32 @@ app.post("/api/copia", async (req) => {
 app.get("/api/estadisticas", async () => store.stats());
 
 // ---------- Música (servidor Subsonic / OpenSubsonic): configuración y prueba ----------
+// ---------- Series y películas (diario + TMDB) ----------
+const tipoDe = (v: unknown): diario.Tipo => { if (v === "tv" || v === "movie") return v; throw new HttpError(400, "El tipo debe ser tv o movie"); };
+const envolver = async <T>(f: () => T | Promise<T>): Promise<T> => { try { return await f(); } catch (e) { throw new HttpError(400, (e as Error).message); } };
+app.get("/api/tmdb", async () => ({ tieneClave: diario.tieneClave() }));
+app.put("/api/tmdb", async (req) => {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  diario.guardarClave(typeof b.clave === "string" ? b.clave : "");
+  return { tieneClave: diario.tieneClave() };
+});
+app.get("/api/tmdb/buscar", async (req) => {
+  const q = req.query as Record<string, string>;
+  return envolver(() => diario.buscar(q.q ?? "", tipoDe(q.tipo)));
+});
+app.get("/api/tmdb/:tipo/:id", async (req) => {
+  const p = req.params as Record<string, string>;
+  return envolver(() => diario.detalle(tipoDe(p.tipo), Number(p.id)));
+});
+app.get("/api/tmdb/tv/:id/temporada/:n", async (req) => {
+  const p = req.params as Record<string, string>;
+  return envolver(() => diario.temporada(Number(p.id), Number(p.n)));
+});
+app.get("/api/diario", async (req) => diario.lista((req.query as Record<string, string>).tipo));
+app.post("/api/diario", async (req) => envolver(() => diario.crear((req.body ?? {}) as Record<string, unknown>)));
+app.put("/api/diario/:id", async (req) => envolver(() => diario.cambiar(Number((req.params as Record<string, string>).id), (req.body ?? {}) as Record<string, unknown>)));
+app.delete("/api/diario/:id", async (req) => { diario.borrar(Number((req.params as Record<string, string>).id)); return { ok: true }; });
+
 app.get("/api/musica", async () => ({ ...musica.config(), tienePassword: musica.tienePassword() }));
 app.put("/api/musica", async (req) => {
   const b = body<Record<string, unknown>>(req);

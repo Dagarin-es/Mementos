@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.17.0 — 19 dic 2026
+- **Series y Películas**: diario propio con **TMDB** (títulos, sinopsis y carátulas en español). Buscas por título y lo añades; estados Pendiente / Viendo / Visto; **nota de 1 a 10 estrellas enteras** y comentario; en las series, **progreso por capítulo** agrupado por temporadas (la serie pasa sola a «Viendo» y a «Visto»). **«Añadir a mano»** como último recurso. App, web y servidor; la app funciona sola sin servidor. Entra en la copia de seguridad (`diario`); servidor: migración 15; app: base de datos v9.
+- **Clave de TMDB**: se pega en Ajustes → General (con los pasos para conseguirla gratis). Se guarda cifrada en cada sitio (móvil y servidor), no se sincroniza ni va en la copia.
+- **Ajustes → General → Pestañas**: elige qué secciones ves (Podcasts, Música, Series, Películas, Libros). El menú inferior y el deslizar entre secciones usan solo las activas; si las quitas todas, queda el menú ⋮ con Ajustes y un botón para volver. App y web.
+- **Widgets**: se quita el widget «Música y Podcasts». Quedan Seguir escuchando y Novedades.
+- Trakt queda para otra fase.
+- Dependencias revisadas: Media3 1.9.4 y Compose BOM 2026.06.01 se quedan (lo nuevo pide AGP 9.1); Glance 1.1.1.
+
 ## 0.16.0 — 19 dic 2026
 - **Valoración de 1 a 10 estrellas enteras** (sin medias, como en Trakt y Navidrome), opcional: en el **reproductor** y en la **ficha ⓘ** de episodios y canciones (app y web). Se ve en las listas (episodios, canciones) y cada podcast enseña la **media** de sus episodios valorados. Entra en la copia de seguridad. En música se manda también a **Navidrome** (`setRating`) convirtiendo de 10 a 5 estrellas; la nota de 10 se guarda en Mementos. Servidor: migración 14.
 - **Música**: pestaña **♥ de favoritas** (canciones con 8 estrellas o más) y **«En cola» como icono**, igual que en Podcasts (la lupa sigue al final). App y web.

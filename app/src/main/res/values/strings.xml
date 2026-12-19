@@ -2,5 +2,4 @@
     <string name="app_name">Mementos</string>
     <string name="widget_seguir_desc">El último episodio a medias: toca el botón para seguir o pausar.</string>
     <string name="widget_novedades_desc">Los episodios nuevos: toca uno para escucharlo o pausarlo.</string>
-    <string name="widget_accesos_desc">Dos botones para abrir Mementos en Música o en Podcasts.</string>
 </resources>

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Estadisticas, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
 import { notify } from "../App";
 import { confirmar } from "../ui";
+import { TODAS, ponerPestanas, usePestanas, type IdPestana } from "../tabs";
 import { ICONOS, iconoUrl, setIcono, setModo, useTema, type Modo } from "../theme";
 
 export type PestanaAjustes = "general" | "podcasts" | "musica";
@@ -87,6 +88,8 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
           ))}
         </div>
       </section>
+      <PestanasCard />
+      <TmdbCard />
       <section className="card">
         <h2>Estadísticas de escucha</h2>
         {stats ? (
@@ -227,6 +230,53 @@ function MusicaCard() {
         <button type="button" className="primary" onClick={probar} disabled={probando}>{probando ? "Probando…" : "Probar conexión"}</button>
       </div>
       {res?.map((r) => <p key={r.etiqueta} className={r.ok ? "ok-text small" : "error small"}>{resumen(r)}</p>)}
+    </section>
+  );
+}
+
+const NOMBRES_PESTANA: Record<IdPestana, string> = { podcasts: "Podcasts", musica: "Música", series: "Series", peliculas: "Películas", libros: "Libros" };
+
+/** Ajustes → General: qué pestañas se ven en el menú inferior (solo en este navegador). */
+function PestanasCard() {
+  const visibles = usePestanas();
+  const cambia = (id: IdPestana, on: boolean) => ponerPestanas(on ? [...visibles, id] : visibles.filter((x) => x !== id));
+  return (
+    <section className="card">
+      <h2>Pestañas</h2>
+      <p className="muted small">Elige las que quieres ver en el menú inferior. Ajustes siempre está disponible, aunque quites todas.</p>
+      {TODAS.map((id) => (
+        <label key={id} className="check"><input type="checkbox" checked={visibles.includes(id)} onChange={(e) => cambia(id, e.target.checked)} /> {NOMBRES_PESTANA[id]}</label>
+      ))}
+    </section>
+  );
+}
+
+/** Ajustes → General: la clave de TMDB para buscar series y películas. Se guarda cifrada en el servidor y no sale de él. */
+function TmdbCard() {
+  const [tiene, setTiene] = useState<boolean | null>(null);
+  const [clave, setClave] = useState("");
+  const [aviso, setAviso] = useState<string | null>(null);
+  useEffect(() => { api.tmdb().then((t) => setTiene(t.tieneClave), () => setTiene(null)); }, []);
+  const guardar = async (c: string) => {
+    try { const r = await api.tmdbClave(c); setTiene(r.tieneClave); setClave(""); setAviso(c ? "Clave guardada." : "Clave borrada."); } catch (e) { setAviso((e as Error).message); }
+  };
+  return (
+    <section className="card">
+      <h2>Series y películas (TMDB)</h2>
+      <p className="muted small">Mementos busca series y películas en TMDB (The Movie Database), que da títulos, sinopsis y carátulas en español. Hace falta una clave gratuita:</p>
+      <ol className="muted small pasos">
+        <li>Crea una cuenta gratuita en <a href="https://www.themoviedb.org/signup" target="_blank" rel="noreferrer">themoviedb.org</a> y confírmala por correo.</li>
+        <li>Entra en <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">Ajustes → API</a> y pide una clave («Developer», uso personal; basta decir que es para un diario privado).</li>
+        <li>Copia la «Clave de la API» (32 caracteres) o el «Token de acceso de lectura» y pégala aquí.</li>
+      </ol>
+      <p className="small">{tiene === null ? "" : tiene ? "✓ Hay una clave guardada." : "Aún no hay clave."}</p>
+      <label>Clave de TMDB<input type="password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder={tiene ? "•••••••• (deja vacío para no cambiarla)" : "Pega aquí la clave"} autoComplete="off" /></label>
+      <div className="row">
+        <button className="primary pill-strong" disabled={!clave.trim()} onClick={() => guardar(clave)}>Guardar clave</button>
+        {tiene && <button className="glass-btn glass pill" onClick={() => guardar("")}>Borrar clave</button>}
+      </div>
+      {aviso && <p className="muted small">{aviso}</p>}
+      <p className="muted small">Cada sitio guarda la suya: esta es la del servidor; la app de Android tiene la suya en su propio Ajustes. La clave no va en las copias de seguridad.</p>
     </section>
   );
 }

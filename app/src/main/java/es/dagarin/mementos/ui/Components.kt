@@ -278,10 +278,10 @@ enum class Seccion(val label: String, val icon: androidx.compose.ui.graphics.vec
 
 /** Menú inferior: píldora de cristal con las secciones (como la barra de Agendario). */
 @androidx.compose.runtime.Composable
-fun Dock(current: Seccion?, badge: Int, onSelect: (Seccion) -> Unit, modifier: Modifier = Modifier) {
+fun Dock(secciones: List<Seccion>, current: Seccion?, badge: Int, onSelect: (Seccion) -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().height(64.dp).glass().padding(4.dp)) {
-        Seccion.entries.forEach { s ->
+        secciones.forEach { s ->
             val on = s == current
             Box(
                 Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))

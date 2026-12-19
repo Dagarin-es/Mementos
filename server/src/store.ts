@@ -1,4 +1,5 @@
 // Repositorio: podcasts, episodios, listas. Todo pasa por aquí (igual que Repository.kt en la app).
+import * as diario from "./diario.js";
 import { db, tx } from "./db.js";
 import { parseFeed, parseChapters, type Chapter, type ParsedFeed } from "./feed.js";
 import { fetchText } from "./net.js";
@@ -365,6 +366,11 @@ export function exportBackup() {
       .filter((t) => key.has(t.episode_id)).map((t) => ({ ...key.get(t.episode_id), day: t.day, ms: t.ms })),
     terminados: (db.prepare("SELECT episode_id, at FROM completions").all() as { episode_id: number; at: number }[])
       .filter((t) => key.has(t.episode_id)).map((t) => ({ ...key.get(t.episode_id), at: t.at })),
+    // Diario de series y películas (0.17)
+    diario: (db.prepare("SELECT * FROM media_items ORDER BY id").all() as Record<string, unknown>[]).map((m) => ({
+      tipo: m.tipo, tmdbId: m.tmdb_id, titulo: m.titulo, anio: m.anio, poster: m.poster, sinopsis: m.sinopsis, estado: m.estado, nota: m.nota,
+      comentario: m.comentario, vistoEn: m.visto_en, eps: JSON.parse(String(m.eps)), totalEps: m.total_eps,
+    })),
   };
 }
 const lists_ = lists;
@@ -402,6 +408,16 @@ export async function importBackup(b: ReturnType<typeof exportBackup> | Record<s
       db.prepare("UPDATE episodes SET position_ms=?, played=?, liked=?, is_new=?, listened_at=?, rating=? WHERE id=?")
         .run(e.pos ?? 0, e.played ? 1 : 0, e.liked ? 1 : 0, e.isNew ? 1 : 0, e.listenedAt ?? 0, Number.isInteger(e.nota) && e.nota! >= 0 && e.nota! <= 10 ? e.nota! : 0, id);
       restored++;
+    }
+    for (const m of (o.diario ?? []) as Record<string, any>[]) {
+      const ya = m.tmdbId > 0
+        ? db.prepare("SELECT id FROM media_items WHERE tipo = ? AND tmdb_id = ?").get(m.tipo, m.tmdbId)
+        : db.prepare("SELECT id FROM media_items WHERE tipo = ? AND tmdb_id = 0 AND titulo = ? AND anio = ?").get(m.tipo, m.titulo, m.anio ?? 0);
+      if (ya) continue;
+      try {
+        diario.crear({ tipo: m.tipo, tmdb_id: m.tmdbId, titulo: m.titulo, anio: m.anio, poster: m.poster, sinopsis: m.sinopsis, estado: m.estado, nota: m.nota,
+          comentario: m.comentario, visto_en: m.vistoEn, eps: m.eps, total_eps: m.totalEps });
+      } catch { /* una ficha rara no impide importar el resto */ }
     }
     for (const t of (o.escucha ?? []) as { feed: string; guid: string; day: string; ms: number }[]) {
       const id = epId(t);

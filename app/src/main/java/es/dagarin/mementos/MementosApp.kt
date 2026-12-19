@@ -27,11 +27,13 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
         private set
     lateinit var musica: es.dagarin.mementos.data.MusicaApi
         private set
+    lateinit var tmdb: es.dagarin.mementos.data.TmdbApi
+        private set
 
     override fun onCreate() {
         super.onCreate()
         val db = Room.databaseBuilder(this, MementosDb::class.java, "mementos.db")
-            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7, MementosDb.MIGRATION_7_8)
+            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7, MementosDb.MIGRATION_7_8, MementosDb.MIGRATION_8_9)
             .build()
         val http = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
@@ -45,6 +47,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
         ajustes.setIcono(es.dagarin.mementos.ui.AppIcons.current(this))
         player = PlayerHolder(this, repo)
         musica = es.dagarin.mementos.data.MusicaApi(this, ajustes)
+        tmdb = es.dagarin.mementos.data.TmdbApi(ajustes)
 
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(

@@ -29,7 +29,6 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -212,30 +211,3 @@ class NovedadesWidget : GlanceAppWidget() {
 }
 
 class NovedadesReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = NovedadesWidget() }
-
-// ───────────────────────── 3 · Música y Podcasts ─────────────────────────
-
-class AccesosWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            GlanceTheme {
-                Box(GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).padding(6.dp)) {
-                    Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        Acceso("Música", true, entra(context, "widget_seccion" to "MUSICA"), GlanceModifier.defaultWeight())
-                        Spacer(GlanceModifier.width(6.dp))
-                        Acceso("Podcasts", false, entra(context, "widget_seccion" to "PODCASTS"), GlanceModifier.defaultWeight())
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Acceso(texto: String, principal: Boolean, accion: androidx.glance.action.Action, m: GlanceModifier) {
-    Box(m.fillMaxHeight().cornerRadius(18.dp).background(if (principal) ColorProvider(AMBAR) else GlanceTheme.colors.secondaryContainer).clickable(accion).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-        Text(texto, maxLines = 1, style = TextStyle(color = if (principal) ColorProvider(TINTA_AMBAR) else GlanceTheme.colors.onSecondaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Bold))
-    }
-}
-
-class AccesosReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = AccesosWidget() }

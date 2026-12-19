@@ -12,6 +12,8 @@ import { NewsPage } from "./screens/News";
 import { HeartsPage } from "./screens/Hearts";
 import { ColaPage } from "./screens/Cola";
 import { Soon } from "./screens/Soon";
+import { Diario } from "./screens/Diario";
+import { usePestanas } from "./tabs";
 import { MusicaPage } from "./screens/Music";
 import { restaurarMusica, stop } from "./player";
 import { useCounters } from "./counters";
@@ -69,6 +71,12 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
     if (section === "musica") api.musica().then((m) => setMusicaOk(!!m.usuario && !!(m.urlLocal || m.urlExterna)), () => setMusicaOk(undefined));
   }, [section]);
   const seccion = ["musica", "series", "peliculas", "libros", "ajustes"].includes(section) ? section : "podcasts";
+  const visibles = usePestanas();
+  const dock = SECCIONES.filter((s) => visibles.includes(s.id as never));
+  // Si la sección de inicio (Podcasts) está oculta, se entra por la primera que se vea
+  useEffect(() => {
+    if (!section && !visibles.includes("podcasts") && visibles.length > 0) location.hash = SECCIONES.find((s) => s.id === visibles[0])!.href;
+  }, [section, visibles]);
 
   let page;
   if (section === "podcast" && Number(arg) > 0) page = <PodcastPage key={arg} id={Number(arg)} />;
@@ -78,6 +86,12 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   else if (section === "listas") page = <ListsPage />;
   else if (section === "ajustes") page = <Settings user={user} onLogout={onLogout} pestana={(["podcasts", "musica"].includes(arg) ? arg : "general") as PestanaAjustes} />;
   else if (section === "musica" && musicaOk) page = <MusicaPage sub={arg} arg={arg2} />;
+  else if (!section && visibles.length === 0) page = (
+    <div className="soon card"><h1>Sin pestañas</h1><p className="muted">Has ocultado todas las pestañas. Puedes volver a mostrarlas en Ajustes → General.</p>
+      <a className="primary pill-strong" href="#/ajustes">Ir a Ajustes</a></div>
+  );
+  else if (seccion === "series") page = <Diario tipo="tv" />;
+  else if (seccion === "peliculas") page = <Diario tipo="movie" />;
   else if (seccion !== "podcasts") page = <Soon seccion={SECCIONES.find((s) => s.id === seccion)!.nombre} musicaConfigurada={musicaOk} />;
   else page = <Home />;
 
@@ -108,7 +122,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
       </main>
       <nav className="dock" aria-label="Secciones">
         <div className="dock-pill glass">
-          {SECCIONES.map((s) => (
+          {dock.map((s) => (
             <a key={s.id} href={s.href} className={`dock-item${seccion === s.id ? " is-on" : ""}`} aria-current={seccion === s.id ? "page" : undefined}>
               {s.icono}
               <span className="dock-label">{s.nombre}</span>
