@@ -284,3 +284,4 @@ Reparto acordado (cada trozo, una versión):
 - [ ] **Música: «En cola» como icono** (como en Podcasts), no como texto. App y web.
 - [ ] **Música: pestaña de favoritos con corazón** (solo icono), con las canciones valoradas con **5 estrellas o más** (umbral exacto por confirmar con Daniel, porque la nota va de 1 a 10). Depende de la valoración.
 - [ ] **App: deslizar a izquierda/derecha en la pantalla principal** cambia de sección (Podcasts ↔ Música ↔ Series ↔ Películas) y vuelve. No debe estorbar a las listas con desplazamiento horizontal ni al arrastre con asa.
+- [ ] **Menú ⋮, versión y cambios**: cambiar el orden y el tamaño. Arriba «Mementos X.Y.Z» con el tamaño que tiene ahora «Cambios de la versión»; debajo, «Cambios de la versión» más pequeño. App (`ItemCambios`) y, si procede, web.
