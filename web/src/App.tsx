@@ -84,7 +84,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
     <div className="app">
       <header className="webbar glass">
         <a href="#/" className="brand"><img src={iconoUrl(tema.icono)} alt="" width={34} height={34} />Mementos</a>
-        <a href="#/ajustes" className={`glass-btn glass${section === "ajustes" ? " is-on" : ""}`} title="Ajustes" aria-label="Ajustes"><Gear /></a>
+        <a href={section === "musica" ? "#/ajustes/musica" : seccion === "podcasts" ? "#/ajustes/podcasts" : "#/ajustes"} className={`glass-btn glass${section === "ajustes" ? " is-on" : ""}`} title="Ajustes" aria-label="Ajustes"><Gear /></a>
       </header>
       <main className="content">
         {seccion === "podcasts" && section !== "podcast" && (
@@ -111,7 +111,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
       </nav>
       <PlayerBar />
       {toast && <Toast text={toast} onDone={clearToast} />}
-      <div className="app-version glass">Mementos v{__APP_VERSION__}</div>
+      <div className="app-version glass">Mementos v{__APP_VERSION__} · <a href="https://github.com/Dagarin-es/Mementos/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Cambios</a></div>
       <ConfirmHost />
     </div>
   );

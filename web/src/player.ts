@@ -150,6 +150,15 @@ export function moveInQueue(i: number, dir: -1 | 1) {
   [q[a], q[b]] = [q[b], q[a]];
   set({ queue: q });
 }
+/** Mueve dentro de «a continuación» de la posición `desde` a `hasta` (arrastrando con el asa). */
+export function moveQueueTo(desde: number, hasta: number) {
+  const a = state.index + 1 + desde, b = state.index + 1 + hasta;
+  if (a <= state.index || b <= state.index || a >= state.queue.length || b >= state.queue.length || a === b) return;
+  const q = [...state.queue];
+  const [x] = q.splice(a, 1);
+  q.splice(b, 0, x);
+  set({ queue: q });
+}
 export function clearQueue() {
   set({ queue: state.queue.slice(0, state.index + 1) });
 }

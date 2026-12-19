@@ -3,6 +3,7 @@ import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
 import { Back10, Chapters, Close, Descargando, Down, Fwd30, Heart, InfoIcon, Next, Pause, Play, Prev, Subtitles, Up, Zzz } from "./icons";
+import { ASA_ICONO, useReordenar } from "./Reordenar";
 import { Enlazado, InfoModal, LetraPanel, TranscriptPanel } from "./Info";
 import { Modal } from "./ui";
 
@@ -14,6 +15,7 @@ export function PlayerBar() {
   const [dormir, setDormir] = useState(false);
   const [propio, setPropio] = useState("");
   const [info, setInfo] = useState(false);
+  const ro = useReordenar((a, b) => P.moveQueueTo(a, b));
   // El botón de subtítulos abre el panel del reproductor y baja hasta ellos
   const irASubtitulos = () => {
     setOpen(true);
@@ -69,9 +71,10 @@ export function PlayerBar() {
                     <button className="glass-btn glass pill" onClick={P.clearQueue}>Vaciar</button>
                   </span>
                 </div>
-                <ul className="upnext">
+                <ul className="upnext glass-list" ref={ro.ref}>
                   {s.queue.slice(s.index + 1).map((e, i, todo) => (
-                    <li key={e.id}>
+                    <li key={e.id} {...ro.fila(i)}>
+                      <span className="asa" role="button" aria-label="Arrastrar para reordenar" title="Arrastra para reordenar" {...ro.asa(i)}>{ASA_ICONO}</span>
                       <button className="upnext-play" onClick={() => P.playQueueAt(i)} title="Reproducir ahora">
                         <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={36} />
                         <span><strong>{e.title}</strong><span className="muted small">{e.podcast_title}</span></span>

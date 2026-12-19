@@ -4,7 +4,7 @@ import { notify } from "../App";
 import { confirmar, Cover, Modal, SortMenu } from "../ui";
 import { leerGuardado, ordenarPodcasts, ORDENES_PODCASTS, type Orden } from "../orden";
 import { onProgressSaved, play } from "../player";
-import { DoneAll, Grid, Play, Plus, Refresh, Rows, Search, Trash, Warn } from "../icons";
+import { Check, Close, DoneAll, Grid, Play, Plus, Refresh, Rows, Search, Trash, Warn } from "../icons";
 import { refreshCounters, useCounters } from "../counters";
 
 export function Home() {
@@ -185,16 +185,24 @@ export function Home() {
           <h2>Seguir escuchando</h2>
           <div className="continue">
             {cont.map((e) => (
-              <button key={e.id} className="cont-card" onClick={() => playEpisode(e)} title={`Seguir: ${e.title}`}>
-                <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={64} />
-                <span>
-                  <strong>{e.title}</strong>
-                  <span className="muted">{e.podcast_title}</span>
-                  <progress max={e.duration_sec || 1} value={e.position_ms / 1000} />
-                  <span className="muted small">Quedan {duracion(Math.max(0, e.duration_sec - e.position_ms / 1000))}</span>
+              <div key={e.id} className="cont-item">
+                <button className="cont-card" onClick={() => playEpisode(e)} title={`Seguir: ${e.title}`}>
+                  <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={64} />
+                  <span>
+                    <strong>{e.title}</strong>
+                    <span className="muted">{e.podcast_title}</span>
+                    <progress max={e.duration_sec || 1} value={e.position_ms / 1000} />
+                    <span className="muted small">Quedan {duracion(Math.max(0, e.duration_sec - e.position_ms / 1000))}</span>
+                  </span>
+                  <span className="cont-play"><Play size={18} /></span>
+                </button>
+                <span className="cont-acciones">
+                  <button className="glass-btn glass" title="Quitar de esta lista (se guarda dónde ibas y sigue pendiente)" aria-label="Quitar de Seguir escuchando"
+                    onClick={() => { setCont((c) => c.filter((x) => x.id !== e.id)); api.ocultarContinuar(e.id).catch(() => api.continuar().then(setCont, () => {})); }}><Close /></button>
+                  <button className="glass-btn glass" title="Marcar como escuchado" aria-label="Marcar como escuchado"
+                    onClick={() => { setCont((c) => c.filter((x) => x.id !== e.id)); api.progreso(e.id, e.position_ms, true).catch(() => api.continuar().then(setCont, () => {})); }}><Check /></button>
                 </span>
-                <span className="cont-play"><Play size={18} /></span>
-              </button>
+              </div>
             ))}
           </div>
         </section>

@@ -6,8 +6,6 @@ services:
     image: mementos:${MEMENTOS_VERSION:-local}
     container_name: mementos
     restart: unless-stopped
-    # Usuario del contenedor. Solo hay que cambiarlo (p. ej. a 0:0) si la carpeta de música montada no deja escribir al 1000.
-    user: "${MEMENTOS_USUARIO:-1000:1000}"
     ports:
       - "${MEMENTOS_PUERTO:-8095}:3000"
     environment:
@@ -15,6 +13,3 @@ services:
       REFRESCO_HORAS: ${REFRESCO_HORAS:-1}
     volumes:
       - ${MEMENTOS_DATOS:-/opt/mementos/data}:/data
-      # Opcional: tu carpeta de música (la misma que lee Navidrome), con escritura, para editar etiquetas desde la web.
-      # Pon en /opt/mementos/.env:  MEMENTOS_MUSICA=/ruta/a/tu/musica   (y MEMENTOS_USUARIO=0:0 si no deja escribir)
-      - ${MEMENTOS_MUSICA:-/opt/mementos/musica}:/musica

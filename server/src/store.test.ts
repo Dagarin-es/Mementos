@@ -131,3 +131,16 @@ test("importar copia con listas no falla por transacciones anidadas", async () =
   assert.throws(() => tx(() => { tx(() => { throw new Error("x"); }); }), /x/);
   tx(() => 1); // y la profundidad vuelve a cero tras un error
 });
+
+test("Seguir escuchando: quitar conserva la posición y vuelve al reproducir", () => {
+  const pid = Number(db.prepare("INSERT INTO podcasts (feed_url, title, added_at) VALUES ('https://ej.es/cont', 'K', 0)").run().lastInsertRowid);
+  const e = Number(db.prepare("INSERT INTO episodes (podcast_id, guid, title, audio_url, pub_date) VALUES (?, 'k1', 'k1', 'https://ej.es/k1.mp3', 1)").run(pid).lastInsertRowid);
+  store.setProgress(e, 5000);
+  const esta = () => (store.inProgress() as { id: number }[]).some((x) => x.id === e);
+  assert.ok(esta());
+  store.ocultarDeContinuar(e);
+  assert.ok(!esta());
+  assert.equal((db.prepare("SELECT position_ms p, played pl FROM episodes WHERE id = ?").get(e) as { p: number; pl: number }).p, 5000);
+  store.setProgress(e, 6000);
+  assert.ok(esta(), "al volver a reproducir sale otra vez");
+});

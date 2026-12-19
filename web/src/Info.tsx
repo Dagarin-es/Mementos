@@ -181,6 +181,13 @@ export function LetraPanel({ cancion, episodioId }: { cancion: Cancion; episodio
   const caja = useRef<HTMLDivElement>(null);
   const actual = useRef<HTMLLIElement>(null);
   useEffect(() => { setLetra(undefined); api.letra(cancion).then(setLetra, () => setLetra(null)); }, [cancion.id]);
+  const [completa, setCompleta] = useState(false);
+  useEffect(() => {
+    if (!completa) return;
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && setCompleta(false);
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [completa]);
   const t = s.episode?.id === episodioId ? s.time * 1000 : -1;
   let idx = -1;
   if (letra?.sincronizada && t >= 0) letra.lineas.forEach((l, i) => { if (l.startMs <= t) idx = i; });
@@ -189,10 +196,13 @@ export function LetraPanel({ cancion, episodioId }: { cancion: Cancion; episodio
     if (seguir && c && li) c.scrollTo({ top: li.offsetTop - c.clientHeight / 3, behavior: "smooth" });
   }, [idx, seguir]);
   return (
-    <section className="np-subs glass" id="np-subtitulos" aria-label="Letra">
+    <section className={`np-subs glass letra${completa ? " letra-completa" : ""}`} id="np-subtitulos" aria-label="Letra">
       <div className="np-subs-head">
-        <h3>Letra</h3>
+        <h3>{completa ? `${cancion.titulo} · ${cancion.artista}` : "Letra"}</h3>
+        <span className="upnext-btns">
+        <button className="glass-btn glass pill" onClick={() => setCompleta(!completa)} title={completa ? "Salir de la pantalla completa (Esc)" : "Letra a pantalla completa"}>{completa ? "Cerrar" : "Pantalla completa"}</button>
         {letra?.sincronizada && <button className="glass-btn glass pill" onClick={() => setSeguir(!seguir)} aria-pressed={seguir}>{seguir ? "Siguiendo" : "Seguir la línea"}</button>}
+        </span>
       </div>
       <div className="np-subs-body" ref={caja}>
         {letra === undefined ? <p className="muted">Buscando la letra…</p> : letra === null || letra.lineas.length === 0 ? <p className="muted">No he encontrado la letra de esta canción.</p> : (

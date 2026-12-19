@@ -54,6 +54,8 @@ const MIGRATIONS: string[] = [
   `CREATE TABLE music_stats (
      song_id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL DEFAULT '', album TEXT NOT NULL DEFAULT '',
      plays INTEGER NOT NULL DEFAULT 0, last_played INTEGER NOT NULL DEFAULT 0, listened_ms INTEGER NOT NULL DEFAULT 0);`,
+  // 0.14: quitar un episodio de «Seguir escuchando» sin perder la posición (vuelve a salir al reproducirlo).
+  `ALTER TABLE episodes ADD COLUMN cont_oculto INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

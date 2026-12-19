@@ -128,7 +128,12 @@ export function likedEpisodes() {
 export function inProgress() {
   return db.prepare(`SELECT ${EPISODE_COLS}, p.title AS podcast_title, p.image_url AS podcast_image
     FROM episodes e JOIN podcasts p ON p.id = e.podcast_id
-    WHERE e.position_ms > 0 AND e.played = 0 ORDER BY e.updated_at DESC LIMIT 12`).all();
+    WHERE e.position_ms > 0 AND e.played = 0 AND e.cont_oculto = 0 ORDER BY e.updated_at DESC LIMIT 12`).all();
+}
+
+/** Quita un episodio de «Seguir escuchando» (o lo devuelve): la posición y lo pendiente se quedan como estaban. */
+export function ocultarDeContinuar(id: number, oculto = true): void {
+  db.prepare("UPDATE episodes SET cont_oculto = ? WHERE id = ?").run(oculto ? 1 : 0, id);
 }
 
 /**
@@ -137,7 +142,7 @@ export function inProgress() {
  */
 export function setProgress(id: number, positionMs: number, played?: boolean, natural = false): void {
   if (played === undefined) {
-    db.prepare("UPDATE episodes SET position_ms = ?, updated_at = ? WHERE id = ?").run(Math.max(0, Math.round(positionMs)), Date.now(), id);
+    db.prepare("UPDATE episodes SET position_ms = ?, updated_at = ?, cont_oculto = 0 WHERE id = ?").run(Math.max(0, Math.round(positionMs)), Date.now(), id);
   } else {
     // Escuchado (o desmarcado a mano): en ambos casos deja de estar en Novedades
     db.prepare(`UPDATE episodes SET position_ms = ?, played = ?, is_new = 0, updated_at = ?,

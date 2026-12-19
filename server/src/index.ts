@@ -12,8 +12,6 @@ import { parseOpml, writeOpml } from "./opml.js";
 import { buscar } from "./buscar.js";
 import * as musica from "./musica.js";
 import * as letras from "./letras.js";
-import * as etiquetas from "./etiquetas.js";
-import * as metadatos from "./metadatos.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const COOKIE = "mementos_sesion";
@@ -197,6 +195,7 @@ app.get("/api/episodios/:id/capitulos", async (req) => {
     return [];
   }
 });
+app.post("/api/episodios/:id/ocultar-continuar", async (req) => { store.ocultarDeContinuar(id(req)); return { ok: true }; });
 app.put("/api/episodios/:id/progreso", async (req) => {
   const b = body<{ posicion_ms?: number; escuchado?: boolean; escuchado_ms?: number; terminado?: boolean }>(req);
   const pos = Number(b.posicion_ms ?? 0);
@@ -286,25 +285,6 @@ app.get("/api/musica/letra", async (req) => {
   try {
     return await letras.letraDe({ id: q.id, titulo: q.titulo ?? "", artista: q.artista ?? "", album: q.album ?? "", segundos: Number(q.segundos) || 0 });
   } catch (e) { throw new HttpError(502, (e as Error).message); }
-});
-app.get("/api/musica/etiquetas", async () => ({ ...etiquetas.estado(), lotes: etiquetas.listarLotes() }));
-app.post("/api/musica/etiquetas", async (req) => {
-  const b = body<{ cambios?: etiquetas.CambioCancion[] }>(req);
-  try { return await etiquetas.aplicar(b.cambios ?? []); } catch (e) { throw new HttpError(400, (e as Error).message); }
-});
-app.post("/api/musica/etiquetas/deshacer", async (req) => {
-  try { return await etiquetas.deshacer(String(body<{ lote?: string }>(req).lote ?? "")); } catch (e) { throw new HttpError(400, (e as Error).message); }
-});
-app.get("/api/musica/metadatos", async (req) => {
-  const q = req.query as Record<string, string | undefined>;
-  try { return q.mbid ? await metadatos.release(q.mbid) : await metadatos.buscarReleases(q.artista ?? "", q.album ?? ""); } catch (e) { throw new HttpError(502, (e as Error).message); }
-});
-app.get("/api/musica/metadatos/portada", async (req, reply) => {
-  try {
-    const p = await metadatos.portada(String((req.query as { mbid?: string }).mbid ?? ""));
-    if (!p) throw new HttpError(404, "Sin portada");
-    return reply.header("content-type", p.tipo).header("cache-control", "private, max-age=86400").send(p.datos);
-  } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(502, (e as Error).message); }
 });
 app.get("/api/musica/estadisticas", async (req) => {
   const id = (req.query as { id?: string }).id;

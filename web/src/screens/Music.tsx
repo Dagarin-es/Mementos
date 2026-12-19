@@ -1,10 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type AlbumM, type ArtistaM, type Cancion, type ListaM } from "../api";
-import { Back, Grid, Refresh, Rows, Search, Close } from "../icons";
+import { Back, Grid, Refresh, Rows, Search, Close, Subtitles } from "../icons";
 import { Cover, GlassCover, Modal, confirmar } from "../ui";
 import { notify } from "../App";
 import * as P from "../player";
-import { EditarEtiquetas, useEtiquetasDisponibles } from "./Etiquetas";
+import { ASA_ICONO, mover, useReordenar } from "../Reordenar";
 
 // ───────── Lectura con estado ─────────
 type Carga<T> = { estado: "cargando" } | { estado: "error"; mensaje: string } | { estado: "ok"; datos: T };
@@ -212,7 +212,7 @@ function MenuCola({ canciones, una }: { canciones: () => Cancion[]; una?: Cancio
 }
 
 // ───────── Pantalla principal ─────────
-type Pestana = "albumes" | "artistas" | "listas";
+type Pestana = "albumes" | "artistas" | "listas" | "cola";
 let cacheAlbumes: AlbumM[] | null = null, cacheArtistas: ArtistaM[] | null = null, cacheListas: ListaM[] | null = null;
 
 export function MusicaPage({ sub, arg }: { sub?: string; arg?: string }) {
@@ -246,13 +246,14 @@ function Biblioteca() {
       {q.trim() ? <Busqueda q={q.trim()} /> : (
         <>
           <nav className="segmented glass" aria-label="Música">
-            {([["albumes", "Álbumes"], ["artistas", "Artistas"], ["listas", "Playlists"]] as const).map(([id, n]) => (
+            {([["albumes", "Álbumes"], ["artistas", "Artistas"], ["listas", "Playlists"], ["cola", "Cola"]] as const).map(([id, n]) => (
               <button key={id} className={`seg${tab === id ? " is-on" : ""}`} onClick={() => setTab(id)}>{n}</button>
             ))}
           </nav>
           {tab === "albumes" && <ListaAlbumes enLista={enLista} recarga={recarga} />}
           {tab === "artistas" && <ListaArtistas enLista={enLista} recarga={recarga} />}
           {tab === "listas" && <ListaListas enLista={enLista} recarga={recarga} />}
+          {tab === "cola" && <ColaMusica />}
         </>
       )}
     </section>
@@ -301,8 +302,46 @@ function ListaArtistas({ enLista, recarga }: { enLista: boolean; recarga: number
 }
 function ListaListas({ enLista, recarga }: { enLista: boolean; recarga: number }) {
   const [c, otra] = useCarga(async () => cacheListas ?? (cacheListas = await M.listas()), [recarga]);
-  return <Estado c={c} reintentar={otra}>{(l) => <Mosaico datos={l} enLista={enLista} href={(x) => `#/musica/lista/${x.id}`} clave={(x) => x.id}
-    caratula={(x) => <PortadaLista l={x} />} titulo={(x) => x.nombre} sub={(x) => nCanciones(x.canciones)} />}</Estado>;
+  const [sel, setSel] = useState<Set<string> | null>(null);
+  const [subiendo, setSubiendo] = useState(false);
+  const subir = async (todas: ListaM[]) => {
+    const marcadas = todas.filter((l) => sel?.has(l.id));
+    if (!marcadas.length) return;
+    setSubiendo(true);
+    let bien = 0; let primero = "";
+    for (const l of marcadas) {
+      try { const t = await subirPolaroids(l); if (t.startsWith("HTTP 2")) bien++; else primero ||= `${l.nombre}: ${t}`; } catch (e) { primero ||= `${l.nombre}: ${(e as Error).message}`; }
+    }
+    setSubiendo(false); setSel(null);
+    notify(`${bien} subidas, ${marcadas.length - bien} con error${primero ? `. Primero: ${primero}` : ""}`);
+  };
+  return <Estado c={c} reintentar={otra}>{(l) => (
+    <>
+      <div className="musica-seleccion">
+        {sel === null ? <button className="glass-btn glass pill" onClick={() => setSel(new Set())}>Carátulas al servidor…</button> : (
+          <>
+            <button className="glass-btn glass pill" onClick={() => setSel(new Set(l.map((x) => x.id)))}>Todas</button>
+            <button className="glass-btn glass pill is-on" disabled={sel.size === 0 || subiendo} onClick={() => subir(l)}>{subiendo ? "Subiendo…" : `Subir las marcadas (${sel.size})`}</button>
+            <button className="glass-btn glass pill" disabled={subiendo} onClick={() => setSel(null)}>Cancelar</button>
+          </>
+        )}
+      </div>
+      {sel === null ? <Mosaico datos={l} enLista={enLista} href={(x) => `#/musica/lista/${x.id}`} clave={(x) => x.id}
+        caratula={(x) => <PortadaLista l={x} />} titulo={(x) => x.nombre} sub={(x) => nCanciones(x.canciones)} /> : (
+        <ul className="podcast-list musica-lista">
+          {l.map((x) => (
+            <li key={x.id}>
+              <label className="musica-fila glass-fila">
+                <input type="checkbox" className="musica-check" checked={sel.has(x.id)} onChange={() => setSel((o) => { const n = new Set(o); n.has(x.id) ? n.delete(x.id) : n.add(x.id); return n; })} />
+                <span className="musica-mini"><PortadaLista l={x} /></span>
+                <span className="musica-textos"><strong>{x.nombre}</strong><span className="muted small">{nCanciones(x.canciones)}</span></span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )}</Estado>;
 }
 
 // ───────── Búsqueda ─────────
@@ -338,36 +377,60 @@ function Busqueda({ q }: { q: string }) {
 }
 
 // ───────── Detalle ─────────
-function Canciones({ canciones, conPista, edicion, onCambio }: { canciones: Cancion[]; conPista: boolean; edicion?: { mover: (i: number, d: -1 | 1) => void; quitar: (i: number) => void }; onCambio?: () => void }) {
+// ¿Tiene letra? Se mira poco a poco al verla en pantalla (dos a la vez) y se recuerda mientras la web esté abierta.
+const conLetra = new Map<string, boolean>();
+const colaLetras: (() => void)[] = [];
+let letrasEnCurso = 0;
+function mirarLetra(c: Cancion): Promise<boolean> {
+  return new Promise((ok) => {
+    const ir = () => {
+      letrasEnCurso++;
+      api.letra(c).then((l) => !!l && l.lineas.length > 0, () => false).then((t) => { conLetra.set(c.id, t); ok(t); }).finally(() => { letrasEnCurso--; colaLetras.shift()?.(); });
+    };
+    if (letrasEnCurso < 2) ir(); else colaLetras.push(ir);
+  });
+}
+function IconoLetra({ c }: { c: Cancion }) {
+  const [t, setT] = useState<boolean | undefined>(conLetra.get(c.id));
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (t !== undefined) return;
+    const el = ref.current;
+    if (!el) return;
+    let vivo = true;
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) { io.disconnect(); mirarLetra(c).then((r) => vivo && setT(r)); }
+    });
+    io.observe(el);
+    return () => { vivo = false; io.disconnect(); };
+  }, [c.id, t]);
+  return <span ref={ref} className={`icono-letra${t ? " si" : ""}`} title={t === undefined ? "Mirando si tiene letra…" : t ? "Tiene letra" : "Sin letra"} aria-label={t ? "Tiene letra" : "Sin letra"}><Subtitles /></span>;
+}
+
+function Canciones({ canciones, conPista, edicion, reordenar }: {
+  canciones: Cancion[]; conPista: boolean;
+  edicion?: { mover: (i: number, d: -1 | 1) => void; quitar: (i: number) => void };
+  /** Arrastrar con el asa (playlists propias): de la posición `desde` a `hasta`. */
+  reordenar?: (desde: number, hasta: number) => void;
+}) {
   const s = P.usePlayer();
-  const puedeEtiquetar = useEtiquetasDisponibles() && !edicion;
-  const [sel, setSel] = useState<Set<number> | null>(null);
-  const [etiquetando, setEtiquetando] = useState(false);
-  const alternar = (i: number) => setSel((x) => { const n = new Set(x); n.has(i) ? n.delete(i) : n.add(i); return n; });
   const sonando = s.episode && s.episode.id < 0 ? s.episode.audio_url : "";
+  const ro = useReordenar((a, b) => reordenar?.(a, b));
   return (
-    <>
-    {puedeEtiquetar && (
-      <div className="musica-seleccion">
-        {sel === null ? <button className="glass-btn glass pill" onClick={() => setSel(new Set())}>Seleccionar canciones</button> : (
-          <>
-            <button className="glass-btn glass pill" onClick={() => setSel(new Set(canciones.map((_, i) => i)))}>Todas</button>
-            <button className="primary" disabled={sel.size === 0} onClick={() => setEtiquetando(true)}>Editar etiquetas ({sel.size})</button>
-            <button className="glass-btn glass pill" onClick={() => setSel(null)}>Cancelar</button>
-          </>
-        )}
-      </div>
-    )}
-    {etiquetando && sel && <EditarEtiquetas canciones={[...sel].sort((a, b) => a - b).map((i) => canciones[i])} onClose={() => setEtiquetando(false)} onHecho={() => { setSel(null); onCambio?.(); }} />}
-    <ol className="musica-canciones">
+    <ol className="musica-canciones" ref={reordenar ? ro.ref : undefined}>
       {canciones.map((c, i) => {
         const on = sonando.endsWith(`id=${encodeURIComponent(c.id)}`);
+        const f = reordenar ? ro.fila(i) : { className: "", style: undefined };
         return (
-          <li key={`${i}-${c.id}`} className={on ? "current" : ""}>
-            {sel && <input type="checkbox" className="musica-check" checked={sel.has(i)} onChange={() => alternar(i)} aria-label={`Seleccionar ${c.titulo}`} />}
-            <button className="musica-cancion" onClick={() => (sel ? alternar(i) : P.playSongs(canciones, i))}>
-              {conPista ? <span className="musica-pista muted">{c.pista || ""}</span> : <Cover src={P.caratulaUrl(c.caratula, 100)} alt="" size={40} />}
+          <li key={`${i}-${c.id}`} className={`${on ? "current" : ""} ${f.className}`} style={f.style}>
+            {reordenar && <span className="asa" role="button" aria-label="Arrastrar para reordenar" title="Arrastra para reordenar" {...ro.asa(i)}>{ASA_ICONO}</span>}
+            {!conPista && (c.albumId
+              ? <a className="musica-cover-link" href={`#/musica/album/${c.albumId}`} title={`Ir al disco: ${c.album}`}><Cover src={P.caratulaUrl(c.caratula, 100)} alt="" size={40} /></a>
+              : <Cover src={P.caratulaUrl(c.caratula, 100)} alt="" size={40} />)}
+            <button className="musica-cancion" onClick={() => P.playSongs(canciones, i)}>
+              {conPista && <span className="musica-pista muted">{c.pista || ""}</span>}
               <span className="musica-textos"><strong>{c.titulo}</strong><span className="muted small">{conPista ? c.artista : [c.artista, c.album].filter(Boolean).join(" · ")}</span></span>
+              <IconoLetra c={c} />
               <span className="muted small">{mmss(c.segundos)}</span>
             </button>
             {edicion ? (
@@ -381,7 +444,45 @@ function Canciones({ canciones, conPista, edicion, onCambio }: { canciones: Canc
         );
       })}
     </ol>
-    </>
+  );
+}
+
+/** La cola de reproducción como pestaña de Música: lo que suena y lo que viene, con asa para reordenar. */
+function ColaMusica() {
+  const s = P.usePlayer();
+  const ro = useReordenar((a, b) => P.moveQueueTo(a, b));
+  if (!s.episode) return <p className="muted center-pad">No hay nada sonando. Pon algo y aquí verás la cola.</p>;
+  const resto = s.queue.slice(s.index + 1);
+  return (
+    <div className="cola-musica">
+      <div className="cola-ahora glass">
+        <Cover src={P.artwork(s)} alt="" size={48} />
+        <span className="musica-textos"><span className="muted small">Suena ahora</span><strong>{s.episode.title}</strong><span className="muted small">{s.podcastTitle}</span></span>
+      </div>
+      {resto.length === 0 ? <p className="muted center-pad">No hay nada a continuación.</p> : (
+        <>
+          <div className="upnext-head">
+            <h3>A continuación · {resto.length}</h3>
+            <span className="upnext-btns">
+              <button className="glass-btn glass pill" onClick={P.shuffleQueue}>Mezclar</button>
+              <button className="glass-btn glass pill" onClick={P.clearQueue}>Vaciar</button>
+            </span>
+          </div>
+          <ul className="upnext glass-list" ref={ro.ref}>
+            {resto.map((e, i) => (
+              <li key={e.id} {...ro.fila(i)}>
+                <span className="asa" role="button" aria-label="Arrastrar para reordenar" title="Arrastra para reordenar" {...ro.asa(i)}>{ASA_ICONO}</span>
+                <button className="upnext-play" onClick={() => P.playQueueAt(i)} title="Reproducir ahora">
+                  <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={36} />
+                  <span><strong>{e.title}</strong><span className="muted small">{e.podcast_title}</span></span>
+                </button>
+                <button className="icon" onClick={() => P.removeFromQueue(i)} title="Quitar de la cola" aria-label="Quitar de la cola"><Close /></button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -440,13 +541,13 @@ function ListaPage({ id }: { id: string }) {
               const n = prompt("Nuevo nombre de la playlist", l.nombre)?.trim();
               if (n && n !== l.nombre) aplicar(() => api.sub("updatePlaylist", { playlistId: l.id, name: n }));
             }}>Renombrar</button>}
-            {editar && <button className="glass-btn glass pill danger" onClick={async () => {
+            <button className="glass-btn glass pill danger" onClick={async () => {
               if (await confirmar({ titulo: `¿Borrar la playlist «${l.nombre}»?`, texto: "Se borra del servidor de música. Las canciones siguen en tu biblioteca.", aceptar: "Borrar", peligro: true })) {
                 api.sub("deletePlaylist", { id: l.id }).then(() => { olvidarListas(); location.hash = "#/musica"; }, (e) => notify((e as Error).message));
               }
-            }}>Borrar</button>}
+            }}>Borrar playlist</button>
           </div>
-          <Canciones canciones={cs} conPista={false} edicion={editar ? {
+          <Canciones canciones={cs} conPista={false} reordenar={editar ? undefined : (a, b) => aplicar(() => api.sub("createPlaylist", { playlistId: l.id, songId: mover(cs.map((x) => x.id), a, b) }))} edicion={editar ? {
             // Subsonic no tiene «mover»: se guarda la playlist entera con el nuevo orden
             mover: (i, d) => { const n = cs.map((x) => x.id); [n[i], n[i + d]] = [n[i + d], n[i]]; aplicar(() => api.sub("createPlaylist", { playlistId: l.id, songId: n })); },
             quitar: (i) => aplicar(() => api.sub("updatePlaylist", { playlistId: l.id, songIndexToRemove: i })),
