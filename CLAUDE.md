@@ -147,3 +147,6 @@ Dos entregas por versión, con el mismo número:
 - Widgets sin cambios (Seguir escuchando y Novedades).
 - **Las fechas de visionado (películas, capítulos, series, y las de escucha) son la base del diario de Mementos** (fase 3, pedido por Daniel el 19-dic-2026): no perderlas ni sobrescribirlas (Trakt solo rellena huecos), conservarlas en copias de seguridad y sincronización, y usarlas para el diario/línea de tiempo y el calendario.
 
+## Hecho en la 0.18.1 (decisiones)
+- **Trakt sin Client Secret**: las apps nuevas de Trakt no lo tienen (PKCE). `device/code` lleva `code_challenge` (S256) y `device/token` el `code_verifier`; el secreto solo se manda si la app lo tiene. Refresco con `client_id` + `redirect_uri` `urn:ietf:wg:oauth:2.0:oob`. **Sin probar contra Trakt real.**
+

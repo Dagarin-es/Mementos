@@ -1,5 +1,7 @@
 // Trakt: conexión por código de dispositivo, traer lo ya visto/puntuado y enviar lo nuevo.
-// El «Client ID» y el «Client Secret» de la aplicación de Trakt de Daniel y el token se guardan cifrados (como la clave de TMDB).
+// Las apps nuevas de Trakt no tienen «Client Secret» (usan PKCE): basta el Client ID. Si la app tiene secreto (antigua), se manda; si no, el código lleva PKCE.
+// El Client ID, el secreto (si hay) y el token se guardan cifrados (como la clave de TMDB).
+import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db.js";
 import { cifrar, descifrar } from "./musica.js";
 import * as diario from "./diario.js";
@@ -16,12 +18,12 @@ const secreto = () => { const c = leer("trakt_secret"); return c ? descifrar(c) 
 const leerToken = (): Token | null => { const c = leer("trakt_token"); if (!c) return null; try { return JSON.parse(descifrar(c) ?? "null"); } catch { return null; } };
 const guardarToken = (t: Token | null) => (t ? escribir("trakt_token", cifrar(JSON.stringify(t))) : quitar("trakt_token"));
 
-export const estado = () => ({ tieneApp: clientId() !== "" && secreto() !== "", conectado: leerToken() !== null, usuario: leerToken()?.usuario ?? "" });
+export const estado = () => ({ tieneApp: clientId() !== "", conectado: leerToken() !== null, usuario: leerToken()?.usuario ?? "" });
 
 export function guardarApp(id: string, secret: string) {
   const a = id.trim(), b = secret.trim();
-  if (!a && !b) { quitar("trakt_id"); quitar("trakt_secret"); guardarToken(null); return; }
-  escribir("trakt_id", a); escribir("trakt_secret", cifrar(b));
+  if (!a) { quitar("trakt_id"); quitar("trakt_secret"); guardarToken(null); return; }
+  escribir("trakt_id", a); if (b) escribir("trakt_secret", cifrar(b)); else quitar("trakt_secret");
 }
 
 export const cabeceras = (id: string, token?: string): Record<string, string> => ({
@@ -33,17 +35,29 @@ async function post(ruta: string, cuerpo: unknown, token?: string) {
 }
 
 // ---------- Conexión por código ----------
+/** Verificadores PKCE de los códigos pedidos (device_code → verifier); solo en memoria. */
+const verificadores = new Map<string, string>();
+const base64url = (b: Buffer) => b.toString("base64url");
+/** Cuerpo extra de las peticiones OAuth: el secreto solo si la app lo tiene. */
+const conSecreto = (o: Record<string, unknown>) => (secreto() ? { ...o, client_secret: secreto() } : o);
+
 export async function pedirCodigo() {
   if (!clientId()) throw new Error("Falta el Client ID de Trakt (Ajustes → General)");
-  const r = await post("/oauth/device/code", { client_id: clientId() });
+  const verificador = base64url(randomBytes(48));
+  const cuerpo: Record<string, unknown> = { client_id: clientId() };
+  if (!secreto()) { cuerpo.code_challenge = base64url(createHash("sha256").update(verificador).digest()); cuerpo.code_challenge_method = "S256"; }
+  const r = await post("/oauth/device/code", cuerpo);
   if (!r.ok) throw new Error(`Trakt respondió ${r.status} al pedir el código. Revisa el Client ID`);
   const j = (await r.json()) as any;
+  verificadores.set(String(j.device_code), verificador);
   return { device_code: String(j.device_code), user_code: String(j.user_code), verification_url: String(j.verification_url), interval: Number(j.interval ?? 5), expires_in: Number(j.expires_in ?? 600) };
 }
 
 export async function sondear(device_code: string): Promise<{ estado: "pendiente" | "ok" | "caducado" | "denegado"; usuario?: string }> {
-  const r = await post("/oauth/device/token", { code: device_code, client_id: clientId(), client_secret: secreto() });
+  const v = verificadores.get(device_code);
+  const r = await post("/oauth/device/token", secreto() ? conSecreto({ code: device_code, client_id: clientId() }) : { code: device_code, client_id: clientId(), ...(v ? { code_verifier: v } : {}) });
   if (r.status === 200) {
+    verificadores.delete(device_code);
     const j = (await r.json()) as any;
     const t: Token = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Number(j.created_at ?? Date.now() / 1000) + Number(j.expires_in ?? 7_776_000), usuario: "" };
     try {
@@ -55,13 +69,13 @@ export async function sondear(device_code: string): Promise<{ estado: "pendiente
   }
   if (r.status === 400 || r.status === 429) return { estado: "pendiente" };
   if (r.status === 418) return { estado: "denegado" };
-  if (r.status === 404 || r.status === 409 || r.status === 410) return { estado: "caducado" };
+  if (r.status === 404 || r.status === 409 || r.status === 410) { verificadores.delete(device_code); return { estado: "caducado" }; }
   throw new Error(`Trakt respondió ${r.status}`);
 }
 
 export async function desconectar() {
   const t = leerToken();
-  if (t) { try { await post("/oauth/revoke", { token: t.access_token, client_id: clientId(), client_secret: secreto() }); } catch { /* da igual */ } }
+  if (t) { try { await post("/oauth/revoke", conSecreto({ token: t.access_token, client_id: clientId() })); } catch { /* da igual */ } }
   guardarToken(null);
 }
 
@@ -69,7 +83,7 @@ async function tokenValido(): Promise<string> {
   const t = leerToken();
   if (!t) throw new Error("Trakt no está conectado");
   if (t.expires_at - Date.now() / 1000 > 86_400) return t.access_token;
-  const r = await post("/oauth/token", { refresh_token: t.refresh_token, client_id: clientId(), client_secret: secreto(), redirect_uri: "urn:ietf:wg:oauth:2.0:oob", grant_type: "refresh_token" });
+  const r = await post("/oauth/token", conSecreto({ refresh_token: t.refresh_token, client_id: clientId(), redirect_uri: "urn:ietf:wg:oauth:2.0:oob", grant_type: "refresh_token" }));
   if (!r.ok) { guardarToken(null); throw new Error("La sesión de Trakt ha caducado: vuelve a conectar"); }
   const j = (await r.json()) as any;
   const n: Token = { ...t, access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Number(j.created_at ?? Date.now() / 1000) + Number(j.expires_in ?? 7_776_000) };

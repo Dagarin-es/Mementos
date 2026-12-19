@@ -93,12 +93,12 @@ fun TraktCard() {
         if (!tieneApp) {
             Text("1. En trakt.tv/oauth/applications/new crea una aplicación (el nombre, el que quieras).\n" +
                 "2. En «Redirect uri» pon: urn:ietf:wg:oauth:2.0:oob\n" +
-                "3. Copia el Client ID y el Client Secret y pégalos aquí.",
+                "3. Copia el Client ID y pégalo aquí. El Client Secret no hace falta: las apps nuevas de Trakt no lo tienen (usan PKCE). Pégalo solo si tu app lo muestra.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { uri.openUri("https://trakt.tv/oauth/applications/new") }) { Text("Abrir la página de Trakt") }
             OutlinedTextField(id, { id = it.trim() }, label = { Text("Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(secreto, { secreto = it.trim() }, label = { Text("Client Secret") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
-            Button(enabled = id.isNotBlank() && secreto.isNotBlank(), onClick = { ajustes.traktId = id; ajustes.traktSecreto = secreto; secreto = ""; tieneApp = true }) { Text("Guardar") }
+            OutlinedTextField(secreto, { secreto = it.trim() }, label = { Text("Client Secret (solo si tu app lo tiene)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
+            Button(enabled = id.isNotBlank(), onClick = { ajustes.traktId = id; ajustes.traktSecreto = secreto; secreto = ""; tieneApp = true }) { Text("Guardar") }
         } else if (!conectado) {
             val c = codigo
             if (c == null) {

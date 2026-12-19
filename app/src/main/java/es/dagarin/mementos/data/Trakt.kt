@@ -38,7 +38,11 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
     private val _progreso = MutableStateFlow(ProgresoTrakt())
     val progreso: StateFlow<ProgresoTrakt> = _progreso
 
-    val tieneApp get() = ajustes.traktId.isNotBlank() && ajustes.traktSecreto.isNotBlank()
+    val tieneApp get() = ajustes.traktId.isNotBlank()
+    private var verificador: Pair<String, String>? = null // deviceCode → verifier PKCE
+    private fun b64(b: ByteArray) = android.util.Base64.encodeToString(b, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
+    /** El secreto solo se manda si la app lo tiene (las apps nuevas de Trakt usan PKCE y no lo tienen). */
+    private fun conSecreto(o: JSONObject) = o.apply { if (ajustes.traktSecreto.isNotBlank()) put("client_secret", ajustes.traktSecreto) }
     val conectado get() = ajustes.traktSesion.isNotBlank()
     val usuario get() = runCatching { JSONObject(ajustes.traktSesion).optString("usuario") }.getOrDefault("")
 
@@ -54,15 +58,21 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
     // ── Conexión ──
     suspend fun pedirCodigo(): CodigoTrakt {
         if (ajustes.traktId.isBlank()) throw TraktError("Falta el Client ID de Trakt")
-        val (c, b) = post("/oauth/device/code", JSONObject().put("client_id", ajustes.traktId))
+        val cuerpo = JSONObject().put("client_id", ajustes.traktId)
+        val ver = b64(java.security.SecureRandom().let { r -> ByteArray(48).also { r.nextBytes(it) } })
+        if (ajustes.traktSecreto.isBlank()) cuerpo.put("code_challenge", b64(java.security.MessageDigest.getInstance("SHA-256").digest(ver.toByteArray()))).put("code_challenge_method", "S256")
+        val (c, b) = post("/oauth/device/code", cuerpo)
         if (c != 200) throw TraktError("Trakt respondió $c al pedir el código. Revisa el Client ID")
         val j = JSONObject(b)
+        verificador = j.getString("device_code") to ver
         return CodigoTrakt(j.getString("device_code"), j.getString("user_code"), j.getString("verification_url"), j.optInt("interval", 5), j.optInt("expires_in", 600))
     }
 
     /** "pendiente", "ok", "caducado" o "denegado". */
     suspend fun sondear(deviceCode: String): String {
-        val (c, b) = post("/oauth/device/token", JSONObject().put("code", deviceCode).put("client_id", ajustes.traktId).put("client_secret", ajustes.traktSecreto))
+        val cuerpo = JSONObject().put("code", deviceCode).put("client_id", ajustes.traktId)
+        if (ajustes.traktSecreto.isNotBlank()) conSecreto(cuerpo) else verificador?.takeIf { it.first == deviceCode }?.let { cuerpo.put("code_verifier", it.second) }
+        val (c, b) = post("/oauth/device/token", cuerpo)
         return when (c) {
             200 -> {
                 val j = JSONObject(b)
@@ -81,15 +91,15 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
     }
 
     suspend fun desconectar() {
-        runCatching { val s = JSONObject(ajustes.traktSesion); post("/oauth/revoke", JSONObject().put("token", s.getString("access_token")).put("client_id", ajustes.traktId).put("client_secret", ajustes.traktSecreto)) }
+        runCatching { val s = JSONObject(ajustes.traktSesion); post("/oauth/revoke", conSecreto(JSONObject().put("token", s.getString("access_token")).put("client_id", ajustes.traktId))) }
         ajustes.traktSesion = ""
     }
 
     private suspend fun token(): String {
         val s = runCatching { JSONObject(ajustes.traktSesion) }.getOrNull() ?: throw TraktError("Trakt no está conectado")
         if (s.optLong("expires_at") - System.currentTimeMillis() / 1000 > 86_400) return s.getString("access_token")
-        val (c, b) = post("/oauth/token", JSONObject().put("refresh_token", s.getString("refresh_token")).put("client_id", ajustes.traktId)
-            .put("client_secret", ajustes.traktSecreto).put("redirect_uri", "urn:ietf:wg:oauth:2.0:oob").put("grant_type", "refresh_token"))
+        val (c, b) = post("/oauth/token", conSecreto(JSONObject().put("refresh_token", s.getString("refresh_token")).put("client_id", ajustes.traktId)
+            .put("redirect_uri", "urn:ietf:wg:oauth:2.0:oob").put("grant_type", "refresh_token")))
         if (c != 200) { ajustes.traktSesion = ""; throw TraktError("La sesión de Trakt ha caducado: vuelve a conectar") }
         val j = JSONObject(b)
         s.put("access_token", j.getString("access_token")).put("refresh_token", j.getString("refresh_token"))

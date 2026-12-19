@@ -329,15 +329,15 @@ function TraktCard() {
         <ol className="muted small pasos">
           <li>Entra en <a href="https://trakt.tv/oauth/applications/new" target="_blank" rel="noreferrer">trakt.tv/oauth/applications/new</a> con tu cuenta.</li>
           <li>Ponle de nombre «Mementos», y en «Redirect uri» escribe <code>urn:ietf:wg:oauth:2.0:oob</code>. Deja lo demás y guarda.</li>
-          <li>Copia el «Client ID» y el «Client Secret» y pégalos aquí.</li>
+          <li>Copia el «Client ID» y pégalo aquí. El «Client Secret» no hace falta: las apps nuevas de Trakt no lo tienen (usan PKCE). Solo si tu app antigua lo muestra, pégalo también.</li>
         </ol>
       )}
       <p className="small">{st === null ? "" : st.conectado ? `✓ Conectado${st.usuario ? ` como ${st.usuario}` : ""}.` : st.tieneApp ? "Datos guardados; falta conectar." : "Aún no hay datos de la aplicación."}</p>
       {!st?.tieneApp && (
         <>
           <label>Client ID<input value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" /></label>
-          <label>Client Secret<input type="password" value={sec} onChange={(e) => setSec(e.target.value)} autoComplete="off" /></label>
-          <div className="row"><button className="primary pill-strong" disabled={!id.trim() || !sec.trim()} onClick={() => guardar(id, sec)}>Guardar</button></div>
+          <label>Client Secret (solo si tu app lo tiene)<input type="password" value={sec} onChange={(e) => setSec(e.target.value)} autoComplete="off" /></label>
+          <div className="row"><button className="primary pill-strong" disabled={!id.trim()} onClick={() => guardar(id, sec)}>Guardar</button></div>
         </>
       )}
       {st?.tieneApp && !st.conectado && !cod && <div className="row"><button className="primary pill-strong" onClick={conectar}>Conectar con Trakt</button></div>}

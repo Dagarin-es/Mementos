@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.18.1 — 19 dic 2026
+- **Trakt sin «Client Secret»**: las apps nuevas de Trakt ya no lo tienen (usan PKCE). Mementos conecta solo con el Client ID: el código de dispositivo lleva PKCE y no se manda ningún secreto. El campo Client Secret queda opcional, por si una app antigua lo tiene. App, web y servidor.
+- Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).
+
 ## 0.18.0 — 19 dic 2026
 - **Corazón en Series y Películas**: marca tus favoritas (ficha) y mira solo esas con la pestaña ♥; el corazón sale en mosaico y en lista. Entra en la copia de seguridad.
 - **Al marcar «Visto» se pregunta la fecha**: día de estreno (de TMDB), hoy u otra. En series, **cada capítulo pregunta su fecha** (y «Marcar la temporada entera» pregunta una vez, o usa el estreno de cada capítulo); al completar la serie, su fecha de fin es la del último capítulo. La **nota y el comentario solo salen al estar en Visto**. Los estados Pendiente / Viendo / Visto van **en vertical**.

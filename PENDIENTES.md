@@ -287,7 +287,7 @@ Reparto acordado (cada trozo, una versión):
 ## Versión 0.18 (hecho, 19-dic-2026)
 - [x] Corazón en Series y Películas (pestaña ♥, marca en mosaico y lista), Trakt por la API (código de dispositivo: notas 1–10, fecha de visionado, estado y pendientes; lo nuevo se manda a Trakt), flujo de «Visto» con fecha (estreno / hoy / otra; por capítulo en las series), nota y comentario solo en Visto, estados en vertical, mosaico y lista, calendario por sección, arreglos web (engranaje de Ajustes, aro de enfoque). Ver CHANGELOG.
 - **Libros: también llevará corazón** (Daniel, 19-dic). La sección aún no está empezada; al diseñarla, mismo `liked` y pestaña de corazones que en Series y Películas.
-- Trakt: Daniel debe crear su aplicación en trakt.tv/oauth/applications/new (redirect `urn:ietf:wg:oauth:2.0:oob`) y pegar Client ID y Secret. Para títulos y carátulas en español al traer necesita la clave de TMDB. Las series de Trakt sin id de TMDB no se pueden traer (se cuentan aparte). Los especiales (temporada 0) no se traen.
+- Trakt: Daniel debe crear su aplicación en trakt.tv/oauth/applications/new (redirect `urn:ietf:wg:oauth:2.0:oob`) y pegar solo el Client ID (sin secreto, PKCE, 0.18.1). Para títulos y carátulas en español al traer necesita la clave de TMDB. Las series de Trakt sin id de TMDB no se pueden traer (se cuentan aparte). Los especiales (temporada 0) no se traen.
 
 - **Recordar (Daniel, 19-dic):** todas estas fechas (visto, capítulos, escucha) se usarán luego para el **diario de Mementos**: línea de tiempo unida de podcasts, música, series y películas.
 
@@ -297,7 +297,7 @@ Reparto acordado (cada trozo, una versión):
 - [ ] Serie: marcar un capítulo pregunta fecha; «Marcar la temporada entera» pregunta una vez (o estreno de cada uno); al completar la serie pasa a Visto con la fecha del último.
 - [ ] Botones Pendiente / Viendo / Visto en vertical.
 - [ ] Icono de mosaico/lista (se recuerda) y calendario: cambiar de mes, días marcados, tocar un día y abrir la ficha (Series y Películas por separado).
-- [ ] Trakt: crear la aplicación, pegar Client ID/Secret en Ajustes → General, «Conectar con Trakt» (código), «Traer de Trakt ahora» (app y web, **contarme cuántos nuevos y cuántos sin id de TMDB**); comprobar notas y fechas traídas.
+- [ ] Trakt: crear la aplicación, pegar el Client ID (sin secreto) en Ajustes → General, «Conectar con Trakt» (código), «Traer de Trakt ahora» (app y web, **contarme cuántos nuevos y cuántos sin id de TMDB**); comprobar notas y fechas traídas.
 - [ ] Marcar algo como visto o puntuarlo aquí y ver que aparece en Trakt; quitar una nota (se quita en Trakt).
 - [ ] Copia de seguridad: exportar e importar (corazón, estreno y fechas de capítulos se conservan).
 - [ ] Web (Docker): `bash /opt/actualizar-mementos.sh` (migración 16 automática); la APK migra a la base v10.

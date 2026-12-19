@@ -79,3 +79,23 @@ test("qué se manda a Trakt: película vista, capítulos nuevos con fecha y nota
   assert.equal(t.cargas(vista, sinNota)[0].ruta, "/sync/ratings/remove");
   assert.deepEqual(t.cargas(undefined, { ...vista, tmdb_id: 0 }), []);
 });
+
+test("sin Client Secret (apps nuevas): código con PKCE, sondeo con verificador y sin secreto", async () => {
+  t.guardarApp("ID", "");
+  assert.equal(t.estado().tieneApp, true);
+  const llamadas: { ruta: string; cuerpo: any }[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (u: any, o: any) => {
+    const cuerpo = JSON.parse(o.body); llamadas.push({ ruta: String(u), cuerpo });
+    if (String(u).endsWith("/device/code")) return new Response(JSON.stringify({ device_code: "DC", user_code: "UC", verification_url: "https://trakt.tv/activate", interval: 5, expires_in: 600 }));
+    return new Response("{}", { status: 400 });
+  }) as typeof fetch;
+  try {
+    await t.pedirCodigo();
+    assert.equal(llamadas[0].cuerpo.code_challenge_method, "S256");
+    assert.ok(llamadas[0].cuerpo.code_challenge.length >= 43);
+    assert.equal((await t.sondear("DC")).estado, "pendiente");
+    assert.ok(llamadas[1].cuerpo.code_verifier.length >= 43);
+    assert.equal(llamadas[1].cuerpo.client_secret, undefined);
+  } finally { globalThis.fetch = real; t.guardarApp("", ""); }
+});
