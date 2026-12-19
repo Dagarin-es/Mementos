@@ -244,3 +244,9 @@ Reparto acordado (cada trozo, una versión):
 - [ ] **Menú ⋮ (donde está Ajustes)**: añadir el **número de versión** y un enlace al **changelog**. App y web.
 - [ ] **Quitar la carpeta de música y la edición de etiquetas** (decisión de Daniel, 19-dic-2026): no quiere montar carpeta en Mementos. Eliminar de la 0.13: edición de etiquetas, MusicBrainz, deshacer, ffmpeg del Dockerfile, volumen `/musica` y `MEMENTOS_USUARIO` del compose, sección de WEB.md y `etiquetas.ts`/`metadatos.ts`. Se mantienen letras y carátulas.
 - Duda respondida: la letra **no se guarda** en la app ni en Navidrome desde Mementos: se pide cada vez (Navidrome solo la da si está incrustada en el archivo o en un .lrc). Valorar **caché de letras** (app: archivo/Room; web: ya hay caché en memoria de 500).
+
+## Pedido el 19-dic-2026 (tercera tanda, a la 0.14, sin generar)
+- [ ] **Pulsar la carátula** de una canción/disco (en el reproductor y en las listas de canciones) lleva **al disco** (álbum). App y web.
+- [ ] **Playlist en vista lista: reordenar con el asa** (arrastrar), como en Novedades; hoy solo flechas dentro de «Editar». App y web.
+- [ ] **Fallo: el asa de reordenar no funciona** en la «lista de reproducción». Interpretado como el asa de **Novedades** (`Home.kt`, única que existe hoy); si es otra lista, Daniel debe decir cuál. Revisar en app y web.
+- [ ] **Botón «Cola» en Música**, junto a Álbumes, Artistas y Playlists: la cola de reproducción como pestaña (ver, reordenar con asa, quitar). App y web.
