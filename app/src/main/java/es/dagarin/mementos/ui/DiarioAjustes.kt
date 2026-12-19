@@ -61,6 +61,7 @@ fun TraktCard() {
     val trakt = app.trakt
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val scope = rememberCoroutineScope()
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
     var tieneApp by remember { mutableStateOf(trakt.tieneApp) }
     var conectado by remember { mutableStateOf(trakt.conectado) }
     var usuario by remember { mutableStateOf(trakt.usuario) }
@@ -104,13 +105,25 @@ fun TraktCard() {
             if (c == null) {
                 Button(onClick = { scope.launch { msg = ""; runCatching { trakt.pedirCodigo() }.onSuccess { codigo = it }.onFailure { msg = it.message ?: "Error" } } }) { Text("Conectar con Trakt") }
             } else {
-                Text("Entra en ${c.url} y escribe este código:", style = MaterialTheme.typography.bodySmall)
+                Text("Escribe este código en ${c.url}:", style = MaterialTheme.typography.bodySmall)
                 Text(c.userCode, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { clip.setText(androidx.compose.ui.text.AnnotatedString(c.userCode)); msg = "Código copiado." }) { Text("Copiar código") }
                     Button(onClick = { uri.openUri(c.url) }) { Text("Abrir Trakt") }
-                    OutlinedButton(onClick = { codigo = null }) { Text("Cancelar") }
                 }
-                Text("Esperando a que lo confirmes…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { scope.launch {
+                        val r = runCatching { trakt.sondear(c.deviceCode) }.getOrElse { msg = it.message ?: "Error"; return@launch }
+                        when (r) {
+                            "ok" -> { conectado = true; usuario = trakt.usuario; codigo = null; msg = "Conectado." }
+                            "denegado" -> { msg = "Has rechazado la conexión en Trakt."; codigo = null }
+                            "caducado" -> { msg = "El código ha caducado. Pide otro."; codigo = null }
+                            else -> msg = "Todavía no está autorizado. Escribe el código en Trakt y vuelve a comprobar."
+                        }
+                    } }) { Text("Comprobar ya") }
+                    OutlinedButton(onClick = { codigo = null; msg = "" }) { Text("Cancelar") }
+                }
+                Text("Esperando a que lo confirmes… (caduca en ${c.caduca / 60} minutos)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TextButton(onClick = { ajustes.traktId = ""; ajustes.traktSecreto = ""; tieneApp = false; id = ""; codigo = null }) { Text("Cambiar Client ID/Secret") }
         } else {

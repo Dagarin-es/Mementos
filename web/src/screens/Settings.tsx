@@ -311,6 +311,23 @@ function TraktCard() {
     return () => { vivo = false; clearInterval(t); };
   }, [cod]);
 
+  // Botón «Comprobar ya»: pregunta a Trakt ahora mismo, sin esperar al sondeo
+  const comprobar = async () => {
+    if (!cod) return;
+    try {
+      const r = await api.traktSondear(cod.device_code);
+      if (r.estado === "pendiente") { setAviso("Todavía no está autorizado. Escribe el código en Trakt y vuelve a comprobar."); return; }
+      setCod(null);
+      setAviso(r.estado === "ok" ? `Conectado como ${r.usuario || "tu usuario"}.` : r.estado === "denegado" ? "Has rechazado la conexión en Trakt." : "El código ha caducado: pide otro.");
+      cargar();
+    } catch (e) { setAviso((e as Error).message); }
+  };
+  const copiar = async () => {
+    if (!cod) return;
+    try { await navigator.clipboard.writeText(cod.user_code); setAviso("Código copiado."); }
+    catch { setAviso("No he podido copiarlo: selecciónalo a mano."); }
+  };
+
   // Seguir el progreso de «Traer de Trakt»
   useEffect(() => {
     if (prog?.estado !== "corriendo") return;
@@ -346,7 +363,13 @@ function TraktCard() {
           <p>Abre <a href={cod.verification_url} target="_blank" rel="noreferrer">{cod.verification_url}</a> y escribe este código:</p>
           <p className="codigo-trakt">{cod.user_code}</p>
           <p className="muted small">Esperando a que lo apruebes… (caduca en {Math.round(cod.expires_in / 60)} minutos)</p>
-          <button className="glass-btn glass pill" onClick={() => setCod(null)}>Cancelar</button>
+          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <button className="glass-btn glass pill" onClick={copiar}>Copiar código</button>
+            <button className="primary pill-strong" onClick={() => window.open(cod.verification_url, "_blank", "noopener")}>Abrir Trakt</button>
+            <button className="glass-btn glass pill" onClick={comprobar}>Comprobar ya</button>
+            <button className="glass-btn glass pill" onClick={() => { setCod(null); conectar(); }}>Pedir otro código</button>
+            <button className="glass-btn glass pill" onClick={() => setCod(null)}>Cancelar</button>
+          </div>
         </div>
       )}
       {st?.conectado && (

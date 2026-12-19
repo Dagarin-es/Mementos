@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.18.2 — 19 dic 2026
+- **Conectar con Trakt, más cómodo** (app y web): botón **Copiar código**, botón **Abrir Trakt** (lleva a la página donde se escribe), botón **Comprobar ya** (pregunta a Trakt al momento si has autorizado, sin esperar) y, en la web, **Pedir otro código** si caduca.
+- Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).
+
 ## 0.18.1 — 19 dic 2026
 - **Trakt sin «Client Secret»**: las apps nuevas de Trakt ya no lo tienen (usan PKCE). Mementos conecta solo con el Client ID: el código de dispositivo lleva PKCE y no se manda ningún secreto. El campo Client Secret queda opcional, por si una app antigua lo tiene. App, web y servidor.
 - Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).

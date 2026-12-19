@@ -150,3 +150,6 @@ Dos entregas por versión, con el mismo número:
 ## Hecho en la 0.18.1 (decisiones)
 - **Trakt sin Client Secret**: las apps nuevas de Trakt no lo tienen (PKCE). `device/code` lleva `code_challenge` (S256) y `device/token` el `code_verifier`; el secreto solo se manda si la app lo tiene. Refresco con `client_id` + `redirect_uri` `urn:ietf:wg:oauth:2.0:oob`. **Sin probar contra Trakt real.**
 
+## Hecho en la 0.18.2 (decisiones)
+- Conexión con Trakt: botones Copiar código, Abrir Trakt y Comprobar ya (app y web); el sondeo automático sigue.
+
