@@ -10,10 +10,16 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Serie dejada a medias con temporadas completas vistas**: aparece en las dos listas, Vistas (con las temporadas completas) y Dejadas (con el resto). Nunca como pendiente.
 - [ ] **Películas**: al marcar como vista no sale la opción de la fecha (día de estreno, hoy u otra). Revisar app y web.
 - [ ] **Orden en las listas de Series (y Películas)**: por fecha de visionado o alfabético, ascendente y descendente. App y web.
-- [ ] **Calendario web**: más pequeño; días con visionados bien marcados; la lista de lo visto ese día más destacada.
 - [ ] **Buscar**: botón de búsqueda en Series y en Películas (app y web).
 - [ ] **Ficha de serie o película**: enlaces para ir a TMDB y a Trakt.
-- [ ] **Calendario de próximos estrenos** (idea, falta decidir): series empezadas y no dejadas con fecha de la siguiente temporada o capítulo (TMDB `next_episode_to_air` / fechas de temporada), más series y películas que quiera ver (pendientes, con fecha de estreno). Preguntar a Daniel antes de hacerlo: ¿calendario aparte o sobre el actual?, ¿incluir estrenos de películas pendientes?
+- [ ] **Calendario único, rehecho (app y web)** — decidido por Daniel el 20-dic-2026:
+  - Un solo calendario, el actual ampliado. Dos botones de filtro «Vistas» y «Próximos estrenos»: se puede tener pulsado uno o los dos. Otros dos para **Series** y **Películas**, también uno o los dos.
+  - El botón de calendario de cada pestaña (Series, Películas) abre este mismo calendario con su tipo marcado por defecto.
+  - Web: calendario **más pequeño**; días con algo marcado bien claros; la lista de lo visto ese día más destacada.
+  - Título de la ventana **más grande y con icono de calendario** (app y web).
+  - Series y películas se distinguen **por icono** cuando se mezclan. Color por estado: **verde = terminada, rojo = dejada, en curso = azul** (recomendado: el índigo de la paleta; el rojo y el verde solos fallan con daltonismo, por eso además va el icono). Próximo estreno = ámbar, para que no se confunda con ningún estado.
+  - **Próximos estrenos**: series empezadas y no dejadas con fecha del siguiente capítulo o temporada (TMDB `next_episode_to_air` y fechas de temporada), más series y películas **pendientes** (las que quiere ver) con su fecha de estreno. Sin cambios de base de datos si se puede (caché como `InfoSerie`).
+  - **Error a revisar y corregir**: no se marca el capítulo visto de una serie **dejada**. Pista del código (`vistosPorDia`, `Diario.tsx` y `DiarioScreen.kt`): los capítulos con fecha entran siempre, pero si la serie dejada no tiene fechas por capítulo (p. ej. vino de Trakt solo con `visto_en`) no se mete en ningún día, porque el caso «sin fechas» solo vale para `visto`; y las películas dejadas tampoco. Hay que meter también `dejada` con su `visto_en`, y comprobar que cada estado queda bien marcado (vista, viendo, dejada; serie y película).
 
 ## Probar la 0.18.8 (lo primero)
 - [ ] Serie con varias temporadas → Visto → «Día de estreno de cada capítulo»: cada capítulo con su fecha; si quedan sin emitir, sigue en Viendo con aviso.
