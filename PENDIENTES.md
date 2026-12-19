@@ -246,3 +246,13 @@ Reparto acordado (cada trozo, una versión):
 - [ ] Web (Docker): `bash /opt/actualizar-mementos.sh`; ya no hace falta `MEMENTOS_MUSICA`.
 - [ ] Pendientes anteriores sin marcar: lista de la 0.12, 0.11 y 0.9 (Android Auto en coche, descargas, Tags 2.0, copia de seguridad…).
 - Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.
+
+## Pedido el 19-dic tras la 0.14 (para la próxima «genera»)
+- [ ] **En cola** (antes «Cola»): un botón «En cola» en cada sección. Podcasts → muestra su cola (Novedades/«Reproducir a continuación»); Música → muestra la suya. Cada una independiente, aunque suene la otra cosa. App y web.
+- [ ] Carátula de playlist subida a Navidrome: el recuadro bajo las polaroids sale de un color extraño. Probar fondo transparente; si Navidrome no lo admite, fondo **negro**. (En app y web se ve bien, transparente.)
+- [ ] Ajustes → Música: quitar «Subir todas las carátulas de playlist» (ya está en la zona de playlists).
+- [ ] Versión y «Cambios» en el ⋮ en **todas** las secciones (ahora solo sale en Música). El changelog se ve en una **ventana propia de la app** (y de la web), no con enlace externo.
+- [ ] Música, búsqueda: una **lupa** junto a Álbumes/Artistas/Playlists/En cola; al pulsarla se despliega el cuadro de búsqueda debajo del menú. **Sin búsqueda por año.**
+- [ ] Contacto de la landing: `mementos@dagarin.com` es correcto (no cambiar).
+- [ ] Checklist en PDF: Android Auto en un **apartado independiente** (pendiente de probar: raíz Podcasts | Música, capítulos, carátulas, botones, Corazones, carpeta Música).
+- [ ] Ideas a decidir: widgets de Android y minirreproductor web con Picture-in-Picture (ver propuesta en el chat).
