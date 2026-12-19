@@ -304,3 +304,9 @@ Reparto acordado (cada trozo, una versión):
 - [ ] Pendientes de 0.16 y 0.17 sin marcar: ver el PDF.
 - [ ] Android Auto (apartado aparte): raíz Podcasts | Música, capítulos, carátulas, botones de salto, corazón y siguiente, Corazones y carpeta Música.
 - Formato del checklist en PDF: casillas **en blanco**, **Android Auto en un apartado independiente**, y dejar lo marcado por Daniel como está.
+
+## Pedido el 19-dic (23:13), sin generar: series «dejadas» (app y web)
+- [ ] **Poder marcar una serie como «dejada de ver»** (Daniel: series que no va a terminar porque no le gustan). Es un estado nuevo, distinto de Viendo y de Visto: **no cuenta como vista** (sus capítulos no se marcan como vistos ni salen en el calendario) y **tampoco queda pendiente** (no sale en Pendiente ni en Viendo). Se conservan los capítulos que ya había visto, con sus fechas.
+- Propuesta: nuevo estado `dejada` (servidor `ESTADOS`, Room, copia de seguridad, app y web), cuarto botón vertical en la ficha y **pestaña nueva «Dejadas»** en el filtro de Series (y quizá en Películas por si se deja una a medias; por decidir).
+- Por decidir al hacerlo: qué manda a Trakt (de momento nada: Trakt no tiene ese estado; Mementos lo guarda solo aquí, y la sincronización con Trakt no debe devolverla a «Viendo» ni a «Vista»: si está dejada, la importación no cambia su estado). Con una nota opcional.
+
