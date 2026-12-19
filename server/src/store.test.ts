@@ -116,3 +116,18 @@ test("Copia de seguridad: exporta lo escuchado y los corazones", () => {
   assert.ok(b.podcasts.length >= 2);
   assert.ok(Array.isArray(b.episodios));
 });
+
+test("importar copia con listas no falla por transacciones anidadas", async () => {
+  const id = Number(db.prepare("INSERT INTO podcasts (feed_url, title, added_at) VALUES ('https://ej.es/copia', 'C', 0)").run().lastInsertRowid);
+  const e = Number(db.prepare("INSERT INTO episodes (podcast_id, guid, title, audio_url, pub_date) VALUES (?, 'g1', 'g1', 'https://ej.es/g1.mp3', 1)").run(id).lastInsertRowid);
+  // Mismo flujo que importBackup (listas dentro de tx): antes lanzaba «cannot start a transaction within a transaction»
+  const { tx } = await import("./db.js");
+  tx(() => {
+    const l = store.createList("Anidada");
+    store.addToList(l, [id]);
+    db.prepare("UPDATE episodes SET position_ms = 5 WHERE id = ?").run(e);
+  });
+  assert.equal((db.prepare("SELECT position_ms p FROM episodes WHERE id = ?").get(e) as { p: number }).p, 5);
+  assert.throws(() => tx(() => { tx(() => { throw new Error("x"); }); }), /x/);
+  tx(() => 1); // y la profundidad vuelve a cero tras un error
+});

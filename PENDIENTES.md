@@ -250,3 +250,6 @@ Reparto acordado (cada trozo, una versión):
 - [ ] **Playlist en vista lista: reordenar con el asa** (arrastrar), como en Novedades; hoy solo flechas dentro de «Editar». App y web.
 - [ ] **Fallo: el asa de reordenar no funciona** en la «lista de reproducción». Interpretado como el asa de **Novedades** (`Home.kt`, única que existe hoy); si es otra lista, Daniel debe decir cuál. Revisar en app y web.
 - [ ] **Botón «Cola» en Música**, junto a Álbumes, Artistas y Playlists: la cola de reproducción como pestaña (ver, reordenar con asa, quitar). App y web.
+
+## Fallo corregido (19-dic-2026, sin generar)
+- [x] Importar una copia en la web daba «cannot start a transaction within a transaction» (con listas en la copia): `tx()` ahora se puede anidar (`server/src/db.ts`) + prueba. Falta entregarlo en la próxima versión (0.13.1 o 0.14).

@@ -69,8 +69,12 @@ for (let v = current; v < MIGRATIONS.length; v++) {
   }
 }
 
+let txProfundidad = 0;
+/** Transacción que se puede anidar: la interna se une a la externa (SQLite no admite BEGIN dentro de BEGIN). */
 export function tx<T>(fn: () => T): T {
+  if (txProfundidad > 0) return fn();
   db.exec("BEGIN");
+  txProfundidad++;
   try {
     const r = fn();
     db.exec("COMMIT");
@@ -78,5 +82,7 @@ export function tx<T>(fn: () => T): T {
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;
+  } finally {
+    txProfundidad--;
   }
 }
