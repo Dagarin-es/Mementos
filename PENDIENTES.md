@@ -229,27 +229,20 @@ Reparto acordado (cada trozo, una versión):
 - Pendiente de la 0.12 (no marcado): ver su lista arriba; y lo de la 0.11 y 0.9.
 - Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.
 
-## Pedido el 19-dic-2026 (a la 0.14, sin generar)
-- [ ] **Modo claro**: el efecto liquid glass apenas se nota en los botones del reproductor; reforzarlo (brillo del borde, reflejo, sombra y fondo con más contraste en claro). App y web.
-- [ ] **Ventana de la cola** (app y web): demasiado sobria; darle más estilo liquid glass (panel de cristal, filas con cristal, cabecera).
-- [ ] **Asa de arrastre en cada elemento de la cola** para reordenar arrastrando (hoy solo flechas); mantener las flechas y la X para quitar. Interpretado como «reordenar con el asa».
+## Versión 0.14 (hecho, 19-dic-2026)
+- [x] Todo lo pedido el 19-dic: cola con asa y pestaña Cola, borrar playlist en ⋮, Ajustes por sección, carátulas varias al servidor, icono y caché de letras, letra grande y a pantalla completa, carátula → disco, versión y changelog en ⋮, más glass 3D, fuera etiquetas/carpeta de música, arreglo de importar copia, «Seguir escuchando» con X y ✓ (solo web). Ver CHANGELOG.
+- Sobre «el asa de la lista de reproducción no funciona»: se ha rehecho el asa de la cola y de las playlists; el asa de Novedades no se ha tocado. Si falla otra lista, decir cuál.
+- No comprobado aún: subida de carátula a Navidrome 0.65 (ruta sin confirmar), LRCLIB en vivo, el aspecto del cristal 3D en el móvil real.
 
-## Pedido el 19-dic-2026 (segunda tanda, a la 0.14, sin generar)
-- [ ] **Borrar playlist**: hoy solo sale dentro de «Editar playlist» (escondido). Ponerlo también en el ⋮ de la propia playlist (con confirmación). App y web.
-- [ ] **Ajustes abre la pestaña de la sección**: al pulsar Ajustes (⋮) desde Música, abrir Ajustes → Música; desde Podcasts, Ajustes → Podcasts; en el resto, General. App (`settings?tab=N`) y web (`#/ajustes/…`).
-- [ ] **Subir carátulas al servidor, varias a la vez**: selección múltiple de playlists (casillas) y «Subir las marcadas»; la misma opción **«Carátula al servidor»** en el ⋮ de cada playlist. Y revisar **todas las pantallas** para que esos botones/menús tengan el toque glass (app y web).
-- [ ] **Icono de letra en la lista de canciones** (vista de lista): fuerte si tiene letra, difuminado si no. Requiere saber qué canciones la tienen (consulta ligera y caché).
-- [ ] **Letra más grande** y opción de **pantalla completa** con letra aún más grande (app y web).
-- [ ] **Reproductor (podcast y música, el mismo): más efecto 3D en el glass** (profundidad, brillo, sombra), sobre todo en modo claro. Va con lo anotado antes: cola más glass y asa de arrastre.
-- [ ] **Menú ⋮ (donde está Ajustes)**: añadir el **número de versión** y un enlace al **changelog**. App y web.
-- [ ] **Quitar la carpeta de música y la edición de etiquetas** (decisión de Daniel, 19-dic-2026): no quiere montar carpeta en Mementos. Eliminar de la 0.13: edición de etiquetas, MusicBrainz, deshacer, ffmpeg del Dockerfile, volumen `/musica` y `MEMENTOS_USUARIO` del compose, sección de WEB.md y `etiquetas.ts`/`metadatos.ts`. Se mantienen letras y carátulas.
-- Duda respondida: la letra **no se guarda** en la app ni en Navidrome desde Mementos: se pide cada vez (Navidrome solo la da si está incrustada en el archivo o en un .lrc). Valorar **caché de letras** (app: archivo/Room; web: ya hay caché en memoria de 500).
-
-## Pedido el 19-dic-2026 (tercera tanda, a la 0.14, sin generar)
-- [ ] **Pulsar la carátula** de una canción/disco (en el reproductor y en las listas de canciones) lleva **al disco** (álbum). App y web.
-- [ ] **Playlist en vista lista: reordenar con el asa** (arrastrar), como en Novedades; hoy solo flechas dentro de «Editar». App y web.
-- [ ] **Fallo: el asa de reordenar no funciona** en la «lista de reproducción». Interpretado como el asa de **Novedades** (`Home.kt`, única que existe hoy); si es otra lista, Daniel debe decir cuál. Revisar en app y web.
-- [ ] **Botón «Cola» en Música**, junto a Álbumes, Artistas y Playlists: la cola de reproducción como pestaña (ver, reordenar con asa, quitar). App y web.
-
-## Fallo corregido (19-dic-2026, sin generar)
-- [x] Importar una copia en la web daba «cannot start a transaction within a transaction» (con listas en la copia): `tx()` ahora se puede anidar (`server/src/db.ts`) + prueba. Falta entregarlo en la próxima versión (0.13.1 o 0.14).
+## Probar la 0.14 (lo primero)
+- [ ] Web: importar una copia (con listas) en Ajustes → Podcasts → «Importar copia».
+- [ ] Reproductor y cola (podcast y música, modo claro y oscuro): cristal 3D, asa para arrastrar, X para quitar.
+- [ ] Música → pestaña **Cola**: reordenar con el asa, quitar, aleatorio.
+- [ ] Playlist: ⋮ → «Borrar playlist»; en lista, reordenar con el asa; «Carátula al servidor» y selección múltiple de playlists (**contarme el «HTTP …» que sale**).
+- [ ] Pulsar la carátula de una canción (reproductor y listas) → abre el disco.
+- [ ] Icono de letra en la lista de canciones; letra más grande y pantalla completa.
+- [ ] Ajustes desde Música / Podcasts / otra sección abre su pestaña. ⋮ con versión y enlace a los cambios.
+- [ ] Web: «Seguir escuchando» → X (sigue pendiente en su podcast) y ✓ (queda escuchado).
+- [ ] Web (Docker): `bash /opt/actualizar-mementos.sh`; ya no hace falta `MEMENTOS_MUSICA`.
+- [ ] Pendientes anteriores sin marcar: lista de la 0.12, 0.11 y 0.9 (Android Auto en coche, descargas, Tags 2.0, copia de seguridad…).
+- Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.

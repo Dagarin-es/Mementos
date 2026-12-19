@@ -60,3 +60,29 @@ object Letras {
         return LetraCancion(plana(p), false, "LRCLIB")
     }
 }
+
+/** Letras guardadas en el móvil (una por canción) para no pedirlas cada vez. «Sin letra» se recuerda 7 días. */
+class LetrasGuardadas(carpeta: java.io.File) {
+    private val dir = carpeta.also { it.mkdirs() }
+    private fun f(id: String, ext: String) = java.io.File(dir, id.replace(Regex("[^A-Za-z0-9_-]"), "_") + "." + ext)
+
+    /** true = hay letra guardada · false = se miró hace poco y no hay · null = no se sabe */
+    fun estado(id: String): Boolean? = when {
+        f(id, "json").exists() -> true
+        f(id, "no").let { it.exists() && System.currentTimeMillis() - it.lastModified() < 7L * 86_400_000 } -> false
+        else -> null
+    }
+    fun leer(id: String): LetraCancion? = runCatching {
+        val j = JSONObject(f(id, "json").readText())
+        val ls = j.getJSONArray("l")
+        LetraCancion((0 until ls.length()).map { val a = ls.getJSONArray(it); TranscriptLine(a.getLong(0), null, a.getString(1)) }, j.getBoolean("sync"), j.getString("origen"))
+    }.getOrNull()
+    fun guardar(id: String, l: LetraCancion?) = runCatching {
+        f(id, "json").delete(); f(id, "no").delete()
+        if (l == null) { f(id, "no").writeText("0"); return@runCatching }
+        val ls = JSONArray(); l.lineas.forEach { ls.put(JSONArray().put(it.startMs).put(it.text)) }
+        f(id, "json").writeText(JSONObject().put("sync", l.sincronizada).put("origen", l.origen).put("l", ls).toString())
+    }
+    fun tamano(): Long = dir.listFiles()?.sumOf { it.length() } ?: 0L
+    fun borrarTodo() { dir.listFiles()?.forEach { it.delete() } }
+}

@@ -1,0 +1,114 @@
+package es.dagarin.mementos.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.dagarin.mementos.app
+import es.dagarin.mementos.playback.QueueEntry
+
+/** Lo que viene después de lo que suena: tocar salta ahí, el asa reordena y la X quita. Sirve para el diálogo y para la pestaña Cola. */
+@Composable
+fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada después de lo que suena.") {
+    val player = LocalContext.current.app.player
+    val queue by player.queue.collectAsStateWithLifecycle()
+    val estado = rememberLazyListState()
+    val r = rememberReordenar<QueueEntry>(estado) { it.mediaId + "#" + it.index }
+    val shown = r.trabajo ?: queue
+    if (queue.isEmpty()) { Text(vacio, modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
+    LazyColumn(modifier, state = estado, contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(shown, key = { it.mediaId + "#" + it.index }) { q ->
+            val k = q.mediaId + "#" + q.index
+            val arrastrando = r.arrastrando == k
+            Row(
+                Modifier.fillMaxWidth()
+                    .then(if (arrastrando) Modifier.zIndex(1f).graphicsLayer { translationY = r.offset; scaleX = 1.02f; scaleY = 1.02f } else Modifier)
+                    .glass(RoundedCornerShape(20.dp), elevation = arrastrando).padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AsaArrastre(r, queue, k, alSoltar = { nueva ->
+                    val a = nueva.indexOfFirst { it.mediaId + "#" + it.index == k }
+                    if (a >= 0) player.moveInQueue(q.index, queue[a].index)
+                })
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { player.playQueueIndex(q.index) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Cover(q.artwork, q.title, Modifier.size(44.dp), corner = 10.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(q.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        Text(q.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                IconButton(onClick = { player.removeFromQueue(q.index) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Close, "Quitar de la cola") }
+            }
+        }
+    }
+}
+
+/** Botones de la cola (aleatorio en música, vaciar). */
+@Composable
+fun ColaAcciones() {
+    val player = LocalContext.current.app.player
+    val queue by player.queue.collectAsStateWithLifecycle()
+    val st by player.state.collectAsStateWithLifecycle()
+    if (st.esMusica) TextButton(onClick = { player.toggleShuffle() }) {
+        Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp), tint = if (st.shuffle) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.width(4.dp)); Text(if (st.shuffle) "Aleatorio: sí" else "Aleatorio: no", color = if (st.shuffle) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
+    }
+    if (queue.isNotEmpty()) TextButton(onClick = { player.clearQueue() }) { Text("Vaciar") }
+}
+
+/** La cola en una ventana de cristal. */
+@Composable
+fun QueueDialog(onDismiss: () -> Unit) {
+    val shape = RoundedCornerShape(32.dp)
+    val cs = MaterialTheme.colorScheme
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 640.dp)
+                .shadow(28.dp, shape).background(cs.surfaceContainer.copy(alpha = .90f), shape)
+                .glass(shape, elevation = false).padding(top = 18.dp, bottom = 12.dp, start = 14.dp, end = 14.dp),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Cola", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                ColaAcciones()
+                GlassIconButton(Icons.Default.Close, "Cerrar") { onDismiss() }
+            }
+            ColaLista(Modifier.weight(1f, fill = false).padding(top = 8.dp))
+        }
+    }
+}

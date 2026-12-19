@@ -17,6 +17,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -142,12 +143,22 @@ fun Ambiente(content: @Composable BoxScope.() -> Unit) {
 @Composable
 fun Modifier.glass(shape: Shape = RoundedCornerShape(50), elevation: Boolean = true): Modifier {
     val c = LocalCristal.current
-    val base = if (elevation) this.shadow(14.dp, shape, ambientColor = c.sombra, spotColor = c.sombra) else this
+    val base = if (elevation) this.shadow(if (c.oscuro) 14.dp else 18.dp, shape, ambientColor = c.sombra, spotColor = c.sombra) else this
+    // Volumen: luz arriba (como un cristal curvo), sombra suave abajo y canto marcado. En modo claro se nota mucho más.
+    val luz = if (c.oscuro) .20f else .85f
+    val sombraInterior = if (c.oscuro) Color.Black.copy(alpha = .38f) else Color(0xFF3A4CB0).copy(alpha = .16f)
     return base
         .clip(shape)
         .background(c.tinte)
         .background(Brush.linearGradient(listOf(c.brillo.copy(alpha = c.brillo.alpha * .7f), Color.Transparent, Color.Transparent, c.brillo.copy(alpha = c.brillo.alpha * .3f))))
+        .background(Brush.verticalGradient(0f to Color.White.copy(alpha = luz), .42f to Color.Transparent, .7f to Color.Transparent, 1f to sombraInterior))
         .border(1.dp, Brush.linearGradient(listOf(c.canto, c.canto.copy(alpha = c.canto.alpha * .35f), c.canto)), shape)
+        .drawWithContent {
+            drawContent()
+            // Filo de luz en el borde de arriba
+            val r = size.height.coerceAtMost(size.width) * .5f
+            drawLine(Color.White.copy(alpha = if (c.oscuro) .35f else .95f), Offset(r.coerceAtMost(size.width / 3), 1.5f), Offset(size.width - r.coerceAtMost(size.width / 3), 1.5f), strokeWidth = 1.6f)
+        }
 }
 
 /** Tarjeta opaca de esquinas grandes (las listas no son de cristal, para leerse bien). */

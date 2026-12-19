@@ -288,6 +288,23 @@ fun LetraPanel(cancion: es.dagarin.mementos.data.Cancion, modifier: Modifier = M
 
 @Composable
 private fun PanelLineas(titulo: String, l: List<TranscriptLine>?, failed: Boolean, textoFallo: String, textoCarga: String, pie: String?, modifier: Modifier) {
+    val esLetra = titulo == "Letra"
+    var completa by remember { mutableStateOf(false) }
+    if (esLetra && completa) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { completa = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 28.dp, start = 12.dp, end = 12.dp, bottom = 16.dp)) {
+                PanelLineasContenido(titulo, l, failed, textoFallo, textoCarga, pie, Modifier.weight(1f), grande = true, onCompleta = { completa = false }, completa = true)
+            }
+        }
+    }
+    PanelLineasContenido(titulo, l, failed, textoFallo, textoCarga, pie, modifier, grande = false, onCompleta = { completa = true }, completa = false)
+}
+
+@Composable
+private fun PanelLineasContenido(
+    titulo: String, l: List<TranscriptLine>?, failed: Boolean, textoFallo: String, textoCarga: String, pie: String?, modifier: Modifier,
+    grande: Boolean, completa: Boolean, onCompleta: () -> Unit,
+) {
     val player = LocalContext.current.app.player
     var pos by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { while (true) { pos = player.position(); delay(500) } }
@@ -296,9 +313,12 @@ private fun PanelLineas(titulo: String, l: List<TranscriptLine>?, failed: Boolea
     val state = rememberLazyListState()
     var follow by remember { mutableStateOf(true) }
     LaunchedEffect(current, follow) { if (follow && current >= 0) state.animateScrollToItem((current - 1).coerceAtLeast(0)) }
-    Column(modifier.fillMaxWidth().tarjeta().padding(vertical = 12.dp, horizontal = 12.dp)) {
+    Column(modifier.fillMaxWidth().then(if (completa) Modifier else Modifier.tarjeta()).padding(vertical = 12.dp, horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(titulo, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current)
+            if (titulo == "Letra") IconButton(onClick = onCompleta, modifier = Modifier.size(36.dp)) {
+                Icon(if (completa) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, if (completa) "Salir de pantalla completa" else "Letra a pantalla completa")
+            }
             if (timed) IconButton(onClick = { follow = !follow }, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.MyLocation, if (follow) "Seguir la línea que suena" else "No seguir", tint = if (follow) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -309,7 +329,7 @@ private fun PanelLineas(titulo: String, l: List<TranscriptLine>?, failed: Boolea
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text(textoCarga)
             }
             else -> {
-                Box(Modifier.fillMaxWidth().height(260.dp)) {
+                Box(if (grande) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().height(if (titulo == "Letra") 340.dp else 260.dp)) {
                     LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         itemsIndexed(l) { i, line ->
                             val on = i == current
@@ -323,7 +343,7 @@ private fun PanelLineas(titulo: String, l: List<TranscriptLine>?, failed: Boolea
                                     listOfNotNull(if (line.startMs >= 0) formatTime(line.startMs) else null, line.speaker).joinToString(" · "),
                                     fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Text(line.text.ifEmpty { " " }, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                Text(line.text.ifEmpty { " " }, fontSize = if (grande) (if (on) 30.sp else 26.sp) else if (titulo == "Letra") (if (on) 19.sp else 17.sp) else 13.sp, lineHeight = if (grande) 36.sp else if (titulo == "Letra") 24.sp else 17.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
                             }
                         }
@@ -335,38 +355,3 @@ private fun PanelLineas(titulo: String, l: List<TranscriptLine>?, failed: Boolea
     }
 }
 
-// ───────────────────────── Cola de reproducción ─────────────────────────
-
-/** Lo que viene después del episodio que suena: tocar salta ahí, flechas para ordenar, X para quitar. */
-@Composable
-fun QueueDialog(onDismiss: () -> Unit) {
-    val player = LocalContext.current.app.player
-    val queue by player.queue.collectAsStateWithLifecycle()
-    val st by player.state.collectAsStateWithLifecycle()
-    PanelDialog("Cola", onDismiss, actions = {
-        if (st.esMusica) TextButton(onClick = { player.toggleShuffle() }) {
-            Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp), tint = if (st.shuffle) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.width(4.dp)); Text(if (st.shuffle) "Aleatorio: sí" else "Aleatorio: no", color = if (st.shuffle) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
-        }
-        if (queue.isNotEmpty()) TextButton(onClick = { player.clearQueue() }) { Text("Vaciar") }
-    }) {
-        if (queue.isEmpty()) Text("No hay nada después de lo que suena.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        queue.forEachIndexed { i, q ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { player.playQueueIndex(q.index) },
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Cover(q.artwork, q.title, Modifier.size(44.dp), corner = 8.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(q.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                        Text(q.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Column {
-                    IconButton(enabled = i > 0, onClick = { player.moveInQueue(q.index, q.index - 1) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Subir") }
-                    IconButton(enabled = i < queue.lastIndex, onClick = { player.moveInQueue(q.index, q.index + 1) }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Bajar") }
-                }
-                IconButton(onClick = { player.removeFromQueue(q.index) }, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.Close, "Quitar de la cola") }
-            }
-        }
-    }
-}

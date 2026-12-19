@@ -92,11 +92,15 @@ fun CountBadge(n: Int, modifier: Modifier = Modifier, inverted: Boolean = false)
  */
 @androidx.compose.runtime.Composable
 fun PlayButton(playing: Boolean, onClick: () -> Unit, size: Dp = 40.dp, loading: Boolean = false) {
+    val p = MaterialTheme.colorScheme.primary
     androidx.compose.material3.FilledIconButton(
         onClick = onClick,
-        modifier = Modifier.size(size),
+        // Botón con volumen: luz arriba, color del acento en medio y sombra abajo, con un canto claro
+        modifier = Modifier.size(size).shadow(8.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = p, spotColor = p)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.lerp(p, androidx.compose.ui.graphics.Color.White, .38f), p, androidx.compose.ui.graphics.lerp(p, androidx.compose.ui.graphics.Color.Black, .22f))), androidx.compose.foundation.shape.CircleShape)
+            .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = .55f), androidx.compose.foundation.shape.CircleShape),
         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onPrimary,
         ),
     ) {
         if (loading) DescargandoIcono(size)
@@ -507,4 +511,21 @@ val IconoZzz: androidx.compose.ui.graphics.vector.ImageVector by lazy {
             strokeLineWidth = 2f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round, strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
         )
     }.build()
+}
+
+/** Botón de cristal con texto (y un icono opcional): para las acciones sueltas de las pantallas. */
+@androidx.compose.runtime.Composable
+fun BotonCristal(
+    texto: String, modifier: Modifier = Modifier, icono: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    activo: Boolean = false, enabled: Boolean = true, onClick: () -> Unit,
+) {
+    val color = if (activo) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface
+    androidx.compose.foundation.layout.Row(
+        modifier.height(40.dp).glass(RoundedCornerShape(50)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 16.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp, androidx.compose.ui.Alignment.CenterHorizontally),
+    ) {
+        if (icono != null) androidx.compose.material3.Icon(icono, null, Modifier.size(18.dp), tint = if (enabled) color else color.copy(alpha = .4f))
+        androidx.compose.material3.Text(texto, color = if (enabled) color else color.copy(alpha = .4f), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+    }
 }

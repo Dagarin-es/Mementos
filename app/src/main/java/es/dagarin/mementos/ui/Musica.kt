@@ -26,6 +26,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.zIndex
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -119,10 +126,14 @@ private class GrupoDl(val id: String, val nombre: String, val caratula: String?)
 
 private fun aviso(ctx: android.content.Context, t: String) = Toast.makeText(ctx, t, Toast.LENGTH_SHORT).show()
 
+/** Una opción más en el ⋮ (p. ej. Borrar playlist). */
+class AccionMenu(val texto: String, val icono: androidx.compose.ui.graphics.vector.ImageVector, val peligro: Boolean = false, val accion: () -> Unit)
+
 @Composable
 private fun MenuCola(
     items: () -> List<MediaItem>, modifier: Modifier = Modifier, icono: androidx.compose.ui.graphics.vector.ImageVector = Icons.Default.MoreVert,
     canciones: (() -> List<Cancion>)? = null, grupo: GrupoDl? = null, info: Cancion? = null,
+    extras: List<AccionMenu> = emptyList(),
 ) {
     val ctx = LocalContext.current
     val player = ctx.app.player
@@ -144,6 +155,9 @@ private fun MenuCola(
                 val cs = canciones()
                 scope.launch { MusicaDescargas.pedir(ctx, g.id, g.nombre, g.caratula, cs); aviso(ctx, "Se descargará con wifi") }
             })
+            extras.forEach { x ->
+                DropdownMenuItem(text = { Text(x.texto, color = if (x.peligro) MaterialTheme.colorScheme.error else Color.Unspecified) }, leadingIcon = { Icon(x.icono, null, tint = if (x.peligro) MaterialTheme.colorScheme.error else LocalContentColor.current) }, onClick = { abierto = false; x.accion() })
+            }
             if (info != null) DropdownMenuItem(text = { Text("Información") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { abierto = false; verInfo = true })
         }
     }
@@ -221,6 +235,7 @@ private fun InfoCancionDialog(c: Cancion, onClose: () -> Unit) {
 private const val T_ALBUMES = 0
 private const val T_ARTISTAS = 1
 private const val T_LISTAS = 2
+private const val T_COLA = 3
 
 @Composable
 fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: () -> Unit, onAlbum: (String) -> Unit, onArtista: (String) -> Unit, onLista: (String) -> Unit) {
@@ -252,7 +267,7 @@ fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: 
         Campo(consulta, { consulta = it }, "Buscar canción, álbum, artista, playlist o año", Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         if (consulta.isBlank()) {
             Segmented(
-                listOf(Segmento("Álbumes", icon = Icons.Default.Album), Segmento("Artistas", icon = Icons.Default.Person), Segmento("Playlists", icon = Icons.AutoMirrored.Filled.QueueMusic)),
+                listOf(Segmento("Álbumes", icon = Icons.Default.Album), Segmento("Artistas", icon = Icons.Default.Person), Segmento("Playlists", icon = Icons.AutoMirrored.Filled.QueueMusic), Segmento("Cola", icon = Icons.Default.QueuePlayNext)),
                 tab, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             when (tab) {
@@ -264,9 +279,13 @@ fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: 
                     val c by cargar(recarga) { api.artistasCache ?: api.artistas().also { api.artistasCache = it } }
                     Estado(c, { api.olvidar(); recarga++ }) { l -> Coleccion(l.size, enLista, { it }, l, { it.id }, { it.nombre }, { if (it.albumes == 1) "1 álbum" else "${it.albumes} álbumes" }, { api.caratula(it.caratula, 400) }, { onArtista(it.id) }) }
                 }
-                else -> {
+                T_LISTAS -> {
                     val c by cargar(recarga) { api.listasCache ?: api.listas().also { api.listasCache = it } }
                     Estado(c, { api.olvidar(); recarga++ }) { l -> ColeccionListas(l, enLista, onLista) }
+                }
+                else -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ColaAcciones() }
+                    ColaLista(Modifier.weight(1f).padding(bottom = 8.dp), "No hay nada en la cola. Pon música y verás aquí lo que viene.")
                 }
             }
         } else Busqueda(consulta, onAlbum, onArtista, onLista)
@@ -314,26 +333,58 @@ private fun <T> Coleccion(
 @Composable
 private fun ColeccionListas(datos: List<ListaM>, enLista: Boolean, abrir: (String) -> Unit) {
     if (datos.isEmpty()) { Text("No hay playlists en el servidor.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
-    if (enLista) LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp)) {
-        items(datos, key = { it.id }) { l ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { abrir(l.id) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PortadaLista(l, Modifier.size(64.dp), corner = 12.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(l.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                    Text(songsN(l.canciones) + (if (l.segundos > 0) " · " + duracion(l.segundos) else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    val ctx = LocalContext.current
+    val api = ctx.app.musica
+    val scope = rememberCoroutineScope()
+    var sel by remember { mutableStateOf<Set<String>?>(null) }
+    var subiendo by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        // Subir varias carátulas de Mementos al servidor (Navidrome) de una vez
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val s = sel
+            if (s == null) BotonCristal("Carátulas al servidor…", icono = Icons.Default.CloudUpload) { sel = emptySet() }
+            else {
+                BotonCristal("Todas", enabled = !subiendo) { sel = datos.map { it.id }.toSet() }
+                BotonCristal(if (subiendo) "Subiendo…" else "Subir las marcadas (${s.size})", icono = Icons.Default.CloudUpload, activo = true, enabled = s.isNotEmpty() && !subiendo, onClick = {
+                    val marcadas = datos.filter { it.id in s }
+                    subiendo = true
+                    scope.launch {
+                        var bien = 0; var primero = ""
+                        for (l in marcadas) {
+                            val r = try { api.subirPolaroids(l) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Error: ${e.message}" }
+                            if (r.startsWith("HTTP 2")) bien++ else if (primero.isEmpty()) primero = "${l.nombre}: $r"
+                        }
+                        subiendo = false; sel = null
+                        aviso(ctx, "$bien subidas, ${marcadas.size - bien} con error" + if (primero.isNotEmpty()) ". Primero: $primero" else "")
+                    }
+                })
+                BotonCristal("Cancelar", enabled = !subiendo) { sel = null }
             }
         }
-    } else LazyVerticalGrid(
-        columns = GridCells.Adaptive(150.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        items(datos, key = { it.id }) { l ->
-            Column(Modifier.clickable { abrir(l.id) }) {
-                PortadaLista(l, Modifier.fillMaxWidth().aspectRatio(1f))
-                Spacer(Modifier.height(6.dp))
-                Text(l.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                Text(songsN(l.canciones), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (enLista || sel != null) LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp)) {
+            items(datos, key = { it.id }) { l ->
+                val s = sel
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { if (s == null) abrir(l.id) else sel = if (l.id in s) s - l.id else s + l.id }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (s != null) androidx.compose.material3.Checkbox(l.id in s, { sel = if (it) s + l.id else s - l.id })
+                    PortadaLista(l, Modifier.size(64.dp), corner = 12.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(l.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                        Text(songsN(l.canciones) + (if (l.segundos > 0) " · " + duracion(l.segundos) else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        } else LazyVerticalGrid(
+            columns = GridCells.Adaptive(150.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            items(datos, key = { it.id }) { l ->
+                Column(Modifier.clickable { abrir(l.id) }) {
+                    PortadaLista(l, Modifier.fillMaxWidth().aspectRatio(1f))
+                    Spacer(Modifier.height(6.dp))
+                    Text(l.nombre, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                    Text(songsN(l.canciones), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
@@ -404,7 +455,7 @@ private fun CabeceraAtras(titulo: String, onBack: () -> Unit, onSettings: () -> 
 
 /** Cabecera de un álbum o playlist: carátula, nombre, cifras y botones. */
 @Composable
-private fun CabeceraDisco(portada: @Composable () -> Unit, titulo: String, sub: String, detalle: String, canciones: List<Cancion>, grupo: GrupoDl? = null) {
+private fun CabeceraDisco(portada: @Composable () -> Unit, titulo: String, sub: String, detalle: String, canciones: List<Cancion>, grupo: GrupoDl? = null, extras: List<AccionMenu> = emptyList()) {
     val api = LocalContext.current.app.musica
     val player = LocalContext.current.app.player
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -421,20 +472,39 @@ private fun CabeceraDisco(portada: @Composable () -> Unit, titulo: String, sub: 
             OutlinedButton(onClick = { player.playSongs(canciones.map { it.toMediaItem(api) }, 0, aleatorio = true) }, enabled = canciones.isNotEmpty()) {
                 Icon(Icons.Default.Shuffle, null); Spacer(Modifier.width(4.dp)); Text("Aleatorio")
             }
-            MenuCola({ canciones.map { it.toMediaItem(api) } }, canciones = { canciones }, grupo = grupo)
+            MenuCola({ canciones.map { it.toMediaItem(api) } }, canciones = { canciones }, grupo = grupo, extras = extras)
         }
     }
+}
+
+/** ¿Tiene letra? Fuerte si la tiene, difuminado si no. Se mira poco a poco al verse en la lista y se guarda en el móvil. */
+@Composable
+private fun IconoLetra(c: Cancion) {
+    val api = LocalContext.current.app.musica
+    var t by remember(c.id) { mutableStateOf(api.letrasGuardadas.estado(c.id)) }
+    LaunchedEffect(c.id) {
+        if (t == null) {
+            try { api.letra(c, limitar = true) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }
+            t = api.letrasGuardadas.estado(c.id)
+        }
+    }
+    Icon(Icons.Default.Lyrics, if (t == true) "Tiene letra" else "Sin letra", Modifier.size(18.dp).then(if (t == true) Modifier else Modifier.blur(1.5.dp)),
+        tint = if (t == true) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .35f))
 }
 
 private class EdicionFila(val sube: (() -> Unit)?, val baja: (() -> Unit)?, val quita: () -> Unit)
 
 @Composable
-private fun FilaCancion(c: Cancion, conPista: Boolean, caratula: String?, edicion: EdicionFila? = null, onPlay: () -> Unit) {
+private fun FilaCancion(
+    c: Cancion, conPista: Boolean, caratula: String?, edicion: EdicionFila? = null, onAlbum: ((String) -> Unit)? = null,
+    asa: (@Composable () -> Unit)? = null, modifier: Modifier = Modifier, onPlay: () -> Unit,
+) {
     val api = LocalContext.current.app.musica
     val sonando = LocalContext.current.app.player.state.collectAsStateWithLifecycle().value.mediaId == "song:${c.id}"
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onPlay).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onPlay).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        asa?.invoke()
         if (conPista) Text(if (c.pista > 0) c.pista.toString() else "", Modifier.width(28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        else Cover(caratula, null, Modifier.size(44.dp), corner = 8.dp)
+        else Cover(caratula, null, Modifier.size(44.dp).then(if (onAlbum != null && c.albumId != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAlbum(c.albumId) } else Modifier), corner = 8.dp)
         Column(Modifier.weight(1f)) {
             Text(c.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (sonando) FontWeight.Bold else FontWeight.Normal, color = if (sonando) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
             Text(if (conPista) c.artista else listOf(c.artista, c.album).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -444,6 +514,7 @@ private fun FilaCancion(c: Cancion, conPista: Boolean, caratula: String?, edicio
             IconButton(onClick = { edicion.baja?.invoke() }, enabled = edicion.baja != null, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowDown, "Bajar") }
             IconButton(onClick = edicion.quita, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.Close, "Quitar de la playlist") }
         } else {
+            IconoLetra(c)
             Text(mmss(c.segundos), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             MenuCola({ listOf(c.toMediaItem(api)) }, canciones = { listOf(c) }, info = c)
         }
@@ -471,7 +542,7 @@ fun AlbumScreen(id: String, onBack: () -> Unit, onSettings: () -> Unit, onArtist
 }
 
 @Composable
-fun ListaScreen(id: String, onBack: () -> Unit, onSettings: () -> Unit) {
+fun ListaScreen(id: String, onBack: () -> Unit, onSettings: () -> Unit, onAlbum: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val api = ctx.app.musica
     val player = ctx.app.player
@@ -484,36 +555,56 @@ fun ListaScreen(id: String, onBack: () -> Unit, onSettings: () -> Unit) {
     fun cambiar(trabajo: suspend () -> Unit) = scope.launch {
         try { trabajo(); recarga++ } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { aviso(ctx, e.message ?: "No se pudo cambiar la playlist") }
     }
+    fun subirCaratula(l: ListaM) = scope.launch {
+        aviso(ctx, "Subiendo la carátula…")
+        val r = try { api.subirPolaroids(l) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Error: ${e.message}" }
+        aviso(ctx, if (r.startsWith("HTTP 2")) "Carátula subida al servidor" else "No se pudo: $r")
+    }
     Column(Modifier.fillMaxSize()) {
         CabeceraAtras("Playlist", onBack, onSettings)
         Estado(c, { recarga++ }) { (l, canciones) ->
-            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+            // Cada canción lleva una clave estable (una misma canción puede estar repetida) para poder arrastrarla
+            class Item(val s: Cancion, val k: String)
+            val items = remember(canciones) { val cuenta = HashMap<String, Int>(); canciones.map { s -> val n = cuenta.merge(s.id, 1, Int::plus)!!; Item(s, "${s.id}#$n") } }
+            val estado = rememberLazyListState()
+            val r = rememberReordenar<Item>(estado, antes = 1) { it.k }
+            var pendiente by remember(items) { mutableStateOf<List<Item>?>(null) }
+            val shown = r.trabajo ?: pendiente ?: items
+            LazyColumn(state = estado, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
                 item {
                     CabeceraDisco({ PortadaLista(l, Modifier.fillMaxSize()) }, l.nombre, "",
                         songsN(canciones.size) + (if (canciones.isNotEmpty()) " · " + duracion(canciones.sumOf { it.segundos }) else ""), canciones,
-                        GrupoDl(MusicaDescargas.idLista(l.id), l.nombre, l.caratula))
+                        GrupoDl(MusicaDescargas.idLista(l.id), l.nombre, l.caratula),
+                        extras = listOf(
+                            AccionMenu("Carátula al servidor", Icons.Default.CloudUpload) { subirCaratula(l) },
+                            AccionMenu("Borrar playlist", Icons.Default.Delete, peligro = true) { borrando = true },
+                        ))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { editar = !editar }) { Icon(if (editar) Icons.Default.Check else Icons.Default.Edit, null); Spacer(Modifier.width(4.dp)); Text(if (editar) "Terminar" else "Editar playlist") }
-                        TextButton(onClick = {
-                            scope.launch {
-                                aviso(ctx, "Subiendo la carátula…")
-                                val r = try { api.subirPolaroids(l) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { "Error: ${e.message}" }
-                                aviso(ctx, if (r.startsWith("HTTP 2")) "Carátula subida al servidor" else "No se pudo: $r")
-                            }
-                        }) { Text("Carátula al servidor") }
-                        if (editar) {
-                            TextButton(onClick = { renombrando = l.nombre }) { Text("Renombrar") }
-                            TextButton(onClick = { borrando = true }) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
+                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BotonCristal(if (editar) "Terminar" else "Editar playlist", icono = if (editar) Icons.Default.Check else Icons.Default.Edit, activo = editar) { editar = !editar }
+                            BotonCristal("Carátula al servidor", icono = Icons.Default.CloudUpload) { subirCaratula(l) }
+                            if (editar) BotonCristal("Renombrar", icono = Icons.Default.Edit) { renombrando = l.nombre }
                         }
                     }
                 }
-                itemsIndexed(canciones, key = { i, s -> "$i-${s.id}" }) { i, s ->
+                itemsIndexed(shown, key = { _, it -> it.k }) { i, it ->
+                    val s = it.s
+                    val arrastrando = r.arrastrando == it.k
                     val ed = if (!editar) null else EdicionFila(
-                        sube = if (i > 0) ({ cambiar { api.ordenarLista(l.id, canciones.map { it.id }.toMutableList().also { m -> m.add(i - 1, m.removeAt(i)) }) } }) else null,
-                        baja = if (i < canciones.size - 1) ({ cambiar { api.ordenarLista(l.id, canciones.map { it.id }.toMutableList().also { m -> m.add(i + 1, m.removeAt(i)) }) } }) else null,
+                        sube = if (i > 0) ({ cambiar { api.ordenarLista(l.id, canciones.map { x -> x.id }.toMutableList().also { m -> m.add(i - 1, m.removeAt(i)) }) } }) else null,
+                        baja = if (i < canciones.size - 1) ({ cambiar { api.ordenarLista(l.id, canciones.map { x -> x.id }.toMutableList().also { m -> m.add(i + 1, m.removeAt(i)) }) } }) else null,
                         quita = { cambiar { api.quitarDeLista(l.id, i) } },
                     )
-                    FilaCancion(s, false, api.caratula(s.caratula, 200), ed) { if (!editar) player.playSongs(canciones.map { it.toMediaItem(api) }, i) }
+                    FilaCancion(
+                        s, false, api.caratula(s.caratula, 200), ed, onAlbum,
+                        asa = if (editar) null else ({
+                            AsaArrastre(r, items, it.k, alSoltar = { nueva ->
+                                pendiente = nueva
+                                cambiar { api.ordenarLista(l.id, nueva.map { x -> x.s.id }) }
+                            })
+                        }),
+                        modifier = if (arrastrando) Modifier.zIndex(1f).graphicsLayer { translationY = r.offset; scaleX = 1.02f; scaleY = 1.02f }.tarjeta(RoundedCornerShape(14.dp)) else Modifier,
+                    ) { if (!editar) player.playSongs(canciones.map { x -> x.toMediaItem(api) }, i) }
                 }
             }
             renombrando?.let { actual ->

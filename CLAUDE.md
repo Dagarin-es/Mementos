@@ -98,10 +98,16 @@ Dos entregas por versión, con el mismo número:
 - Plan restante: **0.13** letras, etiquetas escritas en los archivos por el servidor y metadatos (ver `PENDIENTES.md`).
 
 ## Hecho en la 0.13 (decisiones)
-- Letras: app = `MusicaApi.letra` (OpenSubsonic `getLyricsBySongId`, luego LRCLIB directo con cliente HTTP normal; sin servidor de Mementos) y `LetraPanel` (comparte `PanelLineas` con los subtítulos); web = `GET /api/musica/letra` (`server/src/letras.ts`) y `LetraPanel` en `Info.tsx`. El botón CC lleva a la letra si suena una canción (`song:<id>`). Parser LRC en `data/Letras.kt` (+ `LetrasTest`) y `letras.ts`.
-- Etiquetas en los archivos: **solo web** (necesita servidor; la app funciona sola). `server/src/etiquetas.ts`: ffmpeg `-c copy` a un temporal oculto y renombrar; copia en `DATA_DIR/etiquetas-copia/<lote>/` (últimos 10) con `lote.json`; ruta de `getSong.path` bajo `MUSICA_DIR` (def. `/musica`) sin salir de ella; pide `startScan` al acabar. Docker con `ffmpeg`; `compose.yaml` monta `${MEMENTOS_MUSICA}` y admite `MEMENTOS_USUARIO`. UI: `web/src/screens/Etiquetas.tsx`.
-- MusicBrainz (`metadatos.ts`): User-Agent propio, 1 petición cada 1,1 s, portadas Cover Art Archive `front-250` por proxy.
-- Carátulas de playlist: las polaroids de la app usan `api.caratula(id, 300)` (antes se pasaba el id y salían en blanco). Subida a Navidrome (`/auth/login` + `/api/playlist/{id}/image`) visible en Ajustes → Música y en cada playlist; web vía `POST /api/musica/caratula/:id`. **Ruta sin confirmar en Navidrome 0.65.**
-- Temporizador: icono «zzz» (`IconoZzz` / `Zzz`).
-- Plan de música completado: lo que quede va en `PENDIENTES.md`.
+- Letras: app = `MusicaApi.letra` (OpenSubsonic `getLyricsBySongId`, luego LRCLIB directo; sin servidor de Mementos) y `LetraPanel`; web = `GET /api/musica/letra` (`server/src/letras.ts`). El botón CC lleva a la letra si suena una canción (`song:<id>`). Parser LRC en `data/Letras.kt` y `letras.ts`.
+- **Edición de etiquetas, MusicBrainz y carpeta de música: ELIMINADOS en la 0.14** (decisión de Daniel, 19-dic-2026: no quiere montar la carpeta). Mementos no escribe etiquetas; no volver a proponerlo salvo que él lo pida.
+- Carátulas de playlist: las polaroids usan `api.caratula(id, 300)`. Subida a Navidrome (`/auth/login` + `/api/playlist/{id}/image`) en Ajustes → Música y en cada playlist; web vía `POST /api/musica/caratula/:id`. **Ruta sin confirmar en Navidrome 0.65.**
+- Temporizador: icono «zzz».
 
+## Hecho en la 0.14 (decisiones)
+- Cola: pestaña **Cola** en Música (`ui/Cola.kt`, `ColaLista`; web `ColaMusica`), también en el diálogo del reproductor; asa con arrastre (`ui/Reordenar.kt`, web `Reordenar.tsx`) y X para quitar.
+- Playlists: «Borrar playlist» y «Carátula al servidor» en el ⋮; reorden con asa (`createPlaylist` con el nuevo orden); selección múltiple para subir carátulas; pulsar una carátula de canción = ir al álbum (`onAlbum`).
+- Letras: caché en disco (`LetrasGuardadas`, `filesDir/letras`; «sin letra» 7 días, los fallos de red no se cachean); icono en las filas (consulta ligera, 2 a la vez); letra grande y pantalla completa.
+- Ajustes abre la pestaña de la sección (`abrirAjustes` en `MainActivity`; web `#/ajustes/musica|podcasts`). El ⋮ lleva versión + enlace al CHANGELOG en GitHub.
+- Cristal 3D: `Modifier.glass()` con luz arriba/sombra abajo/filo; `PlayButton` con degradado y sombra; `BotonCristal` para acciones sueltas. Web: variables `--g3d-*` en `styles.css`.
+- «Seguir escuchando» (web, no existe en la app): X = `POST /api/episodios/:id/ocultar-continuar` (columna `cont_oculto`, migración 13; se limpia al volver a guardar posición); ✓ = marcar escuchado.
+- Servidor: `tx()` es reentrante (importar copia con listas fallaba).

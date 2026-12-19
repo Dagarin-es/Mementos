@@ -521,7 +521,7 @@ private val speeds = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 0.8f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}) {
+fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (String) -> Unit = {}) {
     val player = LocalContext.current.app.player
     val s by player.state.collectAsStateWithLifecycle()
     val chapters by player.chapters.collectAsStateWithLifecycle()
@@ -573,7 +573,8 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}) {
         val lado = minOf(maxWidth - 48.dp, maxHeight - 322.dp).coerceAtLeast(150.dp)
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item {
-                GlassCoverFill(art, s.title, Modifier.padding(vertical = 8.dp).size(lado))
+                val albumId = cancion?.albumId
+                GlassCoverFill(art, s.title, Modifier.padding(vertical = 8.dp).size(lado).then(if (albumId != null) Modifier.clip(RoundedCornerShape(30.dp)).clickable { onAlbum(albumId) } else Modifier))
             }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {

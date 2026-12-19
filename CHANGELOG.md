@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.14.0 — 19 dic 2026
+- **Importar una copia en la web** con listas ya no da «cannot start a transaction within a transaction» (servidor: transacciones anidadas).
+- **Fuera la edición de etiquetas y la carpeta de música**: se quitan de la 0.13 las etiquetas en los archivos, MusicBrainz, «Deshacer», `ffmpeg` del Docker, el volumen `/musica` y `MEMENTOS_USUARIO` del compose. Se mantienen letras y subida de carátulas.
+- **Cola** como pestaña en Música (junto a Álbumes, Artistas y Playlists): ver, reordenar con el **asa**, quitar y aleatorio (app y web). La ventana de la cola en el reproductor es de cristal y con asa en cada elemento.
+- **Playlists**: «Borrar playlist» también en el ⋮ (con confirmación); en vista lista se reordenan con el asa; **«Carátula al servidor»** en el ⋮ y **selección múltiple** («Carátulas al servidor…» → marcar → «Subir las marcadas»).
+- **Pulsar la carátula** de una canción (reproductor y listas) lleva al **disco**.
+- **Letras**: icono en la lista de canciones (fuerte si tiene letra, difuminado si no), **caché** de letras (app: archivos; «sin letra» se recuerda 7 días; web: caché en memoria), texto más grande y **pantalla completa** con letra aún mayor.
+- **Ajustes** abre la pestaña de la sección en la que estás (Música, Podcasts o General). El menú ⋮ muestra el **número de versión** y un enlace a los **cambios** (changelog).
+- **Más cristal 3D** (app y web, reproductor de podcasts y música): luz arriba, sombra abajo, filo y sombra más marcados, sobre todo en modo claro; botón de play con volumen; botones de acción de las playlists con cristal.
+- **Seguir escuchando** (solo web; la app no tiene esa lista): botón **X** para quitar el episodio de la lista conservando su punto de escucha y como pendiente, y **✓** para marcarlo como escuchado y quitarlo. Servidor: migración 13 (`cont_oculto`).
+- Dependencias revisadas: Media3 1.9.4 y Compose BOM 2026.06.01 se quedan (lo nuevo pide AGP 9.1).
+
 ## 0.13.0 — 19 dic 2026
 - **Letras** (app y web): al sonar una canción, el botón **CC** lleva a su **Letra**, que sale en el reproductor con la línea que suena resaltada (si es sincronizada; tocar una línea salta ahí) o sin tiempos. La app la pide a tu servidor de música (OpenSubsonic `getLyricsBySongId`) y, si no hay, a **LRCLIB** (sin clave) directamente, **sin necesitar el servidor de Mementos**; la web usa `/api/musica/letra`.
 - **Editar etiquetas escribiendo en los archivos** (solo web, necesita el servidor de Mementos): en un álbum o playlist, **«Seleccionar canciones» → «Editar etiquetas»** (título, artista, álbum, artista del álbum, año, género, pista y disco; lo vacío no se toca). Antes de modificar se avisa, se guarda una **copia** (últimos 10 lotes) y en **Ajustes → Música → «Etiquetas en los archivos»** se puede **deshacer** un lote. Al terminar se pide a Navidrome un escaneo. Hace falta montar la carpeta de música con escritura: ver WEB.md («Etiquetas de la música»). El contenedor ahora incluye `ffmpeg`.

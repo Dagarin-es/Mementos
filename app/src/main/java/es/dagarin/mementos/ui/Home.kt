@@ -600,6 +600,14 @@ fun MenuAjustes(onSettings: () -> Unit) {
                 leadingIcon = { Icon(Icons.Default.Settings, null) },
                 onClick = { abierto = false; onSettings() },
             )
+            HorizontalDivider()
+            val ctx = LocalContext.current
+            val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
+            DropdownMenuItem(
+                text = { Column { Text("Cambios de la versión"); Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                leadingIcon = { Icon(Icons.Default.Info, null) },
+                onClick = { abierto = false; runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/Dagarin-es/Mementos/blob/main/CHANGELOG.md"))) } },
+            )
         }
     }
 }

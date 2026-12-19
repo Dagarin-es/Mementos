@@ -30,4 +30,19 @@ class LetrasTest {
         assertEquals(1100L, Letras.deSubsonic(j)!!.lineas[0].startMs)
         assertEquals(null, Letras.deSubsonic(JSONObject("""{}""")))
     }
+
+    @Test fun cacheDeLetras() {
+        val dir = java.nio.file.Files.createTempDirectory("letras").toFile()
+        val g = es.dagarin.mementos.data.LetrasGuardadas(dir)
+        assertEquals(null, g.estado("x/1"))
+        g.guardar("x/1", es.dagarin.mementos.data.LetraCancion(listOf(es.dagarin.mementos.data.TranscriptLine(1500, null, "hola")), true, "LRCLIB"))
+        assertEquals(true, g.estado("x/1"))
+        val l = g.leer("x/1")!!
+        assertEquals(1500L, l.lineas[0].startMs); assertEquals("hola", l.lineas[0].text); assertTrue(l.sincronizada)
+        g.guardar("y", null)
+        assertEquals(false, g.estado("y"))
+        g.guardar("y", es.dagarin.mementos.data.LetraCancion(listOf(es.dagarin.mementos.data.TranscriptLine(-1, null, "a")), false, "tu servidor"))
+        assertEquals(true, g.estado("y"))
+        g.borrarTodo(); assertEquals(null, g.estado("y"))
+    }
 }
