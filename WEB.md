@@ -47,3 +47,10 @@ En Chrome o Edge, icono de «Instalar» en la barra de direcciones: se abre en s
 - `npm ci && npm run build && npm test` en la raíz. Servidor: `server/` (Fastify + `node:sqlite`). Web: `web/` (React + Vite).
 - El zip lo crea `bash tools/zip-web.sh` (carpeta raíz `mementos/`, con el fichero `COMMIT`).
 - Migraciones de base de datos: añadir al final de `MIGRATIONS` en `server/src/db.ts`; nunca cambiar una ya publicada.
+
+## Etiquetas de la música (0.13)
+La web puede **escribir etiquetas en los archivos** de música (título, artista, álbum, artista del álbum, año, género, pista y disco). Hace falta:
+1. Que el contenedor vea la **misma carpeta de música que Navidrome**, con escritura: en `/opt/mementos/.env` pon `MEMENTOS_MUSICA=/ruta/a/tu/musica` (y `MEMENTOS_USUARIO=0:0` si esa carpeta no deja escribir al usuario 1000, p. ej. un NFS), y ejecuta `bash /opt/actualizar-mementos.sh`.
+2. La ruta que Navidrome da de cada canción (relativa a su biblioteca) debe corresponder a esa carpeta; si cambia el prefijo, Mementos prueba quitando hasta 3 carpetas del principio.
+Antes de tocar un archivo se guarda una **copia** en `data/etiquetas-copia/` (los últimos 10 lotes) y se puede **deshacer** un lote entero desde Ajustes → Música. Al terminar se pide a Navidrome un escaneo. Las copias ocupan lo mismo que los archivos cambiados.
+

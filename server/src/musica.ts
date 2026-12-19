@@ -221,8 +221,8 @@ const PARAMS_PERMITIDOS = [
 export interface RespuestaMusica { status: number; headers: Record<string, string>; stream: http.IncomingMessage }
 
 /** Una llamada de biblioteca al servidor de música: prueba primero la dirección de casa y, si no responde, la de fuera. */
-export async function biblioteca(metodo: string, query: Record<string, unknown>, range?: string): Promise<RespuestaMusica> {
-  if (!METODOS_BIBLIOTECA.has(metodo)) throw new Error("Método no permitido");
+export async function biblioteca(metodo: string, query: Record<string, unknown>, range?: string, interno = false): Promise<RespuestaMusica> {
+  if (!interno && !METODOS_BIBLIOTECA.has(metodo)) throw new Error("Método no permitido");
   const cfg = config();
   const pass = password();
   const bases = [cfg.urlLocal, cfg.urlExterna].filter((b) => b.trim());
@@ -257,6 +257,16 @@ export async function biblioteca(metodo: string, query: Record<string, unknown>,
     } catch (e) { ultimo = e; }
   }
   throw new Error((ultimo as Error | null)?.message || "No se pudo conectar con el servidor de música");
+}
+
+/** Llamada interna al servidor de música (sin lista blanca) que devuelve el `subsonic-response` ya leído. */
+export async function subsonicJson(metodo: string, query: Record<string, unknown> = {}): Promise<Record<string, any>> {
+  const r = await biblioteca(metodo, query, undefined, true);
+  const trozos: Buffer[] = [];
+  for await (const t of r.stream) trozos.push(t as Buffer);
+  const j = JSON.parse(Buffer.concat(trozos).toString("utf8"))["subsonic-response"];
+  if (!j || j.status !== "ok") throw new Error(j?.error?.message ?? "El servidor de música no contestó bien");
+  return j;
 }
 
 // ---------- Estadísticas de música de la web ----------

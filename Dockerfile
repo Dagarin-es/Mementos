@@ -10,13 +10,15 @@ COPY web web
 RUN npm run build && npm test && npm prune --omit=dev
 
 FROM node:26-alpine
-ENV NODE_ENV=production DATA_DIR=/data PORT=3000 NODE_NO_WARNINGS=1
+ENV NODE_ENV=production DATA_DIR=/data MUSICA_DIR=/musica PORT=3000 NODE_NO_WARNINGS=1
 WORKDIR /app
 COPY --from=build /src/package.json ./
 COPY --from=build /src/node_modules node_modules
 COPY --from=build /src/server/package.json server/
 COPY --from=build /src/server/dist server/dist
 COPY --from=build /src/web/dist web/dist
+# ffmpeg: para escribir etiquetas en los archivos de música (solo se usa si montas la carpeta de música)
+RUN apk add --no-cache ffmpeg
 RUN rm -f server/dist/*.test.js && mkdir -p /data && chown node:node /data
 USER node
 EXPOSE 3000
