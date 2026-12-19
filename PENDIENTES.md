@@ -284,5 +284,9 @@ Reparto acordado (cada trozo, una versión):
 - [ ] Widgets: ya no existe «Música y Podcasts»; Seguir escuchando y Novedades siguen.
 - [ ] Android Auto (apartado aparte): raíz Podcasts | Música, capítulos, carátulas, botones de salto, corazón y siguiente, Corazones y carpeta Música.
 
+## Pedido el 19-dic (sin generar)
+- [ ] **Corazón en Series y Películas** (como en podcasts y música): marcar favoritas y filtro/pestaña de corazones. Campo `liked` en el diario (servidor, app Room, web, copia de seguridad). App y web.
+- [ ] **Traer de Trakt lo ya puntuado**: notas, **fecha en que lo vi** y estado. Cómo traerlo (importar su exportación o conexión con la API) por decidir con Daniel. Las notas de Trakt ya son de 1 a 10 enteras.
+
 ## Trakt (aparcado, otra fase)
 - Sincronización en los dos sentidos: historial, progreso y notas; inicio de sesión por código; notas de Trakt de 1 a 10 sin medios. Antes, comprobar el límite de una sola aplicación conectada en cuentas gratuitas.
