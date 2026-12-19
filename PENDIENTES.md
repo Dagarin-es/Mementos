@@ -317,3 +317,14 @@ Reparto acordado (cada trozo, una versión):
 - [ ] Lista de series: temporadas, capítulos, última vez, nota, corazón y próxima emisión.
 - [ ] Web: sin óvalo al pasar el ratón por los mosaicos.
 - [ ] Android Auto (apartado aparte): sigue sin probar.
+
+## Para el próximo chat (0.18.9 / 0.19)
+- Estado: 0.18.8 entregada (zip + PDF) y subida a `main`; nada a medias en el código.
+- **Sin confirmar contra servicios reales**: `POST /users/hidden/dropped` (+`/remove`) de Trakt (fallback `progress_watched`); PKCE de Trakt; progreso por serie a escala; subida de carátula de playlist a Navidrome 0.65.
+- **Si algo falla en la 0.18.8**, lo más probable: ocultar «dejada» en Trakt, «Traer ahora» con muchas páginas (429) o el marcado de estreno por capítulo en series largas (muchas llamadas a TMDB).
+- **Libros**: sección aún «próximamente»; llevará corazón (`liked`) como Series y Películas.
+- **Trakt**: nunca se borra de Trakt salvo quitar una nota; especiales (T0) y series sin id de TMDB no se traen.
+- **Fase 3**: diario/línea de tiempo unida (podcasts, música, series, películas) con las fechas de visionado; no perderlas ni sobrescribirlas.
+- **Aparcado**: episodio de «Están locos estos romanos» que no suena en la web; app de Windows; Pestañas Podcasts | Música en Android Auto ya hecho, pero **Android Auto entero sigue sin probar**.
+- Dependencias: Media3 1.9.4 y BOM 2026.06.01 hasta que se suba a AGP 9.1 (versión propia); Glance 1.1.1.
+- Al empezar: clonar `main`, leer CLAUDE.md y este fichero, avisar si hay Pull Request pendiente.
