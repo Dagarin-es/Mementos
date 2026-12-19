@@ -285,3 +285,4 @@ Reparto acordado (cada trozo, una versión):
 - [ ] **Música: pestaña de favoritos con corazón** (solo icono), con las canciones valoradas con **8 estrellas o más** (de 10; umbral decidido por Daniel el 19-dic). Depende de la valoración.
 - [ ] **App: deslizar a izquierda/derecha en la pantalla principal** cambia de sección (Podcasts ↔ Música ↔ Series ↔ Películas) y vuelve. No debe estorbar a las listas con desplazamiento horizontal ni al arrastre con asa.
 - [ ] **Menú ⋮, versión y cambios**: cambiar el orden y el tamaño. Arriba «Mementos X.Y.Z» con el tamaño que tiene ahora «Cambios de la versión»; debajo, «Cambios de la versión» más pequeño. App (`ItemCambios`) y, si procede, web.
+- [ ] **Menú inferior: añadir «Libros»** (app y web), tras Películas. Orden: Podcasts, Música, Series, Películas, Libros (también para deslizar entre secciones).
