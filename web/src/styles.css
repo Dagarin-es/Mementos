@@ -261,11 +261,11 @@ html.dark .lists li { border: 1px solid var(--border); }
 .player-extra { display: flex; gap: .4rem; align-items: center; }
 .player-extra select { border-radius: 999px; min-height: 36px; padding: .3rem .6rem; background: var(--glass-on); }
 @media (max-width: 760px) {
-  :root { --player-h: 132px; }
-  .player { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; }
+  :root { --player-h: 176px; }
+  .player { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto; }
   .player-controls { grid-column: 1 / -1; justify-content: center; }
-  .player-extra { position: absolute; right: .8rem; top: .5rem; }
-  .player-titles { padding-right: 7rem; }
+  .player-extra { grid-column: 1 / -1; justify-content: center; flex-wrap: wrap; gap: .3rem; }
+  .player-titles { padding-right: 0; }
   .large-title { font-size: 28px; }
   .content { padding: .8rem .9rem; }
 }
@@ -647,3 +647,14 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
 .cont-acciones { position: absolute; top: 0; bottom: 0; right: 8px; display: flex; flex-direction: column; justify-content: center; gap: .35rem; }
 .cont-acciones .glass-btn { min-width: 34px; width: 34px; height: 34px; padding: 0; }
 .cont-acciones .glass-btn svg { width: 16px; height: 16px; }
+
+/* Móvil: reproductor en tres filas y acciones de episodio bajo el título */
+@media (max-width: 760px) {
+  :root { --player-h: 186px; }
+  .player { gap: .35rem .8rem; padding: .4rem .8rem; }
+}
+@media (max-width: 640px) {
+  .episodes li { grid-template-columns: 72px 1fr; }
+  .episodes li:has(> .grip) { grid-template-columns: 24px 72px 1fr; }
+  .episodes li > .ep-actions { grid-column: 1 / -1; justify-content: flex-end; }
+}
