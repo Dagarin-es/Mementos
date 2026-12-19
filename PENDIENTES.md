@@ -253,7 +253,7 @@ Reparto acordado (cada trozo, una versión):
 - No comprobado aún: los widgets en un móvil real (sobre todo los botones de «Ahora suena», que mandan la tecla multimedia al servicio), PiP en Chrome/Edge reales, que Navidrome 0.65 acepte la carátula transparente (si la muestra con fondo negro, está bien; si da error, avisar).
 
 ## Para la versión siguiente (0.16)
-- [ ] **Valoración**: estrellas de 1 a 10 con medios (1, 1,5, 2… 10), opcional, para lo que suena (canción o episodio). Se ve en las listas; la media de un podcast sale de la nota de sus episodios. App y web, guardado también en el servidor. Preguntar antes: dónde se pone (reproductor y ficha), cómo se muestran 10 estrellas (¿5 con medias y cuartos, o 10 enteras?), y si la nota de una canción se manda también a Navidrome (setRating, 1–5).
+- [ ] **Valoración** (decidido 19-dic): **10 estrellas con medias estrellas** (de 0,5 en 0,5: 1, 1,5 … 10), opcional. Se pone en el **reproductor y en la ficha** (de episodio y de canción, app y web) y se ve en las listas. La media de un podcast sale de la nota de sus episodios. Guardado también en el servidor. En música se manda a Navidrome (`setRating`, de 1 a 5) **convirtiendo** la nota de 10 a 5; la nota propia de 10 se guarda en Mementos.
 
 ## Probar la 0.15 (lo primero)
 - [ ] Widgets: mantener pulsado en la pantalla de inicio → Widgets → Mementos: Ahora suena, Seguir escuchando, Novedades, Música rápida. Probar play/pausa, anterior y siguiente del primero (sin abrir la app).
