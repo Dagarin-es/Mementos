@@ -263,16 +263,34 @@ fun InfoDialog(podcastId: Long, episodeId: Long?, onDismiss: () -> Unit) {
 @Composable
 fun TranscriptPanel(episodeId: Long, modifier: Modifier = Modifier) {
     val app = LocalContext.current.app
-    val player = app.player
     var lines by remember(episodeId) { mutableStateOf<List<TranscriptLine>?>(null) }
     var failed by remember(episodeId) { mutableStateOf(false) }
     LaunchedEffect(episodeId) {
         val r = app.repo.transcript(episodeId)
         if (r == null) failed = true else lines = r
     }
+    PanelLineas("Subtítulos", lines, failed, "No se ha podido descargar la transcripción.", "Descargando…", null, modifier)
+}
+
+/** Letra de la canción que suena (la del servidor de música o, si no hay, LRCLIB). */
+@Composable
+fun LetraPanel(cancion: es.dagarin.mementos.data.Cancion, modifier: Modifier = Modifier) {
+    val app = LocalContext.current.app
+    var letra by remember(cancion.id) { mutableStateOf<es.dagarin.mementos.data.LetraCancion?>(null) }
+    var failed by remember(cancion.id) { mutableStateOf(false) }
+    LaunchedEffect(cancion.id) {
+        val r = runCatching { app.musica.letra(cancion) }.getOrNull()
+        if (r == null) failed = true else letra = r
+    }
+    PanelLineas("Letra", letra?.lineas, failed, "No he encontrado la letra de esta canción.", "Buscando la letra…",
+        letra?.let { (if (it.sincronizada) "Sincronizada" else "Sin sincronizar") + " · " + it.origen }, modifier)
+}
+
+@Composable
+private fun PanelLineas(titulo: String, l: List<TranscriptLine>?, failed: Boolean, textoFallo: String, textoCarga: String, pie: String?, modifier: Modifier) {
+    val player = LocalContext.current.app.player
     var pos by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { while (true) { pos = player.position(); delay(500) } }
-    val l = lines
     val timed = l?.any { it.startMs >= 0 } == true
     val current = if (timed) l!!.indexOfLast { it.startMs in 0..pos } else -1
     val state = rememberLazyListState()
@@ -280,35 +298,38 @@ fun TranscriptPanel(episodeId: Long, modifier: Modifier = Modifier) {
     LaunchedEffect(current, follow) { if (follow && current >= 0) state.animateScrollToItem((current - 1).coerceAtLeast(0)) }
     Column(modifier.fillMaxWidth().tarjeta().padding(vertical = 12.dp, horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Subtítulos", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current)
+            Text(titulo, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current)
             if (timed) IconButton(onClick = { follow = !follow }, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.MyLocation, if (follow) "Seguir la línea que suena" else "No seguir", tint = if (follow) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         when {
-            failed -> Text("No se ha podido descargar la transcripción.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
+            failed || (l != null && l.isEmpty()) -> Text(textoFallo, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
             l == null -> Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("Descargando…")
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text(textoCarga)
             }
-            else -> Box(Modifier.fillMaxWidth().height(260.dp)) {
-                LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                    itemsIndexed(l) { i, line ->
-                        val on = i == current
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = .16f) else Color.Transparent)
-                                .then(if (line.startMs >= 0) Modifier.clickable { follow = true; player.seekTo(line.startMs) } else Modifier)
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
-                        ) {
-                            if (line.startMs >= 0 || line.speaker != null) Text(
-                                listOfNotNull(if (line.startMs >= 0) formatTime(line.startMs) else null, line.speaker).joinToString(" · "),
-                                fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(line.text, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
+            else -> {
+                Box(Modifier.fillMaxWidth().height(260.dp)) {
+                    LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        itemsIndexed(l) { i, line ->
+                            val on = i == current
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = .16f) else Color.Transparent)
+                                    .then(if (line.startMs >= 0) Modifier.clickable { follow = true; player.seekTo(line.startMs) } else Modifier)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                if (titulo == "Subtítulos" && (line.startMs >= 0 || line.speaker != null)) Text(
+                                    listOfNotNull(if (line.startMs >= 0) formatTime(line.startMs) else null, line.speaker).joinToString(" · "),
+                                    fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(line.text.ifEmpty { " " }, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
+                            }
                         }
                     }
                 }
+                if (pie != null) Text(pie, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 6.dp))
             }
         }
     }

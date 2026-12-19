@@ -184,10 +184,10 @@
 - [ ] **De la 0.9 sin marcar**: ⓘ con Tags 2.0; «Reproducir a continuación» y su cola; fecha «Escuchado el…» solo al terminar entero; copia de seguridad (exportar, borrar un podcast, importar); icono sin recorte en One UI.
 - Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.
 
-## Música: lo que queda para la 0.13 (decidido el 18-dic-2026; sin generar hasta que Daniel diga «genera»)
-- **0.13**: letras (primero las del servidor con `getLyricsBySongId`; si faltan, LRCLIB sin clave; sincronizadas con la línea resaltada); **editar etiquetas con selección múltiple escribiendo en los archivos**: el servidor de Mementos monta la carpeta de música con escritura y cambia las etiquetas de verdad (Navidrome las ve al reescanear; avisar antes de tocar archivos y guardar copia de lo cambiado para poder deshacer); búsqueda de metadatos con MusicBrainz + Cover Art Archive (sin clave, User-Agent propio, 1 petición por segundo).
-- Si la prueba de carátulas funciona, valorar subirla automáticamente al crear/editar una playlist.
+## Música: lo que queda tras la 0.13
+- Si la subida de carátulas funciona, valorar subirla automáticamente al crear/editar una playlist.
 - Sigue sin probar: Android Auto en coche, y lo de la 0.8/0.9 del checklist.
+- Posible: editar etiquetas también desde la app (hoy solo web, porque la app debe funcionar sola).
 
 ## Música (pedido por Daniel el 18-dic-2026, sin generar). Todo muy parecido a los podcasts, con el mismo estilo
 **Regla nueva: cualquier cambio de estilo va a la vez en app y web** (anotada en CLAUDE.md).
@@ -215,10 +215,16 @@ Reparto acordado (cada trozo, una versión):
 3. **Diario de escuchas**: historial, puntuaciones, y quizá series/películas.
 4. **Windows**: la web empaquetada (o PWA instalable).
 
-## Pedido el 19-dic-2026 (sin generar)
-- [x] Icono del temporizador de dormir: unas «zzz» en vez de la luna (parecía modo oscuro). App y web.
+## Versión 0.13 (hecho, 19-dic-2026)
+- [x] Letras (app y web), editar etiquetas en los archivos con deshacer (web), MusicBrainz, carátulas de playlist arregladas + subida a Navidrome, «zzz» del temporizador. Ver CHANGELOG.
+- No comprobado aún: subida de carátula a Navidrome 0.65, escritura de etiquetas en tu biblioteca real, LRCLIB/MusicBrainz en vivo.
 
-## Pedido el 19-dic-2026 (a la 0.13)
-- [x] Fallo: las polaroids de las carátulas de playlist salían **en blanco en la app** (se pasaba el id de la portada y no su dirección). Arreglado; la web estaba bien.
-- [x] Opción para **subir al servidor (Navidrome) las carátulas que dibuja Mementos**: en una playlist, botón «Carátula al servidor»; en Ajustes → Música (app y web), «Subir esta / todas». La web dibuja el PNG en el navegador y lo sube el servidor de Mementos (`POST /api/musica/caratula/:id`). Sigue sin confirmar que Navidrome 0.65 acepte esa ruta: el resultado se enseña tal cual.
-
+## Probar la 0.13 (lo primero)
+- [ ] Carátulas de playlist: en la app ya no salen en blanco las polaroids. En una playlist, «Carátula al servidor» (y Ajustes → Música → «Subir todas»): **contarme lo que dice (HTTP …)** y mirar en Navidrome.
+- [ ] Letra: reproducir una canción con letra, botón CC → Letra sincronizada (línea resaltada, tocar salta). Probar una sin letra. App y web.
+- [ ] Web (Docker): en `/opt/mementos/.env` poner `MEMENTOS_MUSICA=` (tu carpeta de música, con escritura; `MEMENTOS_USUARIO=0:0` si no deja), `bash /opt/actualizar-mementos.sh`. Ajustes → Música → «Etiquetas en los archivos» debe decir «Disponible».
+- [ ] Probar con un álbum **de prueba**: Seleccionar canciones → Editar etiquetas (varias), guardar; ver el cambio en Navidrome tras el escaneo; Ajustes → Deshacer.
+- [ ] «Buscar datos en MusicBrainz» en ese álbum: resultados con portada, elegir uno, ver que empareja títulos y pistas.
+- [ ] Icono de zzz en el temporizador (app y web).
+- Pendiente de la 0.12 (no marcado): ver su lista arriba; y lo de la 0.11 y 0.9.
+- Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.

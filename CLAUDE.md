@@ -96,3 +96,12 @@ Dos entregas por versión, con el mismo número:
 - Web: aleatorio real (`shuffle` en `player.ts`; `elegirSiguiente`), añadir a playlist, información de canción y edición de playlists.
 - Dependencias: Media3 1.10.1 y BOM 2026.08 existen pero piden AGP 9.1 / compileSdk más nuevo; seguimos con Media3 1.9.4 y BOM 2026.06.01. TypeScript 7.1.2.
 - Plan restante: **0.13** letras, etiquetas escritas en los archivos por el servidor y metadatos (ver `PENDIENTES.md`).
+
+## Hecho en la 0.13 (decisiones)
+- Letras: app = `MusicaApi.letra` (OpenSubsonic `getLyricsBySongId`, luego LRCLIB directo con cliente HTTP normal; sin servidor de Mementos) y `LetraPanel` (comparte `PanelLineas` con los subtítulos); web = `GET /api/musica/letra` (`server/src/letras.ts`) y `LetraPanel` en `Info.tsx`. El botón CC lleva a la letra si suena una canción (`song:<id>`). Parser LRC en `data/Letras.kt` (+ `LetrasTest`) y `letras.ts`.
+- Etiquetas en los archivos: **solo web** (necesita servidor; la app funciona sola). `server/src/etiquetas.ts`: ffmpeg `-c copy` a un temporal oculto y renombrar; copia en `DATA_DIR/etiquetas-copia/<lote>/` (últimos 10) con `lote.json`; ruta de `getSong.path` bajo `MUSICA_DIR` (def. `/musica`) sin salir de ella; pide `startScan` al acabar. Docker con `ffmpeg`; `compose.yaml` monta `${MEMENTOS_MUSICA}` y admite `MEMENTOS_USUARIO`. UI: `web/src/screens/Etiquetas.tsx`.
+- MusicBrainz (`metadatos.ts`): User-Agent propio, 1 petición cada 1,1 s, portadas Cover Art Archive `front-250` por proxy.
+- Carátulas de playlist: las polaroids de la app usan `api.caratula(id, 300)` (antes se pasaba el id y salían en blanco). Subida a Navidrome (`/auth/login` + `/api/playlist/{id}/image`) visible en Ajustes → Música y en cada playlist; web vía `POST /api/musica/caratula/:id`. **Ruta sin confirmar en Navidrome 0.65.**
+- Temporizador: icono «zzz» (`IconoZzz` / `Zzz`).
+- Plan de música completado: lo que quede va en `PENDIENTES.md`.
+

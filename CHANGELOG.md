@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.13.0 — 19 dic 2026
+- **Letras** (app y web): al sonar una canción, el botón **CC** lleva a su **Letra**, que sale en el reproductor con la línea que suena resaltada (si es sincronizada; tocar una línea salta ahí) o sin tiempos. La app la pide a tu servidor de música (OpenSubsonic `getLyricsBySongId`) y, si no hay, a **LRCLIB** (sin clave) directamente, **sin necesitar el servidor de Mementos**; la web usa `/api/musica/letra`.
+- **Editar etiquetas escribiendo en los archivos** (solo web, necesita el servidor de Mementos): en un álbum o playlist, **«Seleccionar canciones» → «Editar etiquetas»** (título, artista, álbum, artista del álbum, año, género, pista y disco; lo vacío no se toca). Antes de modificar se avisa, se guarda una **copia** (últimos 10 lotes) y en **Ajustes → Música → «Etiquetas en los archivos»** se puede **deshacer** un lote. Al terminar se pide a Navidrome un escaneo. Hace falta montar la carpeta de música con escritura: ver WEB.md («Etiquetas de la música»). El contenedor ahora incluye `ffmpeg`.
+- **Búsqueda de metadatos** con **MusicBrainz** (portadas de Cover Art Archive), sin clave, con User-Agent propio y una petición por segundo: en el diálogo de etiquetas, «Buscar datos en MusicBrainz» rellena álbum, artista del álbum, año y género y empareja título y pista.
+- **Carátulas de playlist**: **arreglado** que las polaroids salían **en blanco en la app**. Nueva opción para **subir a Navidrome las carátulas que dibuja Mementos**: botón «Carátula al servidor» en una playlist y, en Ajustes → Música (app y web), **«Subir esta / todas»** (ya no hace falta la prueba oculta). Sin confirmar que Navidrome 0.65 acepte la ruta; el resultado se enseña tal cual.
+- **Temporizador**: icono de «zzz» en vez de la luna (app y web).
+- **Servidor**: endpoints de letra, etiquetas (listar, aplicar, deshacer), metadatos y subida de carátula; `compose.yaml` con volumen `/musica` y `MEMENTOS_USUARIO`. Pruebas: 38 del servidor y las de letras de la app.
+- Dependencias revisadas: sin cambios (Media3 1.10/Compose 2026.08 siguen pidiendo AGP 9.1); `npm audit` sin avisos.
+
 ## 0.12.0 — 18 dic 2026
 - **Editar playlists** (app y web): en una playlist, «Editar playlist» permite **subir y bajar** canciones, **quitar**, **renombrar** y **borrar** la playlist. En cualquier canción, álbum o playlist, ⋮ → **«Añadir a una playlist…»** (a una existente o a una nueva). Los cambios se hacen en el servidor de música (Subsonic).
 - **Descargas de música** (app): ⋮ → **«Descargar al móvil»** en una canción, un álbum o una playlist. Bajan **solo con wifi**, el archivo original, y suenan sin conexión. Nueva pantalla **Descargas de música** (icono de descarga en Música): lo pedido, cuántas canciones están ya bajadas, espacio ocupado, reproducir desde ahí, **Reintentar** y **borrar** una descarga (se quitan las canciones que no estén en otra).

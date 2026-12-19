@@ -143,6 +143,32 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         return ListaM(p.s("id"), p.s("name"), p.i("songCount"), p.i("duration"), p.s("coverArt").ifEmpty { null }) to p.optJSONArray("entry").objs().map(::cancion)
     }
 
+    /**
+     * Letra: primero la del servidor de música (OpenSubsonic) y, si no hay, LRCLIB directamente (sin servidor de Mementos).
+     * Devuelve null si no se encuentra en ninguno.
+     */
+    suspend fun letra(c: Cancion): LetraCancion? {
+        runCatching { Letras.deSubsonic(llamar("getLyricsBySongId", mapOf("id" to c.id))) }.getOrNull()?.let { return it }
+        return withContext(Dispatchers.IO) {
+            // cliente normal (el de Subsonic puede aceptar certificados propios solo para tus direcciones)
+            val cli = okhttp3.OkHttpClient.Builder().connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS).readTimeout(10, java.util.concurrent.TimeUnit.SECONDS).build()
+            fun pide(u: HttpUrl): String? = runCatching {
+                cli.newCall(Request.Builder().url(u).header("User-Agent", "Mementos/0.13 (https://dagarin.es)").build()).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
+            }.getOrNull()
+            val base = "https://lrclib.net/api/".toHttpUrlOrNull() ?: return@withContext null
+            val exacta = base.newBuilder().addPathSegment("get")
+                .addQueryParameter("track_name", c.titulo).addQueryParameter("artist_name", c.artista)
+                .addQueryParameter("album_name", c.album).apply { if (c.segundos > 0) addQueryParameter("duration", c.segundos.toString()) }.build()
+            pide(exacta)?.let { runCatching { Letras.deLrclib(JSONObject(it)) }.getOrNull() }?.let { return@withContext it }
+            val busca = base.newBuilder().addPathSegment("search").addQueryParameter("track_name", c.titulo).addQueryParameter("artist_name", c.artista).build()
+            val arr = pide(busca)?.let { runCatching { JSONArray(it) }.getOrNull() } ?: return@withContext null
+            val cand = (0 until arr.length()).map { arr.getJSONObject(it) }
+                .filter { c.segundos <= 0 || kotlin.math.abs(it.optDouble("duration", 0.0) - c.segundos) <= 5 }
+            cand.firstNotNullOfOrNull { runCatching { Letras.deLrclib(it)?.takeIf { l -> l.sincronizada } }.getOrNull() }
+                ?: cand.firstNotNullOfOrNull { runCatching { Letras.deLrclib(it) }.getOrNull() }
+        }
+    }
+
     suspend fun cancionPorId(id: String): Cancion = cancion(llamar("getSong", mapOf("id" to id)).getJSONObject("song"))
 
     suspend fun buscar(q: String): ResultadoBusqueda {

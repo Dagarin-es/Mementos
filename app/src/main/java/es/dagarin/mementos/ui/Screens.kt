@@ -551,10 +551,15 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}) {
         },
     ) { pad ->
         val repo = LocalContext.current.app.repo
+        val musicaApi = LocalContext.current.app.musica
         val epId = s.mediaId?.episodeIdOrNull()
         var episodio by remember(epId) { mutableStateOf<Episode?>(null) }
         LaunchedEffect(epId) { episodio = epId?.let { repo.dao.episode(it) } }
         val tiene = remember(episodio) { repo.hasTranscript(episodio) }
+        // Si suena una canción, el botón CC lleva a su letra
+        val cancionId = s.mediaId?.takeIf { it.startsWith("song:") }?.removePrefix("song:")
+        var cancion by remember(cancionId) { mutableStateOf<es.dagarin.mementos.data.Cancion?>(null) }
+        LaunchedEffect(cancionId) { cancion = cancionId?.let { runCatching { musicaApi.cancionPorId(it) }.getOrNull() } }
         var info by remember { mutableStateOf(false) }
         var cola by remember { mutableStateOf(false) }
         var showSleep by remember { mutableStateOf(false) }
@@ -632,7 +637,8 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}) {
                         player.setSpeed(speeds[(speeds.indexOf(s.speed).coerceAtLeast(0) + 1) % speeds.size])
                     }
                     SegAccion("Info", Icons.Default.Info, "Información del episodio", enabled = episodio != null) { info = true }
-                    SegAccion("CC", Icons.Default.Subtitles, if (tiene) "Ir a los subtítulos" else "Este episodio no trae subtítulos", activo = tiene, enabled = tiene) {
+                    val hayLetra = cancionId != null
+                    SegAccion("CC", Icons.Default.Subtitles, if (hayLetra) "Ir a la letra" else if (tiene) "Ir a los subtítulos" else "Este episodio no trae subtítulos", activo = tiene || hayLetra, enabled = tiene || hayLetra) {
                         alPanel.launch { listState.animateScrollToItem(5) }
                     }
                     SegAccion(if (inCola.isNotEmpty()) "Cola ${inCola.size}" else "Cola", Icons.AutoMirrored.Filled.QueueMusic, "Cola") { cola = true }
@@ -643,7 +649,9 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}) {
             }
             // Subtítulos: debajo de los botones y antes de los capítulos (índice 5, al que salta el botón CC)
             item {
-                if (tiene && epId != null) TranscriptPanel(epId, Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) else Spacer(Modifier.height(0.dp))
+                val c = cancion
+                if (c != null) LetraPanel(c, Modifier.padding(horizontal = 16.dp).padding(top = 16.dp))
+                else if (tiene && epId != null) TranscriptPanel(epId, Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) else Spacer(Modifier.height(0.dp))
             }
             item {
                 val notas = episodio?.description
