@@ -6,6 +6,15 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - 0.18.8 entregada (zip + PDF) y subida a `main`; nada a medias en el código. Daniel confirmó que la importación de series de Trakt funciona (0.18.7).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
+## Pedido para la próxima versión (20-dic-2026, sin generar)
+- [ ] **Serie dejada a medias con temporadas completas vistas**: aparece en las dos listas, Vistas (con las temporadas completas) y Dejadas (con el resto). Nunca como pendiente.
+- [ ] **Películas**: al marcar como vista no sale la opción de la fecha (día de estreno, hoy u otra). Revisar app y web.
+- [ ] **Orden en las listas de Series (y Películas)**: por fecha de visionado o alfabético, ascendente y descendente. App y web.
+- [ ] **Calendario web**: más pequeño; días con visionados bien marcados; la lista de lo visto ese día más destacada.
+- [ ] **Buscar**: botón de búsqueda en Series y en Películas (app y web).
+- [ ] **Ficha de serie o película**: enlaces para ir a TMDB y a Trakt.
+- [ ] **Calendario de próximos estrenos** (idea, falta decidir): series empezadas y no dejadas con fecha de la siguiente temporada o capítulo (TMDB `next_episode_to_air` / fechas de temporada), más series y películas que quiera ver (pendientes, con fecha de estreno). Preguntar a Daniel antes de hacerlo: ¿calendario aparte o sobre el actual?, ¿incluir estrenos de películas pendientes?
+
 ## Probar la 0.18.8 (lo primero)
 - [ ] Serie con varias temporadas → Visto → «Día de estreno de cada capítulo»: cada capítulo con su fecha; si quedan sin emitir, sigue en Viendo con aviso.
 - [ ] Estado «Dejada» en Series y Películas (pestaña «Dejadas»); en Trakt debe quedar oculta y no como pendiente (**`POST /users/hidden/dropped` sin confirmar**; si falla, usa `progress_watched`).
