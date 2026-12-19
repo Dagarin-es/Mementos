@@ -250,7 +250,7 @@ Reparto acordado (cada trozo, una versión):
 ## Versión 0.15 (hecho, 19-dic-2026)
 - [x] «En cola» por sección (Podcasts y Música, cada una la suya), lupa de búsqueda sin año, versión y «Cambios» en el ⋮ de todas las secciones con ventana propia, fuera la subida de carátulas de Ajustes, carátula subida transparente, web móvil (reproductor y Novedades), 4 widgets de Android y minirreproductor web (PiP). Ver CHANGELOG.
 - Contacto de la landing: `mementos@dagarin.com` es el correcto.
-- No comprobado aún: los widgets en un móvil real (sobre todo los botones de «Ahora suena», que mandan la tecla multimedia al servicio), PiP en Chrome/Edge reales, que Navidrome 0.65 acepte la carátula transparente (si la muestra con fondo negro, está bien; si da error, avisar).
+- Comprobado por Daniel (19-dic): todo lo de la 0.15 está bien, incluidos los widgets (los botones de «Ahora suena» con la tecla multimedia funcionan, así que sirven para Novedades) y la carátula **transparente** en Navidrome 0.65 (la subida funciona). Solo queda por probar Android Auto en el coche.
 
 ## Para la versión siguiente (0.16)
 - [ ] **Valoración** (decidido 19-dic): **10 estrellas con medias estrellas** (de 0,5 en 0,5: 1, 1,5 … 10), opcional. Se pone en el **reproductor y en la ficha** (de episodio y de canción, app y web) y se ve en las listas. La media de un podcast sale de la nota de sus episodios. Guardado también en el servidor. En música se manda a Navidrome (`setRating`, de 1 a 5) **convirtiendo** la nota de 10 a 5; la nota propia de 10 se guarda en Mementos.
