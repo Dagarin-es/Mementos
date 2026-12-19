@@ -289,6 +289,13 @@ Reparto acordado (cada trozo, una versión):
 - [ ] **Libros: también llevará corazón** (Daniel, 19-dic). La sección aún no está empezada; tenerlo en cuenta al diseñarla (mismo `liked` y pestaña de corazones que en Series y Películas).
 - [ ] **Traer de Trakt lo ya puntuado**: notas, **fecha en que lo vi** y estado. **Decidido por Daniel (19-dic): conexión con la API de Trakt** (inicio de sesión por código, no importar exportación). Trae notas (1–10 enteras), fecha de visionado y estado. Entra en la fase Trakt de abajo.
 
+## Pedido el 19-dic (21:35), sin generar: flujo de «Visto» en Series y Películas (app y web)
+- [ ] **Al marcar Visto, preguntar la fecha**: opciones «día de estreno» (de TMDB), «hoy» o cualquier fecha. Se guarda en `visto_en` (hoy existe, sin usar). Películas: una fecha.
+- [ ] **Series (decidido por Daniel): fecha por capítulo y al final.** Cada capítulo que se marca pregunta su fecha (estreno, hoy u otra; «Marcar la temporada entera» = una sola fecha para todos). Al completar la serie: fecha de fin + nota y comentario. Hace falta guardar la fecha de cada capítulo (hoy `eps` solo guarda «TxE»; añadir fecha por capítulo: servidor migración 16, Room v10, copia de seguridad).
+- [ ] **Nota y comentario solo aparecen/se piden al pasar a Visto**, no antes (ni en pendiente ni en viendo).
+- [ ] **Botones de estado Pendiente / Viendo / Visto**: se confunden («Vi…»); ponerlos **en vertical** (uno debajo de otro) para que se lean bien.
+- Con Trakt (otra fase) estas fechas serán las de visionado que se traigan.
+
 ## Arreglos web tras la 0.17 (hechos, sin versión nueva)
 - Ajustes: el engranaje de la cabecera se veía casi invisible al estar en Ajustes (ahora con aro de color y icono claro). Fichas y búsqueda de Series/Películas: el aro de enfoque del cuadro de texto salía recortado. Pestañas en Ajustes en columna.
 
