@@ -286,6 +286,13 @@
 </div>
 
 <script>
+/* Favicon propio de Mementos en esta página (sustituye al del sitio) */
+(function(){var h=document.head,u="{{U}}";
+document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"],link[rel="shortcut icon"]').forEach(function(l){l.remove()});
+[["icon","image/png","32x32","favicon-32.png"],["icon","image/png","48x48","favicon-48.png"],["icon","image/png","192x192","icono-192.png"],["apple-touch-icon","","180x180","apple-touch-icon.png"]].forEach(function(a){
+var l=document.createElement("link");l.rel=a[0];if(a[1])l.type=a[1];l.sizes=a[2];l.href=u+a[3];h.appendChild(l)});})();
+</script>
+<script>
 (function(){
  var R=document.getElementById("mementos"),U="{{U}}";
  function aplicarTema(t){R.setAttribute("data-tema",t);document.getElementById("mmtema").textContent=t==="oscuro"?"☀️":"🌙";
