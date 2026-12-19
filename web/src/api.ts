@@ -55,7 +55,7 @@ export interface ItemDiario {
 export interface ResultadoTmdb { tmdbId: number; tipo: TipoMedia; titulo: string; anio: number; poster: string | null; sinopsis: string; estreno: string }
 export interface EstadoTrakt { tieneApp: boolean; conectado: boolean; usuario: string; ultima?: number }
 export interface CodigoTrakt { device_code: string; user_code: string; verification_url: string; interval: number; expires_in: number }
-export interface ProgresoTrakt { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; nuevos: number; actualizados: number; sinId: number; mensaje: string }
+export interface ProgresoTrakt { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; nuevos: number; actualizados: number; sinId: number; mensaje: string; detalle?: string }
 export interface DetalleTmdb extends ResultadoTmdb { temporadas: { n: number; capitulos: number; nombre: string }[]; totalEps: number }
 export interface CapituloTmdb { n: number; titulo: string; fecha: string }
 export interface Contadores { novedades: number; listas: Record<number, number>; podcasts: Record<number, number> }

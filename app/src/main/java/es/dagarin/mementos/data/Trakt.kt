@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 data class CodigoTrakt(val deviceCode: String, val userCode: String, val url: String, val intervalo: Int, val caduca: Int)
-data class ProgresoTrakt(val estado: String = "libre", val hechos: Int = 0, val total: Int = 0, val nuevos: Int = 0, val actualizados: Int = 0, val sinId: Int = 0, val mensaje: String = "")
+data class ProgresoTrakt(val estado: String = "libre", val hechos: Int = 0, val total: Int = 0, val nuevos: Int = 0, val actualizados: Int = 0, val sinId: Int = 0, val mensaje: String = "", val detalle: String = "")
 class TraktError(mensaje: String) : Exception(mensaje)
 
 /** Lo que dice Trakt de un título, ya junto: visto, nota, pendiente y capítulos con su fecha. */
@@ -189,22 +189,27 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
         if (_progreso.value.estado == "corriendo") return
         _progreso.value = ProgresoTrakt("corriendo", mensaje = "Leyendo Trakt…")
         try {
+            var resumen = ""
             val (plan, sinId) = coroutineScope {
                 val r = listOf("/sync/watched/movies", "/sync/watched/shows?extended=full", "/sync/ratings/movies", "/sync/ratings/shows", "/sync/watchlist/movies", "/sync/watchlist/shows").map { async { get(it) } }.map { it.await() }
+                resumen = "Trakt: ${r[0].length()} películas vistas, ${r[1].length()} series con capítulos vistos, ${r[2].length() + r[3].length()} notas, ${r[4].length() + r[5].length()} pendientes."
                 planDe(r[0], r[1], r[2], r[3], r[4], r[5])
             }
-            _progreso.value = _progreso.value.copy(total = plan.size, sinId = sinId, mensaje = "Añadiendo al diario…")
+            val series = plan.filter { it.tipo == "tv" }
+            resumen += " Completas según Trakt: ${series.count { it.completa }}. En el plan: ${plan.size - series.size} películas y ${series.size} series."
+            var errores = 0; var primero = ""
+            _progreso.value = _progreso.value.copy(total = plan.size, sinId = sinId, mensaje = "Añadiendo al diario…", detalle = resumen)
             val i = AtomicInteger(0)
             coroutineScope {
                 repeat(4) { launch(Dispatchers.IO) {
                     while (true) {
                         val k = i.getAndIncrement(); if (k >= plan.size) break
-                        val r = runCatching { aplicar(plan[k]) }.getOrDefault("igual")
+                        val r = runCatching { aplicar(plan[k]) }.getOrElse { e -> synchronized(this) { errores++; if (primero.isEmpty()) primero = "${plan[k].titulo}: ${e.message}" }; "igual" }
                         _progreso.value = _progreso.value.let { it.copy(hechos = it.hechos + 1, nuevos = it.nuevos + if (r == "nuevo") 1 else 0, actualizados = it.actualizados + if (r == "actualizado") 1 else 0) }
                     }
                 } }
             }
-            _progreso.value = _progreso.value.copy(estado = "listo", mensaje = ""); ajustes.traktUltima = System.currentTimeMillis()
+            _progreso.value = _progreso.value.copy(estado = "listo", mensaje = "", detalle = resumen + if (errores > 0) " Con error: $errores (primero: $primero)." else ""); ajustes.traktUltima = System.currentTimeMillis()
         } catch (e: Exception) { _progreso.value = _progreso.value.copy(estado = "error", mensaje = e.message ?: "Error") }
     }
 

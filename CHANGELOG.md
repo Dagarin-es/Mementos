@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.18.4 — 19 dic 2026
+- **Sincronización con Trakt: línea de diagnóstico** (app y web, Ajustes → Trakt): tras sincronizar, dice cuántas películas y series trae Trakt, cuántas series están completas según Trakt, cuántas entran en el plan y, si alguna ficha falla, cuántas y la primera con su error. Antes los fallos de una ficha se tragaban sin avisar.
+- Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1).
+
 ## 0.18.3 — 19 dic 2026
 - **Importación de Trakt arreglada**: las series que en Trakt están completas (todos los capítulos emitidos vistos) ya entran como **Vistas**, con la fecha del último capítulo; antes quedaban en «Viendo» cuando el total de TMDB no coincidía. Al volver a sincronizar, las que se importaron mal como «Viendo» pasan a «Vista» (tus notas y lo que hayas marcado a mano no se tocan).
 - **Sincronización automática con Trakt cada 6 horas** (app, mientras está abierta o en segundo plano activo, y servidor). El botón de Ajustes ahora es **«Sincronizar ahora»** y enseña la fecha de la última sincronización.

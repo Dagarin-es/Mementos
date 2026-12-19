@@ -388,6 +388,7 @@ function TraktCard() {
             : `Error: ${prog.mensaje}`}
         </p>
       )}
+      {prog?.detalle && <p className="muted small">{prog.detalle}</p>}
       {st?.tieneApp && <div className="row"><button className="link" onClick={() => guardar("", "")}>Borrar los datos de Trakt</button></div>}
       {aviso && <p className="muted small">{aviso}</p>}
       <p className="muted small">Para ponerles título y carátula en español, Mementos usa TMDB: configura antes su clave. Los datos de Trakt se guardan cifrados en el servidor; la app de Android tiene los suyos.</p>

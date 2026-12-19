@@ -186,14 +186,14 @@ export function iniciarAuto() {
   setInterval(vuelta, 30 * 60 * 1000).unref?.();
 }
 
-export interface Progreso { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; nuevos: number; actualizados: number; sinId: number; mensaje: string }
-let progreso: Progreso = { estado: "libre", hechos: 0, total: 0, nuevos: 0, actualizados: 0, sinId: 0, mensaje: "" };
+export interface Progreso { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; nuevos: number; actualizados: number; sinId: number; mensaje: string; detalle: string }
+let progreso: Progreso = { estado: "libre", hechos: 0, total: 0, nuevos: 0, actualizados: 0, sinId: 0, mensaje: "", detalle: "" };
 export const verProgreso = () => progreso;
 
 /** Trae todo de Trakt en segundo plano; el progreso se consulta con verProgreso(). */
 export function traer(): Progreso {
   if (progreso.estado === "corriendo") return progreso;
-  progreso = { estado: "corriendo", hechos: 0, total: 0, nuevos: 0, actualizados: 0, sinId: 0, mensaje: "Leyendo Trakt…" };
+  progreso = { estado: "corriendo", hechos: 0, total: 0, nuevos: 0, actualizados: 0, sinId: 0, mensaje: "Leyendo Trakt…", detalle: "" };
   (async () => {
     try {
       const [vistasPelis, vistasSeries, notasPelis, notasSeries, pendPelis, pendSeries] = await Promise.all([
@@ -201,15 +201,19 @@ export function traer(): Progreso {
       ]);
       const { plan, sinId } = planDe({ vistasPelis, vistasSeries, notasPelis, notasSeries, pendPelis, pendSeries });
       progreso.total = plan.length; progreso.sinId = sinId; progreso.mensaje = "Añadiendo al diario…";
+      const series = plan.filter((p) => p.tipo === "tv"), pelis = plan.filter((p) => p.tipo === "movie");
+      progreso.detalle = `Trakt: ${vistasPelis.length} películas vistas, ${vistasSeries.length} series con capítulos vistos (${series.filter((p) => p.completa).length} completas según Trakt), ${notasPelis.length + notasSeries.length} notas, ${pendPelis.length + pendSeries.length} pendientes. En el plan: ${pelis.length} películas y ${series.length} series.`;
+      let errores = 0, primero = "";
       let i = 0;
       const obrero = async () => {
         while (i < plan.length) {
           const p = plan[i++];
-          try { const r = await aplicar(p); if (r === "nuevo") progreso.nuevos++; else if (r === "actualizado") progreso.actualizados++; } catch { /* una ficha rara no para el resto */ }
+          try { const r = await aplicar(p); if (r === "nuevo") progreso.nuevos++; else if (r === "actualizado") progreso.actualizados++; } catch (e) { errores++; if (!primero) primero = `${p.titulo}: ${e instanceof Error ? e.message : String(e)}`; }
           progreso.hechos++;
         }
       };
       await Promise.all([obrero(), obrero(), obrero(), obrero()]);
+      if (errores) progreso.detalle += ` Con error: ${errores} (primero: ${primero}).`;
       progreso.estado = "listo"; progreso.mensaje = ""; escribir(ULTIMA, String(Date.now()));
     } catch (e) { progreso.estado = "error"; progreso.mensaje = e instanceof Error ? e.message : String(e); }
   })();

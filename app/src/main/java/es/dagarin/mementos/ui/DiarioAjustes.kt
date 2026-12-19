@@ -144,6 +144,7 @@ fun TraktCard() {
                 "listo" -> Text("Listo: ${prog.nuevos} nuevos, ${prog.actualizados} actualizados" + (if (prog.sinId > 0) ", ${prog.sinId} sin id de TMDB (no se pueden traer)" else "") + ".", style = MaterialTheme.typography.bodySmall)
                 "error" -> Text(prog.mensaje, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            if (prog.detalle.isNotBlank()) Text(prog.detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (ajustes.tmdbClave.isBlank()) Text("Falta la clave de TMDB: sin ella los títulos y carátulas vendrán de Trakt, sin traducir ni portada.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (msg.isNotBlank()) Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
