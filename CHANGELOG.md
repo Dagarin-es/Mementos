@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.18.0 — 19 dic 2026
+- **Corazón en Series y Películas**: marca tus favoritas (ficha) y mira solo esas con la pestaña ♥; el corazón sale en mosaico y en lista. Entra en la copia de seguridad.
+- **Al marcar «Visto» se pregunta la fecha**: día de estreno (de TMDB), hoy u otra. En series, **cada capítulo pregunta su fecha** (y «Marcar la temporada entera» pregunta una vez, o usa el estreno de cada capítulo); al completar la serie, su fecha de fin es la del último capítulo. La **nota y el comentario solo salen al estar en Visto**. Los estados Pendiente / Viendo / Visto van **en vertical**.
+- **Mosaico o lista** en Series y Películas (se recuerda) y **calendario** en la barra de cada sección: mes a mes, con los días en que viste algo; al tocar un día ves qué fue y abres su ficha.
+- **Trakt por su API** (app, web y servidor): se conecta con un código de dispositivo (Ajustes → General), trae lo visto con su **fecha**, las **notas de 1 a 10** y lo pendiente (watchlist), y manda a Trakt lo nuevo que marques o puntúes aquí. Nunca borra nada de Trakt salvo una nota que quites. Necesitas tu propia aplicación de Trakt (Client ID y Secret, que se guardan cifrados en cada sitio y no van en la copia ni en el zip). Para títulos y carátulas en español hace falta la clave de TMDB; los títulos sin id de TMDB y los especiales no se traen.
+- Arreglos web: el engranaje de la cabecera ya se ve en Ajustes; el aro de enfoque de los cuadros de texto de las fichas ya no sale recortado.
+- Servidor: migración 16 (`liked`, `estreno`, `eps_fechas`); app: base de datos v10.
+- Dependencias revisadas: Media3 1.9.4 y Compose BOM 2026.06.01 se quedan (lo nuevo pide AGP 9.1); Glance 1.1.1.
+
 ## 0.17.0 — 19 dic 2026
 - **Series y Películas**: diario propio con **TMDB** (títulos, sinopsis y carátulas en español). Buscas por título y lo añades; estados Pendiente / Viendo / Visto; **nota de 1 a 10 estrellas enteras** y comentario; en las series, **progreso por capítulo** agrupado por temporadas (la serie pasa sola a «Viendo» y a «Visto»). **«Añadir a mano»** como último recurso. App, web y servidor; la app funciona sola sin servidor. Entra en la copia de seguridad (`diario`); servidor: migración 15; app: base de datos v9.
 - **Clave de TMDB**: se pega en Ajustes → General (con los pasos para conseguirla gratis). Se guarda cifrada en cada sitio (móvil y servidor), no se sincroniza ni va en la copia.

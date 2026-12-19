@@ -8,10 +8,10 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-data class ResultadoTmdb(val tmdbId: Long, val tipo: String, val titulo: String, val anio: Int, val poster: String?, val sinopsis: String)
+data class ResultadoTmdb(val tmdbId: Long, val tipo: String, val titulo: String, val anio: Int, val poster: String?, val sinopsis: String, val estreno: String = "")
 data class TemporadaTmdb(val n: Int, val capitulos: Int)
 data class DetalleTmdb(val temporadas: List<TemporadaTmdb>) { val totalEps get() = temporadas.sumOf { it.capitulos } }
-data class CapituloTmdb(val n: Int, val titulo: String)
+data class CapituloTmdb(val n: Int, val titulo: String, val fecha: String = "")
 
 class TmdbError(mensaje: String) : Exception(mensaje)
 
@@ -53,7 +53,7 @@ class TmdbApi(private val ajustes: Ajustes) {
             val id = r.optLong("id")
             if (id <= 0 || titulo.isBlank()) null
             else ResultadoTmdb(id, tipo, titulo, anio(if (tipo == "tv") r.optString("first_air_date") else r.optString("release_date")),
-                poster(r.optString("poster_path")), r.optString("overview"))
+                poster(r.optString("poster_path")), r.optString("overview"), r.optString(if (tipo == "tv") "first_air_date" else "release_date"))
         }
     }
 
@@ -64,13 +64,23 @@ class TmdbApi(private val ajustes: Ajustes) {
             .map { TemporadaTmdb(it.getInt("season_number"), it.getInt("episode_count")) })
     }
 
+    /** Ficha de TMDB con título, carátula y estreno (y, en series, sus temporadas). */
+    suspend fun ficha(tipo: String, id: Long): Pair<ResultadoTmdb, DetalleTmdb?> {
+        val j = pedir("/$tipo/$id")
+        val r = ResultadoTmdb(id, tipo, (if (tipo == "tv") j.optString("name") else j.optString("title")), anio(if (tipo == "tv") j.optString("first_air_date") else j.optString("release_date")),
+            poster(j.optString("poster_path")), j.optString("overview"), if (tipo == "tv") j.optString("first_air_date") else j.optString("release_date"))
+        val d = if (tipo == "tv") j.optJSONArray("seasons")?.let { a -> DetalleTmdb((0 until a.length()).map { a.getJSONObject(it) }
+            .filter { it.optInt("season_number") > 0 && it.optInt("episode_count") > 0 }.map { TemporadaTmdb(it.getInt("season_number"), it.getInt("episode_count")) }) } ?: DetalleTmdb(emptyList()) else null
+        return r to d
+    }
+
     suspend fun temporada(id: Long, n: Int): List<CapituloTmdb> {
         val a = pedir("/tv/$id/season/$n").optJSONArray("episodes") ?: return emptyList()
-        return (0 until a.length()).map { a.getJSONObject(it) }.map { CapituloTmdb(it.optInt("episode_number"), it.optString("name")) }
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { CapituloTmdb(it.optInt("episode_number"), it.optString("name"), it.optString("air_date")) }
     }
 }
 
-/** Reglas del diario: mismas que en el servidor (nota entera de 0 a 10, una serie con todos los capítulos está vista). */
+/** Reglas del diario: mismas que en el servidor (nota entera de 0 a 10, una serie con todos los capítulos está vista, fecha por capítulo). */
 object Diario {
     suspend fun crear(dao: MementosDao, m: MediaItemDiario): MediaItemDiario {
         if (m.tmdbId > 0) dao.diarioPorTmdb(m.tipo, m.tmdbId)?.let { return it }
@@ -79,13 +89,17 @@ object Diario {
         return nuevo.copy(id = dao.diarioInsert(nuevo))
     }
 
-    /** Guarda [m] con los cambios ya hechos; si cambian los capítulos, ajusta el estado. */
+    /** Guarda [m] con los cambios ya hechos: ajusta fecha de visionado y estado de las series según sus capítulos. */
     suspend fun guardar(dao: MementosDao, antes: MediaItemDiario, m: MediaItemDiario): MediaItemDiario {
-        var n = m.copy(nota = m.nota.coerceIn(0, 10), updatedAt = System.currentTimeMillis())
-        if (n.estado == "visto" && n.vistoEn == 0L) n = n.copy(vistoEn = n.updatedAt)
+        val ahora = System.currentTimeMillis()
+        var n = m.copy(nota = m.nota.coerceIn(0, 10), updatedAt = ahora)
+        if (n.estado == "visto" && n.vistoEn == 0L) n = n.copy(vistoEn = ahora)
+        if (n.estado != antes.estado && n.estado != "visto") n = n.copy(vistoEn = 0)
+        n = n.copy(epsFechas = fechasATexto(n.fechas.filterKeys { it in n.capitulos }))
         if (n.tipo == "tv" && n.eps != antes.eps) {
             val vistos = n.capitulos.size
-            if (n.totalEps > 0 && vistos >= n.totalEps) n = n.copy(estado = "visto", vistoEn = if (n.vistoEn == 0L) n.updatedAt else n.vistoEn)
+            if (n.totalEps > 0 && vistos >= n.totalEps) n = n.copy(estado = "visto", vistoEn = n.fechas.values.maxOrNull() ?: n.vistoEn.takeIf { it > 0 } ?: ahora)
+            else if (vistos > 0 && n.totalEps > 0 && (n.estado == "pendiente" || n.estado == "visto")) n = n.copy(estado = "viendo", vistoEn = 0)
             else if (vistos > 0 && n.estado == "pendiente") n = n.copy(estado = "viendo")
         }
         dao.diarioUpdate(n)

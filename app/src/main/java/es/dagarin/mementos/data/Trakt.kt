@@ -1,0 +1,225 @@
+package es.dagarin.mementos.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+data class CodigoTrakt(val deviceCode: String, val userCode: String, val url: String, val intervalo: Int, val caduca: Int)
+data class ProgresoTrakt(val estado: String = "libre", val hechos: Int = 0, val total: Int = 0, val nuevos: Int = 0, val actualizados: Int = 0, val sinId: Int = 0, val mensaje: String = "")
+class TraktError(mensaje: String) : Exception(mensaje)
+
+/** Lo que dice Trakt de un título, ya junto: visto, nota, pendiente y capítulos con su fecha. */
+class PlanTrakt(val tipo: String, val tmdbId: Long, val titulo: String, val anio: Int) {
+    var estado = "pendiente"; var nota = 0; var vistoEn = 0L
+    val eps = mutableListOf<String>(); val fechas = mutableMapOf<String, Long>()
+}
+
+/**
+ * Trakt: conexión por código de dispositivo, traer lo ya visto y puntuado, y enviar lo nuevo. Sin servidor de Mementos.
+ * El Client ID/Secret de la aplicación de Daniel y la sesión se guardan cifrados (Ajustes). Nunca se borra nada de Trakt salvo una nota que se quita.
+ */
+class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private val dao: MementosDao) {
+    private val cli = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+    private val api = "https://api.trakt.tv"
+    private val json = "application/json".toMediaType()
+    private val _progreso = MutableStateFlow(ProgresoTrakt())
+    val progreso: StateFlow<ProgresoTrakt> = _progreso
+
+    val tieneApp get() = ajustes.traktId.isNotBlank() && ajustes.traktSecreto.isNotBlank()
+    val conectado get() = ajustes.traktSesion.isNotBlank()
+    val usuario get() = runCatching { JSONObject(ajustes.traktSesion).optString("usuario") }.getOrDefault("")
+
+    private fun req(ruta: String, token: String? = null) = Request.Builder().url(api + ruta)
+        .header("Content-Type", "application/json").header("trakt-api-version", "2").header("trakt-api-key", ajustes.traktId)
+        .apply { if (token != null) header("Authorization", "Bearer $token") }
+
+    private suspend fun post(ruta: String, cuerpo: JSONObject, token: String? = null): Pair<Int, String> = withContext(Dispatchers.IO) {
+        try { cli.newCall(req(ruta, token).post(cuerpo.toString().toRequestBody(json)).build()).execute().use { it.code to it.body?.string().orEmpty() } }
+        catch (e: java.io.IOException) { throw TraktError("No se pudo conectar con Trakt") }
+    }
+
+    // ── Conexión ──
+    suspend fun pedirCodigo(): CodigoTrakt {
+        if (ajustes.traktId.isBlank()) throw TraktError("Falta el Client ID de Trakt")
+        val (c, b) = post("/oauth/device/code", JSONObject().put("client_id", ajustes.traktId))
+        if (c != 200) throw TraktError("Trakt respondió $c al pedir el código. Revisa el Client ID")
+        val j = JSONObject(b)
+        return CodigoTrakt(j.getString("device_code"), j.getString("user_code"), j.getString("verification_url"), j.optInt("interval", 5), j.optInt("expires_in", 600))
+    }
+
+    /** "pendiente", "ok", "caducado" o "denegado". */
+    suspend fun sondear(deviceCode: String): String {
+        val (c, b) = post("/oauth/device/token", JSONObject().put("code", deviceCode).put("client_id", ajustes.traktId).put("client_secret", ajustes.traktSecreto))
+        return when (c) {
+            200 -> {
+                val j = JSONObject(b)
+                val ses = JSONObject().put("access_token", j.getString("access_token")).put("refresh_token", j.getString("refresh_token"))
+                    .put("expires_at", j.optLong("created_at", System.currentTimeMillis() / 1000) + j.optLong("expires_in", 7_776_000)).put("usuario", "")
+                runCatching { withContext(Dispatchers.IO) { cli.newCall(req("/users/settings", ses.getString("access_token")).build()).execute().use { r ->
+                    if (r.isSuccessful) ses.put("usuario", JSONObject(r.body?.string().orEmpty()).optJSONObject("user")?.optString("username").orEmpty()) } } }
+                ajustes.traktSesion = ses.toString()
+                "ok"
+            }
+            400, 429 -> "pendiente"
+            418 -> "denegado"
+            404, 409, 410 -> "caducado"
+            else -> throw TraktError("Trakt respondió $c")
+        }
+    }
+
+    suspend fun desconectar() {
+        runCatching { val s = JSONObject(ajustes.traktSesion); post("/oauth/revoke", JSONObject().put("token", s.getString("access_token")).put("client_id", ajustes.traktId).put("client_secret", ajustes.traktSecreto)) }
+        ajustes.traktSesion = ""
+    }
+
+    private suspend fun token(): String {
+        val s = runCatching { JSONObject(ajustes.traktSesion) }.getOrNull() ?: throw TraktError("Trakt no está conectado")
+        if (s.optLong("expires_at") - System.currentTimeMillis() / 1000 > 86_400) return s.getString("access_token")
+        val (c, b) = post("/oauth/token", JSONObject().put("refresh_token", s.getString("refresh_token")).put("client_id", ajustes.traktId)
+            .put("client_secret", ajustes.traktSecreto).put("redirect_uri", "urn:ietf:wg:oauth:2.0:oob").put("grant_type", "refresh_token"))
+        if (c != 200) { ajustes.traktSesion = ""; throw TraktError("La sesión de Trakt ha caducado: vuelve a conectar") }
+        val j = JSONObject(b)
+        s.put("access_token", j.getString("access_token")).put("refresh_token", j.getString("refresh_token"))
+            .put("expires_at", j.optLong("created_at", System.currentTimeMillis() / 1000) + j.optLong("expires_in", 7_776_000))
+        ajustes.traktSesion = s.toString()
+        return s.getString("access_token")
+    }
+
+    private suspend fun get(ruta: String): JSONArray {
+        val tk = token()
+        return withContext(Dispatchers.IO) {
+            try { cli.newCall(req(ruta, tk).build()).execute().use { r ->
+                if (!r.isSuccessful) throw TraktError("Trakt respondió ${r.code} en $ruta")
+                JSONArray(r.body?.string().orEmpty()) } }
+            catch (e: java.io.IOException) { throw TraktError("No se pudo conectar con Trakt") }
+        }
+    }
+
+    // ── Traer ──
+    private fun ms(s: String?) = runCatching { Instant.parse(s).toEpochMilli() }.getOrDefault(0L)
+    private fun lista(a: JSONArray) = (0 until a.length()).map { a.getJSONObject(it) }
+
+    /** Junta lo que dice Trakt en una entrada por título con id de TMDB; los demás se cuentan aparte. */
+    fun planDe(vp: JSONArray, vs: JSONArray, np: JSONArray, ns: JSONArray, pp: JSONArray, ps: JSONArray): Pair<List<PlanTrakt>, Int> {
+        val mapa = linkedMapOf<String, PlanTrakt>(); var sinId = 0
+        fun entrada(tipo: String, x: JSONObject?): PlanTrakt? {
+            val id = x?.optJSONObject("ids")?.optLong("tmdb") ?: 0L
+            if (x == null || id <= 0) { sinId++; return null }
+            return mapa.getOrPut("$tipo:$id") { PlanTrakt(tipo, id, x.optString("title"), x.optInt("year")) }
+        }
+        lista(pp).forEach { entrada("movie", it.optJSONObject("movie")) }
+        lista(ps).forEach { entrada("tv", it.optJSONObject("show")) }
+        lista(vp).forEach { e -> entrada("movie", e.optJSONObject("movie"))?.let { it.estado = "visto"; it.vistoEn = ms(e.optString("last_watched_at")).takeIf { t -> t > 0 } ?: ms(e.optString("last_updated_at")) } }
+        lista(vs).forEach { e ->
+            val p = entrada("tv", e.optJSONObject("show")) ?: return@forEach
+            p.estado = "viendo"
+            lista(e.optJSONArray("seasons") ?: JSONArray()).forEach { t ->
+                val tn = t.optInt("number"); if (tn == 0) return@forEach // los especiales no cuentan
+                lista(t.optJSONArray("episodes") ?: JSONArray()).forEach { c ->
+                    val k = "${tn}x${c.optInt("number")}"; p.eps.add(k); val f = ms(c.optString("last_watched_at")); if (f > 0) p.fechas[k] = f
+                }
+            }
+            p.vistoEn = ms(e.optString("last_watched_at"))
+        }
+        lista(np).forEach { e -> entrada("movie", e.optJSONObject("movie"))?.let { it.nota = e.optInt("rating"); if (it.estado == "pendiente") { it.estado = "visto"; it.vistoEn = ms(e.optString("rated_at")) } } }
+        lista(ns).forEach { e -> entrada("tv", e.optJSONObject("show"))?.let { it.nota = e.optInt("rating"); if (it.estado == "pendiente") { it.estado = "visto"; it.vistoEn = ms(e.optString("rated_at")) } } }
+        return mapa.values.toList() to sinId
+    }
+
+    /** "nuevo", "actualizado" o "igual". Lo que ya tienes manda: solo se rellena lo que falta. */
+    suspend fun aplicar(p: PlanTrakt): String {
+        val ya = dao.diarioPorTmdb(p.tipo, p.tmdbId)
+        if (ya == null) {
+            val (meta, det) = runCatching { tmdb.ficha(p.tipo, p.tmdbId) }.getOrNull() ?: (ResultadoTmdb(p.tmdbId, p.tipo, p.titulo, p.anio, null, "") to null)
+            val total = det?.totalEps ?: 0
+            var estado = p.estado; var visto = p.vistoEn
+            if (p.tipo == "tv" && p.eps.isNotEmpty()) {
+                if (total > 0 && p.eps.size >= total) { estado = "visto"; visto = p.fechas.values.maxOrNull() ?: visto }
+                else { estado = if (p.estado == "visto" && total == 0) "visto" else "viendo"; if (estado != "visto") visto = 0 }
+            }
+            Diario.crear(dao, MediaItemDiario(tipo = p.tipo, tmdbId = p.tmdbId, titulo = meta.titulo.ifBlank { p.titulo }, anio = if (meta.anio > 0) meta.anio else p.anio,
+                poster = meta.poster, sinopsis = meta.sinopsis, estreno = meta.estreno, estado = estado, nota = p.nota,
+                vistoEn = if (estado == "visto") (if (visto > 0) visto else System.currentTimeMillis()) else 0, eps = p.eps.joinToString(","), epsFechas = fechasATexto(p.fechas), totalEps = total))
+            return "nuevo"
+        }
+        var n = ya
+        if (n.nota == 0 && p.nota > 0) n = n.copy(nota = p.nota)
+        if (p.tipo == "movie") { if (n.estado == "pendiente" && p.estado == "visto") n = n.copy(estado = "visto", vistoEn = if (p.vistoEn > 0) p.vistoEn else System.currentTimeMillis()) }
+        else if (p.eps.isNotEmpty()) {
+            val eps = (n.capitulos + p.eps).toList()
+            if (eps.size != n.capitulos.size) n = n.copy(eps = eps.joinToString(","), epsFechas = fechasATexto(p.fechas + n.fechas))
+        } else if (n.estado == "pendiente" && p.estado == "visto") n = n.copy(estado = "visto", vistoEn = if (p.vistoEn > 0) p.vistoEn else System.currentTimeMillis())
+        if (n == ya) return "igual"
+        Diario.guardar(dao, ya, n)
+        return "actualizado"
+    }
+
+    /** Trae todo de Trakt; el avance se ve en [progreso] aunque salgas de la pantalla. */
+    suspend fun traer() {
+        if (_progreso.value.estado == "corriendo") return
+        _progreso.value = ProgresoTrakt("corriendo", mensaje = "Leyendo Trakt…")
+        try {
+            val (plan, sinId) = coroutineScope {
+                val r = listOf("/sync/watched/movies", "/sync/watched/shows", "/sync/ratings/movies", "/sync/ratings/shows", "/sync/watchlist/movies", "/sync/watchlist/shows").map { async { get(it) } }.map { it.await() }
+                planDe(r[0], r[1], r[2], r[3], r[4], r[5])
+            }
+            _progreso.value = _progreso.value.copy(total = plan.size, sinId = sinId, mensaje = "Añadiendo al diario…")
+            val i = AtomicInteger(0)
+            coroutineScope {
+                repeat(4) { launch(Dispatchers.IO) {
+                    while (true) {
+                        val k = i.getAndIncrement(); if (k >= plan.size) break
+                        val r = runCatching { aplicar(plan[k]) }.getOrDefault("igual")
+                        _progreso.value = _progreso.value.let { it.copy(hechos = it.hechos + 1, nuevos = it.nuevos + if (r == "nuevo") 1 else 0, actualizados = it.actualizados + if (r == "actualizado") 1 else 0) }
+                    }
+                } }
+            }
+            _progreso.value = _progreso.value.copy(estado = "listo", mensaje = "")
+        } catch (e: Exception) { _progreso.value = _progreso.value.copy(estado = "error", mensaje = e.message ?: "Error") }
+    }
+
+    // ── Enviar ──
+    private fun iso(t: Long) = Instant.ofEpochMilli(if (t > 0) t else System.currentTimeMillis()).toString()
+
+    /** Qué hay que mandar a Trakt al cambiar una ficha: película vista, capítulos nuevos con su fecha y la nota. */
+    fun cargas(antes: MediaItemDiario?, d: MediaItemDiario): List<Pair<String, JSONObject>> {
+        if (d.tmdbId <= 0) return emptyList()
+        val out = mutableListOf<Pair<String, JSONObject>>()
+        fun ids() = JSONObject().put("tmdb", d.tmdbId)
+        if (d.tipo == "movie" && d.estado == "visto" && antes?.estado != "visto")
+            out += "/sync/history" to JSONObject().put("movies", JSONArray().put(JSONObject().put("ids", ids()).put("watched_at", iso(d.vistoEn))))
+        if (d.tipo == "tv") {
+            val nuevos = d.capitulos - (antes?.capitulos ?: emptySet())
+            val porTemp = sortedMapOf<Int, JSONArray>()
+            for (k in nuevos) { val (t, e) = k.split("x").map { it.toIntOrNull() ?: 0 }.let { it.getOrElse(0) { 0 } to it.getOrElse(1) { 0 } }; if (t == 0 || e == 0) continue
+                porTemp.getOrPut(t) { JSONArray() }.put(JSONObject().put("number", e).put("watched_at", iso(d.fechas[k] ?: 0))) }
+            if (porTemp.isNotEmpty()) out += "/sync/history" to JSONObject().put("shows", JSONArray().put(JSONObject().put("ids", ids())
+                .put("seasons", JSONArray(porTemp.map { (n, eps) -> JSONObject().put("number", n).put("episodes", eps) }))))
+        }
+        val clave = if (d.tipo == "movie") "movies" else "shows"
+        if (d.nota != (antes?.nota ?: 0)) {
+            if (d.nota > 0) out += "/sync/ratings" to JSONObject().put(clave, JSONArray().put(JSONObject().put("ids", ids()).put("rating", d.nota).put("rated_at", iso(0))))
+            else out += "/sync/ratings/remove" to JSONObject().put(clave, JSONArray().put(JSONObject().put("ids", ids())))
+        }
+        return out
+    }
+
+    /** Manda los cambios a Trakt si está conectado. Si Trakt no responde, el diario no se resiente. */
+    suspend fun empujar(antes: MediaItemDiario?, d: MediaItemDiario) {
+        if (!conectado) return
+        runCatching { val tk = token(); for ((ruta, cuerpo) in cargas(antes, d)) post(ruta, cuerpo, tk) }
+    }
+}

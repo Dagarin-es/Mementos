@@ -10,6 +10,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.dagarin.mementos.app
+import kotlinx.coroutines.launch
 
 /** Ajustes → General: qué pestañas se ven en el menú inferior. Cualquiera se puede quitar (Ajustes siempre queda en el ⋮). */
 @Composable
@@ -49,5 +50,86 @@ fun TmdbCard() {
             Button(enabled = clave.isNotBlank(), onClick = { ajustes.tmdbClave = clave; clave = ""; tiene = true }) { Text("Guardar clave") }
             if (tiene) OutlinedButton(onClick = { ajustes.tmdbClave = ""; tiene = false }) { Text("Borrar clave") }
         }
+    }
+}
+
+/** Ajustes → General: conexión con Trakt (código de dispositivo). Client ID/Secret y sesión van cifrados en el móvil; no se sincronizan ni van en la copia. */
+@Composable
+fun TraktCard() {
+    val app = LocalContext.current.app
+    val ajustes = app.ajustes
+    val trakt = app.trakt
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var tieneApp by remember { mutableStateOf(trakt.tieneApp) }
+    var conectado by remember { mutableStateOf(trakt.conectado) }
+    var usuario by remember { mutableStateOf(trakt.usuario) }
+    var id by remember { mutableStateOf(ajustes.traktId) }
+    var secreto by remember { mutableStateOf("") }
+    var codigo by remember { mutableStateOf<es.dagarin.mementos.data.CodigoTrakt?>(null) }
+    var msg by remember { mutableStateOf("") }
+    val prog by trakt.progreso.collectAsStateWithLifecycle()
+
+    // Mientras hay un código a la espera, se pregunta a Trakt cada pocos segundos.
+    LaunchedEffect(codigo) {
+        val c = codigo ?: return@LaunchedEffect
+        val limite = System.currentTimeMillis() + c.caduca * 1000L
+        while (System.currentTimeMillis() < limite) {
+            kotlinx.coroutines.delay(c.intervalo.coerceAtLeast(3) * 1000L)
+            val r = runCatching { trakt.sondear(c.deviceCode) }.getOrElse { msg = it.message ?: "Error"; codigo = null; return@LaunchedEffect }
+            when (r) {
+                "ok" -> { conectado = true; usuario = trakt.usuario; codigo = null; msg = "Conectado."; return@LaunchedEffect }
+                "denegado" -> { msg = "Has rechazado la conexión en Trakt."; codigo = null; return@LaunchedEffect }
+                "caducado" -> { msg = "El código ha caducado. Pide otro."; codigo = null; return@LaunchedEffect }
+            }
+        }
+        msg = "El código ha caducado. Pide otro."; codigo = null
+    }
+
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Trakt", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Trae a Mementos lo que ya tienes en Trakt (visto con su fecha, notas del 1 al 10 y pendientes) y le manda lo nuevo que marques aquí. Nunca borra nada de Trakt, salvo una nota que quites.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!tieneApp) {
+            Text("1. En trakt.tv/oauth/applications/new crea una aplicación (el nombre, el que quieras).\n" +
+                "2. En «Redirect uri» pon: urn:ietf:wg:oauth:2.0:oob\n" +
+                "3. Copia el Client ID y el Client Secret y pégalos aquí.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { uri.openUri("https://trakt.tv/oauth/applications/new") }) { Text("Abrir la página de Trakt") }
+            OutlinedTextField(id, { id = it.trim() }, label = { Text("Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(secreto, { secreto = it.trim() }, label = { Text("Client Secret") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
+            Button(enabled = id.isNotBlank() && secreto.isNotBlank(), onClick = { ajustes.traktId = id; ajustes.traktSecreto = secreto; secreto = ""; tieneApp = true }) { Text("Guardar") }
+        } else if (!conectado) {
+            val c = codigo
+            if (c == null) {
+                Button(onClick = { scope.launch { msg = ""; runCatching { trakt.pedirCodigo() }.onSuccess { codigo = it }.onFailure { msg = it.message ?: "Error" } } }) { Text("Conectar con Trakt") }
+            } else {
+                Text("Entra en ${c.url} y escribe este código:", style = MaterialTheme.typography.bodySmall)
+                Text(c.userCode, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { uri.openUri(c.url) }) { Text("Abrir Trakt") }
+                    OutlinedButton(onClick = { codigo = null }) { Text("Cancelar") }
+                }
+                Text("Esperando a que lo confirmes…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = { ajustes.traktId = ""; ajustes.traktSecreto = ""; tieneApp = false; id = ""; codigo = null }) { Text("Cambiar Client ID/Secret") }
+        } else {
+            Text("✓ Conectado${if (usuario.isNotBlank()) " como $usuario" else ""}.", fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = prog.estado != "corriendo", onClick = { scope.launch { trakt.traer() } }) { Text("Traer de Trakt ahora") }
+                OutlinedButton(onClick = { scope.launch { runCatching { trakt.desconectar() }; conectado = false; usuario = ""; msg = "Desconectado." } }) { Text("Desconectar") }
+            }
+            when (prog.estado) {
+                "corriendo" -> {
+                    if (prog.total > 0) LinearProgressIndicator(progress = { prog.hechos / prog.total.toFloat() }, modifier = Modifier.fillMaxWidth())
+                    else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text("${prog.mensaje} ${prog.hechos}/${prog.total}", style = MaterialTheme.typography.bodySmall)
+                }
+                "listo" -> Text("Listo: ${prog.nuevos} nuevos, ${prog.actualizados} actualizados" + (if (prog.sinId > 0) ", ${prog.sinId} sin id de TMDB (no se pueden traer)" else "") + ".", style = MaterialTheme.typography.bodySmall)
+                "error" -> Text(prog.mensaje, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            if (ajustes.tmdbClave.isBlank()) Text("Falta la clave de TMDB: sin ella los títulos y carátulas vendrán de Trakt, sin traducir ni portada.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (msg.isNotBlank()) Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

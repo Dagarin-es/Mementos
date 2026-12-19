@@ -124,9 +124,14 @@ data class MediaItemDiario(
     val tipo: String, val tmdbId: Long = 0, val titulo: String, val anio: Int = 0, val poster: String? = null,
     val sinopsis: String = "", val estado: String = "pendiente", val nota: Int = 0, val comentario: String = "",
     val vistoEn: Long = 0, val eps: String = "", val totalEps: Int = 0, val updatedAt: Long = 0,
+    /** 0.18: corazón, día de estreno (AAAA-MM-DD) y fecha de visionado de cada capítulo («1x1:ms,1x2:ms»). */
+    val liked: Boolean = false, val estreno: String = "", val epsFechas: String = "",
 ) {
     val capitulos: Set<String> get() = eps.split(",").filter { it.isNotBlank() }.toSet()
+    val fechas: Map<String, Long> get() = epsFechas.split(",").mapNotNull { p -> p.split(":").takeIf { it.size == 2 }?.let { (k, v) -> v.toLongOrNull()?.let { k to it } } }.toMap()
 }
+
+fun fechasATexto(m: Map<String, Long>) = m.entries.joinToString(",") { "${it.key}:${it.value}" }
 
 /** Álbum, playlist o canción suelta que se ha pedido descargar (`al:ID`, `pl:ID`, `s:ID`) con las canciones que tenía entonces. */
 @Entity(tableName = "music_dl_groups")
@@ -454,7 +459,7 @@ interface MementosDao {
     suspend fun deleteMusicGroup(id: String)
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class], version = 9, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class], version = 10, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -497,6 +502,13 @@ abstract class MementosDb : RoomDatabase() {
         }
 
         /** 0.15 → 0.16: valoración de episodios y canciones. */
+        val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE media_items ADD COLUMN liked INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE media_items ADD COLUMN estreno TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE media_items ADD COLUMN epsFechas TEXT NOT NULL DEFAULT ''")
+            }
+        }
         val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `media_items` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tipo` TEXT NOT NULL, `tmdbId` INTEGER NOT NULL, `titulo` TEXT NOT NULL, `anio` INTEGER NOT NULL, `poster` TEXT, `sinopsis` TEXT NOT NULL, `estado` TEXT NOT NULL, `nota` INTEGER NOT NULL, `comentario` TEXT NOT NULL, `vistoEn` INTEGER NOT NULL, `eps` TEXT NOT NULL, `totalEps` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)")

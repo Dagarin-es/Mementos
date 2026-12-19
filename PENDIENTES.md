@@ -284,24 +284,23 @@ Reparto acordado (cada trozo, una versión):
 - [ ] Widgets: ya no existe «Música y Podcasts»; Seguir escuchando y Novedades siguen.
 - [ ] Android Auto (apartado aparte): raíz Podcasts | Música, capítulos, carátulas, botones de salto, corazón y siguiente, Corazones y carpeta Música.
 
-## Pedido el 19-dic (sin generar)
-- [ ] **Corazón en Series y Películas** (como en podcasts y música): marcar favoritas y filtro/pestaña de corazones. Campo `liked` en el diario (servidor, app Room, web, copia de seguridad). App y web.
-- [ ] **Libros: también llevará corazón** (Daniel, 19-dic). La sección aún no está empezada; tenerlo en cuenta al diseñarla (mismo `liked` y pestaña de corazones que en Series y Películas).
-- [ ] **Traer de Trakt lo ya puntuado**: notas, **fecha en que lo vi** y estado. **Decidido por Daniel (19-dic): conexión con la API de Trakt** (inicio de sesión por código, no importar exportación). Trae notas (1–10 enteras), fecha de visionado y estado. Entra en la fase Trakt de abajo.
+## Versión 0.18 (hecho, 19-dic-2026)
+- [x] Corazón en Series y Películas (pestaña ♥, marca en mosaico y lista), Trakt por la API (código de dispositivo: notas 1–10, fecha de visionado, estado y pendientes; lo nuevo se manda a Trakt), flujo de «Visto» con fecha (estreno / hoy / otra; por capítulo en las series), nota y comentario solo en Visto, estados en vertical, mosaico y lista, calendario por sección, arreglos web (engranaje de Ajustes, aro de enfoque). Ver CHANGELOG.
+- **Libros: también llevará corazón** (Daniel, 19-dic). La sección aún no está empezada; al diseñarla, mismo `liked` y pestaña de corazones que en Series y Películas.
+- Trakt: Daniel debe crear su aplicación en trakt.tv/oauth/applications/new (redirect `urn:ietf:wg:oauth:2.0:oob`) y pegar Client ID y Secret. Para títulos y carátulas en español al traer necesita la clave de TMDB. Las series de Trakt sin id de TMDB no se pueden traer (se cuentan aparte). Los especiales (temporada 0) no se traen.
 
-## Pedido el 19-dic (21:35), sin generar: flujo de «Visto» en Series y Películas (app y web)
-- [ ] **Al marcar Visto, preguntar la fecha**: opciones «día de estreno» (de TMDB), «hoy» o cualquier fecha. Se guarda en `visto_en` (hoy existe, sin usar). Películas: una fecha.
-- [ ] **Series (decidido por Daniel): fecha por capítulo y al final.** Cada capítulo que se marca pregunta su fecha (estreno, hoy u otra; «Marcar la temporada entera» = una sola fecha para todos). Al completar la serie: fecha de fin + nota y comentario. Hace falta guardar la fecha de cada capítulo (hoy `eps` solo guarda «TxE»; añadir fecha por capítulo: servidor migración 16, Room v10, copia de seguridad).
-- [ ] **Nota y comentario solo aparecen/se piden al pasar a Visto**, no antes (ni en pendiente ni en viendo).
-- [ ] **Botones de estado Pendiente / Viendo / Visto**: se confunden («Vi…»); ponerlos **en vertical** (uno debajo de otro) para que se lean bien.
-- Con Trakt (otra fase) estas fechas serán las de visionado que se traigan.
+- **Recordar (Daniel, 19-dic):** todas estas fechas (visto, capítulos, escucha) se usarán luego para el **diario de Mementos**: línea de tiempo unida de podcasts, música, series y películas.
 
-## Pedido el 19-dic (21:38), sin generar: vistas y calendario en Series y Películas (app y web)
-- [ ] **Vista de mosaico y de lista** en Series y en Películas (selector como en Música; recordar la elección).
-- [ ] **Icono de calendario en la barra de la sección**: abre un calendario por el que moverse (mes a mes) con **marcados los días en que se vio algo**; tocar un día enseña lo visto ese día. Usa las fechas de visionado (`visto_en`, y las de cada capítulo de las series), así que depende del pedido anterior (fecha al marcar Visto). Ver si el calendario es por sección (Series / Películas) o junto: por decidir al hacerlo.
-
-## Arreglos web tras la 0.17 (hechos, sin versión nueva)
-- Ajustes: el engranaje de la cabecera se veía casi invisible al estar en Ajustes (ahora con aro de color y icono claro). Fichas y búsqueda de Series/Películas: el aro de enfoque del cuadro de texto salía recortado. Pestañas en Ajustes en columna.
-
-## Trakt (aparcado, otra fase)
-- Sincronización en los dos sentidos: historial, progreso y notas; inicio de sesión por código; notas de Trakt de 1 a 10 sin medios. Antes, comprobar el límite de una sola aplicación conectada en cuentas gratuitas.
+## Probar la 0.18 (lo primero)
+- [ ] Series/Películas: ♥ en la ficha y pestaña ♥ en el filtro; el corazón sale en mosaico y en lista (app y web).
+- [ ] Película: pasar a Visto → pregunta fecha (estreno / hoy / otra); solo entonces salen nota y comentario; «cambiar» la fecha.
+- [ ] Serie: marcar un capítulo pregunta fecha; «Marcar la temporada entera» pregunta una vez (o estreno de cada uno); al completar la serie pasa a Visto con la fecha del último.
+- [ ] Botones Pendiente / Viendo / Visto en vertical.
+- [ ] Icono de mosaico/lista (se recuerda) y calendario: cambiar de mes, días marcados, tocar un día y abrir la ficha (Series y Películas por separado).
+- [ ] Trakt: crear la aplicación, pegar Client ID/Secret en Ajustes → General, «Conectar con Trakt» (código), «Traer de Trakt ahora» (app y web, **contarme cuántos nuevos y cuántos sin id de TMDB**); comprobar notas y fechas traídas.
+- [ ] Marcar algo como visto o puntuarlo aquí y ver que aparece en Trakt; quitar una nota (se quita en Trakt).
+- [ ] Copia de seguridad: exportar e importar (corazón, estreno y fechas de capítulos se conservan).
+- [ ] Web (Docker): `bash /opt/actualizar-mementos.sh` (migración 16 automática); la APK migra a la base v10.
+- [ ] Pendientes de 0.16 y 0.17 sin marcar: ver el PDF.
+- [ ] Android Auto (apartado aparte): raíz Podcasts | Música, capítulos, carátulas, botones de salto, corazón y siguiente, Corazones y carpeta Música.
+- Formato del checklist en PDF: casillas **en blanco**, **Android Auto en un apartado independiente**, y dejar lo marcado por Daniel como está.

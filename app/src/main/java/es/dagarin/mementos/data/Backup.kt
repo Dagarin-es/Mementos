@@ -52,6 +52,8 @@ object Backup {
                 JSONObject().put("tipo", m.tipo).put("tmdbId", m.tmdbId).put("titulo", m.titulo).put("anio", m.anio).put("poster", m.poster ?: JSONObject.NULL)
                     .put("sinopsis", m.sinopsis).put("estado", m.estado).put("nota", m.nota).put("comentario", m.comentario).put("vistoEn", m.vistoEn)
                     .put("eps", JSONArray(m.capitulos.toList())).put("totalEps", m.totalEps)
+                    .put("liked", m.liked).put("estreno", m.estreno)
+                    .put("epsFechas", JSONObject(m.fechas.mapValues { it.value }))
             }))
             .put("miOrden", JSONArray(a.ordenManual.value.mapNotNull { id ->
                 val ep = dao.episode(id) ?: return@mapNotNull null
@@ -138,6 +140,8 @@ object Backup {
                 sinopsis = o.optString("sinopsis"), estado = o.optString("estado").takeIf { it in setOf("pendiente", "viendo", "visto") } ?: "pendiente",
                 nota = o.optInt("nota").coerceIn(0, 10), comentario = o.optString("comentario"), vistoEn = o.optLong("vistoEn"),
                 eps = eps.joinToString(","), totalEps = o.optInt("totalEps"),
+                liked = o.optBoolean("liked"), estreno = o.optString("estreno"),
+                epsFechas = fechasATexto(o.optJSONObject("epsFechas")?.let { f -> f.keys().asSequence().associateWith { f.optLong(it) } }.orEmpty().filterKeys { it in eps }),
             ))
         }
         // 5) «Mi orden» y ajustes

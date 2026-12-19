@@ -103,6 +103,23 @@ class Ajustes(context: Context) {
         get() = prefs.getString("tmdb.clave", null)?.let { Secretos.descifrar(it) } ?: ""
         set(v) { prefs.edit().apply { if (v.isBlank()) remove("tmdb.clave") else putString("tmdb.clave", Secretos.cifrar(v.trim())) }.apply() }
 
+    /** Series y películas en mosaico (false) o en lista (true). */
+    var diarioEnLista: Boolean
+        get() = prefs.getBoolean("diarioEnLista", false)
+        set(v) { prefs.edit().putBoolean("diarioEnLista", v).apply() }
+
+    /** Trakt: datos de la aplicación de Daniel y sesión, cifrados. Cada sitio guarda lo suyo; no van a la copia de seguridad. */
+    var traktId: String
+        get() = prefs.getString("trakt.id", "") ?: ""
+        set(v) { prefs.edit().apply { if (v.isBlank()) remove("trakt.id") else putString("trakt.id", v.trim()) }.apply() }
+    var traktSecreto: String
+        get() = prefs.getString("trakt.secreto", null)?.let { Secretos.descifrar(it) } ?: ""
+        set(v) { prefs.edit().apply { if (v.isBlank()) remove("trakt.secreto") else putString("trakt.secreto", Secretos.cifrar(v.trim())) }.apply() }
+    /** JSON con access_token, refresh_token, expires_at (segundos) y usuario; vacío si no hay sesión. */
+    var traktSesion: String
+        get() = prefs.getString("trakt.sesion", null)?.let { Secretos.descifrar(it) } ?: ""
+        set(v) { prefs.edit().apply { if (v.isBlank()) remove("trakt.sesion") else putString("trakt.sesion", Secretos.cifrar(v)) }.apply() }
+
     /** Pestañas del menú inferior que se ven (nombres de `Seccion`). Por defecto, todas. */
     private val _pestanas = MutableStateFlow(
         prefs.getString("pestanas", null)?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: Seccion.entries.map { it.name }.toSet(),

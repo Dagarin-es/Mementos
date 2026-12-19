@@ -138,3 +138,12 @@ Dos entregas por versión, con el mismo número:
 - **Widgets**: solo Seguir escuchando y Novedades (el de Música y Podcasts se quitó).
 - **Trakt: otra fase.** Libros sigue «próximamente».
 - **Corazón también en Libros** (Daniel, 19-dic-2026): al diseñar la sección Libros, incluir `liked` y la vista de corazones como en Series y Películas.
+
+## Hecho en la 0.18 (decisiones)
+- **Corazón** (`liked`) en Series y Películas: pestaña ♥ en el filtro y marca en mosaico/lista. **Libros llevará también corazón** (aún sin empezar).
+- **Visto con fecha**: películas una fecha (`visto_en`); series fecha por capítulo (`eps_fechas`, JSON «TxE» → ms; servidor migración 16, Room v10). Opciones siempre: día de estreno (TMDB `estreno`), hoy u otra. Serie completa → Visto con `visto_en` = fecha del último capítulo. Nota y comentario solo con estado Visto. Estados en vertical. Fechas a mediodía local.
+- Mosaico/lista (app `Ajustes.diarioEnLista`, web `localStorage mementos-diario-vista`) y calendario por sección (Series y Películas por separado).
+- **Trakt por la API** (dic-2026): código de dispositivo, app propia de Daniel (redirect `urn:ietf:wg:oauth:2.0:oob`). Client ID/Secret y sesión cifrados en cada sitio (app: Keystore; servidor: ajustes cifrados), sin sincronizar, fuera de la copia. Se trae visto+fecha, notas 1–10 y watchlist (→ pendiente), cruzando por id de TMDB; lo que ya hay manda (solo se rellenan huecos). Se manda a Trakt lo nuevo (visto con fecha, notas); nunca se borra de Trakt salvo quitar una nota. Sin id de TMDB y especiales (T0) no se traen. La app lo hace sola (`data/Trakt.kt`), sin servidor.
+- Widgets sin cambios (Seguir escuchando y Novedades).
+- **Las fechas de visionado (películas, capítulos, series, y las de escucha) son la base del diario de Mementos** (fase 3, pedido por Daniel el 19-dic-2026): no perderlas ni sobrescribirlas (Trakt solo rellena huecos), conservarlas en copias de seguridad y sincronización, y usarlas para el diario/línea de tiempo y el calendario.
+
