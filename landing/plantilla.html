@@ -289,8 +289,8 @@
 /* Favicon propio de Mementos en esta página (sustituye al del sitio) */
 (function(){var h=document.head,u="{{U}}";
 document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"],link[rel="shortcut icon"]').forEach(function(l){l.remove()});
-[["icon","image/png","32x32","favicon-32.png"],["icon","image/png","48x48","favicon-48.png"],["icon","image/png","192x192","icono-192.png"],["apple-touch-icon","","180x180","apple-touch-icon.png"]].forEach(function(a){
-var l=document.createElement("link");l.rel=a[0];if(a[1])l.type=a[1];l.sizes=a[2];l.href=u+a[3];h.appendChild(l)});})();
+[["icon","image/svg+xml","any","__SVG__"],["icon","image/png","32x32","favicon-32.png"],["icon","image/png","48x48","favicon-48.png"],["icon","image/png","192x192","icono-192.png"],["apple-touch-icon","","180x180","apple-touch-icon.png"]].forEach(function(a){
+var l=document.createElement("link");l.rel=a[0];if(a[1])l.type=a[1];l.sizes=a[2];l.href=a[3]==="__SVG__"?"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2222%22%20fill%3D%22%23F0B33C%22%2F%3E%3Crect%20x%3D%2224%22%20y%3D%2214%22%20width%3D%2248%22%20height%3D%2262%22%20rx%3D%226%22%20fill%3D%22%23E2D5AE%22%20transform%3D%22rotate%287%2048%2048%29%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2216%22%20width%3D%2250%22%20height%3D%2264%22%20rx%3D%226%22%20fill%3D%22%23FBF3E6%22%20transform%3D%22rotate%28-4%2045%2048%29%22%2F%3E%3Cpath%20d%3D%22M30%2062V36q0-6%205-6t7%205l3%208%203-8q2-5%207-5t5%206v26%22%20fill%3D%22none%22%20stroke%3D%22%231F5F5B%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20transform%3D%22rotate%28-4%2045%2048%29%22%2F%3E%3Cpath%20d%3D%22M44%2058l9%205-9%205z%22%20fill%3D%22%23E5493A%22%20transform%3D%22rotate%28-4%2045%2048%29%22%2F%3E%3C%2Fsvg%3E":u+a[3];h.appendChild(l)});})();
 </script>
 <script>
 (function(){
