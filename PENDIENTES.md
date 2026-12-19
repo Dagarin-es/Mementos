@@ -228,3 +228,8 @@ Reparto acordado (cada trozo, una versión):
 - [ ] Icono de zzz en el temporizador (app y web).
 - Pendiente de la 0.12 (no marcado): ver su lista arriba; y lo de la 0.11 y 0.9.
 - Formato del checklist en PDF: casillas **en blanco** (cuadro dibujado) y dejar lo marcado por Daniel como está.
+
+## Pedido el 19-dic-2026 (a la 0.14, sin generar)
+- [ ] **Modo claro**: el efecto liquid glass apenas se nota en los botones del reproductor; reforzarlo (brillo del borde, reflejo, sombra y fondo con más contraste en claro). App y web.
+- [ ] **Ventana de la cola** (app y web): demasiado sobria; darle más estilo liquid glass (panel de cristal, filas con cristal, cabecera).
+- [ ] **Asa de arrastre en cada elemento de la cola** para reordenar arrastrando (hoy solo flechas); mantener las flechas y la X para quitar. Interpretado como «reordenar con el asa».
