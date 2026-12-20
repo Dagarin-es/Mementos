@@ -30,15 +30,15 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Aviso de estreno**: opcional, **desactivado por defecto**. (Para el resto no hay notificaciones: ver «Descartado».)
 
 ### Podcasts, música y general (20-dic-2026)
-- [ ] **Contador de «nuevos»** (episodios nuevos que aún no se han agregado a Novedades): en el total y en cada lista. Sin notificaciones; Daniel manda a Novedades los que le interesan.
-- [ ] **Copia de seguridad automática**: frecuencia a elegir por Daniel y destino **Google Drive**; la copia **siempre incluye el diario** (series, películas, escuchas…).
-- [ ] **Búsqueda global**: un botón adicional abajo que busca en podcasts, música, series y películas a la vez.
+- [ ] **Contador de episodios sin escuchar**: el **total en el icono de Podcasts del menú inferior** y el de cada lista en la barra de listas (y por podcast, como ya marca). Cuenta los episodios sin escuchar. Sin notificaciones; Daniel manda a Novedades los que le interesan.
+- [ ] **Copia de seguridad automática**: frecuencia a elegir por Daniel y destino **Google Drive**; la copia **siempre incluye el diario** (series, películas, escuchas…). **App y servidor independientes** (decidido 20-dic-2026): la app la hace sola con el selector de carpeta de Android (puede ser de Drive, con su permiso persistente) y el servidor la suya, cada uno a su ritmo. Drive directo desde el servidor (Google Cloud) solo si el selector falla; la app nunca depende del servidor.
+- [ ] **Búsqueda global**: un icono más **en el menú inferior de secciones**; busca en podcasts, música, series y películas a la vez.
 
 ### Reordenar las cabeceras (Podcasts, Música, Series, Películas…) — app y web
 - [ ] **Título con su icono arriba a la izquierda**, justo a la derecha del icono de la app.
-- [ ] **Parte derecha, antes de Ajustes (⋮)**: cambiar lista/mosaico, actualizar y **añadir**. En Podcasts desaparece la barra de añadir actual: el botón añadir abre una opción para escribir (pegar el feed) o buscar.
+- [ ] **Parte derecha, antes de Ajustes (⋮)**: cambiar lista/mosaico (en todas las secciones donde tenga sentido, también Podcasts y Música), actualizar y **añadir**. En Podcasts desaparece la barra de añadir actual: el botón añadir abre una opción para escribir (pegar el feed) o buscar.
 - [ ] **Barra principal de opciones** de cada sección: todas con su botón de **búsqueda**, su **corazón** y, donde proceda, su botón de **lista de reproducción** (en cola).
-- [ ] **Podcasts**: quitar los botones de importar/exportar OPML (se quedan solo en Ajustes → Podcasts) y quitar el texto que dice en qué opción estamos (ya lo dice la cabecera). **Barra nueva abajo** con las distintas listas y, en cada una, el número de podcasts con episodios sin escuchar.
+- [ ] **Podcasts**: quitar los botones de importar/exportar OPML (se quedan solo en Ajustes → Podcasts) y quitar el texto que dice en qué opción estamos (ya lo dice la cabecera). **Segunda barra justo debajo de la barra principal de arriba** (Novedades / Podcasts / Listas…) con las distintas listas y, en cada una, el número de episodios sin escuchar. No va abajo: abajo solo el menú de secciones con la búsqueda global.
 - [ ] **Ajustes**: las conexiones de **Trakt y TMDB pasan a una pestaña nueva** (no en General).
 
 ## Probar la 0.18.8 (lo primero)
