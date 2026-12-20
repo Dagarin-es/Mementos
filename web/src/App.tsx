@@ -4,6 +4,7 @@ import { ConfirmHost, Toast } from "./ui";
 import { MiniHost } from "./MiniPip";
 import { CambiosHost, abrirCambios } from "./Cambios";
 import { PlayerBar } from "./PlayerBar";
+import { VistaPreviaHost } from "./VistaPrevia";
 import { Home } from "./screens/Home";
 import { PodcastPage } from "./screens/PodcastPage";
 import { ListsPage } from "./screens/Lists";
@@ -147,6 +148,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
         </div>
       </nav>
       <PlayerBar />
+      <VistaPreviaHost />
       {toast && <Toast text={toast} onDone={clearToast} />}
       <div className="app-version glass">Mementos v{__APP_VERSION__} · <a href="#" onClick={(e) => { e.preventDefault(); abrirCambios(); }}>Cambios</a></div>
       <ConfirmHost />

@@ -25,6 +25,11 @@ export function PlayerBar() {
     setOpen(true);
     setTimeout(() => document.getElementById("np-subtitulos")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
   };
+  // El botón de capítulos abre el panel y baja hasta la lista
+  const irACapitulos = () => {
+    setOpen(true);
+    setTimeout(() => document.getElementById("np-capitulos")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+  };
   if (!s.episode) return null;
   const ch = P.currentChapter(s);
   const img = P.artwork(s);
@@ -46,7 +51,7 @@ export function PlayerBar() {
             {ch && <p className="chapter-now">{capTxt}{ch.title ? ` · ${ch.title}` : ""}</p>}
             <div className="nota-reproductor"><span className="muted small">Tu nota{miNota > 0 ? ` (${notaTxt(miNota)})` : ""}</span><Estrellas valor={miNota} onChange={valorar} size={24} texto={false} /></div>
             {musica ? null : s.chapters.length > 0 ? (
-              <ol className="chapters">
+              <ol className="chapters" id="np-capitulos">
                 {s.chapters.map((c, i) => (
                   <li key={i} className={c === ch ? "current" : ""}>
                     <button onClick={() => P.seek(c.startMs / 1000)}>
@@ -138,6 +143,7 @@ export function PlayerBar() {
             ? <button className="icon cc-on" onClick={irASubtitulos} title="Ir a los subtítulos"><Subtitles /></button>
             : <button className="icon" disabled title="Este episodio no trae subtítulos"><Subtitles /></button>}
           {hayMini() && <button className="icon" onClick={abrirMini} title="Minirreproductor flotante" aria-label="Minirreproductor flotante"><PipIcon /></button>}
+          {s.chapters.length > 0 && <button className="icon" onClick={irACapitulos} title="Ir a los capítulos" aria-label={`Capítulos (${s.chapters.length})`}><span className="cap-n">Cap. {s.chapters.length}</span></button>}
           <button className={`icon ${open ? "on" : ""}`} onClick={() => setOpen(!open)} title="Capítulos y cola"><Chapters /></button>
         </div>
       </footer>

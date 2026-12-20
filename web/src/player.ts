@@ -35,6 +35,7 @@ const set = (patch: Partial<PlayerState>) => {
   state = { ...state, ...patch };
   listeners.forEach((l) => l());
 };
+export const estadoActual = () => state;
 export const usePlayer = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => state);
 
 /** Avisos a las pantallas (p. ej. para refrescar el progreso de la lista de episodios). */
@@ -102,6 +103,50 @@ export function playQueue(ep: Episode, lista: Episode[], desde?: number) {
   const queue = lista.some((e) => e.id === ep.id) ? [...lista] : [ep];
   load(queue, queue.findIndex((e) => e.id === ep.id), ep.podcast_title ?? "", ep.podcast_image ?? null, true, desde);
 }
+
+/**
+ * «Reproducir» desde la vista previa: si suena otra cosa, el nuevo suena ya y lo anterior queda justo detrás (en su punto) con su cola después;
+ * si no suena nada, empieza normal (con `lista` como cola si viene de Novedades o Corazones).
+ */
+export function playKeeping(ep: Episode, lista: Episode[] = [], desde?: number) {
+  const cur = state.episode;
+  if (!cur || audio.paused || cur.id === ep.id) {
+    if (lista.length > 1) return playQueue(ep, lista, desde);
+    return void playQueue(ep, [ep], desde);
+  }
+  save(true);
+  const anterior = { ...cur, position_ms: Math.round(audio.currentTime * 1000) };
+  const resto = state.queue.slice(state.index + 1).filter((x) => x.id !== ep.id && x.id !== cur.id);
+  load([ep, anterior, ...resto], 0, ep.podcast_title ?? "", ep.podcast_image ?? null, true, desde);
+}
+
+// ── Novedades → En cola: lo que llega a Novedades se añade solo al final de la cola; lo que sale, se quita. Lo añadido a mano no se toca. ──
+const leerIds = (k: string): number[] => { try { return JSON.parse(localStorage.getItem(k) ?? "[]"); } catch { return []; } };
+const guardarIds = (k: string, v: number[]) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
+/** `eps` = las Novedades completas (todas las listas). Si no hay nada cargado, lo nuevo espera y entra en cuanto empiece algo. */
+export function sincronizarNovedades(eps: Episode[]) {
+  const ids = eps.map((e) => e.id); const enNov = new Set(ids);
+  const inicial = localStorage.getItem("mementos-nov-vistos") === null;
+  const vistos = new Set(leerIds("mementos-nov-vistos"));
+  let auto = leerIds("mementos-nov-auto"); let pend = leerIds("mementos-nov-pend");
+  const nuevos = inicial ? [] : eps.filter((e) => !vistos.has(e.id));
+  if (state.episode) {
+    // Se quitan de la cola los que entraron solos y ya no están en Novedades (menos el que suena)
+    const quitar = new Set(auto.filter((id) => !enNov.has(id) && id !== state.episode!.id));
+    let queue = state.queue.filter((e) => !quitar.has(e.id));
+    const dentro = new Set(queue.map((e) => e.id));
+    const poner = [...pend.map((id) => eps.find((e) => e.id === id)).filter((e): e is Episode => !!e), ...nuevos].filter((e) => !dentro.has(e.id));
+    queue = [...queue, ...poner];
+    auto = [...new Set([...auto, ...poner.map((e) => e.id)])].filter((id) => enNov.has(id)); pend = [];
+    set({ queue, index: queue.findIndex((e) => e.id === state.episode!.id) });
+  } else {
+    pend = [...new Set([...pend, ...nuevos.map((e) => e.id)])].filter((id) => enNov.has(id));
+    auto = auto.filter((id) => enNov.has(id));
+  }
+  guardarIds("mementos-nov-vistos", ids); guardarIds("mementos-nov-auto", auto); guardarIds("mementos-nov-pend", pend);
+}
+/** Al darle a reproducir Novedades, todo lo que entra en la cola cuenta como «automático» (sale al salir de Novedades). */
+export function marcarAutoNovedades(ids: number[]) { guardarIds("mementos-nov-auto", [...new Set([...leerIds("mementos-nov-auto"), ...ids])]); }
 
 function load(queue: Episode[], index: number, podcastTitle: string, podcastImage: string | null, autoplay: boolean, desde?: number) {
   const ep = queue[index];

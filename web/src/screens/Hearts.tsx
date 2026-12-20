@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { api, duracionLarga, fecha, type Episode } from "../api";
 import { notify } from "../App";
 import { CcBadge, Cover } from "../ui";
-import { addToQueue, onProgressSaved, playNext, playQueue, toggle, usePlayer } from "../player";
+import { addToQueue, onProgressSaved, playKeeping, playNext, toggle, usePlayer } from "../player";
 import { InfoModal } from "../Info";
+import { abrirVistaPrevia } from "../VistaPrevia";
 import { Heart, InfoIcon, Pause, Play, QueueNext } from "../icons";
 
 /** Corazones: los episodios que te han gustado. Lo que empieces aquí sigue con el resto de la lista. */
@@ -37,13 +38,13 @@ export function HeartsPage() {
                 <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={72} />
                 <div className="ep-main">
                   <a href={`#/podcast/${e.podcast_id}`} className="muted small ep-podcast">{e.podcast_title}</a>
-                  <strong className="ep-title-text">{e.title}</strong>
+                  <button className="link ep-title-text" onClick={() => (current ? toggle() : abrirVistaPrevia(e, eps))} title="Ver el episodio sin reproducirlo"><strong>{e.title}</strong></button>
                   <div className="muted small">{fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}{!!e.has_transcript && <> <CcBadge /></>}<NotaChip valor={e.rating} />
                     {e.played ? (e.listened_at ? ` · Escuchado el ${fecha(e.listened_at)}` : " · Escuchado") : ""}</div>
                 </div>
                 <div className="ep-actions">
                   <button className="icon play-sm" title={current && player.playing ? "Pausa" : "Reproducir"}
-                    onClick={() => (current ? toggle() : playQueue(e, eps))}>
+                    onClick={() => (current ? toggle() : playKeeping(e, eps))}>
                     {current && player.playing ? <Pause size={18} /> : <Play size={18} />}
                   </button>
                   <button className="icon" title="Reproducir a continuación (Mayús: al final de la cola)" onClick={(ev) => { ev.shiftKey ? addToQueue(e) : playNext(e); notify("Añadido a la cola"); }}><QueueNext /></button>

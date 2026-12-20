@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, duracion, duracionLarga, fecha, type Chapter, type Episode, type Lista, type PodcastDetail } from "../api";
 import { notify } from "../App";
 import { CcBadge, confirmar, Cover, GlassCover, Modal } from "../ui";
-import { addToQueue, onProgressSaved, play, playNext, seek, toggle, usePlayer } from "../player";
+import { addToQueue, onProgressSaved, play, playKeeping, playNext, seek, toggle, usePlayer } from "../player";
 import { InfoModal } from "../Info";
 import { Back, Chapters, Check, ChevronDown, DoneAll, EyeOff, Grid, InfoIcon, ListPlus, Pause, Play, QueueNext, Refresh, Rows, Sparkle, Trash } from "../icons";
 import { refreshCounters } from "../counters";
@@ -135,7 +135,7 @@ export function PodcastPage({ id }: { id: number }) {
             const current = player.episode?.id === e.id;
             return (
               <div key={e.id} className={`tile ep-tile${e.played ? " played" : ""}${current ? " current" : ""}`}>
-                <button className="glass-art" onClick={() => (current ? toggle() : play(e, eps, p.title, p.image_url))}
+                <button className="glass-art" onClick={() => (current ? toggle() : playKeeping({ ...e, podcast_title: p.title, podcast_image: p.image_url }, []))}
                   title={current && player.playing ? "Pausa" : `Escuchar: ${e.title}`}>
                   <Cover src={e.image_url ?? p.image_url} alt={e.title} />
                   <span className="ep-tile-play">{current && player.playing ? <Pause size={18} /> : <Play size={18} />}</span>
@@ -196,7 +196,7 @@ export function PodcastPage({ id }: { id: number }) {
                 </div>
                 <div className="ep-actions">
                   <button className="icon play-sm" title={current && player.playing ? "Pausa" : "Reproducir"}
-                    onClick={() => (current ? toggle() : play(e, eps, p.title, p.image_url))}>
+                    onClick={() => (current ? toggle() : playKeeping({ ...e, podcast_title: p.title, podcast_image: p.image_url }, []))}>
                     {current && player.playing ? <Pause size={18} /> : <Play size={18} />}
                   </button>
                   <button className="icon" title="Reproducir a continuación (Mayús: al final de la cola)" onClick={(ev) => { ev.shiftKey ? addToQueue(e, p.title, p.image_url) : playNext(e, p.title, p.image_url); notify("Añadido a la cola"); }}><QueueNext /></button>

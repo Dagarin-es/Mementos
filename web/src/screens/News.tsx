@@ -5,8 +5,10 @@ import { api, duracion, duracionLarga, fecha, type Episode, type Lista } from ".
 import { notify } from "../App";
 import { CcBadge, confirmar, Cover, SortMenu } from "../ui";
 import { fusionar, guardarManual, leerGuardado, leerManual, ordenarNovedades, ORDENES_NOVEDADES, useArrastrar, type Orden } from "../orden";
-import { addToQueue, onProgressSaved, playNext, playQueue, toggle, usePlayer } from "../player";
+import { addToQueue, onProgressSaved, playNext, toggle, usePlayer } from "../player";
 import { InfoModal } from "../Info";
+import { abrirVistaPrevia } from "../VistaPrevia";
+import * as P from "../player";
 import { refreshCounters, useCounters } from "../counters";
 import { Check, Close, DoneAll, Grip, InfoIcon, Pause, Play, QueueNext, Refresh } from "../icons";
 
@@ -29,7 +31,7 @@ export function NewsPage() {
   });
 
   const load = () => {
-    api.novedades(lista || undefined).then(setEps, (e) => notify(e.message));
+    api.novedades(lista || undefined).then((l) => { setEps(l); if (!lista) P.sincronizarNovedades(l); }, (e) => notify(e.message));
     refreshCounters();
   };
   useEffect(() => { api.listas().then(setListas, () => {}); }, []);
@@ -69,7 +71,7 @@ export function NewsPage() {
     load();
   };
   // La cola son las Novedades tal como las ves (orden y lista elegidos)
-  const playEpisode = (e: Episode) => playQueue(e, arrastre.items);
+  const playEpisode = (e: Episode) => { P.marcarAutoNovedades(arrastre.items.map((x) => x.id)); P.playKeeping(e, arrastre.items); };
 
   return (
     <div>
@@ -107,7 +109,7 @@ export function NewsPage() {
                 <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={72} />
                 <div className="ep-main">
                   <a href={`#/podcast/${e.podcast_id}`} className="muted small ep-podcast">{e.podcast_title}</a>
-                  <strong className="ep-title-text">{e.title}</strong>
+                  <button className="link ep-title-text" onClick={() => (current ? toggle() : abrirVistaPrevia(e, arrastre.items, true))} title="Ver el episodio sin reproducirlo"><strong>{e.title}</strong></button>
                   <div className="muted small">
                     {fecha(e.pub_date)}{e.duration_sec ? ` · ${duracionLarga(e.duration_sec)}` : ""}{!!e.has_transcript && <> <CcBadge /></>}<NotaChip valor={e.rating} />
                     {pos > 0 && e.duration_sec ? ` · Quedan ${duracion(e.duration_sec - pos)}` : ""}
