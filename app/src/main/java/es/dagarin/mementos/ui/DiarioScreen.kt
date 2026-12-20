@@ -472,6 +472,8 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
             if (m.estado == "visto") {
                 Text(if (m.nota > 0) "Tu nota (${m.nota})" else "Tu nota", fontWeight = FontWeight.Bold)
                 Estrellas(m.nota, tam = 27.dp) { cambiar(m.copy(nota = it)) }
+            }
+            if (m.estado == "visto" || m.estado == "dejada") {
                 OutlinedTextField(comentario, { comentario = it }, label = { Text("Tu comentario") }, minLines = 2, modifier = Modifier.fillMaxWidth().onFocusChanged {
                     if (!it.isFocused && comentario != m.comentario) cambiar(m.copy(comentario = comentario))
                 })
@@ -492,7 +494,7 @@ private fun ProgresoSerie(m: MediaItemDiario, cambiar: (MediaItemDiario) -> Unit
     var caps by remember { mutableStateOf<List<CapituloTmdb>>(emptyList()) }
     var fecha by remember { mutableStateOf<Pair<String, List<Pair<String, Long>>>?>(null) } // título, (clave, estreno)
     var capSel by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    capSel?.let { (t, e) -> CapituloDialog(m.tmdbId, t, e) { capSel = null } }
+    var tempSel by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(m.id) { if (m.tmdbId > 0) runCatching { app.tmdb.detalleSerie(m.tmdbId) }.onSuccess { det = it }.onFailure { fallo = true } else fallo = true }
     LaunchedEffect(abierta) { abierta?.let { n -> caps = runCatching { app.tmdb.temporada(m.tmdbId, n) }.getOrDefault(emptyList()) } }
     val vistos = m.capitulos
@@ -509,39 +511,46 @@ private fun ProgresoSerie(m: MediaItemDiario, cambiar: (MediaItemDiario) -> Unit
                 claves.forEach { (k, est) -> s.add(k); f[k] = if (e == -1L) (if (est > 0) est else hoyMs()) else e }
                 fecha = null; guardar(s, f) }, { fecha = null })
     }
+    fun alternarTemporada(n: Int, total: Int) {
+        val hechos = vistos.count { it.startsWith("${n}x") }
+        if (hechos < total) fecha = "¿Cuándo viste la temporada $n?" to caps.filter { "${n}x${it.n}" !in vistos }.map { "${n}x${it.n}" to estrenoMs(it.fecha) }
+        else { val s = vistos.toMutableSet(); val f = m.fechas.toMutableMap(); caps.forEach { s.remove("${n}x${it.n}"); f.remove("${n}x${it.n}") }; guardar(s, f) }
+    }
+    fun alternarCap(t: Int, e: Int) {
+        val k = "${t}x$e"
+        if (k in vistos) { val f = m.fechas.toMutableMap(); f.remove(k); guardar(vistos - k, f) }
+        else fecha = "¿Cuándo viste el capítulo $e?" to listOf(k to estrenoMs(caps.firstOrNull { it.n == e }?.fecha.orEmpty()))
+    }
+    tempSel?.let { n -> d.temporadas.firstOrNull { it.n == n }?.let { t ->
+        FichaTemporada(m.tmdbId, n, t.poster ?: m.poster, vistos.count { it.startsWith("${n}x") }, t.capitulos, caps.isNotEmpty(), { alternarTemporada(n, t.capitulos) }) { tempSel = null }
+    } }
+    capSel?.let { (t, e) -> FichaCapitulo(m.tmdbId, t, e, "${t}x$e" in vistos, m.fechas["${t}x$e"], { alternarCap(t, e) }) { capSel = null } }
     Text("Capítulos  ${vistos.size}/${d.totalEps}", fontWeight = FontWeight.Bold)
     d.temporadas.forEach { t ->
         val hechos = vistos.count { it.startsWith("${t.n}x") }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { abierta = if (abierta == t.n) null else t.n }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { tempSel = t.n; abierta = t.n }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(t.poster ?: m.poster, "Temporada ${t.n}", Modifier.width(36.dp).aspectRatio(2f / 3f), corner = 6.dp)
             Spacer(Modifier.width(10.dp))
             Text("Temporada ${t.n}", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             Text("$hechos/${t.capitulos}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Icon(if (abierta == t.n) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+            IconButton(onClick = { abierta = if (abierta == t.n) null else t.n }) { Icon(if (abierta == t.n) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (abierta == t.n) "Cerrar la lista de capítulos" else "Ver los capítulos") }
         }
         if (abierta == t.n) {
-            TextButton(onClick = {
-                if (hechos < t.capitulos) fecha = "¿Cuándo viste la temporada ${t.n}?" to caps.filter { "${t.n}x${it.n}" !in vistos }.map { "${t.n}x${it.n}" to estrenoMs(it.fecha) }
-                else { val s = vistos.toMutableSet(); val f = m.fechas.toMutableMap(); caps.forEach { s.remove("${t.n}x${it.n}"); f.remove("${t.n}x${it.n}") }; guardar(s, f) }
-            }) { Text(if (hechos >= t.capitulos) "Desmarcar la temporada" else "Marcar la temporada entera") }
+            TextButton(onClick = { alternarTemporada(t.n, t.capitulos) }) { Text(if (hechos >= t.capitulos) "Desmarcar la temporada" else "Marcar la temporada entera") }
             caps.forEach { c ->
                 val k = "${t.n}x${c.n}"
-                val alternar = {
-                    if (k in vistos) { val f = m.fechas.toMutableMap(); f.remove(k); guardar(vistos - k, f) }
-                    else fecha = "¿Cuándo viste el capítulo ${c.n}?" to listOf(k to estrenoMs(c.fecha))
-                }
+                val alternar = { alternarCap(t.n, c.n) }
                 GestoFila("capitulos",
                     if (k !in vistos) AccionGesto(Icons.Default.Done, "Visto") { alternar() } else null,
                     if (k in vistos) AccionGesto(Icons.Default.Close, "Desmarcar") { alternar() } else null,
                     forma = RoundedCornerShape(10.dp),
                 ) {
-                Row(Modifier.fillMaxWidth().clickable { alternar() }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable { capSel = t.n to c.n }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(k in vistos, { alternar() })
                     Column(Modifier.weight(1f)) {
                         Text("${c.n}. ${c.titulo.ifBlank { "Sin título" }}", maxLines = 2, overflow = TextOverflow.Ellipsis)
                         m.fechas[k]?.let { Text(fechaCorta(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                    IconButton(onClick = { capSel = t.n to c.n }) { Icon(Icons.Default.Info, "Información del capítulo") }
                 }
                 }
             }
@@ -590,21 +599,54 @@ internal fun DondeVerBox(tipo: String, tmdbId: Long) {
     }
 }
 
-/** Ventana con la información de un capítulo, sacada de TMDB. */
+/** Ficha de un capítulo (TMDB): imagen, fecha, duración, sinopsis, y marcarlo como visto o no desde aquí. */
 @Composable
-private fun CapituloDialog(tmdbId: Long, t: Int, e: Int, onDismiss: () -> Unit) {
+private fun FichaCapitulo(tmdbId: Long, t: Int, e: Int, visto: Boolean, fechaVisto: Long?, alternar: () -> Unit, onDismiss: () -> Unit) {
     val app = LocalContext.current.app
     var c by remember { mutableStateOf<CapInfo?>(null) }
     var fallo by remember { mutableStateOf(false) }
     LaunchedEffect(tmdbId, t, e) { runCatching { app.tmdb.capitulo(tmdbId, t, e) }.onSuccess { c = it }.onFailure { fallo = true } }
-    PanelDialog("T$t·E$e" + (c?.titulo?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), onDismiss) {
+    PanelDialog("T$t·E$e" + (c?.titulo?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), onDismiss, ancha = true) {
         val x = c
-        if (x == null) Text(if (fallo) "No se ha podido leer el capítulo." else "Cargando…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            x.imagen?.let { Cover(it, x.titulo, Modifier.fillMaxWidth().aspectRatio(16f / 9f), corner = 12.dp) }
-            Text(listOfNotNull(x.fecha.takeIf { it.isNotBlank() }?.let { fechaCorta(estrenoMs(it)) }, x.duracion.takeIf { it > 0 }?.let { "$it min" }, x.nota.takeIf { it > 0 }?.let { "TMDB %.1f".format(it) }).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(x.sinopsis.ifBlank { "TMDB no tiene sinopsis de este capítulo en español." })
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (x == null) Text(if (fallo) "No se ha podido leer el capítulo." else "Cargando…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else {
+                x.imagen?.let { Cover(it, x.titulo, Modifier.fillMaxWidth().aspectRatio(16f / 9f), corner = 12.dp) }
+                Text(listOfNotNull(x.fecha.takeIf { it.isNotBlank() }?.let { fechaCorta(estrenoMs(it)) }, x.duracion.takeIf { it > 0 }?.let { "$it min" }, x.nota.takeIf { it > 0 }?.let { "TMDB %.1f".format(it) }).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(x.sinopsis.ifBlank { "TMDB no tiene sinopsis de este capítulo en español." })
+            }
+            if (visto) Text("Visto" + (fechaVisto?.let { " el ${fechaCorta(it)}" } ?: ""), fontWeight = FontWeight.SemiBold, color = LocalAcentoTexto.current)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = alternar, Modifier.weight(1f)) { Text(if (visto) "Desmarcar" else "Marcar visto") }
+                Button(onClick = onDismiss, Modifier.weight(1f)) { Text("Cerrar") }
+            }
+        }
+    }
+}
+
+/** Ficha de una temporada (TMDB): carátula, estreno, sinopsis y marcarla entera o desmarcarla. */
+@Composable
+private fun FichaTemporada(tmdbId: Long, n: Int, poster: String?, hechos: Int, total: Int, capsListos: Boolean, alternar: () -> Unit, onDismiss: () -> Unit) {
+    val app = LocalContext.current.app
+    var i by remember { mutableStateOf<TempInfo?>(null) }
+    var fallo by remember { mutableStateOf(false) }
+    LaunchedEffect(tmdbId, n) { runCatching { app.tmdb.infoTemporada(tmdbId, n) }.onSuccess { i = it }.onFailure { fallo = true } }
+    PanelDialog("Temporada $n", onDismiss, ancha = true) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Cover(i?.poster ?: poster, "Temporada $n", Modifier.width(116.dp).aspectRatio(2f / 3f), corner = 12.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    i?.nombre?.takeIf { it.isNotBlank() }?.let { Text(it, fontWeight = FontWeight.Bold) }
+                    Text(listOfNotNull(i?.fecha?.takeIf { it.isNotBlank() }?.let { "Estreno ${fechaCorta(estrenoMs(it))}" }, "$total capítulos").joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Vistos $hechos/$total", fontWeight = FontWeight.SemiBold, color = LocalAcentoTexto.current)
+                }
+            }
+            Text(i?.sinopsis?.takeIf { it.isNotBlank() } ?: if (fallo) "No se ha podido leer la temporada." else if (i == null) "Cargando…" else "TMDB no tiene sinopsis de esta temporada en español.")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = alternar, Modifier.weight(1f), enabled = capsListos) { Text(if (hechos >= total) "Desmarcar" else "Marcar entera") }
+                Button(onClick = onDismiss, Modifier.weight(1f)) { Text("Cerrar") }
+            }
         }
     }
 }

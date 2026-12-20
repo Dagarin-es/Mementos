@@ -150,6 +150,7 @@ export const api = {
   tmdbClave: (clave: string) => call<{ tieneClave: boolean }>("PUT", "/api/tmdb", { clave }),
   tmdbBuscar: (q: string, tipo: TipoMedia) => call<ResultadoTmdb[]>("GET", `/api/tmdb/buscar?tipo=${tipo}&q=${encodeURIComponent(q)}`),
   tmdbDetalle: (tipo: TipoMedia, id: number) => call<DetalleTmdb>("GET", `/api/tmdb/${tipo}/${id}`),
+  tmdbTemporadaInfo: (id: number, n: number) => call<{ nombre: string; sinopsis: string; fecha: string; poster: string | null; capitulos: number }>("GET", `/api/tmdb/tv/${id}/temporada/${n}/info`),
   tmdbTemporada: (id: number, n: number) => call<CapituloTmdb[]>("GET", `/api/tmdb/tv/${id}/temporada/${n}`),
   librosBuscar: (q: string) => call<ResultadoLibro[]>("GET", `/api/libros/buscar?q=${encodeURIComponent(q)}`),
   discosFuera: (q: string) => call<ResultadoDisco[]>("GET", `/api/fuera/discos?q=${encodeURIComponent(q)}`),

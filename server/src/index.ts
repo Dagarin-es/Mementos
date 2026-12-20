@@ -264,6 +264,10 @@ app.get("/api/tmdb/:tipo/:id", async (req) => {
   const p = req.params as Record<string, string>;
   return envolver(() => diario.detalle(tipoDe(p.tipo), Number(p.id)));
 });
+app.get("/api/tmdb/tv/:id/temporada/:n/info", async (req) => {
+  const p = req.params as { id: string; n: string };
+  return envolver(() => diario.infoTemporada(Number(p.id), Number(p.n)));
+});
 app.get("/api/tmdb/tv/:id/temporada/:n", async (req) => {
   const p = req.params as Record<string, string>;
   return envolver(() => diario.temporada(Number(p.id), Number(p.n)));

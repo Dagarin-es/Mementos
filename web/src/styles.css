@@ -894,3 +894,4 @@ dialog.modal.calendario[open] { display: flex; flex-direction: column; }
 .barra-pestanas .segmented { margin: 0; }
 .temporada-poster { width: 30px; height: 45px; object-fit: cover; border-radius: 5px; margin-right: .6rem; background: color-mix(in oklab, var(--text) 10%, transparent); }
 .temporada-cab { align-items: center; }
+.temporada-cab-fila { display: flex; align-items: center; gap: .25rem; } .temporada-cab-fila .icon { flex: none; }

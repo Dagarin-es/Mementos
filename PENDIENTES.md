@@ -7,6 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [x] **Hecho en `main`, sin versión** (Daniel, 20-dic-2026): series/películas **dejadas** admiten comentario (la nota sigue solo con Visto); pulsar una **temporada** abre su ficha (carátula, estreno, sinopsis, progreso, marcar entera, Cerrar; la flecha despliega los capítulos) y pulsar un **capítulo** abre su ficha (imagen, sinopsis, Marcar visto/Desmarcar, Cerrar; la casilla sigue marcando). App y web (servidor: `/api/tmdb/tv/:id/temporada/:n/info`). Sin ver en móvil.
 - [x] **Hecho en `main`, sin versión** (Daniel, 20-dic-2026): gestos con la banda de color a toda la altura de la fila (`matchParentSize`); aviso de descarga «Descargando…» con wifi (si no, «Sin wifi: se descargará cuando te conectes»); series nuevas sin «próximo capítulo» en TMDB salen en el calendario con el estreno de su temporada o de la serie (app y servidor), y al añadir una serie se olvida su caché. Sin ver en móvil.
 - [x] **Hecho en `main`, sin versión** (Daniel, 20-dic-2026): Ajustes → General → Gestos con píldoras de color y flechas grandes como en Agendario (← verde, → rojo). Sin ver en móvil.
 - [ ] **Revisar la 0.21.0 y la 0.22.0 en el móvil** (gestos, avisos de estreno, copia automática, descargas, calendario; y de la 0.22: Libros, Calibre-Web, vista previa, Capítulos, Novedades→En cola, búsqueda Fuera, widget de cola).

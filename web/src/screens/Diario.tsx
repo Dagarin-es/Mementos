@@ -206,6 +206,23 @@ function DondeVerBox({ tipo, tmdbId }: { tipo: TipoMedia; tmdbId: number }) {
   );
 }
 
+/** Ficha de una temporada (TMDB): carátula, estreno, sinopsis y progreso. */
+function TemporadaModal({ serieId, n, poster, hechos, total, completa, onToggle, onClose }: { serieId: number; n: number; poster: string | null; hechos: number; total: number; completa: boolean; onToggle: () => void; onClose: () => void }) {
+  const [i, setI] = useState<{ nombre: string; sinopsis: string; fecha: string; poster: string | null; capitulos: number } | null | false>(null);
+  useEffect(() => { api.tmdbTemporadaInfo(serieId, n).then(setI, () => setI(false)); }, [serieId, n]);
+  return (
+    <Modal title={`Temporada ${n}`} onClose={onClose} className="diario-modal" actions={<button onClick={onClose}>Cerrar</button>}>
+      <div className="capitulo-info">
+        {(i ? i.poster : null) || poster ? <img className="capitulo-still" src={(i ? i.poster : null) || poster || undefined} alt="" style={{ maxWidth: 160 }} /> : null}
+        {i && i.nombre && <p><strong>{i.nombre}</strong></p>}
+        <p className="muted small">{[i && i.fecha ? `Estreno ${fechaTxt(estrenoMs(i.fecha))}` : null, `${total} capítulos`, `Vistos ${hechos}/${total}`].filter(Boolean).join(" · ")}</p>
+        <p className="sinopsis">{i === null ? "Cargando…" : i === false ? "No se ha podido leer la temporada." : i.sinopsis || "TMDB no tiene sinopsis de esta temporada en español."}</p>
+        <button className="glass-btn glass pill" onClick={onToggle}>{completa ? "Desmarcar la temporada" : "Marcar la temporada entera"}</button>
+      </div>
+    </Modal>
+  );
+}
+
 /** Ventana emergente con la información de un capítulo (TMDB). */
 function CapituloModal({ serieId, t, e, visto, onClose }: { serieId: number; t: number; e: number; visto?: number; onClose: () => void }) {
   const [c, setC] = useState<CapituloInfo | null | false>(null);
@@ -422,6 +439,10 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
         <>
           <h3>Tu nota{item.nota > 0 ? ` (${item.nota})` : ""}</h3>
           <Estrellas valor={item.nota} onChange={(v) => cambiar({ nota: v })} size={22} texto={false} />
+        </>
+      )}
+      {(item.estado === "visto" || item.estado === "dejada") && (
+        <>
           <label className="comentario">Tu comentario
             <textarea rows={3} value={comentario} onChange={(e) => setComentario(e.target.value)} onBlur={() => comentario !== item.comentario && cambiar({ comentario })} placeholder="Qué te ha parecido…" />
           </label>
@@ -456,6 +477,7 @@ function Progreso({ item, cambiar }: { item: ItemDiario; cambiar: (b: Partial<It
   const [caps, setCaps] = useState<CapituloTmdb[]>([]);
   const [fecha, setFecha] = useState<{ titulo: string; claves: { k: string; estreno: number }[] } | null>(null);
   const [cap, setCap] = useState<{ t: number; e: number } | null>(null);
+  const [tempFicha, setTempFicha] = useState<number | null>(null);
   useEffect(() => { if (item.tmdb_id) api.tmdbDetalle("tv", item.tmdb_id).then(setDet, () => setDet(false)); else setDet(false); }, [item.id]);
   useEffect(() => { if (abierta !== null) api.tmdbTemporada(item.tmdb_id, abierta).then(setCaps, () => setCaps([])); }, [abierta]);
   const vistos = new Set(item.eps);
@@ -468,6 +490,13 @@ function Progreso({ item, cambiar }: { item: ItemDiario; cambiar: (b: Partial<It
     guardar(s, f, det.totalEps);
   };
 
+  const alternarTemporada = (n: number, total: number) => {
+    const hechos = [...vistos].filter((k) => k.startsWith(`${n}x`)).length;
+    if (hechos < total) { setFecha({ titulo: `¿Cuándo viste la temporada ${n}?`, claves: caps.filter((c) => !vistos.has(`${n}x${c.n}`)).map((c) => ({ k: `${n}x${c.n}`, estreno: estrenoMs(c.fecha) })) }); return; }
+    const s = new Set(vistos); const f = { ...item.eps_fechas };
+    caps.forEach((c) => { s.delete(`${n}x${c.n}`); delete f[`${n}x${c.n}`]; });
+    guardar(s, f, det ? det.totalEps : item.total_eps);
+  };
   if (det === null) return <p className="muted small">Cargando capítulos…</p>;
   if (det === false) return <p className="muted small">{item.tmdb_id ? "No se han podido leer los capítulos (revisa la clave de TMDB)." : "Esta serie está añadida a mano: puedes marcarla como vista, pero sin lista de capítulos."}</p>;
   return (
@@ -477,18 +506,15 @@ function Progreso({ item, cambiar }: { item: ItemDiario; cambiar: (b: Partial<It
         const hechos = [...vistos].filter((k) => k.startsWith(`${t.n}x`)).length;
         return (
           <div key={t.n} className="temporada">
-            <button className="temporada-cab" onClick={() => setAbierta(abierta === t.n ? null : t.n)}>
-              <img className="temporada-poster" src={t.poster || item.poster || undefined} alt="" loading="lazy" /><span>Temporada {t.n}</span><span className="muted small">{hechos}/{t.capitulos}</span>
-            </button>
+            <div className="temporada-cab-fila">
+              <button className="temporada-cab" onClick={() => { setTempFicha(t.n); setAbierta(t.n); }} title="Ver la ficha de la temporada">
+                <img className="temporada-poster" src={t.poster || item.poster || undefined} alt="" loading="lazy" /><span>Temporada {t.n}</span><span className="muted small">{hechos}/{t.capitulos}</span>
+              </button>
+              <button className="icon" onClick={() => setAbierta(abierta === t.n ? null : t.n)} title={abierta === t.n ? "Cerrar los capítulos" : "Ver los capítulos"} aria-label="Capítulos de la temporada">{abierta === t.n ? "▴" : "▾"}</button>
+            </div>
             {abierta === t.n && (
               <div className="temporada-caps">
-                <button className="link" onClick={() => {
-                  const completa = hechos >= t.capitulos;
-                  if (!completa) { setFecha({ titulo: `¿Cuándo viste la temporada ${t.n}?`, claves: caps.filter((c) => !vistos.has(`${t.n}x${c.n}`)).map((c) => ({ k: `${t.n}x${c.n}`, estreno: estrenoMs(c.fecha) })) }); return; }
-                  const s = new Set(vistos); const f = { ...item.eps_fechas };
-                  caps.forEach((c) => { s.delete(`${t.n}x${c.n}`); delete f[`${t.n}x${c.n}`]; });
-                  guardar(s, f, det.totalEps);
-                }}>{hechos >= t.capitulos ? "Desmarcar la temporada" : "Marcar la temporada entera"}</button>
+                <button className="link" onClick={() => alternarTemporada(t.n, t.capitulos)}>{hechos >= t.capitulos ? "Desmarcar la temporada" : "Marcar la temporada entera"}</button>
                 {caps.map((c) => {
                   const k = `${t.n}x${c.n}`;
                   return (
@@ -508,6 +534,8 @@ function Progreso({ item, cambiar }: { item: ItemDiario; cambiar: (b: Partial<It
           </div>
         );
       })}
+      {tempFicha !== null && (() => { const t = (det.temporadas ?? []).find((x) => x.n === tempFicha); if (!t) return null; const h = [...vistos].filter((k) => k.startsWith(`${t.n}x`)).length;
+        return <TemporadaModal serieId={item.tmdb_id} n={t.n} poster={t.poster || item.poster || null} hechos={h} total={t.capitulos} completa={h >= t.capitulos} onToggle={() => alternarTemporada(t.n, t.capitulos)} onClose={() => setTempFicha(null)} />; })()}
       {cap && <CapituloModal serieId={item.tmdb_id} t={cap.t} e={cap.e} visto={item.eps_fechas[`${cap.t}x${cap.e}`]} onClose={() => setCap(null)} />}
       {fecha && <PedirFecha titulo={fecha.titulo} estreno={fecha.claves.some((c) => c.estreno > 0)} estrenoTxt={fecha.claves.length === 1 ? `Día de estreno (${fechaTxt(fecha.claves[0].estreno)})` : "Día de estreno de cada capítulo"} onElegir={marcar} onClose={() => setFecha(null)} />}
     </div>

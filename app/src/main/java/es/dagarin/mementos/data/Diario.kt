@@ -19,6 +19,7 @@ data class InfoSerie(val temporadas: Int, val proxima: String, val proximaT: Int
 data class DondeVer(val link: String, val suscripcion: List<String>, val alquiler: List<String>, val compra: List<String>) { val vacio get() = suscripcion.isEmpty() && alquiler.isEmpty() && compra.isEmpty() }
 data class CapInfo(val titulo: String, val sinopsis: String, val fecha: String, val duracion: Int, val imagen: String?, val nota: Double)
 data class Estreno(val tmdbId: Long, val tipo: String, val titulo: String, val poster: String?, val fecha: String, val detalle: String, val pendiente: Boolean)
+data class TempInfo(val nombre: String, val sinopsis: String, val fecha: String, val poster: String?, val capitulos: Int)
 data class CapituloTmdb(val n: Int, val titulo: String, val fecha: String = "")
 
 class TmdbError(mensaje: String) : Exception(mensaje)
@@ -143,6 +144,12 @@ class TmdbApi(private val ajustes: Ajustes) {
         val j = pedir("/tv/$id/season/$t/episode/$e")
         return CapInfo(j.optString("name"), j.optString("overview"), j.optString("air_date").takeIf { it != "null" }.orEmpty(), j.optInt("runtime"),
             j.optString("still_path").takeIf { it.isNotBlank() && it != "null" }?.let { "https://image.tmdb.org/t/p/w300$it" }, j.optDouble("vote_average", 0.0))
+    }
+
+    suspend fun infoTemporada(id: Long, n: Int): TempInfo {
+        val j = pedir("/tv/$id/season/$n")
+        return TempInfo(j.optString("name"), j.optString("overview"), j.optString("air_date").takeIf { it != "null" }.orEmpty(),
+            j.optString("poster_path").takeIf { it.isNotBlank() && it != "null" }?.let { "https://image.tmdb.org/t/p/w342$it" }, j.optJSONArray("episodes")?.length() ?: 0)
     }
 
     suspend fun temporada(id: Long, n: Int): List<CapituloTmdb> {

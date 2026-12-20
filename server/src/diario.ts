@@ -80,6 +80,12 @@ export async function temporada(id: number, n: number) {
   return ((j.episodes ?? []) as any[]).map((e) => ({ n: Number(e.episode_number), titulo: String(e.name ?? ""), fecha: String(e.air_date ?? "") }));
 }
 
+/** Ficha de una temporada: nombre, sinopsis, estreno y carátula. */
+export async function infoTemporada(id: number, n: number) {
+  const j = await tmdb(`/tv/${id}/season/${n}`);
+  return { nombre: String(j.name ?? ""), sinopsis: String(j.overview ?? ""), fecha: String(j.air_date ?? ""), poster: j.poster_path ? `https://image.tmdb.org/t/p/w342${j.poster_path}` : null, capitulos: ((j.episodes ?? []) as any[]).length };
+}
+
 /** Temporadas y próxima emisión de una serie, para la vista de lista. Se guarda en memoria 12 horas (no se toca la base de datos). */
 export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean; capsPorTemporada: Record<string, number>; prevista: boolean; posters: Record<string, string>; fuenteTrakt?: boolean }
 /** Fuente de fechas de reserva (Trakt, 0.22): solo se pide cuando TMDB no da fecha ni de capítulo ni de temporada. */
