@@ -7,6 +7,12 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **Pulsar un episodio no lo pone a sonar; Reproducir con cola** (Daniel, 20-dic-2026; app y web):
+  - Pulsar un episodio (lista de un podcast, Novedades, Corazones, búsqueda) abre la **pantalla del reproductor en modo vista previa**: carátula, título, notas, capítulos, Info, corazón, «A continuación» y «Añadir a lista», **sin reproducir** y sin tocar lo que suene (si ya suena otra cosa, sigue sonando). Si el episodio pulsado es el que ya suena, se abre el reproductor normal.
+  - En la vista previa, **Reproducir** lo pone a sonar. Si ya sonaba otro episodio, el nuevo suena ya y **el anterior queda justo a continuación, en el punto donde estaba**, con su cola detrás. Con la reproducción parada, simplemente suena el nuevo.
+  - Tocar un capítulo en vista previa = reproducir desde ese capítulo (misma regla de cola).
+  - Los widgets y Android Auto siguen reproduciendo al pulsar (no tienen vista previa).
+  - Decidido con Daniel; no hay ventana nueva de ficha: es el propio reproductor sin reproducir.
 - [ ] **Botón «Capítulos» en el reproductor** (Daniel, 20-dic-2026; app y web): en la fila de cristal (junto a Info, CC y En cola), solo si el episodio tiene capítulos, con su número («Capítulos 12»); al pulsarlo la pantalla baja hasta el índice de capítulos existente (carátula, título, minuto; al pulsar uno salta a él), igual que CC con los subtítulos. No se cambia el índice.
 - [x] **Arreglado en `main`, sin versión** (Daniel, 20-dic-2026): al volver a entrar en el episodio que ya suena, se recargaba (se cortaba y «descargaba» 1-2 s). `PlayerHolder.playEpisode/playQueue` y `player.ts` `play/playQueue` ya no recargan si es el mismo episodio. Sin probar en móvil; sale en la próxima «genera».
 - [ ] **Revisar la 0.21.0 en el móvil** (gestos sin ver en dispositivo real; avisos de estreno; copia automática con hora y día; descargas; calendario).
