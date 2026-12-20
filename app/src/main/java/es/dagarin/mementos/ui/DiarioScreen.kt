@@ -203,7 +203,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(mostrados, key = { it.id }) { m ->
-                Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable { abierto = m.id }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.clickable { abierto = m.id }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Box {
                         Cover(m.poster, m.titulo, Modifier.fillMaxWidth().aspectRatio(2f / 3f), corner = 14.dp)
                         if (m.liked) Icon(Icons.Default.Favorite, "Favorita", tint = LocalAcentoTexto.current, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp))
