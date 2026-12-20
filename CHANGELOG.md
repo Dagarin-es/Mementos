@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.19.2 — 20 dic 2026
+- **Calendario**: se cambia de mes **deslizando** a izquierda o derecha; cada día muestra un **icono por tipo** (serie, película, podcast, música) con el color de su estado; el ojo (Vistas) y el calendario (Próximos estrenos) van sueltos, sin píldora.
+- **Podcasts**: quitado el menú ⋮. «Vaciar» (Novedades) está justo a la derecha de «Todas»; al elegir una lista sale «Editar lista» (elegir podcasts, renombrar, borrar) al final de la barra.
+- **Ajustes**: seis pestañas en dos líneas a todo el ancho (General, Podcasts, Música / Series y pelis, Libros, Mementos); Libros y Mementos, de momento vacías.
+- **Menú inferior**: Mementos pasa al final.
+- Quitado el deslizar entre secciones (solo funcionaba con la pantalla vacía).
+
 ## 0.19.1 — 20 dic 2026
 **Cabecera y menú (app y web)**
 - **Una sola píldora de cristal** con las acciones de cada sección: el título ya no se corta en Podcasts ni en Películas.

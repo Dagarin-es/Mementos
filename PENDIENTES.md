@@ -1,20 +1,22 @@
-# Pendientes (al 20-dic-2026, tras la 0.19.1)
+# Pendientes (al 20-dic-2026, tras la 0.19.2)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.19.1 entregada (zip + PDF); antes 0.19.0 (zip + PDF) y subida a `main`. Daniel confirmó que la importación de series de Trakt funciona (0.18.7).
+- 0.19.2 entregada (zip + PDF); antes 0.19.1 y 0.19.0 (zip + PDF) y subida a `main`. Daniel confirmó que la importación de series de Trakt funciona (0.18.7).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
-
-## Hecho sin versionar (20-dic-2026, tras la 0.19.1; sale en la próxima «genera»)
-- Quitado el deslizar entre secciones (solo funcionaba con la pantalla vacía). Podcasts sin ⋮: «Vaciar» junto a «Todas» y «Editar lista» (elegir podcasts, renombrar, borrar) al final de la barra de listas. Ajustes con 6 pestañas en dos líneas (Libros y Mementos vacías). Mementos al final del menú inferior. Calendario: ojo y calendario sueltos (sin píldora), deslizar para cambiar de mes e iconos de tipo en cada día (libros cuando existan).
 
 ## Abierto
 - [ ] **Pantalla «Mementos»** (el diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado). Hoy es solo icono + «próximamente»; Daniel aún no ha definido qué lleva.
 - [ ] **Aviso de estreno**: opcional, desactivado por defecto.
 - [ ] «Tu año en Mementos»: solo idea futura.
 
-## Probar la 0.19.1 (lo primero)
+## Probar la 0.19.2 (lo primero)
+- [ ] Calendario: deslizar entre meses, iconos de tipo en cada día, ojo y calendario separados.
+- [ ] Podcasts sin ⋮: «Vaciar» junto a «Todas»; «Editar lista» al elegir una lista.
+- [ ] Ajustes en dos líneas con Libros y Mementos; Mementos al final del menú inferior; ya no se cambia de sección deslizando.
+
+## Probar la 0.19.1
 - [ ] Cabecera en píldora en Podcasts, Música, Series y Películas: el título ya no se corta.
 - [ ] Logo arriba a la izquierda → menú con Ajustes, versión y Cambios; en pantallas con «volver» sigue volviendo.
 - [ ] Menú inferior: icono Mementos (próximamente) y sin Buscar; lupas de cada sección → búsqueda global filtrada.
