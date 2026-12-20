@@ -15,6 +15,7 @@ import * as letras from "./letras.js";
 import * as diario from "./diario.js";
 import * as copiaauto from "./copiaauto.js";
 import * as trakt from "./trakt.js";
+import * as libros from "./libros.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const COOKIE = "mementos_sesion";
@@ -277,6 +278,19 @@ app.get("/api/buscar-local", async (req) => {
       JOIN podcasts p ON p.id = e.podcast_id WHERE e.title LIKE ? ESCAPE '\\' ORDER BY e.pub_date DESC LIMIT 40`).all(like),
   };
 });
+// ---------- Libros (0.22): búsqueda en castellano e importación desde Calibre-Web ----------
+app.get("/api/libros/buscar", async (req) => envolver(() => libros.buscar(String(((req.query ?? {}) as Record<string, unknown>).q ?? ""))));
+app.get("/api/fuera/discos", async (req) => envolver(() => libros.buscarDiscos(String(((req.query ?? {}) as Record<string, unknown>).q ?? ""))));
+app.get("/api/libros/google", async () => ({ tieneClave: libros.claveGoogle() !== "" }));
+app.put("/api/libros/google", async (req) => { libros.guardarClaveGoogle(String(((req.body ?? {}) as Record<string, unknown>).clave ?? "")); return { tieneClave: libros.claveGoogle() !== "" }; });
+app.get("/api/libros/calibre", async () => ({ ...libros.ajustesCalibre(), auto: libros.autoDias() }));
+app.put("/api/libros/calibre", async (req) => {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  libros.guardarCalibre(b);
+  if (b.auto !== undefined) libros.guardarAuto(Number(b.auto));
+  return { ...libros.ajustesCalibre(), auto: libros.autoDias() };
+});
+app.post("/api/libros/calibre/importar", async (req) => envolver(() => libros.importarCalibre((((req.body ?? {}) as Record<string, unknown>).origen as "casa" | "fuera" | undefined) ?? "auto")));
 app.get("/api/diario/estrenos", async () => envolver(() => diario.estrenos()));
 app.get("/api/tmdb/:tipo/:id/donde", async (req) => {
   const p = req.params as Record<string, string>;
@@ -472,5 +486,6 @@ process.on("SIGINT", close);
 
 await app.listen({ port: PORT, host: "0.0.0.0" });
 trakt.iniciarAuto();
+libros.iniciarAuto();
 copiaauto.iniciarAuto();
 app.log.info(`Mementos ${APP_VERSION} escuchando en el puerto ${PORT}`);

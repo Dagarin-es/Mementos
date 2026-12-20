@@ -4,11 +4,14 @@ import { db } from "./db.js";
 import { cifrar, descifrar } from "./musica.js";
 
 export type Tipo = "tv" | "movie";
+export type TipoDiario = Tipo | "book";
 export type Estado = "pendiente" | "viendo" | "visto" | "dejada";
 export interface Item {
-  id: number; tipo: Tipo; tmdb_id: number; titulo: string; anio: number; poster: string | null; sinopsis: string;
+  id: number; tipo: TipoDiario; tmdb_id: number; titulo: string; anio: number; poster: string | null; sinopsis: string;
   estado: Estado; nota: number; comentario: string; visto_en: number; eps: string[]; total_eps: number; created_at: number; updated_at: number;
   liked: boolean; estreno: string; eps_fechas: Record<string, number>; revistas: number[];
+  /** 0.22 (libros): autor e id externo (ISBN, id de Google Books o de Calibre). */
+  autor: string; ext_id: string;
 }
 export interface Resultado { tmdbId: number; tipo: Tipo; titulo: string; anio: number; poster: string | null; sinopsis: string; estreno: string }
 
@@ -78,7 +81,10 @@ export async function temporada(id: number, n: number) {
 }
 
 /** Temporadas y próxima emisión de una serie, para la vista de lista. Se guarda en memoria 12 horas (no se toca la base de datos). */
-export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean; capsPorTemporada: Record<string, number>; prevista: boolean; posters: Record<string, string> }
+export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean; capsPorTemporada: Record<string, number>; prevista: boolean; posters: Record<string, string>; fuenteTrakt?: boolean }
+/** Fuente de fechas de reserva (Trakt, 0.22): solo se pide cuando TMDB no da fecha ni de capítulo ni de temporada. */
+export let fechaDeReserva: ((tmdbId: number) => Promise<{ fecha: string; t: number; e: number } | null>) | null = null;
+export const registrarFechaDeReserva = (f: typeof fechaDeReserva) => { fechaDeReserva = f; };
 const cacheInfo = new Map<number, { t: number; v: InfoSerie }>();
 export async function infoSeries(ids: number[]): Promise<Record<number, InfoSerie>> {
   const out: Record<number, InfoSerie> = {};
@@ -96,9 +102,13 @@ export async function infoSeries(ids: number[]): Promise<Record<number, InfoSeri
         if (!proxima && Number(n?.season_number ?? 0) > 0) {
           try { const t = await tmdb(`/tv/${id}/season/${n.season_number}`); if (t?.air_date) { proxima = String(t.air_date); prevista = true; } } catch { /* sin fecha de temporada */ }
         }
+        let detalleTrakt: { t: number; e: number } | null = null;
+        if (!proxima && fechaDeReserva) {
+          try { const x = await fechaDeReserva(id); if (x) { proxima = x.fecha; prevista = true; detalleTrakt = { t: x.t, e: x.e }; } } catch { /* sin Trakt */ }
+        }
         const v: InfoSerie = {
           temporadas: ((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0 && (s.episode_count > 0 || s.air_date)).length,
-          proxima, prevista, proximaT: Number(n?.season_number ?? 0), proximaE: Number(n?.episode_number ?? 0),
+          proxima, prevista, proximaT: Number(n?.season_number ?? detalleTrakt?.t ?? 0), proximaE: Number(n?.episode_number ?? detalleTrakt?.e ?? 0), fuenteTrakt: detalleTrakt !== null,
           posters: Object.fromEntries(((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0 && s.poster_path).map((s) => [String(s.season_number), `https://image.tmdb.org/t/p/w342${s.poster_path}`])),
           enEmision: j.in_production === true && j.status !== "Ended" && j.status !== "Canceled",
           capsPorTemporada: Object.fromEntries(((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0).map((s) => [String(s.season_number), Number(s.episode_count ?? 0)])),
@@ -146,7 +156,7 @@ export async function estrenos(): Promise<Estreno[]> {
   const info = await infoSeries(series.map((i) => i.tmdb_id)).catch(() => ({} as Record<number, InfoSerie>));
   for (const i of series) {
     const f = info[i.tmdb_id];
-    const det = (f?.proximaT ? `T${f.proximaT}·E${f.proximaE}` : "Próximo capítulo") + (f?.prevista ? " · prevista" : "");
+    const det = (f?.proximaT ? `T${f.proximaT}·E${f.proximaE}` : "Próximo capítulo") + (f?.prevista ? (f.fuenteTrakt ? " · prevista (Trakt)" : " · prevista") : "");
     if (f?.proxima && f.proxima >= hoy) out.push({ id: i.id, tipo: "tv", titulo: i.titulo, poster: i.poster, fecha: f.proxima, detalle: det, origen: "serie" });
     else if (f && !f.proxima && f.proximaT > 0) out.push({ id: i.id, tipo: "tv", titulo: i.titulo, poster: i.poster, fecha: "", detalle: det, origen: "serie" }); // sin fecha todavía
   }
@@ -162,7 +172,7 @@ export async function estrenos(): Promise<Estreno[]> {
           cacheEstreno.set(k, v);
         } catch { continue; }
       }
-      if (v.v.fecha && v.v.fecha >= hoy) out.push({ id: i.id, tipo: i.tipo, titulo: i.titulo, poster: i.poster, fecha: v.v.fecha, detalle: v.v.detalle, origen: "pendiente" });
+      if (v.v.fecha && v.v.fecha >= hoy) out.push({ id: i.id, tipo: i.tipo as Tipo, titulo: i.titulo, poster: i.poster, fecha: v.v.fecha, detalle: v.v.detalle, origen: "pendiente" });
     }
   };
   await Promise.all([obrero(), obrero(), obrero(), obrero(), obrero(), obrero()]);
@@ -181,12 +191,12 @@ const fechasLimpias = (v: unknown, eps: string[]): Record<string, number> => {
 const maxFecha = (f: Record<string, number>) => Math.max(0, ...Object.values(f));
 
 export const lista = (tipo?: string): Item[] =>
-  (tipo === "tv" || tipo === "movie"
+  (tipo === "tv" || tipo === "movie" || tipo === "book"
     ? db.prepare("SELECT * FROM media_items WHERE tipo = ? ORDER BY updated_at DESC").all(tipo)
     : db.prepare("SELECT * FROM media_items ORDER BY updated_at DESC").all()).map(fila);
 export const uno = (id: number): Item | undefined => { const r = db.prepare("SELECT * FROM media_items WHERE id = ?").get(id); return r ? fila(r) : undefined; };
 
-const TIPOS = new Set(["tv", "movie"]);
+const TIPOS = new Set(["tv", "movie", "book"]);
 const ESTADOS = new Set(["pendiente", "viendo", "visto", "dejada"]);
 
 export function notaValida(n: unknown): number {
@@ -196,7 +206,7 @@ export function notaValida(n: unknown): number {
 
 export function crear(b: Record<string, unknown>): Item {
   const tipo = String(b.tipo ?? "");
-  if (!TIPOS.has(tipo)) throw new Error("El tipo debe ser tv o movie");
+  if (!TIPOS.has(tipo)) throw new Error("El tipo debe ser tv, movie o book");
   const titulo = String(b.titulo ?? "").trim();
   if (!titulo) throw new Error("Falta el título");
   const tmdbId = Number.isInteger(b.tmdb_id) ? (b.tmdb_id as number) : 0;
@@ -204,14 +214,23 @@ export function crear(b: Record<string, unknown>): Item {
     const ya = db.prepare("SELECT id FROM media_items WHERE tipo = ? AND tmdb_id = ?").get(tipo, tmdbId) as { id: number } | undefined;
     if (ya) return uno(ya.id)!;
   }
+  const autor = String(b.autor ?? "").trim(); const extId = String(b.ext_id ?? "").trim();
+  if (tipo === "book") { // sin duplicados: por id externo o por título + autor
+    const ya = (extId
+      ? db.prepare("SELECT id FROM media_items WHERE tipo = 'book' AND ext_id = ?").get(extId)
+      : undefined) ?? db.prepare("SELECT id FROM media_items WHERE tipo = 'book' AND lower(titulo) = lower(?) AND lower(autor) = lower(?)").get(titulo, autor);
+    if (ya) return uno((ya as { id: number }).id)!;
+  }
   const estado = ESTADOS.has(String(b.estado)) ? String(b.estado) : "pendiente";
   const ahora = Date.now();
-  const r = db.prepare(`INSERT INTO media_items (tipo, tmdb_id, titulo, anio, poster, sinopsis, estado, nota, comentario, visto_en, eps, total_eps, created_at, updated_at, liked, estreno, eps_fechas, revistas)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+  // Un libro leído puede no tener fecha (importado de Calibre): se guarda 0 y no «hoy»
+  const sinFecha = tipo === "book" && b.visto_en === 0;
+  const r = db.prepare(`INSERT INTO media_items (tipo, tmdb_id, titulo, anio, poster, sinopsis, estado, nota, comentario, visto_en, eps, total_eps, created_at, updated_at, liked, estreno, eps_fechas, revistas, autor, ext_id)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     tipo, tmdbId, titulo, Number.isInteger(b.anio) ? b.anio as number : 0, typeof b.poster === "string" && b.poster ? b.poster : null, String(b.sinopsis ?? ""),
-    estado, b.nota === undefined ? 0 : notaValida(b.nota), String(b.comentario ?? ""), Number.isFinite(b.visto_en) ? Number(b.visto_en) : (estado === "visto" ? ahora : 0),
+    estado, b.nota === undefined ? 0 : notaValida(b.nota), String(b.comentario ?? ""), Number.isFinite(b.visto_en) ? Number(b.visto_en) : (estado === "visto" && !sinFecha ? ahora : 0),
     JSON.stringify(Array.isArray(b.eps) ? b.eps.map(String) : []), Number.isInteger(b.total_eps) ? b.total_eps as number : 0, ahora, ahora,
-    b.liked ? 1 : 0, String(b.estreno ?? ""), JSON.stringify(fechasLimpias(b.eps_fechas, Array.isArray(b.eps) ? b.eps.map(String) : [])), JSON.stringify(revistasLimpias(b.revistas)));
+    b.liked ? 1 : 0, String(b.estreno ?? ""), JSON.stringify(fechasLimpias(b.eps_fechas, Array.isArray(b.eps) ? b.eps.map(String) : [])), JSON.stringify(revistasLimpias(b.revistas)), autor, extId);
   return uno(Number(r.lastInsertRowid))!;
 }
 
@@ -223,7 +242,7 @@ export function cambiar(id: number, b: Record<string, unknown>): Item {
   if (b.estado !== undefined) {
     if (!ESTADOS.has(String(b.estado))) throw new Error("Estado no válido");
     n.estado = b.estado as Estado;
-    if (n.estado === "visto" && !n.visto_en) n.visto_en = Date.now();
+    if (n.estado === "visto" && !n.visto_en && !(n.tipo === "book" && b.visto_en === 0)) n.visto_en = Date.now();
     // «Dejada»: guarda la fecha de lo último que viste (el último capítulo con fecha); sin capítulos, ninguna
     if (n.estado === "dejada") n.visto_en = maxFecha(n.eps_fechas) || 0;
     else if (n.estado !== "visto") n.visto_en = 0;
@@ -239,6 +258,7 @@ export function cambiar(id: number, b: Record<string, unknown>): Item {
   if (b.titulo !== undefined && String(b.titulo).trim()) n.titulo = String(b.titulo).trim();
   if (b.anio !== undefined && Number.isInteger(b.anio)) n.anio = b.anio as number;
   if (b.sinopsis !== undefined) n.sinopsis = String(b.sinopsis);
+  if (b.autor !== undefined) n.autor = String(b.autor).trim();
   if (b.total_eps !== undefined && Number.isInteger(b.total_eps)) n.total_eps = b.total_eps as number;
   // Una serie con todos los capítulos vistos está vista (con la fecha del último); con alguno, «viendo»; si quitas alguno, deja de estar vista
   if (n.tipo === "tv" && Array.isArray(b.eps)) {
@@ -247,8 +267,8 @@ export function cambiar(id: number, b: Record<string, unknown>): Item {
     else if (n.eps.length > 0 && (n.estado === "pendiente" || n.estado === "visto") && n.total_eps > 0) { n.estado = "viendo"; n.visto_en = 0; }
     else if (n.eps.length > 0 && n.estado === "pendiente") n.estado = "viendo";
   }
-  db.prepare("UPDATE media_items SET titulo=?, anio=?, sinopsis=?, estado=?, nota=?, comentario=?, visto_en=?, eps=?, total_eps=?, updated_at=?, liked=?, estreno=?, eps_fechas=?, revistas=? WHERE id=?")
-    .run(n.titulo, n.anio, n.sinopsis, n.estado, n.nota, n.comentario, n.visto_en, JSON.stringify(n.eps), n.total_eps, Date.now(), n.liked ? 1 : 0, n.estreno, JSON.stringify(n.eps_fechas), JSON.stringify(n.revistas), id);
+  db.prepare("UPDATE media_items SET titulo=?, anio=?, sinopsis=?, estado=?, nota=?, comentario=?, visto_en=?, eps=?, total_eps=?, updated_at=?, liked=?, estreno=?, eps_fechas=?, revistas=?, autor=? WHERE id=?")
+    .run(n.titulo, n.anio, n.sinopsis, n.estado, n.nota, n.comentario, n.visto_en, JSON.stringify(n.eps), n.total_eps, Date.now(), n.liked ? 1 : 0, n.estreno, JSON.stringify(n.eps_fechas), JSON.stringify(n.revistas), n.autor, id);
   return uno(id)!;
 }
 

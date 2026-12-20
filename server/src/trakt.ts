@@ -341,3 +341,25 @@ export async function empujar(antes: diario.Item | undefined, d: diario.Item) {
     }
   } catch { /* si Trakt no responde, el diario no se resiente */ }
 }
+
+
+// ---------- Fechas de reserva (0.22) ----------
+/** Próximo capítulo de una serie según Trakt, para cuando TMDB no tiene día. La hora de Trakt (UTC) se pasa al día de España. */
+export function diaEnEspana(iso: string): string {
+  const d = new Date(iso); if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+const cacheReserva = new Map<number, { t: number; v: { fecha: string; t: number; e: number } | null }>();
+async function proximoEpisodio(tmdbId: number): Promise<{ fecha: string; t: number; e: number } | null> {
+  const c = cacheReserva.get(tmdbId); if (c && Date.now() - c.t < 12 * 3600_000) return c.v;
+  if (!leerToken() || !clientId()) return null;
+  const busca = (await (await pedir(`/search/tmdb/${tmdbId}?type=show`)).json()) as any[];
+  const id = busca?.[0]?.show?.ids?.trakt; let v: { fecha: string; t: number; e: number } | null = null;
+  if (id) {
+    const tk = await tokenValido();
+    const r = await fetch(`${API}/shows/${id}/next_episode?extended=full`, { headers: cabeceras(clientId(), tk), signal: AbortSignal.timeout(20_000) });
+    if (r.status === 200) { const j = (await r.json()) as any; const f = diaEnEspana(String(j.first_aired ?? "")); if (f) v = { fecha: f, t: Number(j.season ?? 0), e: Number(j.number ?? 0) }; }
+  }
+  cacheReserva.set(tmdbId, { t: Date.now(), v }); return v;
+}
+diario.registrarFechaDeReserva(proximoEpisodio);

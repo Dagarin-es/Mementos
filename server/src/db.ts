@@ -77,6 +77,9 @@ const MIGRATIONS: string[] = [
    CREATE TABLE music_listens (
      id INTEGER PRIMARY KEY, song_id TEXT NOT NULL, title TEXT NOT NULL, artist TEXT NOT NULL DEFAULT '', album TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL);
    CREATE INDEX music_listens_at ON music_listens (at);`,
+  // 0.22: libros en el diario (tipo 'book'): autor y un id externo (ISBN o id de Google Books / Calibre) para no duplicar.
+  `ALTER TABLE media_items ADD COLUMN autor TEXT NOT NULL DEFAULT '';
+   ALTER TABLE media_items ADD COLUMN ext_id TEXT NOT NULL DEFAULT '';`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

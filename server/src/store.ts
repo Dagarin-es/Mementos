@@ -377,6 +377,7 @@ export function exportBackup() {
       tipo: m.tipo, tmdbId: m.tmdb_id, titulo: m.titulo, anio: m.anio, poster: m.poster, sinopsis: m.sinopsis, estado: m.estado, nota: m.nota,
       comentario: m.comentario, vistoEn: m.visto_en, eps: JSON.parse(String(m.eps)), totalEps: m.total_eps,
       liked: !!m.liked, estreno: m.estreno, epsFechas: JSON.parse(String(m.eps_fechas ?? "{}")), revistas: JSON.parse(String(m.revistas ?? "[]")),
+      autor: m.autor ?? "", extId: m.ext_id ?? "",
     })),
     // 0.19: cada escucha de música con su fecha
     musicaEscuchas: db.prepare("SELECT song_id AS id, title, artist, album, at FROM music_listens ORDER BY at").all(),
@@ -419,6 +420,8 @@ export async function importBackup(b: ReturnType<typeof exportBackup> | Record<s
       restored++;
     }
     for (const m of (o.diario ?? []) as Record<string, any>[]) {
+      if (m.tipo === "book") { try { diario.crear({ tipo: "book", titulo: m.titulo, anio: m.anio, poster: m.poster, sinopsis: m.sinopsis, estado: m.estado, nota: m.nota,
+          comentario: m.comentario, visto_en: m.vistoEn ?? 0, liked: m.liked, autor: m.autor, ext_id: m.extId, revistas: m.revistas }); } catch { /* ficha rara */ } continue; }
       const ya = m.tmdbId > 0
         ? db.prepare("SELECT id FROM media_items WHERE tipo = ? AND tmdb_id = ?").get(m.tipo, m.tmdbId)
         : db.prepare("SELECT id FROM media_items WHERE tipo = ? AND tmdb_id = 0 AND titulo = ? AND anio = ?").get(m.tipo, m.titulo, m.anio ?? 0);
