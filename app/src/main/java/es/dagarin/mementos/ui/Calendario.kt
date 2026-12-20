@@ -1,6 +1,7 @@
 package es.dagarin.mementos.ui
 
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -135,6 +136,15 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
     val primero = mes.atDay(1).dayOfWeek.value - 1
 
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // La ventana a pantalla completa no hereda el color de los iconos de la barra de estado: se ajusta al tema
+        val vista = androidx.compose.ui.platform.LocalView.current
+        val claro = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+        SideEffect {
+            (vista.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
+                val c = androidx.core.view.WindowCompat.getInsetsController(w, vista)
+                c.isAppearanceLightStatusBars = claro; c.isAppearanceLightNavigationBars = claro
+            }
+        }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -145,14 +155,16 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
                     BotonCristal("Seguir", icono = Icons.Default.Add) { elegirTipo = true }
                 }
                 // Qué se ve (con texto) y cómo: mes o agenda
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     ChipCristal("Vistos", Icons.Default.Visibility, vistas) { if (!(vistas && !proximos)) vistas = !vistas }
                     ChipCristal("Próximos", Icons.Default.Event, proximos) { if (!(proximos && !vistas)) proximos = !proximos }
                     Segmented(listOf(Segmento("Mes", 0, Icons.Default.CalendarMonth), Segmento("Agenda", 0, Icons.Default.ViewAgenda)), if (agenda) 1 else 0, { agenda = it == 1 })
                 }
-                LazyRow(Modifier.padding(bottom = 4.dp), contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("tv", "movie", "pod", "mus").forEach { t ->
-                        item(key = t) { ChipCristal(nombreTipo(t), icono(t), t in tipos) { tipos = if (t in tipos) tipos - t else tipos + t } }
+                        ChipCristal(nombreTipo(t), icono(t), t in tipos) { tipos = if (t in tipos) tipos - t else tipos + t }
                     }
                 }
                 if (!agenda) {

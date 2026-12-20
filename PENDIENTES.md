@@ -7,6 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **Búsqueda general: «Mi contenido» / «Fuera»** (Daniel, 20-dic-2026; app y web): selector encima del buscador. «Fuera» busca información en TMDB (series y películas; ya hay clave), **Open Library** (libros) y **MusicBrainz** (discos y artistas), cada uno sin clave salvo TMDB, filtrado por el ámbito desde el que se abrió (la lupa de cada sección). Cada resultado abre una ficha con la información (carátula, año, sinopsis o datos) y desde ahí se añade o se sigue. Libros y discos de fuera: solo consulta hasta que existan Libros y el diario de música. Web: el servidor hace de proxy. La app busca directo, sin servidor.
 - [ ] **Pulsar un episodio no lo pone a sonar; Reproducir con cola** (Daniel, 20-dic-2026; app y web):
   - Pulsar un episodio (lista de un podcast, Novedades, Corazones, búsqueda) abre la **pantalla del reproductor en modo vista previa**: carátula, título, notas, capítulos, Info, corazón, «A continuación» y «Añadir a lista», **sin reproducir** y sin tocar lo que suene (si ya suena otra cosa, sigue sonando). Si el episodio pulsado es el que ya suena, se abre el reproductor normal.
   - En la vista previa, **Reproducir** lo pone a sonar. Si ya sonaba otro episodio, el nuevo suena ya y **el anterior queda justo a continuación, en el punto donde estaba**, con su cola detrás. Con la reproducción parada, simplemente suena el nuevo.
@@ -14,6 +15,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
   - Los widgets y Android Auto siguen reproduciendo al pulsar (no tienen vista previa).
   - Decidido con Daniel; no hay ventana nueva de ficha: es el propio reproductor sin reproducir.
 - [ ] **Botón «Capítulos» en el reproductor** (Daniel, 20-dic-2026; app y web): en la fila de cristal (junto a Info, CC y En cola), solo si el episodio tiene capítulos, con su número («Capítulos 12»); al pulsarlo la pantalla baja hasta el índice de capítulos existente (carátula, título, minuto; al pulsar uno salta a él), igual que CC con los subtítulos. No se cambia el índice.
+- [x] **Arreglado en `main`, sin versión**: cabecera del calendario (los chips se salían y el segmento Mes/Agenda quedaba cortado; ahora se reparten en filas) y los iconos de la barra de estado, que salían blancos sobre fondo claro. Sin ver en móvil.
 - [x] **Arreglado en `main`, sin versión** (Daniel, 20-dic-2026): al volver a entrar en el episodio que ya suena, se recargaba (se cortaba y «descargaba» 1-2 s). `PlayerHolder.playEpisode/playQueue` y `player.ts` `play/playQueue` ya no recargan si es el mismo episodio. Sin probar en móvil; sale en la próxima «genera».
 - [ ] **Revisar la 0.21.0 en el móvil** (gestos sin ver en dispositivo real; avisos de estreno; copia automática con hora y día; descargas; calendario).
 - [ ] **«Deshacer»** tras un gesto (hoy el mismo gesto lo revierte). Bajar en el reproductor = cerrar: no hecho.
