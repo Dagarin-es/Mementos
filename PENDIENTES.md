@@ -8,6 +8,9 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 ## Abierto
 - [ ] **Cabecera (pedido 20-dic-2026, 01:57, sin generar)**: los botones redondos se comen el título en Podcasts y Películas. Propuesta: **una sola píldora de cristal** con los iconos (lista/mosaico, actualizar, añadir, ordenar, calendario y Ajustes dentro), en app y web; en pantallas estrechas, los que no quepan pasan al menú ⋮. Píldora vertical: descartada de entrada (a confirmar con Daniel).
+- [ ] **Cabecera, giro (20-dic-2026, 02:05)**: Daniel prefiere **Ajustes en el icono de Mementos de la izquierda** (en pantallas con «volver», el logo sigue volviendo). Así se gana ese espacio y la píldora de la derecha pierde el ⋮ de Ajustes. A decidir con él.
+- [ ] **Botón «Mementos» abajo** (el diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado, con las fechas que ya se guardan). A definir qué lleva. Con Podcasts, Música, Series, Películas, Libros y Buscar ya son 7 iconos: decidir qué se quita o cómo se agrupa.
+- [ ] **Lupas**: quitar la lupa propia de cada barra; la lupa abre la búsqueda global ya filtrada por la sección (Podcasts, Música, Series, Películas). Música deja su pestaña lupa.
 - [ ] **Bug en Novedades (app)**: con la lupa añadida, el segmento «Novedades» queda estrecho y su contador se ve como una barra. Quitar el contador del segmento (ya sale en la ficha «Todas»).
 - [ ] **Aviso de estreno**: opcional, desactivado por defecto (Daniel lo pidió como opcional; no se hizo en la 0.19.0).
 - [ ] Música en la app: su búsqueda sigue siendo la pestaña lupa propia (la búsqueda global también existe, en el menú inferior).
