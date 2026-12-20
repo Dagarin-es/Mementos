@@ -3,55 +3,34 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
+- Daniel dio por terminados los checklists de las 0.18.8 a 0.20.0 (20-dic-2026). **Android Auto no lo ha revisado**; no insistir.
 - 0.20.0 entregada (zip + PDF); antes 0.19.2 y 0.19.1 y 0.19.0 (zip + PDF) y subida a `main`. Daniel confirmó que la importación de series de Trakt funciona (0.18.7).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] **Gestos que faltan** (aprobados en la tabla de Daniel, 20-dic-2026): álbumes y playlists en lista (← a continuación · → quitar la descarga), series y películas ya vistas (← «Volver a ver»), reproductor (← siguiente · → anterior; bajar = cerrar), y «Deshacer» tras un gesto largo (hoy: el mismo gesto en la fila ya cambiada lo revierte). La fecha de «Vista» por gesto es siempre hoy (la ficha deja cambiarla).
-- [ ] **Pantalla «Mementos»** (el diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado). Hoy es solo icono + «próximamente»; Daniel aún no ha definido qué lleva.
+### De la revisión de la 0.20.0 (Daniel, 20-dic-2026; checklist dado por terminado, Android Auto sin revisar)
+- [ ] **Gestos mal dibujados**: en episodios, cola, canciones de un álbum y playlists, al deslizar la fila se superpone sobre el texto de abajo; unos gestos funcionan y otros no. Revisar todos (`GestoFila`).
+- [ ] **Descargas de música**:
+  - Ver el detalle (canciones) de lo descargado al abrir un álbum o playlist descargado.
+  - Marcar con un icono las canciones descargadas en álbumes, playlists, etc.; en ellas, en vez de «Descargar» sale «Borrar descarga».
+  - Tamaño de cada canción junto a ella; el cuadro de arriba (canciones y MB) más visible.
+  - «Reintentar» solo si algo ha fallado.
+  - Quitar el ⋮ del cuadro y poner las canciones con cristal (hoy salen planas).
+  - Selección múltiple para descargar (el gesto ayuda).
+- [ ] **Calendario**:
+  - Pantalla completa (no ventana).
+  - Texto «Vistos» y «Próximos» junto a los iconos de cabecera.
+  - Vista **Agenda** además de Mes: se coloca en hoy, lo más antiguo hacia arriba y lo más reciente hacia abajo.
+  - Calendario menos alto (menos espacio por día) y menos hueco entre mes/año y la cuadrícula.
+  - «Hoy» en la cabecera del mes; «x cosas este mes» pasa a un número entre paréntesis junto al mes.
+- [ ] **Copia automática** (app y servidor): quitar «cada 12 horas» y «cada 3 días»; elegir la hora y, si es semanal, el día de la semana; quitar la tarjeta «Copia de seguridad» y dejar junto a «Hacer ahora» un botón «Importar copia» que abra el selector de archivos.
+- [ ] **Web**: botón de ordenar a la derecha de la píldora de pestañas, tras la lupa, en un cuadro aparte.
+
+### Antes
+- [ ] **Gestos que faltan** (tabla aprobada): álbumes y playlists en lista (← a continuación · → quitar la descarga), series y películas ya vistas (← «Volver a ver»), reproductor (← siguiente · → anterior; bajar = cerrar), y «Deshacer» tras un gesto (hoy el mismo gesto lo revierte). La fecha de «Vista» por gesto es siempre hoy.
+- [ ] **Pantalla «Mementos»** (diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado). Hoy solo icono + «próximamente»; Daniel aún no ha definido qué lleva.
 - [ ] **Aviso de estreno**: opcional, desactivado por defecto.
 - [ ] «Tu año en Mementos»: solo idea futura.
-
-## Probar la 0.20.0 (lo primero)
-- [ ] Botones: selector de modo, pestañas internas y chips del calendario, en claro y en oscuro (hundido / elevado).
-- [ ] Gestos en Novedades, episodios, Corazones, En cola, canciones, Descargas, lista de Series y Películas y capítulos de la ficha; Ajustes → General → Gestos (interruptor por gesto).
-
-## Probar la 0.19.2
-- [ ] Calendario: deslizar entre meses, iconos de tipo en cada día, ojo y calendario separados.
-- [ ] Podcasts sin ⋮: «Vaciar» junto a «Todas»; «Editar lista» al elegir una lista.
-- [ ] Ajustes en dos líneas con Libros y Mementos; Mementos al final del menú inferior; ya no se cambia de sección deslizando.
-
-## Probar la 0.19.1
-- [ ] Cabecera en píldora en Podcasts, Música, Series y Películas: el título ya no se corta.
-- [ ] Logo arriba a la izquierda → menú con Ajustes, versión y Cambios; en pantallas con «volver» sigue volviendo.
-- [ ] Menú inferior: icono Mementos (próximamente) y sin Buscar; lupas de cada sección → búsqueda global filtrada.
-- [ ] Novedades sin barra rara. Calendario: iconos Vistas/Estrenos arriba y chips de cristal pulsados/apagados (app y web).
-
-## Probar la 0.19.0 (lo primero)
-- [ ] Calendario único (app y web) desde Series, Películas, Podcasts y Música: filtros, colores, leyenda, estrenos, dejadas marcadas, escuchados y música con fecha (la música solo cuenta desde esta versión).
-- [ ] Serie dejada con temporadas completas: sale en Visto y en Dejadas. Película: al marcar vista sale la fecha de estreno / hoy / otra.
-- [ ] Orden, búsqueda y enlaces TMDB / Trakt en la ficha; «La he vuelto a ver»; ⓘ de capítulo; «Dónde verla (España)» al añadir y en la ficha.
-- [ ] Cabeceras nuevas; Podcasts con segunda barra de listas y contadores sin escuchar; total en el icono del menú; búsqueda global.
-- [ ] Ajustes → Series y películas (TMDB y Trakt) y Ajustes → Podcasts (OPML).
-- [ ] Copia automática en la app (carpeta de Drive con el selector) y en el servidor (Ajustes → Copia automática, web).
-- [ ] Web (Docker): `bash /opt/actualizar-mementos.sh`.
-
-## Sin probar de la 0.18.8
-- [ ] Serie con varias temporadas → Visto → «Día de estreno de cada capítulo»: cada capítulo con su fecha; si quedan sin emitir, sigue en Viendo con aviso.
-- [ ] Estado «Dejada» en Series y Películas (pestaña «Dejadas»); en Trakt debe quedar oculta y no como pendiente (**`POST /users/hidden/dropped` sin confirmar**; si falla, usa `progress_watched`).
-- [ ] Trakt «Traer ahora»: trae todas las páginas (llegan más series y notas que antes) y las dejadas en Trakt entran como «Dejada».
-- [ ] Ficha (app y web): fecha bajo la carátula, corazón junto al título, botones a la derecha centrados, «cambiar» visible.
-- [ ] Botón Sincronizar junto al calendario (app y web).
-- [ ] Lista de series: temporadas, capítulos, última vez, nota, corazón y próxima emisión.
-- [ ] Web: sin óvalo al pasar el ratón por los mosaicos.
-- [ ] Web (Docker): `bash /opt/actualizar-mementos.sh`.
-
-## Sin probar de versiones anteriores (van en el PDF)
-- [ ] **Android Auto entero** (apartado aparte): raíz Podcasts | Música, capítulos con anterior/siguiente, carátula y título por capítulo, botones de salto, corazón y siguiente, carpetas con icono, Corazones, carpeta Música (sigue con el resto del álbum o playlist), tarjeta dividida y panel ancho.
-- [ ] 0.17: Ajustes → Series y películas (TMDB); búsqueda, capítulos, nota y comentario; añadir a mano; quitar pestañas (una, todas, Podcasts); widgets sin «Música y Podcasts».
-- [ ] 0.18: corazón en Series y Películas, película Visto con fecha, serie con fecha por capítulo, calendario, mosaico/lista, Trakt (conectar, copiar código, abrir, comprobar ya), notas y fechas traídas, lo nuevo se manda a Trakt, copia de seguridad conserva corazón, estreno y fechas.
-- [ ] 0.16: notas con estrellas en episodio y canción (7 → 4 estrellas en Navidrome); pestaña ♥ (8+) y En cola con icono; música recordada al cerrar; deslizar entre secciones; widgets Seguir escuchando 2×1 y Novedades; minirreproductor web.
-- Formato del PDF de comprobaciones: casillas **en blanco**, **Android Auto en un apartado independiente**, quitar lo que Daniel ya marcó, y mantener las novedades de la versión + lo sin marcar de las anteriores.
 
 ## Sin confirmar contra servicios reales
 - Trakt: orden para ocultar series dejadas (`POST /users/hidden/dropped` y `/remove`, con alternativa `progress_watched`); flujo PKCE; progreso por serie a escala (429).
@@ -77,4 +56,3 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Descartados: nivelar volumen, saltar silencios, velocidad por podcast, capítulos incrustados en MP3, escribir etiquetas en archivos de música / carpeta de música / MusicBrainz (no volver a proponerlo).
 - Contacto de la landing: `mementos@dagarin.com`.
 
-- Hecho sin versionar (cabecera): píldora única de acciones, Ajustes en el logo, icono «Mementos» (próximamente), sin «Buscar» en el menú, lupas a la búsqueda global, contador de Novedades quitado, calendario con filtros Vistas/Estrenos en la cabecera y chips de cristal. Falta: pantalla real de Mementos (diario).
