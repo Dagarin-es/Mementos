@@ -112,11 +112,11 @@ export async function infoSeries(ids: number[]): Promise<Record<number, InfoSeri
         }
         // Serie nueva sin «próximo capítulo» en TMDB: estreno de su primera temporada futura o el de la serie
         let tFecha = 0;
-        if (!proxima && !n) {
+        if (!proxima) {
           const hoyS = new Date().toISOString().slice(0, 10);
           const fut = ((j.seasons ?? []) as any[]).filter((x) => x.season_number > 0 && x.air_date && String(x.air_date) >= hoyS).sort((x, y) => String(x.air_date).localeCompare(String(y.air_date)))[0];
-          if (fut) { proxima = String(fut.air_date); prevista = true; tFecha = Number(fut.season_number); }
-          else if (j.first_air_date && String(j.first_air_date) >= hoyS) { proxima = String(j.first_air_date); tFecha = 1; }
+          if (fut) { proxima = String(fut.air_date); prevista = true; if (!n) tFecha = Number(fut.season_number); }
+          else if (j.first_air_date && String(j.first_air_date) >= hoyS) { proxima = String(j.first_air_date); if (!n) tFecha = 1; }
         }
         let detalleTrakt: { t: number; e: number } | null = null;
         if (!proxima && fechaDeReserva) {

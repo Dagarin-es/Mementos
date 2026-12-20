@@ -86,14 +86,14 @@ class TmdbApi(private val ajustes: Ajustes) {
             if (d.isNotBlank() && d != "null") { fecha = d; prevista = true }
         }
         // Serie nueva sin «próximo capítulo» en TMDB (caso de una serie que estrena en enero): se usa el estreno de su primera temporada futura o el de la serie
-        if (fecha.isBlank() && sn == 0) {
+        if (fecha.isBlank()) {
             val hoyS = java.time.LocalDate.now().toString()
             val temp = (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }
                 .filter { it.optInt("season_number") > 0 && it.optString("air_date").let { d -> d.isNotBlank() && d != "null" && d >= hoyS } }
                 .minByOrNull { it.optString("air_date") }
             val fa = j.optString("first_air_date").takeIf { it.isNotBlank() && it != "null" && it >= hoyS }.orEmpty()
-            if (temp != null) { fecha = temp.optString("air_date"); sn2 = temp.optInt("season_number"); en2 = 1; prevista = true }
-            else if (fa.isNotBlank()) { fecha = fa; sn2 = 1; en2 = 1 }
+            if (temp != null) { fecha = temp.optString("air_date"); if (sn == 0) { sn2 = temp.optInt("season_number"); en2 = 1 }; prevista = true }
+            else if (fa.isNotBlank()) { fecha = fa; if (sn == 0) { sn2 = 1; en2 = 1 } }
         }
         // Ni el capítulo ni la temporada traen día: se mira en Trakt (si está conectado). TMDB manda siempre.
         if (fecha.isBlank()) runCatching { fechaDeReserva?.invoke(id) }.getOrNull()?.let { (f, t, e) -> fecha = f; sn2 = t; en2 = e; prevista = true; deTrakt = true }

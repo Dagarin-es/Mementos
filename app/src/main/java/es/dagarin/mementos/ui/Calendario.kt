@@ -91,14 +91,16 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
         if (!app.tmdb.configurado) return@LaunchedEffect
         val hoy = LocalDate.now().toString()
         val out = mutableListOf<Estreno>()
-        for (m in items.filter { it.tmdbId > 0 }.take(150)) {
+        // Primero lo que sigues (pendientes), luego lo que estás viendo y al final lo ya visto: con muchas series, lo nuevo nunca se queda fuera
+        val prioridad = mapOf("pendiente" to 0, "viendo" to 1, "visto" to 2)
+        for (m in items.filter { it.tmdbId > 0 && (it.estado in prioridad) && (it.tipo == "tv" || it.estado == "pendiente") }.sortedBy { prioridad[it.estado] ?: 3 }.take(400)) {
             val sigue = m.estado == "pendiente"
             if (m.tipo == "tv" && (m.estado == "viendo" || m.estado == "visto" || sigue)) {
                 val inf = app.tmdb.infoSerie(m.tmdbId)
                 if (inf == null) { if (sigue && m.estreno.isNotBlank() && m.estreno >= hoy) out += Estreno(m.tmdbId, m.tipo, m.titulo, m.poster, m.estreno.take(10), "Pendiente · estreno", true); continue }
                 val det = (if (inf.proximaT > 0) "T${inf.proximaT}·E${inf.proximaE}" else "Próximo capítulo") + if (inf.fuenteTrakt) " · prevista (Trakt)" else if (inf.prevista) " · prevista" else ""
                 if (inf.proxima.isNotBlank() && inf.proxima >= hoy) out += Estreno(m.tmdbId, "tv", m.titulo, m.poster, inf.proxima, det, sigue)
-                else if (inf.proxima.isBlank() && inf.proximaT > 0) out += Estreno(m.tmdbId, "tv", m.titulo, m.poster, "", det, sigue)
+                else if (inf.proxima.isBlank() && inf.proximaT > 0) out += Estreno(m.tmdbId, "tv", m.titulo, m.poster, if (sigue && m.estreno >= hoy) m.estreno.take(10) else "", det, sigue)
                 else if (sigue && m.estreno.isNotBlank() && m.estreno >= hoy) out += Estreno(m.tmdbId, m.tipo, m.titulo, m.poster, m.estreno.take(10), "Pendiente · estreno", true)
             } else if (sigue && m.estreno.isNotBlank() && m.estreno >= hoy) {
                 out += Estreno(m.tmdbId, m.tipo, m.titulo, m.poster, m.estreno.take(10), "Pendiente · estreno", true)
