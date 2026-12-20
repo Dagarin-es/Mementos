@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.24.0 — 20 dic 2026
+**Reproductor**
+- **No se pierde el punto de un episodio a medias**: al entrar por la cola arranca donde lo dejaste (antes empezaba en 0 y lo pisaba), no se pisa un punto guardado con una posición recién cargada, y al cambiar de episodio se apunta el punto exacto del que dejas.
+- **En cola**: lo que suena va el primero, en una tarjeta destacada con carátula grande («Suena ahora» / «En pausa»), y debajo lo que viene. App y web.
+**Widget**
+- Solo queda el widget **En cola** (el de «Seguir escuchando» se ha quitado): carátula más grande y sin «resetearse» entre pista y pista.
+**Calendario y series**
+- Las series nuevas que seguías no salían en el calendario si tenías muchas en el diario: ahora se mira primero lo pendiente y lo que estás viendo. Si TMDB da el capítulo sin día, se usa la fecha de la temporada o de la serie (app y servidor).
+**Libros**
+- Filtros «Quiero» y «Dejados» (antes «Quiero leer» y «Abandonados»); «Dejado» también en fichas y calendario.
+**Mosaico**
+- El texto bajo la carátula (por ejemplo «Leído») ya no se corta por la esquina.
+
 ## 0.23.0 — 20 dic 2026
 **Libros**
 - **Carátulas de Calibre-Web**: sus imágenes piden usuario y contraseña, así que ahora la importación las baja con tus credenciales y las guarda (app y servidor). Al importar de nuevo, los libros que ya tenías solo ganan la carátula; notas, fechas y comentarios no se tocan.

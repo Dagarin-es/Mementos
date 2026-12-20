@@ -213,3 +213,10 @@ Dos entregas por versión, con el mismo número:
 - Dejadas con comentario; fichas de temporada y de capítulo (`FichaTemporada`, `FichaCapitulo`; servidor `/api/tmdb/tv/:id/temporada/:n/info`). Series sin `next_episode_to_air`: estreno de temporada o de serie («prevista»). Gestos: banda a toda la altura (`matchParentSize`) y tarjeta de Ajustes con píldoras de color. Descargas: aviso según wifi.
 
 - **Posición de episodios (dic-2026)**: nunca se pierde el punto de un episodio a medias. Al entrar por la cola arranca en su `positionMs` (no en 0); `saveNow` no pisa un punto guardado >10 s con una posición <3 s; `onPositionDiscontinuity` guarda el punto exacto del episodio que se deja. Respetar esto en cualquier cambio del reproductor.
+
+## Hecho en la 0.24.0 (decisiones)
+- **Un solo widget: «En cola»** (`NovedadesWidget`, etiqueta «Mementos · En cola»). Quitado «Seguir escuchando» (`SeguirWidget`). `apuntarWidget` no borra lo que enseña cuando Media3 no tiene elemento actual un instante (evita que se «resetee»).
+- En cola (app): `ColaLista` lleva arriba la tarjeta «Suena ahora» (cabecera de la lista, `Reordenar(antes = 1)`); web `.cola-ahora`.
+- Calendario: los estrenos se calculan priorizando pendientes > viendo > vistos (hasta 400; antes `take(150)` por id dejaba fuera lo último añadido). Respaldo de fecha (temporada, serie, `m.estreno`) siempre que falte el día.
+- Libros: filtros «Quiero» / «Dejados». Mosaico: la celda ya no recorta el texto.
+

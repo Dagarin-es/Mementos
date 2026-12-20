@@ -84,7 +84,6 @@ object Widgets {
     fun actualizar(c: Context) {
         val ctx = c.applicationContext
         scope.launch {
-            runCatching { SeguirWidget().updateAll(ctx) }
             runCatching { NovedadesWidget().updateAll(ctx) }
         }
     }
@@ -152,33 +151,6 @@ private fun BotonCristal(suena: Boolean, accion: androidx.glance.action.Action, 
     }
 }
 
-class SeguirWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val app = context.applicationContext.app
-        val ultimo = context.getSharedPreferences("playback", Context.MODE_PRIVATE).getLong("last", 0L)
-        val ep = if (ultimo > 0) app.repo.dao.episode(ultimo)?.takeIf { !it.played } else null
-        val pod = ep?.let { app.repo.dao.podcastNow(it.podcastId) }
-        val b = bitmap(context, ep?.imageUrl ?: pod?.imageUrl, 300)
-        val suena = ep != null && WidgetEstado.ahora(context)?.let { it.episodio == ep.id && it.suena } == true
-        provideContent {
-            GlanceTheme {
-                Fondo(GlanceModifier.clickable(if (ep != null) entra(context, "widget_episodio" to ep.id) else entra(context))) {
-                    if (ep == null) Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) { Titulo("Seguir escuchando"); Sub("No tienes nada a medias") }
-                    else Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Caratula(b, 72)
-                            BotonCristal(suena, alternar(context, ep.id))
-                        }
-                        Spacer(GlanceModifier.width(10.dp))
-                        Column(GlanceModifier.defaultWeight()) { Titulo(ep.title, 2); Sub(pod?.title.orEmpty()) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-class SeguirReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = SeguirWidget() }
 
 // ───────────────────────── 2 · Novedades ─────────────────────────
 

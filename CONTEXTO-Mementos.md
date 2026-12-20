@@ -43,3 +43,6 @@ Nace la sección **Libros** (diario con Calibre-Web por OPDS, búsqueda en caste
 
 ## 0.23.0 (20-dic-2026)
 Carátulas de Calibre-Web bajadas con credenciales; calendario rehecho; fichas de temporada y capítulo; dejadas con comentario; gestos y descargas pulidos. Detalle en CLAUDE.md y CHANGELOG.md.
+
+## 0.24.0 (20-dic-2026)
+Punto de episodios a medias protegido; En cola con lo que suena primero; un solo widget (En cola); calendario sin dejar fuera series nuevas; filtros de Libros. Detalle en CLAUDE.md y CHANGELOG.md.

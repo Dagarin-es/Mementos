@@ -233,6 +233,8 @@ class PlaybackService : MediaLibraryService() {
     /** Lo que suena, para los widgets de la pantalla de inicio. */
     private fun apuntarWidget(player: Player) {
         val item = player.currentMediaItem
+        // Entre un elemento y otro Media3 deja un instante sin elemento actual: no se borra lo que enseña el widget (se «reseteaba»)
+        if (item == null && player.mediaItemCount > 0) return
         val ex = item?.mediaMetadata?.extras
         val ahora = item?.let {
             es.dagarin.mementos.widget.WidgetEstado.Ahora(
