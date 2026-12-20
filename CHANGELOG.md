@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.23.0 — 20 dic 2026
+**Libros**
+- **Carátulas de Calibre-Web**: sus imágenes piden usuario y contraseña, así que ahora la importación las baja con tus credenciales y las guarda (app y servidor). Al importar de nuevo, los libros que ya tenías solo ganan la carátula; notas, fechas y comentarios no se tocan.
+**Calendario (app y web)**
+- Rehecho: cabecera con **+ Seguir, Mes, Agenda y Hoy** (sin «volver»); sin Vistos/Próximos (sale todo); filtros Series, Pelis, Libros, Podcasts y Música en una línea; pulsar el mes vuelve a hoy; día e iconos más grandes.
+- Series nuevas sin «próximo capítulo» en TMDB salen con el estreno de su temporada o de la serie; al añadir una con «Seguir» se actualiza al momento.
+**Series y películas**
+- Las **dejadas** admiten comentario.
+- Pulsar una **temporada** abre su ficha (carátula, estreno, sinopsis, progreso, marcar entera, Cerrar); pulsar un **capítulo** abre la suya. App y web.
+**Gestos y descargas (app)**
+- Ajustes → Gestos con píldoras de color y flechas grandes (como Agendario). La banda de color al deslizar ocupa toda la altura de la fila.
+- Descargas de música: «Descargando…» con wifi; sin wifi, «se descargará cuando te conectes».
+
 ## 0.22.0 — 20 dic 2026
 **Libros (app y web)**
 - Nueva sección **Libros**, como Series y Películas: Quiero leer / Leyendo / Leído / Abandonado, corazón, nota entera 0–10, comentario, fecha de lectura (puede quedar **sin fecha**; nunca se pone «hoy» sola), mosaico o lista, calendario y copia de seguridad.
