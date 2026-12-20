@@ -34,3 +34,6 @@ Resumen para que cualquier chat nuevo arranque sabiendo todo. Detalle de decisio
 - Sin confirmar contra servicios reales: orden de Trakt para ocultar series dejadas (`POST /users/hidden/dropped`, con alternativa `progress_watched`), subida de carátula de playlist a Navidrome 0.65.
 - **Android Auto entero sin probar** (apartado aparte en el PDF).
 - Pendientes de futuro: sección Libros, diario/línea de tiempo unida, app de Windows, episodio de «Están locos estos romanos» que no suena en la web (aparcado).
+
+## 0.21.0 (20-dic-2026)
+Versión de arreglos tras la revisión de la 0.20.0: gestos (dibujado y nuevos), descargas de música con marcas y selección múltiple, calendario a pantalla completa con Agenda, estrenos con fecha de temporada («prevista», caso Silo), botón Seguir, avisos de estreno solo en la app, copia automática con hora y día, y carátula propia por temporada. Detalle en `CHANGELOG.md` y `CLAUDE.md`. Daniel confirmó antes: Agenda correcta, series dejadas de Trakt funcionando, checklists 0.18.8–0.20.0 cerrados.

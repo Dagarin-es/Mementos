@@ -1,5 +1,7 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -585,7 +587,24 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item {
                 val albumId = cancion?.albumId
-                GlassCoverFill(art, s.title, Modifier.padding(vertical = 8.dp).size(lado).then(if (albumId != null) Modifier.clip(RoundedCornerShape(30.dp)).clickable { onAlbum(albumId) } else Modifier))
+                // Deslizar la carátula: izquierda = siguiente (capítulo si hay), derecha = anterior; solo si el gesto está activo
+                val gestoOff by LocalContext.current.app.ajustes.gestosOff.collectAsStateWithLifecycle()
+                val activo = "reproductor" !in gestoOff
+                var acum by remember { mutableFloatStateOf(0f) }
+                val umbral = with(androidx.compose.ui.platform.LocalDensity.current) { 90.dp.toPx() }
+                GlassCoverFill(art, s.title, Modifier.padding(vertical = 8.dp).size(lado)
+                    .then(if (activo) Modifier.then(androidx.compose.ui.Modifier).pointerInput(hayCaps) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { acum = 0f },
+                            onDragEnd = {
+                                if (acum < -umbral) { if (hayCaps) player.chapterNext() else player.next() }
+                                else if (acum > umbral) { if (hayCaps) player.chapterPrevious() else player.previous() }
+                                acum = 0f
+                            },
+                            onDragCancel = { acum = 0f },
+                        ) { _, dx -> acum += dx }
+                    } else Modifier)
+                    .then(if (albumId != null) Modifier.clip(RoundedCornerShape(30.dp)).clickable { onAlbum(albumId) } else Modifier))
             }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
@@ -808,6 +827,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                 }
             }
             if (pestana == 3) item { TmdbCard() }
+            if (pestana == 3) item { AvisosCard() }
             if (pestana == 3) item { TraktCard() }
             if (pestana == 1) item {
                 Column(Modifier.fillMaxWidth().tarjeta().padding(vertical = 8.dp)) {
@@ -825,7 +845,6 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                 }
             }
             if (pestana == 2) item { MusicaCard() }
-            if (pestana == 0) item { BackupCard() }
             if (pestana == 0) item { CopiaAutoCard() }
             if (pestana == 1) item { OpmlCard() }
             if (pestana == 0) item { EstadisticasCard() }
@@ -851,60 +870,32 @@ private fun tamano(bytes: Long): String = when {
     else -> "%.0f MB".format(bytes / (1L shl 20).toDouble())
 }
 
-/** Lo que llevas escuchado de verdad (no cuenta lo marcado a mano). */
-/** Copia de seguridad en un archivo: tú eliges dónde se guarda (Descargas, el NAS, Nextcloud…) y de dónde se restaura. */
+/** Botón «Importar copia»: abre el selector de archivos y, tras confirmar, restaura. El resultado se cuenta con [alEstado]. */
 @Composable
-private fun BackupCard() {
+private fun ImportarCopiaBoton(modifier: Modifier = Modifier, ocupado: Boolean, alOcupar: (Boolean) -> Unit, alEstado: (String?) -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.app
     val scope = rememberCoroutineScope()
-    var estado by remember { mutableStateOf<String?>(null) }
-    var trabajando by remember { mutableStateOf(false) }
     var confirmar by remember { mutableStateOf<android.net.Uri?>(null) }
-    val guardar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        trabajando = true; estado = "Guardando…"
-        scope.launch {
-            estado = runCatching {
-                val n = es.dagarin.mementos.data.Backup.export(app.repo, ctx.contentResolver.openOutputStream(uri) ?: error("No se pudo escribir"))
-                "Copia guardada: $n podcasts, con sus posiciones, listas, corazones y estadísticas."
-            }.getOrElse { "No se pudo guardar: ${it.message}" }
-            trabajando = false
-        }
-    }
     val abrir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) confirmar = uri }
-    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Copia de seguridad", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("Un solo archivo con tus podcasts, listas, lo que llevas escuchado (con su fecha), corazones, «Mi orden», estadísticas y ajustes. " +
-            "Guárdalo donde quieras: Descargas, el NAS, Nextcloud… Los episodios descargados no van dentro.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(enabled = !trabajando, onClick = {
-                val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-                guardar.launch("mementos-copia-$f.json")
-            }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.SaveAlt, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Exportar copia") }
-            OutlinedButton(enabled = !trabajando, onClick = { abrir.launch(arrayOf("application/json", "*/*")) }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Importar copia")
-            }
-        }
-        if (trabajando) LinearProgressIndicator(Modifier.fillMaxWidth())
-        estado?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    OutlinedButton(enabled = !ocupado, onClick = { abrir.launch(arrayOf("application/json", "*/*")) }, modifier = modifier) {
+        Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Importar copia")
     }
     confirmar?.let { uri ->
         ConfirmDialog(
             title = "¿Importar esta copia?",
-            text = "Se vuelven a seguir los podcasts que falten (hace falta conexión) y cada episodio queda como en la copia: posición, escuchado y corazón.",
+            text = "Se vuelven a seguir los podcasts que falten (hace falta conexión) y cada episodio queda como en la copia: posición, escuchado y corazón. El diario de series y películas se añade sin duplicar.",
             confirm = "Importar",
             onDismiss = { confirmar = null },
             onConfirm = {
-                confirmar = null; trabajando = true; estado = "Importando…"
+                confirmar = null; alOcupar(true); alEstado("Importando…")
                 scope.launch {
-                    estado = runCatching {
-                        val r = es.dagarin.mementos.data.Backup.import(app.repo, ctx.contentResolver.openInputStream(uri) ?: error("No se pudo abrir")) { i, n -> estado = "Importando… podcast $i de $n" }
+                    alEstado(runCatching {
+                        val r = es.dagarin.mementos.data.Backup.import(app.repo, ctx.contentResolver.openInputStream(uri) ?: error("No se pudo abrir")) { i, n -> alEstado("Importando… podcast $i de $n") }
                         "Importado: ${r.podcasts} podcasts, ${r.episodes} episodios y ${r.lists} listas." +
                             if (r.failed.isNotEmpty()) " No se pudieron seguir: ${r.failed.joinToString(", ")}." else ""
-                    }.getOrElse { "No se pudo importar: ${it.message}" }
-                    trabajando = false
+                    }.getOrElse { "No se pudo importar: ${it.message}" })
+                    alOcupar(false)
                 }
             },
         )
@@ -1046,42 +1037,62 @@ private fun SleepDialog(activo: Boolean, onDismiss: () -> Unit, onSet: (Int) -> 
 }
 
 
-/** 0.19: copia automática en una carpeta que eliges (puede ser de Google Drive). Siempre incluye el diario. Independiente del servidor. */
+/** Copia automática en una carpeta que eliges (puede ser de Google Drive), a la hora y el día que quieras. Siempre incluye el diario. Independiente del servidor. */
 @Composable
 private fun CopiaAutoCard() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var horas by remember { mutableIntStateOf(es.dagarin.mementos.data.CopiaAuto.horas(ctx)) }
-    var carpeta by remember { mutableStateOf(es.dagarin.mementos.data.CopiaAuto.carpeta(ctx)) }
-    var ultima by remember { mutableLongStateOf(es.dagarin.mementos.data.CopiaAuto.ultima(ctx)) }
-    var error by remember { mutableStateOf(es.dagarin.mementos.data.CopiaAuto.error(ctx)) }
+    val ca = es.dagarin.mementos.data.CopiaAuto
+    var frecuencia by remember { mutableIntStateOf(ca.frecuencia(ctx)) }
+    var hora by remember { mutableIntStateOf(ca.hora(ctx)) }
+    var dia by remember { mutableIntStateOf(ca.diaSemana(ctx)) }
+    var carpeta by remember { mutableStateOf(ca.carpeta(ctx)) }
+    var ultima by remember { mutableLongStateOf(ca.ultima(ctx)) }
+    val error by remember { mutableStateOf(ca.error(ctx)) }
     var estado by remember { mutableStateOf<String?>(null) }
     var trabajando by remember { mutableStateOf(false) }
+    var horaAbierta by remember { mutableStateOf(false) }
+    fun aplicar() = ca.guardar(ctx, frecuencia, hora, dia, carpeta)
     val elegir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching { ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-        carpeta = uri.toString(); es.dagarin.mementos.data.CopiaAuto.guardar(ctx, horas, carpeta)
+        carpeta = uri.toString(); aplicar()
     }
-    val opciones = listOf(0 to "Nunca", 12 to "12 h", 24 to "Cada día", 72 to "3 días", 168 to "Cada semana")
+    val opciones = listOf(0 to "Nunca", 1 to "Cada día", 7 to "Cada semana")
+    val dias = listOf(1 to "L", 2 to "M", 3 to "X", 4 to "J", 5 to "V", 6 to "S", 7 to "D")
     Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Copia automática", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("Guarda sola el archivo de copia (con tu diario de series y películas, lo escuchado y las fechas) en una carpeta. " +
-            "Para Google Drive, elige su carpeta en el selector: sale «Drive» en el menú lateral. Se guardan las últimas 14 copias. No depende del servidor.",
+        Text("Copia de seguridad", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Guarda sola el archivo de copia (podcasts, listas, lo escuchado, corazones, diario de series y películas, con sus fechas) en una carpeta. " +
+            "Para Google Drive, elige su carpeta en el selector. Se guardan las últimas 14 copias. No depende del servidor.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Cada cuánto", fontWeight = FontWeight.SemiBold)
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(opciones.size) { i -> val (h, t) = opciones[i]
-                FilterChip(horas == h, { horas = h; es.dagarin.mementos.data.CopiaAuto.guardar(ctx, h, carpeta) }, label = { Text(t) }) }
+        Segmented(opciones.map { Segmento(it.second) }, opciones.indexOfFirst { it.first == frecuencia }.coerceAtLeast(0), { frecuencia = opciones[it].first; aplicar() }, Modifier.fillMaxWidth())
+        if (frecuencia != 0) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("A las", fontWeight = FontWeight.SemiBold)
+                Box {
+                    OutlinedButton(onClick = { horaAbierta = true }) { Text("%02d:00".format(hora)) }
+                    DropdownMenu(expanded = horaAbierta, onDismissRequest = { horaAbierta = false }) {
+                        (0..23).forEach { h -> DropdownMenuItem(text = { Text("%02d:00".format(h)) }, onClick = { hora = h; horaAbierta = false; aplicar() }) }
+                    }
+                }
+            }
+            if (frecuencia == 7) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("El", fontWeight = FontWeight.SemiBold)
+                dias.forEach { (n, t) -> FilterChip(dia == n, { dia = n; aplicar() }, label = { Text(t) }) }
+            }
         }
         OutlinedButton(onClick = { elegir.launch(null) }) { Icon(Icons.Default.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (carpeta.isBlank()) "Elegir carpeta" else "Cambiar carpeta") }
         if (carpeta.isNotBlank()) Text(android.net.Uri.decode(carpeta).substringAfterLast(":"), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        OutlinedButton(enabled = carpeta.isNotBlank() && !trabajando, onClick = {
-            trabajando = true; estado = "Guardando…"
-            scope.launch {
-                estado = runCatching { es.dagarin.mementos.data.CopiaAuto.hacerCopia(ctx) }.fold({ "Copia guardada: $it" }, { "No se pudo: ${it.message}" })
-                ultima = es.dagarin.mementos.data.CopiaAuto.ultima(ctx); trabajando = false
-            }
-        }) { Text("Hacer una copia ahora") }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(enabled = carpeta.isNotBlank() && !trabajando, onClick = {
+                trabajando = true; estado = "Guardando…"
+                scope.launch {
+                    estado = runCatching { ca.hacerCopia(ctx) }.fold({ "Copia guardada: $it" }, { "No se pudo: ${it.message}" })
+                    ultima = ca.ultima(ctx); trabajando = false
+                }
+            }, modifier = Modifier.weight(1f)) { Text("Hacer ahora") }
+            ImportarCopiaBoton(Modifier.weight(1f), trabajando, { trabajando = it }, { estado = it })
+        }
         if (trabajando) LinearProgressIndicator(Modifier.fillMaxWidth())
         estado?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         if (ultima > 0) Text("Última copia: " + java.text.SimpleDateFormat("d MMM yyyy HH:mm", java.util.Locale("es", "ES")).format(java.util.Date(ultima)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

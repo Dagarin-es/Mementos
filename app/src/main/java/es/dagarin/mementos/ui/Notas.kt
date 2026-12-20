@@ -22,6 +22,9 @@ import es.dagarin.mementos.data.PodcastRating
 /** Notas de las canciones (id → 1..10), para pintarlas en las listas sin consultar la base de datos en cada fila. */
 val LocalNotasMusica = compositionLocalOf<Map<String, Int>> { emptyMap() }
 
+/** Ids de las canciones descargadas en el móvil, para marcarlas en las listas. */
+val LocalDescargadas = compositionLocalOf<Set<String>> { emptySet() }
+
 /** Nota media de cada podcast, sacada de la de sus episodios. */
 val LocalNotasPodcast = compositionLocalOf<Map<Long, PodcastRating>> { emptyMap() }
 

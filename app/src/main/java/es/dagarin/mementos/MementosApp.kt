@@ -58,6 +58,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
         )
 
         es.dagarin.mementos.data.CopiaAuto.programar(this)
+        es.dagarin.mementos.data.Avisos.programar(this)
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "refresh-feeds",
             ExistingPeriodicWorkPolicy.UPDATE,

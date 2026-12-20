@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,15 +40,21 @@ object Gestos {
         Gesto("corazones", "Corazones", "Marcar escuchado", "Quitar el corazón"),
         Gesto("cola", "En cola", "Pasar a continuación", "Quitar de la cola"),
         Gesto("canciones", "Canciones", "Reproducir a continuación", "Quitar de la playlist"),
+        Gesto("albumes", "Álbumes y playlists (lista)", "Reproducir a continuación", "Quitar la descarga"),
         Gesto("descargas", "Descargas de música", "—", "Borrar la descarga"),
-        Gesto("diario", "Series y películas (lista)", "Marcar vista", "Dejar"),
+        Gesto("reproductor", "Reproductor (carátula)", "Siguiente (o capítulo siguiente)", "Anterior (o capítulo anterior)"),
+        Gesto("diario", "Series y películas (lista)", "Marcar vista (o «La he vuelto a ver» si ya está vista)", "Dejar"),
         Gesto("capitulos", "Capítulos de una serie", "Marcar visto", "Desmarcar"),
     )
 }
 
 class AccionGesto(val icono: ImageVector, val texto: String, val ejecutar: () -> Unit)
 
-/** Fila con gestos: arrastrar hacia la izquierda ejecuta [izq] y hacia la derecha [der], si están y el gesto está activo. */
+/**
+ * Fila con gestos: arrastrar hacia la izquierda ejecuta [izq] y hacia la derecha [der], si están y el gesto está activo.
+ * El fondo de color solo se dibuja en el hueco que deja la fila al moverse (así no se ve a través de filas transparentes),
+ * y las acciones se leen siempre en su última versión (antes podían quedar con la fila anterior).
+ */
 @Composable
 fun GestoFila(
     id: String, izq: AccionGesto?, der: AccionGesto?, modifier: Modifier = Modifier, forma: Shape = RoundedCornerShape(18.dp),
@@ -58,31 +65,42 @@ fun GestoFila(
     val i = if (id in off) null else izq
     val d = if (id in off) null else der
     if (i == null && d == null) { Box(modifier) { content() }; return }
+    val iAct by rememberUpdatedState(i)
+    val dAct by rememberUpdatedState(d)
     val scope = rememberCoroutineScope()
     val x = remember { Animatable(0f) }
     var ancho by remember { mutableFloatStateOf(1f) }
     val acento = LocalAcentoTexto.current
     val cs = MaterialTheme.colorScheme
-    val accion = if (x.value < 0) i else if (x.value > 0) d else null
-    val fondo = if (x.value < 0) acento else cs.error
-    val listo = abs(x.value) > ancho * .32f
-    Box(modifier.fillMaxWidth()) {
-        if (accion != null) Row(
-            Modifier.matchParentSize().clip(forma).background(fondo.copy(alpha = if (listo) .55f else .28f)).padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (x.value < 0) Arrangement.End else Arrangement.Start,
+    val dens = androidx.compose.ui.platform.LocalDensity.current
+    val vx = x.value
+    val accion = if (vx < 0) i else if (vx > 0) d else null
+    val fondo = if (vx < 0) acento else cs.error
+    val listo = abs(vx) > ancho * .32f
+    Box(modifier.fillMaxWidth().then(if (vx != 0f) Modifier.clip(forma) else Modifier)) {
+        if (accion != null) Box(
+            Modifier.align(if (vx < 0) Alignment.CenterEnd else Alignment.CenterStart).fillMaxHeight()
+                .width(with(dens) { abs(vx).toDp() }).clipToBounds()
+                .background(fondo.copy(alpha = if (listo) .55f else .28f)),
         ) {
-            Icon(accion.icono, null, tint = cs.onSurface)
-            Spacer(Modifier.width(8.dp))
-            Text(accion.texto, color = cs.onSurface, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+            Row(
+                Modifier.align(if (vx < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                    .wrapContentWidth(align = if (vx < 0) Alignment.Start else Alignment.End, unbounded = true)
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(accion.icono, null, tint = cs.onSurface)
+                Spacer(Modifier.width(8.dp))
+                Text(accion.texto, color = cs.onSurface, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+            }
         }
         Box(
             Modifier.fillMaxWidth().graphicsLayer { translationX = x.value }
                 .onSizeChanged { ancho = it.width.toFloat().coerceAtLeast(1f) }
-                .pointerInput(i != null, d != null) {
+                .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
-                            val a = if (x.value < 0) i else d
+                            val a = if (x.value < 0) iAct else dAct
                             val hecho = abs(x.value) > ancho * .32f && a != null
                             scope.launch { x.animateTo(0f); if (hecho) a?.ejecutar?.invoke() }
                         },
@@ -90,7 +108,7 @@ fun GestoFila(
                     ) { change, dx ->
                         val n = x.value + dx
                         // Solo hacia los lados que tienen acción
-                        val v = if (n < 0 && i == null) 0f else if (n > 0 && d == null) 0f else n
+                        val v = if (n < 0 && iAct == null) 0f else if (n > 0 && dAct == null) 0f else n
                         change.consume()
                         scope.launch { x.snapTo(v.coerceIn(-ancho * .6f, ancho * .6f)) }
                     }

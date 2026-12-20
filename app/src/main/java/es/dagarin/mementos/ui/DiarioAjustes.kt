@@ -150,3 +150,21 @@ fun TraktCard() {
         if (msg.isNotBlank()) Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** Ajustes → Series y películas: interruptor general de los avisos de estreno (la campana se pone en el calendario). Solo en este móvil. */
+@Composable
+fun AvisosCard() {
+    val ctx = LocalContext.current
+    val ajustes = ctx.app.ajustes
+    val on by ajustes.avisosOn.collectAsStateWithLifecycle()
+    val claves by ajustes.avisosClaves.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Avisos de estreno", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Te aviso cuando llega el día de un estreno y cuando TMDB le pone fecha o se la cambia. Solo avisa de lo que tenga la campana puesta " +
+            "(Calendario → Próximos). Comprueba cada 6 horas, solo en este móvil y sin servidor. Hace falta la clave de TMDB.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SwitchRow("Avisar de los estrenos", if (claves.isEmpty()) "Ninguna campana puesta todavía" else "${claves.size} con campana", on) { v ->
+            ajustes.setAvisosOn(v); es.dagarin.mementos.data.Avisos.programar(ctx)
+        }
+    }
+}

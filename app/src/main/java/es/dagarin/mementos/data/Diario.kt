@@ -9,10 +9,12 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 data class ResultadoTmdb(val tmdbId: Long, val tipo: String, val titulo: String, val anio: Int, val poster: String?, val sinopsis: String, val estreno: String = "")
-data class TemporadaTmdb(val n: Int, val capitulos: Int)
+data class TemporadaTmdb(val n: Int, val capitulos: Int, val poster: String? = null)
 data class DetalleTmdb(val temporadas: List<TemporadaTmdb>) { val totalEps get() = temporadas.sumOf { it.capitulos } }
 /** Temporadas y próxima emisión de una serie, para la vista de lista (se guardan en memoria 12 horas). */
-data class InfoSerie(val temporadas: Int, val proxima: String, val proximaT: Int, val proximaE: Int, val capsPorTemporada: Map<Int, Int> = emptyMap())
+data class InfoSerie(val temporadas: Int, val proxima: String, val proximaT: Int, val proximaE: Int, val capsPorTemporada: Map<Int, Int> = emptyMap(),
+    /** La fecha es la de estreno previsto de la temporada (el capítulo aún no trae día). */ val prevista: Boolean = false,
+    /** Carátula de cada temporada (TMDB), si la tiene. */ val posters: Map<Int, String> = emptyMap())
 data class DondeVer(val link: String, val suscripcion: List<String>, val alquiler: List<String>, val compra: List<String>) { val vacio get() = suscripcion.isEmpty() && alquiler.isEmpty() && compra.isEmpty() }
 data class CapInfo(val titulo: String, val sinopsis: String, val fecha: String, val duracion: Int, val imagen: String?, val nota: Double)
 data class Estreno(val tmdbId: Long, val tipo: String, val titulo: String, val poster: String?, val fecha: String, val detalle: String, val pendiente: Boolean)
@@ -68,10 +70,21 @@ class TmdbApi(private val ajustes: Ajustes) {
         val j = runCatching { pedir("/tv/$id") }.getOrNull() ?: return null
         val a = j.optJSONArray("seasons")
         val n = j.optJSONObject("next_episode_to_air")
+        var fecha = n?.optString("air_date").orEmpty().takeIf { it != "null" }.orEmpty()
+        val sn = n?.optInt("season_number") ?: 0
+        var prevista = false
+        // El capítulo puede venir sin día aunque la temporada ya tenga estreno previsto (caso «Silo» T4)
+        if (fecha.isBlank() && sn > 0) {
+            val d = runCatching { pedir("/tv/$id/season/$sn") }.getOrNull()?.optString("air_date").orEmpty()
+            if (d.isNotBlank() && d != "null") { fecha = d; prevista = true }
+        }
         val v = InfoSerie(
             (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.count { it.optInt("season_number") > 0 && (it.optInt("episode_count") > 0 || it.optString("air_date").isNotBlank()) },
-            n?.optString("air_date").orEmpty().takeIf { it != "null" }.orEmpty(), n?.optInt("season_number") ?: 0, n?.optInt("episode_number") ?: 0,
-            (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.filter { it.optInt("season_number") > 0 && it.optInt("episode_count") > 0 }.associate { it.getInt("season_number") to it.getInt("episode_count") })
+            fecha, sn, n?.optInt("episode_number") ?: 0,
+            (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.filter { it.optInt("season_number") > 0 && it.optInt("episode_count") > 0 }.associate { it.getInt("season_number") to it.getInt("episode_count") },
+            prevista,
+            (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.filter { it.optInt("season_number") > 0 && it.optString("poster_path").let { x -> x.isNotBlank() && x != "null" } }
+                .associate { it.getInt("season_number") to (poster(it.optString("poster_path")) ?: "") }.filterValues { it.isNotBlank() })
         cacheInfo[id] = System.currentTimeMillis() to v
         return v
     }
@@ -80,7 +93,7 @@ class TmdbApi(private val ajustes: Ajustes) {
         val a = pedir("/tv/$id").optJSONArray("seasons") ?: return DetalleTmdb(emptyList())
         return DetalleTmdb((0 until a.length()).map { a.getJSONObject(it) }
             .filter { it.optInt("season_number") > 0 && it.optInt("episode_count") > 0 }
-            .map { TemporadaTmdb(it.getInt("season_number"), it.getInt("episode_count")) })
+            .map { TemporadaTmdb(it.getInt("season_number"), it.getInt("episode_count"), poster(it.optString("poster_path"))) })
     }
 
     /** Ficha de TMDB con título, carátula y estreno (y, en series, sus temporadas). */
@@ -89,7 +102,7 @@ class TmdbApi(private val ajustes: Ajustes) {
         val r = ResultadoTmdb(id, tipo, (if (tipo == "tv") j.optString("name") else j.optString("title")), anio(if (tipo == "tv") j.optString("first_air_date") else j.optString("release_date")),
             poster(j.optString("poster_path")), j.optString("overview"), if (tipo == "tv") j.optString("first_air_date") else j.optString("release_date"))
         val d = if (tipo == "tv") j.optJSONArray("seasons")?.let { a -> DetalleTmdb((0 until a.length()).map { a.getJSONObject(it) }
-            .filter { it.optInt("season_number") > 0 && it.optInt("episode_count") > 0 }.map { TemporadaTmdb(it.getInt("season_number"), it.getInt("episode_count")) }) } ?: DetalleTmdb(emptyList()) else null
+            .filter { it.optInt("season_number") > 0 && it.optInt("episode_count") > 0 }.map { TemporadaTmdb(it.getInt("season_number"), it.getInt("episode_count"), poster(it.optString("poster_path"))) }) } ?: DetalleTmdb(emptyList()) else null
         return r to d
     }
 

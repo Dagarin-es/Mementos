@@ -1,6 +1,6 @@
 import { abrirCambios } from "../Cambios";
 import { useEffect, useRef, useState } from "react";
-import { api, type CodigoTrakt, type Estadisticas, type EstadoTrakt, type ProgresoTrakt, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
+import { api, type AjustesCopia, type CodigoTrakt, type Estadisticas, type EstadoTrakt, type ProgresoTrakt, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
 import { notify } from "../App";
 import { confirmar } from "../ui";
 import { TODAS, ponerPestanas, usePestanas, type IdPestana } from "../tabs";
@@ -28,30 +28,6 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
     } catch (err) {
       setError((err as Error).message);
     }
-  };
-  const fichero = useRef<HTMLInputElement>(null);
-  const [importando, setImportando] = useState(false);
-  const exportar = async () => {
-    try {
-      const copia = await api.copia();
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 1)], { type: "application/json" }));
-      a.download = `mementos-copia-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    } catch (e) { notify((e as Error).message); }
-  };
-  const importar = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (!f) return;
-    if (!(await confirmar({ titulo: "¿Importar esta copia?", texto: "Se vuelven a seguir los podcasts que falten y cada episodio queda como en la copia: posición, escuchado y corazón.", aceptar: "Importar" }))) return;
-    setImportando(true);
-    try {
-      const r = await api.importarCopia(JSON.parse(await f.text()));
-      notify(`Importado: ${r.podcasts} podcasts y ${r.episodios} episodios${r.fallidos.length ? `. No se pudieron seguir: ${r.fallidos.join(", ")}` : ""}`);
-    } catch (err) { notify(`No se pudo importar: ${(err as Error).message}`); }
-    setImportando(false);
   };
   const logout = async () => {
     await api.logout().catch(() => {});
@@ -114,16 +90,6 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
         </section>
       )}
       {pestana === "general" && (<>
-      <section className="card">
-        <h2>Copia de seguridad</h2>
-        <p className="muted small">Un solo archivo con tus podcasts, listas, lo que llevas escuchado (con su fecha), corazones, estadísticas y «Mi orden».
-          Es el mismo formato que la copia de la app de Android, así que sirve para pasar datos de una a otra.</p>
-        <div className="row-actions">
-          <button className="glass-btn glass pill" onClick={exportar}>Exportar copia</button>
-          <button className="glass-btn glass pill" onClick={() => fichero.current?.click()} disabled={importando}>{importando ? "Importando…" : "Importar copia"}</button>
-          <input ref={fichero} type="file" accept="application/json,.json" hidden onChange={importar} />
-        </div>
-      </section>
       <CopiaAutoCard />
       <section className="card">
         <h2>Sesión</h2>
@@ -453,32 +419,65 @@ function OpmlCard() {
   );
 }
 
-/** Copia de seguridad automática del servidor: cada cuántas horas y en qué carpeta (del servidor). Siempre incluye el diario. */
+/** Copia de seguridad: automática en el servidor, a la hora (y día, si es semanal) que elijas, con «Hacer ahora» e «Importar copia». Siempre incluye el diario. */
 function CopiaAutoCard() {
-  const [a, setA] = useState<{ horas: number; carpeta: string; ultima: number; ultimoError: string } | null>(null);
+  const [a, setA] = useState<AjustesCopia | null>(null);
   const [carpeta, setCarpeta] = useState("");
   const [busy, setBusy] = useState(false);
+  const [importando, setImportando] = useState(false);
+  const fichero = useRef<HTMLInputElement>(null);
   useEffect(() => { api.copiaAuto().then((x) => { setA(x); setCarpeta(x.carpeta); }, () => {}); }, []);
   if (!a) return null;
-  const OPCIONES: [number, string][] = [[0, "Apagada"], [12, "Cada 12 horas"], [24, "Cada día"], [72, "Cada 3 días"], [168, "Cada semana"], [720, "Cada mes"]];
-  const guardar = (b: Partial<{ horas: number; carpeta: string }>) => api.copiaAutoGuardar(b).then((x) => { setA(x); setCarpeta(x.carpeta); }, (e) => notify((e as Error).message));
+  const guardar = (b: Partial<{ frecuencia: number; hora: number; dia: number; carpeta: string }>) => api.copiaAutoGuardar(b).then((x) => { setA(x); setCarpeta(x.carpeta); }, (e) => notify((e as Error).message));
   const ahora = async () => { setBusy(true); try { const r = await api.copiaAutoAhora(); setA(r); notify(`Copia guardada: ${r.fichero}`); } catch (e) { notify((e as Error).message); } setBusy(false); };
+  const importar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!(await confirmar({ titulo: "¿Importar esta copia?", texto: "Se vuelven a seguir los podcasts que falten y cada episodio queda como en la copia: posición, escuchado y corazón. El diario de series y películas se añade sin duplicar.", aceptar: "Importar" }))) return;
+    setImportando(true);
+    try {
+      const r = await api.importarCopia(JSON.parse(await f.text()));
+      notify(`Importado: ${r.podcasts} podcasts y ${r.episodios} episodios${r.fallidos.length ? `. No se pudieron seguir: ${r.fallidos.join(", ")}` : ""}`);
+    } catch (err) { notify(`No se pudo importar: ${(err as Error).message}`); }
+    setImportando(false);
+  };
+  const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
   return (
     <section className="card">
-      <h2>Copia automática del servidor</h2>
+      <h2>Copia de seguridad</h2>
       <p className="muted small">El servidor guarda solo una copia con todo (podcasts, escuchas, música, <b>y siempre el diario de series y películas</b>) y conserva las 14 últimas.
-        La app de Android tiene la suya, independiente. Para llevarla a Google Drive, pon como carpeta una que ya se sincronice con Drive (por ejemplo montada con rclone).</p>
-      <label>Frecuencia
-        <select value={a.horas} onChange={(e) => guardar({ horas: Number(e.target.value) })}>
-          {OPCIONES.map(([h, n]) => <option key={h} value={h}>{n}</option>)}
-          {!OPCIONES.some(([h]) => h === a.horas) && <option value={a.horas}>Cada {a.horas} horas</option>}
+        Es el mismo formato que la copia de la app de Android, que tiene la suya, independiente. Para llevarla a Google Drive, pon como carpeta una que ya se sincronice con Drive (por ejemplo montada con rclone).</p>
+      <label>Cada cuánto
+        <select value={a.frecuencia} onChange={(e) => guardar({ frecuencia: Number(e.target.value) })}>
+          <option value={0}>Nunca</option><option value={1}>Cada día</option><option value={7}>Cada semana</option>
         </select>
       </label>
+      {a.frecuencia !== 0 && (
+        <div className="row-actions">
+          <label>A las
+            <select value={a.hora} onChange={(e) => guardar({ hora: Number(e.target.value) })}>
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
+            </select>
+          </label>
+          {a.frecuencia === 7 && (
+            <label>El
+              <select value={a.dia} onChange={(e) => guardar({ dia: Number(e.target.value) })}>
+                {DIAS.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
       <label>Carpeta (en el servidor)
         <input value={carpeta} onChange={(e) => setCarpeta(e.target.value)} onBlur={() => carpeta.trim() && carpeta !== a.carpeta && guardar({ carpeta })} />
       </label>
       <p className="muted small">{a.ultima ? `Última copia: ${new Date(a.ultima).toLocaleString("es-ES")}` : "Aún no se ha hecho ninguna."}{a.ultimoError && <span className="error"> · Error: {a.ultimoError}</span>}</p>
-      <button className="glass-btn glass pill" onClick={ahora} disabled={busy}>{busy ? "Guardando…" : "Hacer una copia ahora"}</button>
+      <div className="row-actions">
+        <button className="glass-btn glass pill" onClick={ahora} disabled={busy}>{busy ? "Guardando…" : "Hacer ahora"}</button>
+        <button className="glass-btn glass pill" onClick={() => fichero.current?.click()} disabled={importando}>{importando ? "Importando…" : "Importar copia"}</button>
+        <input ref={fichero} type="file" accept="application/json,.json" hidden onChange={importar} />
+      </div>
     </section>
   );
 }

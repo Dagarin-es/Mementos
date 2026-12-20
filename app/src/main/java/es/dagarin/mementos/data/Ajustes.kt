@@ -148,4 +148,21 @@ class Ajustes(context: Context) {
         val n = if (on) _gestosOff.value - id else _gestosOff.value + id
         prefs.edit().putString("gestos_off", n.joinToString(",")).apply(); _gestosOff.value = n
     }
+
+    /** Avisos de estreno (solo en este móvil): interruptor general y series o películas con la campana puesta («tv:123», «movie:456»). */
+    private val _avisosOn = MutableStateFlow(prefs.getBoolean("avisos_on", false))
+    val avisosOn: StateFlow<Boolean> = _avisosOn
+    fun setAvisosOn(on: Boolean) { prefs.edit().putBoolean("avisos_on", on).apply(); _avisosOn.value = on }
+    private val _avisosClaves = MutableStateFlow(prefs.getString("avisos_claves", "")?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet())
+    val avisosClaves: StateFlow<Set<String>> = _avisosClaves
+    fun setAviso(clave: String, on: Boolean) {
+        val n = if (on) _avisosClaves.value + clave else _avisosClaves.value - clave
+        prefs.edit().putString("avisos_claves", n.joinToString(",")).apply(); _avisosClaves.value = n
+        if (!on) prefs.edit().remove("aviso_f_$clave").remove("aviso_h_$clave").apply()
+    }
+    /** Última fecha de estreno vista para esa clave (null = aún no se ha mirado) y último día en que se avisó de «hoy». */
+    fun avisoFecha(clave: String): String? = prefs.getString("aviso_f_$clave", null)
+    fun setAvisoFecha(clave: String, f: String) { prefs.edit().putString("aviso_f_$clave", f).apply() }
+    fun avisoHoy(clave: String): String = prefs.getString("aviso_h_$clave", "").orEmpty()
+    fun setAvisoHoy(clave: String, d: String) { prefs.edit().putString("aviso_h_$clave", d).apply() }
 }

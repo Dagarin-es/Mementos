@@ -20,23 +20,39 @@ object CopiaAuto {
     private const val CONSERVAR = 14
 
     private fun p(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    fun horas(ctx: Context) = p(ctx).getInt("horas", 0)
+    /** 0 = nunca, 1 = cada día, 7 = cada semana. (Antes se guardaba en horas: 24 = día, 168 = semana.) */
+    fun frecuencia(ctx: Context): Int {
+        val pr = p(ctx)
+        if (pr.contains("frecuencia")) return pr.getInt("frecuencia", 0)
+        val h = pr.getInt("horas", 0)
+        return if (h <= 0) 0 else if (h >= 168) 7 else 1
+    }
+    fun hora(ctx: Context) = p(ctx).getInt("hora", 3)
+    /** Día de la semana de la copia semanal: 1 = lunes … 7 = domingo. */
+    fun diaSemana(ctx: Context) = p(ctx).getInt("dia", 7)
     fun carpeta(ctx: Context): String = p(ctx).getString("carpeta", "").orEmpty()
     fun ultima(ctx: Context) = p(ctx).getLong("ultima", 0L)
     fun error(ctx: Context): String = p(ctx).getString("error", "").orEmpty()
 
-    fun guardar(ctx: Context, horas: Int, carpeta: String) {
-        p(ctx).edit().putInt("horas", horas).putString("carpeta", carpeta).apply()
-        programar(ctx)
+    fun guardar(ctx: Context, frecuencia: Int, hora: Int, dia: Int, carpeta: String) {
+        p(ctx).edit().putInt("frecuencia", frecuencia).putInt("hora", hora).putInt("dia", dia).putString("carpeta", carpeta).apply()
+        programar(ctx, true)
     }
 
-    /** Pone (o quita) la tarea periódica según lo elegido. */
-    fun programar(ctx: Context) {
+    /** Cuánto falta para la próxima copia (a la hora elegida; si es semanal, el día elegido). */
+    fun milisHastaLaProxima(ctx: Context, ahora: java.time.ZonedDateTime = java.time.ZonedDateTime.now()): Long {
+        var t = ahora.withHour(hora(ctx)).withMinute(0).withSecond(0).withNano(0)
+        if (frecuencia(ctx) == 7) { while (t.dayOfWeek.value != diaSemana(ctx)) t = t.plusDays(1) }
+        if (!t.isAfter(ahora)) t = t.plusDays(if (frecuencia(ctx) == 7) 7 else 1)
+        return java.time.Duration.between(ahora, t).toMillis()
+    }
+
+    /** Pone (o quita) la próxima copia a la hora elegida; al hacerla, el trabajador programa la siguiente. */
+    fun programar(ctx: Context, reemplazar: Boolean = false) {
         val wm = WorkManager.getInstance(ctx)
-        val h = horas(ctx)
-        if (h <= 0 || carpeta(ctx).isBlank()) { wm.cancelUniqueWork(TRABAJO); return }
-        wm.enqueueUniquePeriodicWork(TRABAJO, ExistingPeriodicWorkPolicy.UPDATE,
-            PeriodicWorkRequestBuilder<CopiaAutoWorker>(h.toLong(), TimeUnit.HOURS)
+        if (frecuencia(ctx) <= 0 || carpeta(ctx).isBlank()) { wm.cancelUniqueWork(TRABAJO); return }
+        wm.enqueueUniqueWork(TRABAJO, if (reemplazar) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<CopiaAutoWorker>().setInitialDelay(milisHastaLaProxima(ctx), TimeUnit.MILLISECONDS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
     }
 
@@ -65,7 +81,7 @@ object CopiaAuto {
 
 class CopiaAutoWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result = runCatching { CopiaAuto.hacerCopia(applicationContext) }.fold(
-        { Result.success() },
-        { e -> applicationContext.getSharedPreferences("copiaauto", Context.MODE_PRIVATE).edit().putString("error", e.message ?: "Error").apply(); Result.retry() },
+        { CopiaAuto.programar(applicationContext, true); Result.success() },
+        { e -> applicationContext.getSharedPreferences("copiaauto", Context.MODE_PRIVATE).edit().putString("error", e.message ?: "Error").apply(); CopiaAuto.programar(applicationContext, true); Result.success() },
     )
 }

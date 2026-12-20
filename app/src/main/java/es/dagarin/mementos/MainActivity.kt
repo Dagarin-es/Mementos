@@ -102,6 +102,8 @@ private fun Root() {
     val abrirAjustes = { nav.navigate("settings?tab=" + when { seccion == Seccion.MUSICA -> 2; seccion == Seccion.PODCASTS -> 1; seccion == Seccion.SERIES || seccion == Seccion.PELICULAS -> 3; seccion == Seccion.LIBROS -> 4; seccion == Seccion.MEMENTOS -> 5; route == "player" -> if (state.esMusica) 2 else 1; else -> 0 }) }
     val notasMusica by app.repo.dao.musicRatings().collectAsStateWithLifecycle(emptyList())
     val notasPodcast by app.repo.dao.podcastRatings().collectAsStateWithLifecycle(emptyList())
+    val bajadasM by app.repo.dao.musicDownloaded().collectAsStateWithLifecycle(emptyList())
+    val idsBajadas = remember(bajadasM) { bajadasM.map { it.id }.toSet() }
     val mapaMusica = remember(notasMusica) { notasMusica.filter { it.rating > 0 }.associate { it.id to it.rating } }
     val mapaPodcast = remember(notasPodcast) { notasPodcast.associateBy { it.id } }
     val elegidas by app.ajustes.pestanas.collectAsStateWithLifecycle()
@@ -117,7 +119,7 @@ private fun Root() {
     // Deslizar a izquierda o derecha en una pantalla principal cambia de sección. Solo cuenta si nadie ha usado ya el gesto
     // (listas horizontales, asas de arrastre, deslizadores): se mira en la pasada final, cuando los hijos ya han consumido.
     val deslizar = Modifier
-    CompositionLocalProvider(LocalNotasMusica provides mapaMusica, LocalNotasPodcast provides mapaPodcast) {
+    CompositionLocalProvider(LocalNotasMusica provides mapaMusica, LocalNotasPodcast provides mapaPodcast, es.dagarin.mementos.ui.LocalDescargadas provides idsBajadas) {
     Ambiente {
         Column(Modifier.fillMaxSize().navigationBarsPadding().then(deslizar)) {
             NavHost(nav, startDestination = "home", modifier = Modifier.weight(1f)) {

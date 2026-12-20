@@ -67,7 +67,7 @@ export async function detalle(tipo: Tipo, id: number) {
   const j = await tmdb(`/${tipo}/${id}`);
   const base = resultados({ results: [j] }, tipo)[0];
   const temporadas = tipo === "tv"
-    ? ((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => ({ n: Number(s.season_number), capitulos: Number(s.episode_count), nombre: String(s.name ?? "") }))
+    ? ((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0 && s.episode_count > 0).map((s) => ({ n: Number(s.season_number), capitulos: Number(s.episode_count), nombre: String(s.name ?? ""), poster: s.poster_path ? `https://image.tmdb.org/t/p/w185${s.poster_path}` : null }))
     : [];
   return { ...base, temporadas, totalEps: temporadas.reduce((a, t) => a + t.capitulos, 0) };
 }
@@ -78,7 +78,7 @@ export async function temporada(id: number, n: number) {
 }
 
 /** Temporadas y próxima emisión de una serie, para la vista de lista. Se guarda en memoria 12 horas (no se toca la base de datos). */
-export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean; capsPorTemporada: Record<string, number> }
+export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean; capsPorTemporada: Record<string, number>; prevista: boolean; posters: Record<string, string> }
 const cacheInfo = new Map<number, { t: number; v: InfoSerie }>();
 export async function infoSeries(ids: number[]): Promise<Record<number, InfoSerie>> {
   const out: Record<number, InfoSerie> = {};
@@ -91,9 +91,15 @@ export async function infoSeries(ids: number[]): Promise<Record<number, InfoSeri
       try {
         const j = await tmdb(`/tv/${id}`);
         const n = j.next_episode_to_air;
+        let proxima = String(n?.air_date ?? ""); let prevista = false;
+        // El capítulo puede venir sin día aunque su temporada ya tenga estreno previsto (caso «Silo» T4)
+        if (!proxima && Number(n?.season_number ?? 0) > 0) {
+          try { const t = await tmdb(`/tv/${id}/season/${n.season_number}`); if (t?.air_date) { proxima = String(t.air_date); prevista = true; } } catch { /* sin fecha de temporada */ }
+        }
         const v: InfoSerie = {
           temporadas: ((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0 && (s.episode_count > 0 || s.air_date)).length,
-          proxima: String(n?.air_date ?? ""), proximaT: Number(n?.season_number ?? 0), proximaE: Number(n?.episode_number ?? 0),
+          proxima, prevista, proximaT: Number(n?.season_number ?? 0), proximaE: Number(n?.episode_number ?? 0),
+          posters: Object.fromEntries(((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0 && s.poster_path).map((s) => [String(s.season_number), `https://image.tmdb.org/t/p/w342${s.poster_path}`])),
           enEmision: j.in_production === true && j.status !== "Ended" && j.status !== "Canceled",
           capsPorTemporada: Object.fromEntries(((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0).map((s) => [String(s.season_number), Number(s.episode_count ?? 0)])),
         };
@@ -134,13 +140,15 @@ const cacheEstreno = new Map<string, { t: number; v: { fecha: string; detalle: s
 export async function estrenos(): Promise<Estreno[]> {
   const hoy = new Date().toISOString().slice(0, 10);
   const todos = lista().filter((i) => i.tmdb_id > 0 && i.estado !== "dejada");
-  const series = todos.filter((i) => i.tipo === "tv" && (i.estado === "viendo" || i.estado === "visto"));
-  const pend = todos.filter((i) => i.estado === "pendiente");
+  const series = todos.filter((i) => i.tipo === "tv" && (i.estado === "viendo" || i.estado === "visto" || i.estado === "pendiente"));
+  const pend = todos.filter((i) => i.estado === "pendiente" && i.tipo !== "tv");
   const out: Estreno[] = [];
   const info = await infoSeries(series.map((i) => i.tmdb_id)).catch(() => ({} as Record<number, InfoSerie>));
   for (const i of series) {
     const f = info[i.tmdb_id];
-    if (f?.proxima && f.proxima >= hoy) out.push({ id: i.id, tipo: "tv", titulo: i.titulo, poster: i.poster, fecha: f.proxima, detalle: f.proximaT ? `T${f.proximaT}·E${f.proximaE}` : "Próximo capítulo", origen: "serie" });
+    const det = (f?.proximaT ? `T${f.proximaT}·E${f.proximaE}` : "Próximo capítulo") + (f?.prevista ? " · prevista" : "");
+    if (f?.proxima && f.proxima >= hoy) out.push({ id: i.id, tipo: "tv", titulo: i.titulo, poster: i.poster, fecha: f.proxima, detalle: det, origen: "serie" });
+    else if (f && !f.proxima && f.proximaT > 0) out.push({ id: i.id, tipo: "tv", titulo: i.titulo, poster: i.poster, fecha: "", detalle: det, origen: "serie" }); // sin fecha todavía
   }
   let n = 0;
   const obrero = async () => {
@@ -158,7 +166,7 @@ export async function estrenos(): Promise<Estreno[]> {
     }
   };
   await Promise.all([obrero(), obrero(), obrero(), obrero(), obrero(), obrero()]);
-  return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return out.sort((a, b) => (a.fecha || "9").localeCompare(b.fecha || "9"));
 }
 
 // ---------- Diario ----------

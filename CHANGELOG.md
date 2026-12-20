@@ -1,5 +1,26 @@
 # Cambios
 
+## 0.21.0 — 20 dic 2026
+**Gestos (app)**
+- Arreglado el dibujado: el color del gesto solo aparece en el hueco que deja la fila al moverse (antes se veía a través de las filas transparentes y se mezclaba con el texto) y cada gesto usa siempre su fila actual (algunos actuaban sobre la fila equivocada o no hacían nada).
+- Nuevos: **Álbumes y playlists** en lista (← a continuación · → quitar la descarga), **series y películas ya vistas** (← «La he vuelto a ver») y el **reproductor** (deslizar la carátula: ← siguiente o capítulo siguiente · → anterior). Cada uno con su interruptor en Ajustes → General → Gestos.
+**Descargas de música (app)**
+- Las canciones descargadas llevan un icono en álbumes, playlists y listas, y su menú ofrece **«Borrar descarga»** en lugar de «Descargar».
+- Pantalla de Descargas: cuadro de resumen más visible (canciones, tamaño y número de descargas), tamaño por grupo y por canción, **detalle de las canciones** al abrir un grupo (descargada o pendiente), filas de cristal, sin el menú suelto y **«Reintentar» solo si falta algo**.
+- **Selección múltiple**: pulsación larga en canciones de un álbum o playlist (Descargar / Borrar descarga, a continuación, a una playlist) y en grupos de Descargas (borrar, reintentar).
+**Calendario (app y web)**
+- **Pantalla completa**, con «Vistos» y «Próximos» escritos, vista **Mes o Agenda** (la agenda se coloca en hoy: lo antiguo arriba, lo reciente abajo), días más bajos, «Hoy» en la cabecera del mes y el total entre paréntesis junto al mes.
+- **Estrenos**: si TMDB no pone día al capítulo se usa el de estreno previsto de su temporada (caso «Silo»), marcado como «prevista»; lo que no tiene fecha sale en **«Sin fecha todavía»**.
+- Botón **«Seguir»**: busca en TMDB una serie o película y la apunta como pendiente (en la app, con la campana puesta).
+**Avisos de estreno (app)**
+- Campana en cada estreno del calendario (apagada por defecto) e interruptor general en Ajustes → Series y películas. Avisa el día del estreno y cuando TMDB pone o cambia la fecha. Comprueba cada 6 horas, solo en el móvil.
+**Copia de seguridad (app y servidor)**
+- Una sola tarjeta: **Nunca / Cada día / Cada semana**, **hora** a elegir y, si es semanal, **día de la semana**. Junto a «Hacer ahora» está «Importar copia» (abre el selector de archivos). Quitadas las opciones de 12 horas y 3 días y la tarjeta de copia manual.
+**Series (app y web)**
+- Cada temporada muestra su **propia carátula** (TMDB), con la de la serie como respaldo.
+**Web**
+- El botón de **ordenar** va a la derecha de la píldora de pestañas, tras la lupa.
+
 ## 0.20.0 — 20 dic 2026
 **Botones con relieve (app y web)**
 - Lo que no está marcado va **hundido** (carril más oscuro que el fondo) y lo marcado sale como una **pieza elevada**: en modo claro, blanca con sombra; en modo oscuro, con el color de acento y un brillo suave. Vale para el selector de modo, las pestañas internas, los chips del calendario y los iconos Vistas / Próximos estrenos.

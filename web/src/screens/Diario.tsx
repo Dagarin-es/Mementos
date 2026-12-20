@@ -105,6 +105,7 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
         <button className="glass-btn glass" onClick={cambiarVista} title={lista ? "Ver en mosaico" : "Ver en lista"} aria-label={lista ? "Ver en mosaico" : "Ver en lista"}>{lista ? <Grid /> : <Rows />}</button>
         <button className="glass-btn glass pill" onClick={() => setAnadiendo(true)}><Plus /> Añadir</button>
       </CabAcciones>
+      <div className="barra-pestanas">
       <nav className="segmented glass" aria-label="Estado">
         {ESTADOS.map((e) => (
           <button key={e.id} className={`seg${filtro === e.id ? " is-on" : ""}`} onClick={() => setFiltro(e.id)} aria-label={e.id === "corazon" ? "Favoritas" : e.nombre} title={e.id === "corazon" ? "Favoritas" : undefined}>
@@ -113,7 +114,8 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
         ))}
         <a href={`#/buscar/${tipo === "tv" ? "series" : "peliculas"}`} className="seg seg-icon" title={`Buscar en ${n.plural.toLowerCase()}`} aria-label={`Buscar en ${n.plural.toLowerCase()}`}><Search /></a>
       </nav>
-      <div className="row diario-orden"><SortMenu opciones={ORDENES_DIARIO} valor={orden} onPick={elegirOrden} etiquetas={ETIQ_DIARIO} /></div>
+      <SortMenu opciones={ORDENES_DIARIO} valor={orden} onPick={elegirOrden} etiquetas={ETIQ_DIARIO} />
+      </div>
       {items === null ? <p className="muted">Cargando…</p> : vistos.length === 0 ? (
         <div className="empty card">
           <p><strong>{items.length === 0 ? `Aún no hay ninguna ${n.uno}.` : filtro === "corazon" ? "Aún no has marcado ninguna con el corazón." : "Nada con ese estado."}</strong></p>
@@ -214,7 +216,7 @@ function CapituloModal({ serieId, t, e, visto, onClose }: { serieId: number; t: 
 }
 
 // ───────── Añadir: buscar en TMDB o a mano ─────────
-function Anadir({ tipo, onClose, onHecho }: { tipo: TipoMedia; onClose: () => void; onHecho: (i: ItemDiario) => void }) {
+export function Anadir({ tipo, onClose, onHecho }: { tipo: TipoMedia; onClose: () => void; onHecho: (i: ItemDiario) => void }) {
   const n = NOMBRES[tipo];
   const [clave, setClave] = useState<boolean | null>(null);
   const [q, setQ] = useState("");
@@ -463,7 +465,7 @@ function Progreso({ item, cambiar }: { item: ItemDiario; cambiar: (b: Partial<It
         return (
           <div key={t.n} className="temporada">
             <button className="temporada-cab" onClick={() => setAbierta(abierta === t.n ? null : t.n)}>
-              <span>Temporada {t.n}</span><span className="muted small">{hechos}/{t.capitulos}</span>
+              <img className="temporada-poster" src={t.poster || item.poster || undefined} alt="" loading="lazy" /><span>Temporada {t.n}</span><span className="muted small">{hechos}/{t.capitulos}</span>
             </button>
             {abierta === t.n && (
               <div className="temporada-caps">

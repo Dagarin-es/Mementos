@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -165,7 +166,12 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
                 } }
                 GestoFila(
                     "diario",
-                    if (pendiente) AccionGesto(Icons.Default.Done, "Vista hoy") { poner("visto") } else null,
+                    if (pendiente) AccionGesto(Icons.Default.Done, "Vista hoy") { poner("visto") }
+                    else if (m.estado == "visto") AccionGesto(Icons.Default.Refresh, "La he vuelto a ver") { scope0.launch {
+                        val g = Diario.guardar(app.repo.dao, m, m.copy(revistas = (m.volverAVer + hoyMs()).sorted().joinToString(",")))
+                        aviso(ctx, "«${m.titulo}»: vuelta a ver hoy")
+                        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.trakt.empujar(m, g) }
+                    } } else null,
                     if (pendiente) AccionGesto(Icons.Default.Close, "Dejar") { poner("dejada") } else null,
                     forma = RoundedCornerShape(12.dp),
                 ) {
@@ -249,7 +255,7 @@ private fun PedirFecha(titulo: String, estrenoTxt: String?, onElegir: (Long) -> 
 }
 
 @Composable
-private fun AnadirDialog(tipo: String, onAjustes: () -> Unit, onDismiss: () -> Unit, onHecho: (MediaItemDiario) -> Unit) {
+fun AnadirDialog(tipo: String, onAjustes: () -> Unit, onDismiss: () -> Unit, textoAnadir: String = "Añadir como pendiente", onHecho: (MediaItemDiario) -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.app
     val scope = rememberCoroutineScope()
@@ -287,7 +293,7 @@ private fun AnadirDialog(tipo: String, onAjustes: () -> Unit, onDismiss: () -> U
                 }
                 DondeVerBox(tipo, pv.tmdbId)
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Button(enabled = !busy, onClick = { elegir(pv) }, modifier = Modifier.fillMaxWidth()) { Text("Añadir como pendiente") }
+                Button(enabled = !busy, onClick = { elegir(pv) }, modifier = Modifier.fillMaxWidth()) { Text(textoAnadir) }
                 TextButton(onClick = { previa = null }, modifier = Modifier.fillMaxWidth()) { Text("Volver a los resultados") }
             } else if (!mano) {
                 OutlinedTextField(q, { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Título de la $uno") },
@@ -484,6 +490,8 @@ private fun ProgresoSerie(m: MediaItemDiario, cambiar: (MediaItemDiario) -> Unit
     d.temporadas.forEach { t ->
         val hechos = vistos.count { it.startsWith("${t.n}x") }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { abierta = if (abierta == t.n) null else t.n }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(t.poster ?: m.poster, "Temporada ${t.n}", Modifier.width(36.dp).aspectRatio(2f / 3f), corner = 6.dp)
+            Spacer(Modifier.width(10.dp))
             Text("Temporada ${t.n}", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             Text("$hechos/${t.capitulos}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Icon(if (abierta == t.n) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)

@@ -53,4 +53,22 @@ object MusicaDescargas {
             dao.setMusicLocal(id, null, 0)
         }
     }
+
+    /** Borra del móvil estas canciones y las quita de los grupos (un grupo que se queda vacío desaparece). */
+    suspend fun borrarCanciones(ctx: Context, ids: Collection<String>) {
+        val app = ctx.app
+        val dao = app.repo.dao
+        val fuera = ids.toSet()
+        dao.musicGroupsNow().forEach { g ->
+            val resto = ids(g).filter { it !in fuera }
+            if (resto.size == ids(g).size) return@forEach
+            if (resto.isEmpty()) { WorkManager.getInstance(ctx).cancelUniqueWork("musica-dl-${g.id}"); dao.deleteMusicGroup(g.id) }
+            else dao.putMusicGroup(g.copy(songIdsJson = JSONArray(resto).toString()))
+        }
+        fuera.forEach { id ->
+            dao.musicSong(id)?.localPath?.let { runCatching { java.io.File(it).delete() } }
+            app.musica.rutaLocal(id)?.delete()
+            dao.setMusicLocal(id, null, 0)
+        }
+    }
 }

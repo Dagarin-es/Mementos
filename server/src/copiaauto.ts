@@ -1,4 +1,4 @@
-// Copia de seguridad automática del servidor: cada N horas guarda el mismo .json de «Copia de seguridad» en una carpeta.
+// Copia de seguridad automática del servidor: cada día o semana, a la hora elegida, guarda el mismo .json de «Copia de seguridad» en una carpeta.
 // Siempre incluye el diario (series, películas, escuchas). Conserva las últimas copias. Independiente de la app.
 import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,15 +10,32 @@ const escribir = (k: string, v: string) => db.prepare("INSERT INTO settings (key
 export const CARPETA_DEFECTO = join(DATA_DIR, "copias-auto");
 const CONSERVAR = 14;
 
-export interface AjustesCopia { horas: number; carpeta: string; ultima: number; ultimoError: string }
+/** frecuencia: 0 = apagada, 1 = cada día, 7 = cada semana. dia: 1 = lunes … 7 = domingo (solo semanal). hora: 0-23. */
+export interface AjustesCopia { frecuencia: number; hora: number; dia: number; carpeta: string; ultima: number; ultimoError: string }
 export function ajustes(): AjustesCopia {
-  return { horas: Math.max(0, Number(leer("copia_auto_horas") ?? 0) || 0), carpeta: leer("copia_auto_carpeta") || CARPETA_DEFECTO, ultima: Number(leer("copia_auto_ultima") ?? 0) || 0, ultimoError: leer("copia_auto_error") ?? "" };
+  let frecuencia = Number(leer("copia_auto_frecuencia"));
+  if (leer("copia_auto_frecuencia") === undefined) { const h = Number(leer("copia_auto_horas") ?? 0) || 0; frecuencia = h <= 0 ? 0 : h >= 168 ? 7 : 1; } // antes se guardaba en horas
+  const hora = Number(leer("copia_auto_hora") ?? 3); const dia = Number(leer("copia_auto_dia") ?? 7);
+  return {
+    frecuencia: [0, 1, 7].includes(frecuencia) ? frecuencia : 0, hora: Number.isInteger(hora) && hora >= 0 && hora <= 23 ? hora : 3, dia: Number.isInteger(dia) && dia >= 1 && dia <= 7 ? dia : 7,
+    carpeta: leer("copia_auto_carpeta") || CARPETA_DEFECTO, ultima: Number(leer("copia_auto_ultima") ?? 0) || 0, ultimoError: leer("copia_auto_error") ?? "",
+  };
 }
-export function guardar(b: { horas?: unknown; carpeta?: unknown }): AjustesCopia {
-  if (b.horas !== undefined) {
-    const h = Number(b.horas);
-    if (!Number.isFinite(h) || h < 0 || h > 24 * 90) throw new Error("Las horas van de 0 (apagada) a 2160");
-    escribir("copia_auto_horas", String(Math.round(h)));
+export function guardar(b: { frecuencia?: unknown; hora?: unknown; dia?: unknown; carpeta?: unknown }): AjustesCopia {
+  if (b.frecuencia !== undefined) {
+    const f = Number(b.frecuencia);
+    if (![0, 1, 7].includes(f)) throw new Error("La frecuencia es 0 (apagada), 1 (cada día) o 7 (cada semana)");
+    escribir("copia_auto_frecuencia", String(f));
+  }
+  if (b.hora !== undefined) {
+    const h = Number(b.hora);
+    if (!Number.isInteger(h) || h < 0 || h > 23) throw new Error("La hora va de 0 a 23");
+    escribir("copia_auto_hora", String(h));
+  }
+  if (b.dia !== undefined) {
+    const d = Number(b.dia);
+    if (!Number.isInteger(d) || d < 1 || d > 7) throw new Error("El día va de 1 (lunes) a 7 (domingo)");
+    escribir("copia_auto_dia", String(d));
   }
   if (b.carpeta !== undefined) {
     const c = String(b.carpeta).trim();
@@ -26,6 +43,14 @@ export function guardar(b: { horas?: unknown; carpeta?: unknown }): AjustesCopia
     escribir("copia_auto_carpeta", c);
   }
   return ajustes();
+}
+
+/** Última vez que tocaba hacer la copia según lo elegido (a su hora; si es semanal, en su día). */
+export function ultimaProgramada(a: AjustesCopia, ahora: Date = new Date()): number {
+  const d = new Date(ahora); d.setHours(a.hora, 0, 0, 0);
+  if (a.frecuencia === 7) { const hoyIso = ((d.getDay() + 6) % 7) + 1; d.setDate(d.getDate() - ((hoyIso - a.dia + 7) % 7)); }
+  if (d.getTime() > ahora.getTime()) d.setDate(d.getDate() - (a.frecuencia === 7 ? 7 : 1));
+  return d.getTime();
 }
 
 /** Guarda una copia ahora. Devuelve el nombre del fichero. */
@@ -52,7 +77,7 @@ export function iniciarAuto() {
   if (temporizador) return;
   const comprobar = () => {
     const a = ajustes();
-    if (a.horas > 0 && Date.now() - a.ultima >= a.horas * 3600_000) { try { hacerCopia(); } catch { /* queda el error en ajustes */ } }
+    if (a.frecuencia > 0 && a.ultima < ultimaProgramada(a)) { try { hacerCopia(); } catch { /* queda el error en ajustes */ } }
   };
   temporizador = setInterval(comprobar, 15 * 60_000); temporizador.unref();
   setTimeout(comprobar, 30_000).unref();
