@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -127,13 +129,25 @@ fun GestosCard() {
         Text("Desliza una fila: hacia la izquierda es lo positivo (avanzar, completar) y hacia la derecha lo negativo (quitar). Hay que llegar a un tercio del ancho; si sueltas antes, no pasa nada. En los calendarios y el reproductor, deslizar sirve para ir al siguiente o al anterior.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Gestos.todos.forEach { g ->
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(g.donde, fontWeight = FontWeight.SemiBold)
-                    Text("← ${g.izquierda}   ·   → ${g.derecha}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val activo = g.id !in off
+            Column(Modifier.fillMaxWidth().padding(top = 14.dp).graphicsLayer { alpha = if (activo) 1f else 0.45f }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(g.donde, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                    Switch(checked = activo, onCheckedChange = { ajustes.setGestoActivo(g.id, it) })
                 }
-                Switch(checked = g.id !in off, onCheckedChange = { ajustes.setGestoActivo(g.id, it) })
+                if (g.izquierda != "—") PildoraGesto(Icons.AutoMirrored.Filled.ArrowBack, g.izquierda, Color(0xFF087F5B))
+                PildoraGesto(Icons.AutoMirrored.Filled.ArrowForward, g.derecha, Color(0xFFB91C1C))
             }
         }
+    }
+}
+
+/** Píldora de color con flecha grande y la acción: izquierda en verde (positivo), derecha en rojo (negativo). */
+@Composable
+private fun PildoraGesto(icono: ImageVector, texto: String, color: Color) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(color).padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(icono, null, tint = Color.White, modifier = Modifier.size(26.dp))
+        Text(texto, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
     }
 }
