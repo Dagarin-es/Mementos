@@ -7,6 +7,11 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **Libros (diario) empezando por Calibre-Web** (Daniel, 20-dic-2026; app y web; solo tiene cuenta de Amazon, no de Goodreads ni Hardcover; libros **en castellano**):
+  - **Importar desde Calibre-Web** por OPDS (`/opds`, autenticación básica; dirección en casa y fuera de casa + usuario y contraseña cifrados, como en Música/Trakt; sin sincronizar, fuera de la copia). Trae título, autor, serie, ISBN/identificadores, idioma, carátula, sinopsis y etiquetas. **Leídos / no leídos**: Calibre-Web los lleva por usuario y su OPDS tiene feeds de leídos y no leídos (**comprobar contra su instancia**). Leído sin fecha: se guarda **sin fecha** (no inventar «hoy»); luego se puede poner a mano. No leídos → «Quiero leer».
+  - **Diario de Libros** como Series y Películas: estados Quiero leer / Leyendo / Leído / Abandonado, corazón, nota entera 0–10, comentario, fecha (única, con día de lectura), páginas leídas, mosaico/lista, calendario, copia de seguridad y avisos como los demás; Room/migración nuevas. Sin duplicados al reimportar (por ISBN o título+autor).
+  - **Buscar libros en castellano**: Google Books (`langRestrict=es`, ISBN, carátulas; probar si funciona sin clave, con clave opcional en Ajustes si hay cuota) como fuente principal, Open Library de apoyo, y lo que traiga el propio Calibre. Hardcover (token, como Trakt) **solo después**.
+  - Sin sincronización del progreso del Kindle (Amazon no lo ofrece). Importación única desde Amazon: no hay forma oficial; descartado salvo el CSV de Goodreads si algún día enlaza su cuenta.
 - [ ] **Novedades → En cola automático** (Daniel, 20-dic-2026; app y web): cada episodio nuevo que entra en Novedades se añade también al final de **En cola**. Si se quita de Novedades (X) o se escucha entero, sale también de En cola; lo que Daniel añade a mano a En cola no se toca (hay que distinguir el origen). Decidir al implementar cómo se guarda la cola cuando la app está cerrada (la cola vive en el reproductor de Media3 y la web en `player.ts`).
 - [x] **Hecho en `main`, sin versión**: «En cola» sin botón «Vaciar» (app y web) y filas más grandes en la app (carátula 60 dp, más aire). Sin ver en móvil.
 - [ ] **Búsqueda general: «Mi contenido» / «Fuera»** (Daniel, 20-dic-2026; app y web): selector encima del buscador. «Fuera» busca información en TMDB (series y películas; ya hay clave), **Open Library** (libros) y **MusicBrainz** (discos y artistas), cada uno sin clave salvo TMDB, filtrado por el ámbito desde el que se abrió (la lupa de cada sección). Cada resultado abre una ficha con la información (carátula, año, sinopsis o datos) y desde ahí se añade o se sigue. Libros y discos de fuera: solo consulta hasta que existan Libros y el diario de música. Web: el servidor hace de proxy. La app busca directo, sin servidor.
@@ -35,7 +40,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Ocultar «dejada» en Trakt; «Traer ahora» con muchas páginas (límite 429); el marcado de estreno por capítulo en series largas (muchas llamadas a TMDB).
 
 ## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)
-- **Libros**: sección aún «próximamente»; llevará corazón (`liked`) y vista de corazones como Series y Películas.
+- **Libros**: ver el apartado de Calibre-Web arriba; llevará corazón (`liked`) y vista de corazones como Series y Películas.
 - **Diario unido (fase 3)**: línea de tiempo con podcasts, música, series, películas y libros usando las fechas de visionado/escucha; no perderlas ni sobrescribirlas.
 - **Sincronización app ↔ servidor** (decidido, sin hacer): ajustes de servidor en la app; la primera vez manda la app, después gana el cambio más reciente; suscripciones, listas, posiciones y escuchados; datos por usuario en el servidor.
 - App de Windows (la web empaquetada o PWA instalable).
