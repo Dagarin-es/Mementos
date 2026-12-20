@@ -108,6 +108,15 @@ class PlaybackService : MediaLibraryService() {
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val r = super.onStartCommand(intent, flags, startId)
+        if (intent?.action == ACCION_WIDGET_COLA) {
+            val indice = intent.getIntExtra("indice", -1)
+            scope.launch {
+                val p = session?.player ?: return@launch
+                if (p.mediaItemCount == 0) return@launch
+                if (indice < 0 || indice == p.currentMediaItemIndex) { if (p.isPlaying) p.pause() else p.play() }
+                else if (indice < p.mediaItemCount) { p.seekTo(indice, C.TIME_UNSET); p.prepare(); p.play() }
+            }
+        }
         if (intent?.action == ACCION_WIDGET_EPISODIO) {
             val id = intent.getLongExtra("episodio", 0L)
             val cola = intent.getLongArrayExtra("cola")?.toList().orEmpty()
@@ -144,6 +153,7 @@ class PlaybackService : MediaLibraryService() {
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) = updateChapter()
 
             override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = apuntarWidget(player)
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = apuntarWidget(player)
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 apuntarWidget(player)
@@ -213,8 +223,19 @@ class PlaybackService : MediaLibraryService() {
                 ex?.getString(EX_ART) ?: it.mediaMetadata.artworkUri?.toString(),
                 player.isPlaying,
                 it.mediaId.episodeIdOrNull() ?: 0L,
+                player.currentPosition.coerceAtLeast(0), player.duration.takeIf { d -> d != C.TIME_UNSET && d > 0 } ?: 0L,
             )
         }
+        // Lo que viene detrás (hasta 3), en el orden en que sonará
+        val siguientes = ArrayList<es.dagarin.mementos.widget.WidgetEstado.Siguiente>()
+        var i = if (player.mediaItemCount > 0) player.currentTimeline.getNextWindowIndex(player.currentMediaItemIndex, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled) else C.INDEX_UNSET
+        while (i != C.INDEX_UNSET && siguientes.size < 3) {
+            val m = player.getMediaItemAt(i); val e = m.mediaMetadata.extras
+            siguientes += es.dagarin.mementos.widget.WidgetEstado.Siguiente(i, e?.getString(EX_TITLE) ?: m.mediaMetadata.title?.toString().orEmpty(),
+                e?.getString(EX_PODCAST) ?: m.mediaMetadata.artist?.toString().orEmpty(), e?.getString(EX_ART) ?: m.mediaMetadata.artworkUri?.toString())
+            i = player.currentTimeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
+        }
+        es.dagarin.mementos.widget.WidgetEstado.guardarSiguientes(applicationContext, siguientes)
         es.dagarin.mementos.widget.WidgetEstado.guardarAhora(applicationContext, ahora)
         es.dagarin.mementos.widget.Widgets.actualizar(applicationContext)
     }
@@ -616,4 +637,6 @@ private val CMD_LIKE = SessionCommand("mementos.like", Bundle.EMPTY)
 private val CMD_NEXT_EPISODE = SessionCommand("mementos.nextEpisode", Bundle.EMPTY)
 
 /** Acción interna que mandan los widgets para poner o pausar un episodio. */
+/** Acción interna del widget de cola: «indice» -1 = reproducir/pausar lo que suena; otro = saltar a ese elemento de la cola. */
+const val ACCION_WIDGET_COLA = "es.dagarin.mementos.WIDGET_COLA"
 const val ACCION_WIDGET_EPISODIO = "es.dagarin.mementos.WIDGET_EPISODIO"

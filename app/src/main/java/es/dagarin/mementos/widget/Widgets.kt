@@ -44,6 +44,7 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import es.dagarin.mementos.MainActivity
 import es.dagarin.mementos.app
+import es.dagarin.mementos.playback.ACCION_WIDGET_COLA
 import es.dagarin.mementos.playback.ACCION_WIDGET_EPISODIO
 import es.dagarin.mementos.playback.PlaybackService
 import kotlinx.coroutines.CoroutineScope
@@ -56,16 +57,25 @@ import org.json.JSONObject
 object WidgetEstado {
     private fun p(c: Context) = c.getSharedPreferences("widget", Context.MODE_PRIVATE)
 
-    data class Ahora(val titulo: String, val sub: String, val arte: String?, val suena: Boolean, val episodio: Long = 0L)
+    data class Ahora(val titulo: String, val sub: String, val arte: String?, val suena: Boolean, val episodio: Long = 0L, val posMs: Long = 0L, val durMs: Long = 0L)
+    data class Siguiente(val indice: Int, val titulo: String, val sub: String, val arte: String?)
+
+    fun guardarSiguientes(c: Context, l: List<Siguiente>) {
+        p(c).edit().putString("siguientes", JSONArray(l.map { JSONObject().put("i", it.indice).put("t", it.titulo).put("s", it.sub).put("a", it.arte ?: "") }).toString()).apply()
+    }
+    fun siguientes(c: Context): List<Siguiente> = runCatching {
+        val a = JSONArray(p(c).getString("siguientes", "[]"))
+        (0 until a.length()).map { a.getJSONObject(it) }.map { Siguiente(it.optInt("i"), it.optString("t"), it.optString("s"), it.optString("a").ifEmpty { null }) }
+    }.getOrDefault(emptyList())
 
     fun guardarAhora(c: Context, a: Ahora?) {
         p(c).edit().apply {
-            if (a == null) remove("ahora") else putString("ahora", JSONObject().put("t", a.titulo).put("s", a.sub).put("a", a.arte ?: "").put("p", a.suena).put("e", a.episodio).toString())
+            if (a == null) remove("ahora") else putString("ahora", JSONObject().put("t", a.titulo).put("s", a.sub).put("a", a.arte ?: "").put("p", a.suena).put("e", a.episodio).put("pp", a.posMs).put("d", a.durMs).toString())
         }.apply()
     }
 
     fun ahora(c: Context): Ahora? = p(c).getString("ahora", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
-        ?.let { Ahora(it.optString("t"), it.optString("s"), it.optString("a").ifEmpty { null }, it.optBoolean("p"), it.optLong("e")) }
+        ?.let { Ahora(it.optString("t"), it.optString("s"), it.optString("a").ifEmpty { null }, it.optBoolean("p"), it.optLong("e"), it.optLong("pp"), it.optLong("d")) }
 }
 
 object Widgets {
@@ -103,6 +113,12 @@ private fun alternar(ctx: Context, episodio: Long, cola: LongArray? = null) = ac
         .apply { if (cola != null) putExtra("cola", cola) }
         // Un «dato» distinto por episodio para que Android no mezcle las pulsaciones
         .setData(Uri.parse("mementos://widget/alternar/$episodio")),
+    isForegroundService = false,
+)
+
+/** Widget de cola: play/pausa (indice -1) o saltar a un elemento de la cola. */
+private fun colaAccion(ctx: Context, indice: Int) = actionStartService(
+    Intent(ACCION_WIDGET_COLA).setClass(ctx, PlaybackService::class.java).putExtra("indice", indice).setData(Uri.parse("mementos://widget/cola/$indice")),
     isForegroundService = false,
 )
 
@@ -174,6 +190,44 @@ class NovedadesWidget : GlanceAppWidget() {
         val cola = todas.take(25).map { it.episode.id }.toLongArray()
         val imgs = ver.map { bitmap(context, it.episode.imageUrl ?: it.podcastImage, 260) }
         val ahora = WidgetEstado.ahora(context)
+        val siguientes = WidgetEstado.siguientes(context)
+        // Con algo cargado en el reproductor (podcast o música) el widget enseña la cola: lo que suena arriba con su barra y lo que viene detrás
+        if (ahora != null) {
+            val arteAhora = bitmap(context, ahora.arte, 260)
+            val arteSig = siguientes.map { bitmap(context, it.arte, 120) }
+            provideContent {
+                GlanceTheme {
+                    Fondo {
+                        Column(GlanceModifier.fillMaxSize()) {
+                            Row(GlanceModifier.fillMaxWidth().clickable(entra(context)), verticalAlignment = Alignment.CenterVertically) {
+                                Text("En cola", GlanceModifier.defaultWeight(), style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                                if (siguientes.isNotEmpty()) Text("+${siguientes.size}", style = TextStyle(color = ColorProvider(AMBAR), fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                            }
+                            Spacer(GlanceModifier.height(6.dp))
+                            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Caratula(arteAhora, 64)
+                                    BotonCristal(ahora.suena, colaAccion(context, -1), 30)
+                                }
+                                Spacer(GlanceModifier.width(10.dp))
+                                Column(GlanceModifier.defaultWeight().clickable(entra(context))) { Titulo(ahora.titulo, 2); Sub(ahora.sub) }
+                            }
+                            Spacer(GlanceModifier.height(6.dp))
+                            val f = if (ahora.durMs > 0) (ahora.posMs.toFloat() / ahora.durMs).coerceIn(0f, 1f) else 0f
+                            LinearProgressIndicator(f, GlanceModifier.fillMaxWidth().height(5.dp), color = ColorProvider(AMBAR), backgroundColor = GlanceTheme.colors.secondaryContainer)
+                            siguientes.forEachIndexed { i, n ->
+                                Row(GlanceModifier.fillMaxWidth().padding(top = 8.dp).clickable(colaAccion(context, n.indice)), verticalAlignment = Alignment.CenterVertically) {
+                                    Caratula(arteSig[i], 36)
+                                    Spacer(GlanceModifier.width(10.dp))
+                                    Column(GlanceModifier.defaultWeight()) { Titulo(n.titulo, 1); Sub(n.sub) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
         provideContent {
             GlanceTheme {
                 Fondo {
