@@ -71,7 +71,7 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu√
             ) {
             Row(
                 Modifier.fillMaxWidth()
-                    .glass(RoundedCornerShape(20.dp), elevation = arrastrando).padding(vertical = 4.dp, horizontal = 2.dp),
+                    .glass(RoundedCornerShape(22.dp), elevation = arrastrando).padding(vertical = 12.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AsaArrastre(r, queue, k, alSoltar = { nueva ->
@@ -80,13 +80,13 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu√
                 })
                 Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { player.playQueueIndex(q.index) },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Cover(q.artwork, q.title, Modifier.size(44.dp), corner = 10.dp)
+                    Cover(q.artwork, q.title, Modifier.size(60.dp), corner = 12.dp)
                     Column(Modifier.weight(1f)) {
                         Text(q.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                         Text(q.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                IconButton(onClick = { player.removeFromQueue(q.index) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Close, "Quitar de la cola") }
+                IconButton(onClick = { player.removeFromQueue(q.index) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Default.Close, "Quitar de la cola") }
             }
             }
         }
@@ -104,7 +104,6 @@ fun ColaAcciones(musica: Boolean? = null) {
         Icon(Icons.Default.Shuffle, null, Modifier.size(18.dp), tint = if (st.shuffle) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(4.dp)); Text(if (st.shuffle) "Aleatorio: s√≠" else "Aleatorio: no", color = if (st.shuffle) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
     }
-    if (queue.isNotEmpty()) TextButton(onClick = { player.clearQueue() }) { Text("Vaciar") }
 }
 
 /** La cola en una ventana de cristal. */

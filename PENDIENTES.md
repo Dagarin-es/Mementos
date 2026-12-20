@@ -7,6 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [x] **Hecho en `main`, sin versión**: «En cola» sin botón «Vaciar» (app y web) y filas más grandes en la app (carátula 60 dp, más aire). Sin ver en móvil.
 - [ ] **Búsqueda general: «Mi contenido» / «Fuera»** (Daniel, 20-dic-2026; app y web): selector encima del buscador. «Fuera» busca información en TMDB (series y películas; ya hay clave), **Open Library** (libros) y **MusicBrainz** (discos y artistas), cada uno sin clave salvo TMDB, filtrado por el ámbito desde el que se abrió (la lupa de cada sección). Cada resultado abre una ficha con la información (carátula, año, sinopsis o datos) y desde ahí se añade o se sigue. Libros y discos de fuera: solo consulta hasta que existan Libros y el diario de música. Web: el servidor hace de proxy. La app busca directo, sin servidor.
 - [ ] **Pulsar un episodio no lo pone a sonar; Reproducir con cola** (Daniel, 20-dic-2026; app y web):
   - Pulsar un episodio (lista de un podcast, Novedades, Corazones, búsqueda) abre la **pantalla del reproductor en modo vista previa**: carátula, título, notas, capítulos, Info, corazón, «A continuación» y «Añadir a lista», **sin reproducir** y sin tocar lo que suene (si ya suena otra cosa, sigue sonando). Si el episodio pulsado es el que ya suena, se abre el reproductor normal.

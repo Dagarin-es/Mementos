@@ -75,7 +75,6 @@ export function PlayerBar() {
                   <span className="upnext-btns">
                     {musica && <button className={`glass-btn glass pill${s.shuffle ? " is-on" : ""}`} onClick={P.toggleShuffle} aria-pressed={s.shuffle} title="Al acabar, suena una al azar de las que quedan">Aleatorio: {s.shuffle ? "sí" : "no"}</button>}
                     <button className="glass-btn glass pill" onClick={P.shuffleQueue} title="Mezclar al azar lo que queda">Mezclar</button>
-                    <button className="glass-btn glass pill" onClick={P.clearQueue}>Vaciar</button>
                   </span>
                 </div>
                 <ul className="upnext glass-list" ref={ro.ref}>

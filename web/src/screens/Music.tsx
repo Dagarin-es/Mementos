@@ -506,7 +506,6 @@ export function ColaVista({ musica }: { musica: boolean }) {
             <h3>A continuación · {resto.length}</h3>
             <span className="upnext-btns">
               <button className="glass-btn glass pill" onClick={P.shuffleQueue}>Mezclar</button>
-              <button className="glass-btn glass pill" onClick={P.clearQueue}>Vaciar</button>
             </span>
           </div>
           <ul className="upnext glass-list" ref={ro.ref}>
