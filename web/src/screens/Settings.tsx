@@ -235,7 +235,7 @@ function MusicaCard() {
   );
 }
 
-const NOMBRES_PESTANA: Record<IdPestana, string> = { podcasts: "Podcasts", musica: "Música", series: "Series", peliculas: "Películas", libros: "Libros" };
+const NOMBRES_PESTANA: Record<IdPestana, string> = { podcasts: "Podcasts", musica: "Música", mementos: "Mementos", series: "Series", peliculas: "Películas", libros: "Libros" };
 
 /** Ajustes → General: qué pestañas se ven en el menú inferior (solo en este navegador). */
 function PestanasCard() {
@@ -244,7 +244,7 @@ function PestanasCard() {
   return (
     <section className="card">
       <h2>Pestañas</h2>
-      <p className="muted small">Elige las que quieres ver en el menú inferior. Ajustes siempre está disponible, aunque quites todas.</p>
+      <p className="muted small">Elige las que quieres ver en el menú inferior. Ajustes siempre está disponible pulsando el logo de Mementos.</p>
       <div className="pestanas-lista">
       {TODAS.map((id) => (
         <label key={id} className="check"><input type="checkbox" checked={visibles.includes(id)} onChange={(e) => cambia(id, e.target.checked)} /> {NOMBRES_PESTANA[id]}</label>

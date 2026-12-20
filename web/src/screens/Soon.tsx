@@ -1,6 +1,7 @@
 /** Secciones que llegarán más adelante (Música por Subsonic/OpenSubsonic; Series y Películas para el diario). */
 const TEXTO: Record<string, string> = {
   Música: "Tu biblioteca de música por Subsonic/OpenSubsonic (la misma que lees con Symfonium), con su diario de escuchas.",
+  Mementos: "Aquí irá tu diario: todo lo que has visto, escuchado y leído, junto y por fechas.",
   Libros: "El diario de lo que lees: libros leídos y tus notas.",
 };
 export function Soon({ seccion, musicaConfigurada }: { seccion: string; musicaConfigurada?: boolean }) {

@@ -1,5 +1,6 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -207,10 +208,14 @@ fun GlassCoverFill(url: String?, description: String?, modifier: Modifier = Modi
 }
 
 /** Botón redondo de cristal (cabecera). */
+val LocalEnPildora = androidx.compose.runtime.compositionLocalOf { false }
+
 @androidx.compose.runtime.Composable
 fun GlassIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
+    // Dentro de la píldora de la cabecera el botón va plano, sin su propio cristal
+    val plano = LocalEnPildora.current
     Box(
-        Modifier.size(44.dp).glass().clickable(onClick = onClick),
+        (if (plano) Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape) else Modifier.size(44.dp).glass()).clickable(onClick = onClick),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) { androidx.compose.material3.Icon(icon, description, tint = MaterialTheme.colorScheme.onSurface) }
 }
@@ -271,6 +276,7 @@ fun CountChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit)
 enum class Seccion(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     PODCASTS("Podcasts", androidx.compose.material.icons.Icons.Default.Podcasts),
     MUSICA("Música", androidx.compose.material.icons.Icons.Default.MusicNote),
+    MEMENTOS("Mementos", androidx.compose.material.icons.Icons.Default.AutoStories),
     SERIES("Series", androidx.compose.material.icons.Icons.Default.Tv),
     PELICULAS("Películas", androidx.compose.material.icons.Icons.Default.Movie),
     LIBROS("Libros", androidx.compose.material.icons.Icons.Default.MenuBook),
@@ -545,4 +551,33 @@ fun BotonCristal(
         if (icono != null) androidx.compose.material3.Icon(icono, null, Modifier.size(18.dp), tint = if (enabled) color else color.copy(alpha = .4f))
         androidx.compose.material3.Text(texto, color = if (enabled) color else color.copy(alpha = .4f), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
     }
+}
+
+
+/** Chip de cristal: pulsado = cristal teñido con el acento y filo; sin pulsar = cristal apagado. */
+@Composable
+fun ChipCristal(texto: String, icono: androidx.compose.ui.graphics.vector.ImageVector, activo: Boolean, onClick: () -> Unit) {
+    val acento = LocalAcentoTexto.current
+    val forma = RoundedCornerShape(50)
+    androidx.compose.foundation.layout.Row(
+        Modifier.height(40.dp).glass(forma)
+            .then(if (activo) Modifier.background(acento.copy(alpha = .26f), forma).border(1.5.dp, acento.copy(alpha = .85f), forma) else Modifier)
+            .clip(forma).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+    ) {
+        val c = if (activo) acento else MaterialTheme.colorScheme.onSurface.copy(alpha = .55f)
+        androidx.compose.material3.Icon(icono, null, Modifier.size(18.dp), tint = c)
+        androidx.compose.material3.Text(texto, color = c, fontWeight = if (activo) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 1)
+    }
+}
+
+/** Interruptor redondo para una píldora de cabecera: pulsado = teñido con el acento. */
+@Composable
+fun ToggleCristal(icono: androidx.compose.ui.graphics.vector.ImageVector, descripcion: String, activo: Boolean, onClick: () -> Unit) {
+    val acento = LocalAcentoTexto.current
+    Box(
+        Modifier.size(38.dp).clip(CircleShape).then(if (activo) Modifier.background(acento.copy(alpha = .30f), CircleShape).border(1.5.dp, acento.copy(alpha = .85f), CircleShape) else Modifier).clickable(onClick = onClick),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) { androidx.compose.material3.Icon(icono, descripcion, Modifier.size(22.dp), tint = if (activo) acento else MaterialTheme.colorScheme.onSurface.copy(alpha = .55f)) }
 }

@@ -66,7 +66,7 @@ fun BuscarScreen(
     }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
-        SectionHeader("Buscar", Icons.Default.Search) { MenuAjustes(onSettings) }
+        SectionHeader("Buscar", Icons.Default.Search, onSettings)
         OutlinedTextField(
             q, { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(foco),
             placeholder = { Text("Busca en todo Mementos", maxLines = 1) }, leadingIcon = { Icon(Icons.Default.Search, null) },

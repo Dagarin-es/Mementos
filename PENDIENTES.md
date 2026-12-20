@@ -64,3 +64,5 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Episodio «Exceso en la cadena de subcontratación» de «Están locos estos romanos» que no suena en la web (en la app sí): aparcado por Daniel.
 - Descartados: nivelar volumen, saltar silencios, velocidad por podcast, capítulos incrustados en MP3, escribir etiquetas en archivos de música / carpeta de música / MusicBrainz (no volver a proponerlo).
 - Contacto de la landing: `mementos@dagarin.com`.
+
+- Hecho sin versionar (cabecera): píldora única de acciones, Ajustes en el logo, icono «Mementos» (próximamente), sin «Buscar» en el menú, lupas a la búsqueda global, contador de Novedades quitado, calendario con filtros Vistas/Estrenos en la cabecera y chips de cristal. Falta: pantalla real de Mementos (diario).

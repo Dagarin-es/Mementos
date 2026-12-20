@@ -252,7 +252,7 @@ function Biblioteca() {
         ))}
         <button className={`seg seg-icon${tab === "favoritas" ? " is-on" : ""}`} onClick={() => setTab("favoritas")} title="Favoritas (8 estrellas o más)" aria-label="Favoritas"><Heart on={tab === "favoritas"} /></button>
         <button className={`seg seg-icon${tab === "cola" ? " is-on" : ""}`} onClick={() => setTab("cola")} title="En cola" aria-label="En cola"><QueueNext /></button>
-        <button className={`seg seg-icon${tab === "buscar" ? " is-on" : ""}`} onClick={() => setTab("buscar")} title="Buscar" aria-label="Buscar"><Search /></button>
+        <button className="seg seg-icon" onClick={() => { location.hash = "#/buscar/musica"; }} title="Buscar" aria-label="Buscar"><Search /></button>
       </nav>
       {tab === "albumes" && <ListaAlbumes enLista={enLista} recarga={recarga} />}
       {tab === "artistas" && <ListaArtistas enLista={enLista} recarga={recarga} />}

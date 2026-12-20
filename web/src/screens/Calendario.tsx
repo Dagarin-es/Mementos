@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type Escuchas, type Estreno, type ItemDiario } from "../api";
 import { Modal } from "../ui";
-import { Back, Calendar as IcoCal, Film, Mic, Music, Tv } from "../icons";
+import { Back, Calendar as IcoCal, Eye, Film, Mic, Music, Tv } from "../icons";
 
 type Clase = "tv" | "movie" | "podcast" | "musica";
 type Color = "verde" | "rojo" | "azul" | "ambar" | "gris";
@@ -77,14 +77,15 @@ export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: Cla
   };
 
   return (
-    <Modal title="Calendario" icono={<IcoCal />} onClose={onClose} className="diario-modal calendario">
-      <div className="cal-filtros" role="group" aria-label="Qué mostrar">
-        <button className={`cal-filtro${vistas ? " on" : ""}`} aria-pressed={vistas} onClick={() => alternarQue("vistas")}>Vistas y escuchadas</button>
-        <button className={`cal-filtro${proximos ? " on" : ""}`} aria-pressed={proximos} onClick={() => alternarQue("proximos")}>Próximos estrenos</button>
+    <Modal title="Calendario" icono={<IcoCal />} onClose={onClose} className="diario-modal calendario" cabecera={
+      <div className="cal-pildora glass" role="group" aria-label="Qué mostrar">
+        <button className={`cal-tog${vistas ? " on" : ""}`} aria-pressed={vistas} title="Vistas y escuchadas" aria-label="Vistas y escuchadas" onClick={() => alternarQue("vistas")}><Eye /></button>
+        <button className={`cal-tog${proximos ? " on" : ""}`} aria-pressed={proximos} title="Próximos estrenos" aria-label="Próximos estrenos" onClick={() => alternarQue("proximos")}><IcoCal /></button>
       </div>
+    }>
       <div className="cal-filtros" role="group" aria-label="De qué">
         {(["tv", "movie", "podcast", "musica"] as Clase[]).map((c) => (
-          <button key={c} className={`cal-filtro${clases.has(c) ? " on" : ""}`} aria-pressed={clases.has(c)} onClick={() => alternar(c)}>{ICONO[c]}{NOMBRE[c]}</button>
+          <button key={c} className={`cal-filtro glass${clases.has(c) ? " on" : ""}`} aria-pressed={clases.has(c)} onClick={() => alternar(c)}>{ICONO[c]}{NOMBRE[c]}</button>
         ))}
       </div>
       <div className="cal-cuerpo">

@@ -18,7 +18,7 @@ import { MusicaPage } from "./screens/Music";
 import { restaurarMusica, stop } from "./player";
 import { useCounters } from "./counters";
 import { useTema, iconoUrl } from "./theme";
-import { Book, Film, Gear, Heart, Mic, Music, QueueNext, Search, Tv } from "./icons";
+import { Book, Film, Gear, Heart, Memento, Mic, Music, QueueNext, Search, Tv } from "./icons";
 import { huecoRef } from "./cabecera";
 import { BuscarPage } from "./screens/Buscar";
 
@@ -55,6 +55,7 @@ export function App() {
 const SECCIONES = [
   { id: "podcasts", nombre: "Podcasts", icono: <Mic />, href: "#/" },
   { id: "musica", nombre: "Música", icono: <Music />, href: "#/musica" },
+  { id: "mementos", nombre: "Mementos", icono: <Memento />, href: "#/mementos" },
   { id: "series", nombre: "Series", icono: <Tv />, href: "#/series" },
   { id: "peliculas", nombre: "Películas", icono: <Film />, href: "#/peliculas" },
   { id: "libros", nombre: "Libros", icono: <Book />, href: "#/libros" },
@@ -63,7 +64,7 @@ const SECCIONES = [
 /** Título de la cabecera según la sección. */
 const TITULOS: Record<string, { nombre: string; icono: React.ReactNode }> = {
   podcasts: { nombre: "Podcasts", icono: <Mic /> }, musica: { nombre: "Música", icono: <Music /> }, series: { nombre: "Series", icono: <Tv /> },
-  peliculas: { nombre: "Películas", icono: <Film /> }, libros: { nombre: "Libros", icono: <Book /> }, ajustes: { nombre: "Ajustes", icono: <Gear /> },
+  mementos: { nombre: "Mementos", icono: <Memento /> }, peliculas: { nombre: "Películas", icono: <Film /> }, libros: { nombre: "Libros", icono: <Book /> }, ajustes: { nombre: "Ajustes", icono: <Gear /> },
   buscar: { nombre: "Buscar", icono: <Search /> },
 };
 
@@ -79,7 +80,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   useEffect(() => {
     if (section === "musica") api.musica().then((m) => setMusicaOk(!!m.usuario && !!(m.urlLocal || m.urlExterna)), () => setMusicaOk(undefined));
   }, [section]);
-  const seccion = ["musica", "series", "peliculas", "libros", "ajustes", "buscar"].includes(section) ? section : "podcasts";
+  const seccion = ["musica", "mementos", "series", "peliculas", "libros", "ajustes", "buscar"].includes(section) ? section : "podcasts";
   const visibles = usePestanas();
   const dock = SECCIONES.filter((s) => visibles.includes(s.id as never));
   // Si la sección de inicio (Podcasts) está oculta, se entra por la primera que se vea
@@ -87,6 +88,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
     if (!section && !visibles.includes("podcasts") && visibles.length > 0) location.hash = SECCIONES.find((s) => s.id === visibles[0])!.href;
   }, [section, visibles]);
 
+  const ajustesHref = section === "musica" ? "#/ajustes/musica" : seccion === "podcasts" ? "#/ajustes/podcasts" : seccion === "series" || seccion === "peliculas" ? "#/ajustes/series" : "#/ajustes";
   let page;
   if (section === "podcast" && Number(arg) > 0) page = <PodcastPage key={arg} id={Number(arg)} />;
   else if (section === "novedades") page = <NewsPage />;
@@ -113,10 +115,9 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   return (
     <div className="app">
       <header className="webbar glass">
-        <a href="#/" className="brand" title="Mementos" aria-label="Mementos"><img src={iconoUrl(tema.icono)} alt="" width={34} height={34} /></a>
+        <a href={ajustesHref} className="brand" title="Ajustes" aria-label="Ajustes"><img src={iconoUrl(tema.icono)} alt="" width={34} height={34} /></a>
         <h1 className="cab-titulo">{TITULOS[seccion]?.icono}<span>{TITULOS[seccion]?.nombre}</span></h1>
         <div className="cab-acciones" ref={huecoRef} />
-        <a href={section === "musica" ? "#/ajustes/musica" : seccion === "podcasts" ? "#/ajustes/podcasts" : seccion === "series" || seccion === "peliculas" ? "#/ajustes/series" : "#/ajustes"} className={`glass-btn glass${section === "ajustes" ? " is-on" : ""}`} title="Ajustes" aria-label="Ajustes"><Gear /></a>
       </header>
       <main className="content">
         {seccion === "podcasts" && section !== "podcast" && (
@@ -142,9 +143,6 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
               {s.id === "podcasts" && counters.sinEscuchar > 0 && <span className="dock-badge" title="Episodios sin escuchar">{counters.sinEscuchar > 999 ? "999+" : counters.sinEscuchar}</span>}
             </a>
           ))}
-          <a href="#/buscar" className={`dock-item${seccion === "buscar" ? " is-on" : ""}`} aria-label="Búsqueda global" aria-current={seccion === "buscar" ? "page" : undefined}>
-            <Search /><span className="dock-label">Buscar</span>
-          </a>
         </div>
       </nav>
       <PlayerBar />

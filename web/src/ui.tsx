@@ -24,7 +24,7 @@ export function Modal({ title, onClose, children, actions, className, cabecera, 
   }, []);
   return (
     <dialog ref={ref} className={`modal${className ? ` ${className}` : ""}`} onCancel={(e) => { e.preventDefault(); onClose(); }}>
-      {cabecera ? <div className="modal-cab"><h2>{title}</h2>{cabecera}</div> : icono ? <h2 className="modal-titulo-grande">{icono}<span>{title}</span></h2> : <h2>{title}</h2>}
+      {cabecera ? <div className="modal-cab">{icono ? <h2 className="modal-titulo-grande">{icono}<span>{title}</span></h2> : <h2>{title}</h2>}{cabecera}</div> : icono ? <h2 className="modal-titulo-grande">{icono}<span>{title}</span></h2> : <h2>{title}</h2>}
       {children && <div className="modal-body">{children}</div>}
       <div className="modal-actions">{actions ?? <button onClick={onClose}>Cerrar</button>}</div>
     </dialog>

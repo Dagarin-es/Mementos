@@ -115,16 +115,17 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
     val delMes = porDia.filterKeys { YearMonth.from(it) == mes }.values.sumOf { it.size }
     val primero = mes.atDay(1).dayOfWeek.value - 1
 
-    PanelDialog("Calendario", onDismiss, ancha = true, icono = Icons.Default.CalendarMonth) {
+    PanelDialog("Calendario", onDismiss, ancha = true, icono = Icons.Default.CalendarMonth, actions = {
+        // Qué se ve: vistas y/o próximos estrenos (una sola píldora de cristal)
+        Row(Modifier.glass(androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            ToggleCristal(Icons.Default.Visibility, "Vistas", vistas) { if (!(vistas && !proximos)) vistas = !vistas }
+            ToggleCristal(Icons.Default.Event, "Próximos estrenos", proximos) { if (!(proximos && !vistas)) proximos = !proximos }
+        }
+    }) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // Qué se ve: vistas y/o próximos estrenos
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(vistas, { vistas = !vistas }, label = { Text("Vistas") }, leadingIcon = { Icon(Icons.Default.Visibility, null, Modifier.size(18.dp)) })
-                FilterChip(proximos, { proximos = !proximos }, label = { Text("Próximos estrenos") }, leadingIcon = { Icon(Icons.Default.Event, null, Modifier.size(18.dp)) })
-            }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("tv", "movie", "pod", "mus").forEach { t ->
-                    item(key = t) { FilterChip(t in tipos, { tipos = if (t in tipos) tipos - t else tipos + t }, label = { Text(nombreTipo(t)) }, leadingIcon = { Icon(icono(t), null, Modifier.size(18.dp)) }) }
+                    item(key = t) { ChipCristal(nombreTipo(t), icono(t), t in tipos) { tipos = if (t in tipos) tipos - t else tipos + t } }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

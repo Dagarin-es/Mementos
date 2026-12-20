@@ -250,7 +250,7 @@ private const val T_BUSCAR = 5
 private const val NOTA_FAVORITA = 8
 
 @Composable
-fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: () -> Unit, onAlbum: (String) -> Unit, onArtista: (String) -> Unit, onLista: (String) -> Unit) {
+fun MusicaScreen(onBuscar: () -> Unit, onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: () -> Unit, onAlbum: (String) -> Unit, onArtista: (String) -> Unit, onLista: (String) -> Unit) {
     val app = LocalContext.current.app
     val ajustes = app.ajustes
     val api = app.musica
@@ -272,16 +272,15 @@ fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: 
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
         var calendario by remember { mutableStateOf(false) }
         if (calendario) CalendarioUnico(setOf("mus"), { calendario = false }) { }
-        SectionHeader("Música", Seccion.MUSICA.icon) {
+        SectionHeader("Música", Seccion.MUSICA.icon, onSettings) {
             GlassIconButton(if (enLista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList, if (enLista) "Ver en mosaico" else "Ver en lista") { ajustes.setMusicaEnLista(!enLista) }
             GlassIconButton(Icons.Default.Refresh, "Volver a leer la biblioteca") { api.olvidar(); recarga++ }
             GlassIconButton(Icons.Default.Download, "Descargas de música") { onDescargas() }
             GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendario = true }
-            MenuAjustes(onSettings)
         }
         Segmented(
             listOf(Segmento("Álbumes"), Segmento("Artistas"), Segmento("Playlists"), Segmento("", icon = Icons.Default.Favorite), Segmento("", icon = Icons.Default.QueuePlayNext), Segmento("", icon = Icons.Default.Search)),
-            tab, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            tab, { if (it == T_BUSCAR) onBuscar() else tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         when (tab) {
             T_ALBUMES -> {

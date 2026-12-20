@@ -51,9 +51,20 @@ internal fun topOnlyInsets() = WindowInsets.systemBars.only(WindowInsetsSides.To
 
 /** Cabecera: el logo de la app, el título de la sección con su icono justo a su derecha y, a la derecha, los botones redondos de cristal. */
 @Composable
-fun SectionHeader(title: String, icono: androidx.compose.ui.graphics.vector.ImageVector? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun SectionHeader(title: String, icono: androidx.compose.ui.graphics.vector.ImageVector? = null, onSettings: (() -> Unit)? = null, actions: (@Composable RowScope.() -> Unit)? = null) {
+    var menuLogo by remember { mutableStateOf(false) }
+    var cambios by remember { mutableStateOf(false) }
+    if (cambios) CambiosDialog { cambios = false }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        AppLogo(Modifier.padding(start = 4.dp), 36.dp)
+        // El logo abre Ajustes y los cambios de la versión
+        Box {
+            AppLogo(Modifier.padding(start = 4.dp).then(if (onSettings != null) Modifier.clip(RoundedCornerShape(10.dp)).clickable { menuLogo = true } else Modifier), 36.dp)
+            DropdownMenu(menuLogo, { menuLogo = false }, shape = RoundedCornerShape(18.dp)) {
+                DropdownMenuItem(text = { Text("Ajustes") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { menuLogo = false; onSettings?.invoke() })
+                HorizontalDivider()
+                ItemCambios { menuLogo = false; cambios = true }
+            }
+        }
         Row(Modifier.weight(1f).padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icono != null) { Icon(icono, null, Modifier.size(24.dp), tint = LocalAcentoTexto.current); Spacer(Modifier.width(6.dp)) }
             Text(
@@ -61,7 +72,9 @@ fun SectionHeader(title: String, icono: androidx.compose.ui.graphics.vector.Imag
                 maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onBackground,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+        if (actions != null) androidx.compose.runtime.CompositionLocalProvider(LocalEnPildora provides true) {
+            Row(Modifier.glass().padding(horizontal = 4.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
     }
 }
 
@@ -154,7 +167,7 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
         Column(Modifier.padding(pad)) {
             // Cabecera: icono y título de la sección, y los botones redondos de cristal
             SectionHeader(
-                "Podcasts", Icons.Default.Podcasts,
+                "Podcasts", Icons.Default.Podcasts, onSettings,
             ) {
                 if (tab == 0) SortButton(ORDENES_NOVEDADES, ordenNov) { app.ajustes.setOrdenNovedades(it) }
                 else if (tab == 1) SortButton(ORDENES_PODCASTS, ordenPod) { app.ajustes.setOrdenPodcasts(it) }
@@ -201,19 +214,12 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                                 onClick = { menu = false; deleteList = true },
                             )
                         }
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text("Ajustes") },
-                            leadingIcon = { Icon(Icons.Default.Settings, null) },
-                            onClick = { menu = false; onSettings() },
-                        )
-                        ItemCambios { menu = false; cambiosAbiertos = true }
                     }
                 }
             }
             Spacer(Modifier.height(2.dp))
             Segmented(
-                listOf(Segmento("Novedades", total, Icons.Default.AutoAwesome), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("", 0, Icons.Default.Favorite), Segmento("", 0, Icons.Default.QueuePlayNext), Segmento("", 0, Icons.Default.Search)), tab, { if (it == 4) onBuscar() else tab = it },
+                listOf(Segmento("Novedades", 0, Icons.Default.AutoAwesome), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("", 0, Icons.Default.Favorite), Segmento("", 0, Icons.Default.QueuePlayNext), Segmento("", 0, Icons.Default.Search)), tab, { if (it == 4) onBuscar() else tab = it },
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
             )
             if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
@@ -605,10 +611,11 @@ fun SoonScreen(seccion: Seccion, onSettings: () -> Unit = {}, onConfigurarMusica
         Seccion.SERIES -> "El diario de lo que ves: historial y puntuaciones de series."
         Seccion.PELICULAS -> "El diario de lo que ves: historial y puntuaciones de películas."
         Seccion.LIBROS -> "Tu estantería: libros leídos y por leer, con sus puntuaciones."
+        Seccion.MEMENTOS -> "Aquí irá tu diario: todo lo que has visto, escuchado y leído, junto y por fechas."
         Seccion.PODCASTS -> ""
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
-        SectionHeader(seccion.label) { MenuAjustes(onSettings) }
+        SectionHeader(seccion.label, seccion.icon, onSettings)
         Spacer(Modifier.height(16.dp))
         if (seccion == Seccion.MUSICA && !musica.configurado) {
             Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

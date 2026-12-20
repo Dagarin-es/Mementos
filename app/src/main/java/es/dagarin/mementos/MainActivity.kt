@@ -158,7 +158,7 @@ private fun Root() {
                 composable("seccion/{s}") { e ->
                     val s = runCatching { Seccion.valueOf(e.arguments?.getString("s").orEmpty()) }.getOrDefault(Seccion.MUSICA)
                     if (s == Seccion.MUSICA) MusicaScreen(
-                        onSettings = abrirAjustes, onConfigurar = { nav.navigate("settings?tab=2") }, onDescargas = { nav.navigate("musica/descargas") },
+                        onBuscar = { nav.navigate("buscar?ambito=mus") }, onSettings = abrirAjustes, onConfigurar = { nav.navigate("settings?tab=2") }, onDescargas = { nav.navigate("musica/descargas") },
                         onAlbum = { nav.navigate("musica/album/$it") }, onArtista = { nav.navigate("musica/artista/$it") }, onLista = { nav.navigate("musica/lista/$it") },
                     )
                     else if (s == Seccion.SERIES || s == Seccion.PELICULAS) es.dagarin.mementos.ui.DiarioScreen(s, abrirAjustes, { nav.navigate("settings?tab=3") },
@@ -191,7 +191,6 @@ private fun Root() {
             if ((seccion != null || enBuscar) && visibles.isNotEmpty()) {
                 Dock(
                     secciones = visibles, current = seccion, badge = sinEscuchar,
-                    buscando = enBuscar, onBuscar = { if (!enBuscar) nav.navigate("buscar?ambito=todo") { launchSingleTop = true } },
                     // Pulsar una sección lleva siempre a su página principal (se cierra lo que hubiera abierto dentro de ella)
                     onSelect = irASeccion,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),

@@ -19,7 +19,7 @@ fun PestanasCard() {
     val elegidas by ajustes.pestanas.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Pestañas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("Elige las que quieres ver en el menú inferior (y al deslizar entre secciones). Ajustes sigue disponible en el menú ⋮ aunque quites todas.",
+        Text("Elige las que quieres ver en el menú inferior (y al deslizar entre secciones). Ajustes sigue disponible pulsando el logo de Mementos aunque quites todas.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Seccion.entries.forEach { s ->
             SwitchRow(s.label, "", s.name in elegidas) { on -> ajustes.setPestanas(if (on) elegidas + s.name else elegidas - s.name) }

@@ -129,9 +129,9 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
     var menuOrden by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
-        SectionHeader(seccion.label, seccion.icon) {
+        SectionHeader(seccion.label, seccion.icon, onSettings) {
             GlassIconButton(if (lista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList, if (lista) "Ver en mosaico" else "Ver en lista") { lista = !lista; app.ajustes.diarioEnLista = lista }
-            if (sincronizando) Box(Modifier.size(44.dp).glass(), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+            if (sincronizando) Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
             else GlassIconButton(Icons.Default.Sync, "Sincronizar con Trakt") { sincronizar() }
             GlassIconButton(Icons.Default.Add, "Añadir $uno") { anadiendo = true }
             Box {
@@ -145,7 +145,6 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
                 }
             }
             GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendarioDe = true }
-            MenuAjustes(onSettings)
         }
         Segmented(ESTADOS.map { Segmento(it.second, 0, when (it.first) { "corazon" -> Icons.Default.Favorite; "buscar" -> Icons.Default.Search; else -> null }) }, filtro, { if (ESTADOS[it].first == "buscar") onBuscar() else filtro = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         if (mostrados.isEmpty()) {
@@ -501,7 +500,7 @@ private fun ProgresoSerie(m: MediaItemDiario, cambiar: (MediaItemDiario) -> Unit
 @Composable
 fun SinPestanas(onSettings: () -> Unit) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
-        SectionHeader("Mementos") { MenuAjustes(onSettings) }
+        SectionHeader("Mementos", null, onSettings)
         Column(Modifier.padding(16.dp).fillMaxWidth().tarjeta().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Sin pestañas", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             Text("Has ocultado todas las pestañas. Puedes volver a mostrarlas en Ajustes → General.", color = MaterialTheme.colorScheme.onSurfaceVariant)

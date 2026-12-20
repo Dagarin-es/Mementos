@@ -126,9 +126,14 @@ class Ajustes(context: Context) {
         set(v) { prefs.edit().putLong("trakt.ultima", v).apply() }
 
     /** Pestañas del menú inferior que se ven (nombres de `Seccion`). Por defecto, todas. */
-    private val _pestanas = MutableStateFlow(
-        prefs.getString("pestanas", null)?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: Seccion.entries.map { it.name }.toSet(),
-    )
+    private val _pestanas = MutableStateFlow(run {
+        val guardadas = prefs.getString("pestanas", null)?.split(",")?.filter { it.isNotBlank() }?.toSet()
+        // 0.19.1: la pestaña nueva «Mementos» sale activada una vez para quien ya había elegido pestañas
+        if (guardadas != null && !prefs.getBoolean("pest_mementos", false)) {
+            val n = if (guardadas.isEmpty()) guardadas else guardadas + Seccion.MEMENTOS.name
+            prefs.edit().putString("pestanas", n.joinToString(",")).putBoolean("pest_mementos", true).apply(); n
+        } else guardadas ?: Seccion.entries.map { it.name }.toSet()
+    })
     val pestanas: StateFlow<Set<String>> = _pestanas
     fun setPestanas(v: Set<String>) { prefs.edit().putString("pestanas", v.joinToString(",")).apply(); _pestanas.value = v }
 
