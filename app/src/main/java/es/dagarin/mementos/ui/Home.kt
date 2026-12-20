@@ -596,7 +596,7 @@ fun SoonScreen(seccion: Seccion, onSettings: () -> Unit = {}, onConfigurarMusica
         Seccion.MUSICA -> "Tu biblioteca de música por Subsonic/OpenSubsonic (la misma que lees con Symfonium), con su diario de escuchas."
         Seccion.SERIES -> "El diario de lo que ves: historial y puntuaciones de series."
         Seccion.PELICULAS -> "El diario de lo que ves: historial y puntuaciones de películas."
-        Seccion.LIBROS -> "Tu estantería: libros leídos y por leer, con sus puntuaciones."
+        Seccion.LIBROS -> "Tu estantería: libros leídos y por leer."
         Seccion.MEMENTOS -> "Aquí irá tu diario: todo lo que has visto, escuchado y leído, junto y por fechas."
         Seccion.PODCASTS -> ""
     }

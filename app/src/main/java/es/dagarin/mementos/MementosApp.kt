@@ -28,13 +28,14 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
     lateinit var musica: es.dagarin.mementos.data.MusicaApi
         private set
     lateinit var tmdb: es.dagarin.mementos.data.TmdbApi
+    lateinit var libros: es.dagarin.mementos.data.LibrosApi
     lateinit var trakt: es.dagarin.mementos.data.TraktApi
         private set
 
     override fun onCreate() {
         super.onCreate()
         val db = Room.databaseBuilder(this, MementosDb::class.java, "mementos.db")
-            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7, MementosDb.MIGRATION_7_8, MementosDb.MIGRATION_8_9, MementosDb.MIGRATION_9_10, MementosDb.MIGRATION_10_11)
+            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7, MementosDb.MIGRATION_7_8, MementosDb.MIGRATION_8_9, MementosDb.MIGRATION_9_10, MementosDb.MIGRATION_10_11, MementosDb.MIGRATION_11_12)
             .build()
         val http = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
@@ -49,6 +50,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
         player = PlayerHolder(this, repo)
         musica = es.dagarin.mementos.data.MusicaApi(this, ajustes)
         tmdb = es.dagarin.mementos.data.TmdbApi(ajustes)
+        libros = es.dagarin.mementos.data.LibrosApi(ajustes, db.dao())
         trakt = es.dagarin.mementos.data.TraktApi(ajustes, tmdb, db.dao())
         trakt.iniciarAuto(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
 
@@ -59,6 +61,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
 
         es.dagarin.mementos.data.CopiaAuto.programar(this)
         es.dagarin.mementos.data.Avisos.programar(this)
+        es.dagarin.mementos.data.LibrosApi.programarAuto(this)
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "refresh-feeds",
             ExistingPeriodicWorkPolicy.UPDATE,

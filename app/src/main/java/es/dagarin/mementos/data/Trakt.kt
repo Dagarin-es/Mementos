@@ -48,6 +48,29 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
     /** El secreto solo se manda si la app lo tiene (las apps nuevas de Trakt usan PKCE y no lo tienen). */
     private fun conSecreto(o: JSONObject) = o.apply { if (ajustes.traktSecreto.isNotBlank()) put("client_secret", ajustes.traktSecreto) }
     val conectado get() = ajustes.traktSesion.isNotBlank()
+    private val cacheProximo = mutableMapOf<Long, Pair<Long, Triple<String, Int, Int>?>>()
+
+    init { tmdb.fechaDeReserva = { id -> proximoEpisodio(id) } }
+
+    /** Próximo capítulo según Trakt (`/shows/{id}/next_episode`), con el día en hora de España. Caché de 12 h. */
+    private suspend fun proximoEpisodio(tmdbId: Long): Triple<String, Int, Int>? {
+        if (!conectado || !tieneApp) return null
+        cacheProximo[tmdbId]?.let { (cuando, v) -> if (System.currentTimeMillis() - cuando < 12 * 3600_000L) return v }
+        val v = runCatching {
+            val busq = JSONArray(pedirTexto("/search/tmdb/$tmdbId?type=show").first)
+            val trakt = busq.optJSONObject(0)?.optJSONObject("show")?.optJSONObject("ids")?.optLong("trakt") ?: 0L
+            if (trakt <= 0) null else {
+                val txt = pedirTexto("/shows/$trakt/next_episode?extended=full").first
+                if (txt.isBlank()) null else {
+                    val e = JSONObject(txt); val f = e.optString("first_aired")
+                    if (f.isBlank() || f == "null") null
+                    else Triple(java.time.OffsetDateTime.parse(f).atZoneSameInstant(java.time.ZoneId.of("Europe/Madrid")).toLocalDate().toString(), e.optInt("season"), e.optInt("number"))
+                }
+            }
+        }.getOrNull()
+        cacheProximo[tmdbId] = System.currentTimeMillis() to v
+        return v
+    }
     val usuario get() = runCatching { JSONObject(ajustes.traktSesion).optString("usuario") }.getOrDefault("")
 
     private fun req(ruta: String, token: String? = null) = Request.Builder().url(api + ruta)

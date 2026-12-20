@@ -103,6 +103,21 @@ class Ajustes(context: Context) {
         get() = prefs.getString("tmdb.clave", null)?.let { Secretos.descifrar(it) } ?: ""
         set(v) { prefs.edit().apply { if (v.isBlank()) remove("tmdb.clave") else putString("tmdb.clave", Secretos.cifrar(v.trim())) }.apply() }
 
+    /** Libros (0.22): Calibre-Web por OPDS (en casa / fuera de casa), usuario, contraseña cifrada y cada cuánto se importa solo (0, 7 o 30 días). Sin sincronizar ni en la copia. */
+    var calibreUrlCasa: String get() = prefs.getString("calibre.urlCasa", "") ?: ""; set(v) { prefs.edit().putString("calibre.urlCasa", v.trim().trimEnd('/').removeSuffix("/opds")).apply() }
+    var calibreUrlFuera: String get() = prefs.getString("calibre.urlFuera", "") ?: ""; set(v) { prefs.edit().putString("calibre.urlFuera", v.trim().trimEnd('/').removeSuffix("/opds")).apply() }
+    var calibreUsuario: String get() = prefs.getString("calibre.usuario", "") ?: ""; set(v) { prefs.edit().putString("calibre.usuario", v.trim()).apply() }
+    var calibreClave: String
+        get() = prefs.getString("calibre.clave", null)?.let { Secretos.descifrar(it) } ?: ""
+        set(v) { prefs.edit().apply { if (v.isBlank()) remove("calibre.clave") else putString("calibre.clave", Secretos.cifrar(v)) }.apply() }
+    var calibreAutoDias: Int get() = prefs.getInt("calibre.auto", 0); set(v) { prefs.edit().putInt("calibre.auto", v).apply() }
+    var calibreUltima: Long get() = prefs.getLong("calibre.ultima", 0L); set(v) { prefs.edit().putLong("calibre.ultima", v).apply() }
+    var calibreDetalle: String get() = prefs.getString("calibre.detalle", "") ?: ""; set(v) { prefs.edit().putString("calibre.detalle", v).apply() }
+    /** Clave opcional de Google Books (sin ella se usa el cupo compartido). */
+    var gbooksClave: String
+        get() = prefs.getString("gbooks.clave", null)?.let { Secretos.descifrar(it) } ?: ""
+        set(v) { prefs.edit().apply { if (v.isBlank()) remove("gbooks.clave") else putString("gbooks.clave", Secretos.cifrar(v.trim())) }.apply() }
+
     /** Series y películas en mosaico (false) o en lista (true). */
     var diarioEnLista: Boolean
         get() = prefs.getBoolean("diarioEnLista", false)

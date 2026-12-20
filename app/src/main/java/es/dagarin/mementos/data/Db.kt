@@ -128,6 +128,9 @@ data class MediaItemDiario(
     val liked: Boolean = false, val estreno: String = "", val epsFechas: String = "",
     /** 0.19: fechas de cada vez que la has vuelto a ver (ms separados por comas). */
     @ColumnInfo(defaultValue = "") val revistas: String = "",
+    /** 0.22 (libros, tipo «book»): autor e id externo (ISBN, id de Google Books o de Calibre) para no duplicar. */
+    @ColumnInfo(defaultValue = "") val autor: String = "",
+    @ColumnInfo(defaultValue = "") val extId: String = "",
 ) {
     val volverAVer: List<Long> get() = revistas.split(",").mapNotNull { it.toLongOrNull() }.sorted()
     val capitulos: Set<String> get() = eps.split(",").filter { it.isNotBlank() }.toSet()
@@ -234,6 +237,10 @@ interface MementosDao {
 
     @Query("SELECT * FROM media_items WHERE tipo = :tipo AND tmdbId = 0 AND titulo = :titulo AND anio = :anio LIMIT 1")
     suspend fun diarioManual(tipo: String, titulo: String, anio: Int): MediaItemDiario?
+
+    /** Un libro ya apuntado: por id externo o por título + autor. */
+    @Query("SELECT * FROM media_items WHERE tipo = 'book' AND ((:ext != '' AND extId = :ext) OR (LOWER(titulo) = LOWER(:titulo) AND LOWER(autor) = LOWER(:autor))) LIMIT 1")
+    suspend fun diarioLibro(ext: String, titulo: String, autor: String): MediaItemDiario?
 
     @Query("SELECT * FROM media_items ORDER BY id")
     fun diarioTodoFlow(): Flow<List<MediaItemDiario>>
@@ -500,7 +507,7 @@ interface MementosDao {
     suspend fun deleteMusicGroup(id: String)
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class, MusicListen::class], version = 11, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class, MusicListen::class], version = 12, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -543,6 +550,14 @@ abstract class MementosDb : RoomDatabase() {
         }
 
         /** 0.18 → 0.19: volver a ver y cada escucha de música con su fecha. */
+        /** 0.21 → 0.22: libros en el diario (autor e id externo). */
+        val MIGRATION_11_12 = object : androidx.room.migration.Migration(11, 12) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE media_items ADD COLUMN autor TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE media_items ADD COLUMN extId TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE media_items ADD COLUMN revistas TEXT NOT NULL DEFAULT ''")

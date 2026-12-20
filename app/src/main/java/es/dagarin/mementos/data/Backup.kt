@@ -54,7 +54,7 @@ object Backup {
                     .put("eps", JSONArray(m.capitulos.toList())).put("totalEps", m.totalEps)
                     .put("liked", m.liked).put("estreno", m.estreno)
                     .put("epsFechas", JSONObject(m.fechas.mapValues { it.value }))
-                    .put("revistas", JSONArray(m.volverAVer))
+                    .put("revistas", JSONArray(m.volverAVer)).put("autor", m.autor).put("extId", m.extId)
             }))
             .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).map { l -> JSONObject().put("id", l.songId).put("title", l.titulo).put("artist", l.artista).put("at", l.at) }))
             .put("miOrden", JSONArray(a.ordenManual.value.mapNotNull { id ->
@@ -131,10 +131,10 @@ object Backup {
         val di = root.optJSONArray("diario") ?: JSONArray()
         for (i in 0 until di.length()) {
             val o = di.getJSONObject(i)
-            val tipo = o.optString("tipo"); if (tipo != "tv" && tipo != "movie") continue
+            val tipo = o.optString("tipo"); if (tipo != "tv" && tipo != "movie" && tipo != "book") continue
             val titulo = o.optString("titulo").trim(); if (titulo.isEmpty()) continue
             val tmdb = o.optLong("tmdbId"); val anio = o.optInt("anio")
-            val ya = if (tmdb > 0) dao.diarioPorTmdb(tipo, tmdb) else dao.diarioManual(tipo, titulo, anio)
+            val ya = if (tipo == "book") dao.diarioLibro(o.optString("extId"), titulo, o.optString("autor")) else if (tmdb > 0) dao.diarioPorTmdb(tipo, tmdb) else dao.diarioManual(tipo, titulo, anio)
             if (ya != null) continue
             val eps = o.optJSONArray("eps")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
             Diario.crear(dao, MediaItemDiario(
@@ -142,7 +142,7 @@ object Backup {
                 sinopsis = o.optString("sinopsis"), estado = o.optString("estado").takeIf { it in setOf("pendiente", "viendo", "visto", "dejada") } ?: "pendiente",
                 nota = o.optInt("nota").coerceIn(0, 10), comentario = o.optString("comentario"), vistoEn = o.optLong("vistoEn"),
                 eps = eps.joinToString(","), totalEps = o.optInt("totalEps"),
-                liked = o.optBoolean("liked"), estreno = o.optString("estreno"),
+                liked = o.optBoolean("liked"), estreno = o.optString("estreno"), autor = o.optString("autor"), extId = o.optString("extId"),
                 revistas = o.optJSONArray("revistas")?.let { a -> (0 until a.length()).map { a.optLong(it) }.filter { it > 0 }.joinToString(",") }.orEmpty(),
                 epsFechas = fechasATexto(o.optJSONObject("epsFechas")?.let { f -> f.keys().asSequence().associateWith { f.optLong(it) } }.orEmpty().filterKeys { it in eps }),
             ))

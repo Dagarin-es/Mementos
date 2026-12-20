@@ -1,5 +1,6 @@
 package es.dagarin.mementos.ui
 
+import es.dagarin.mementos.data.ResultadoLibro
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,8 +80,8 @@ private fun fechaCorta(ms: Long) = diaDe(ms).format(java.time.format.DateTimeFor
 @Composable
 fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: () -> Unit, onBuscar: () -> Unit = {}, abrirId: Long = 0L) {
     val app = LocalContext.current.app
-    val tipo = if (seccion == Seccion.SERIES) "tv" else "movie"
-    val uno = if (tipo == "tv") "serie" else "película"
+    val tipo = when (seccion) { Seccion.SERIES -> "tv"; Seccion.LIBROS -> "book"; else -> "movie" }
+    val uno = when (tipo) { "tv" -> "serie"; "book" -> "libro"; else -> "película" }
     val items by app.repo.dao.diario(tipo).collectAsStateWithLifecycle(emptyList())
     var filtro by rememberSaveable { mutableIntStateOf(0) }
     var anadiendo by remember { mutableStateOf(false) }
@@ -110,12 +111,23 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { aviso(ctx, if (p.estado == "error") p.mensaje else "Trakt: ${p.nuevos} nuevos y ${p.actualizados} actualizados.") }
         }
     }
+    var importando by remember { mutableStateOf(false) }
+    fun importarCalibre() {
+        if (!app.libros.calibreConfigurado) { aviso(ctx, "Calibre-Web no está configurado: se hace en Ajustes → Libros."); onAjustesGenerales(); return }
+        importando = true
+        scope0.launch {
+            runCatching { app.libros.importarCalibre() }
+                .onSuccess { aviso(ctx, "Calibre-Web: ${it.nuevos} libros nuevos, ${it.existentes} ya estaban.") }
+                .onFailure { aviso(ctx, it.message ?: "No se pudo importar de Calibre-Web") }
+            importando = false
+        }
+    }
     val infoVer = info.toMap()
     val mostrados = remember(items, filtro, orden, infoVer) {
         val f = items.filter {
             filtro == 0 || (ESTADOS[filtro].first == "corazon" && it.liked) || it.estado == ESTADOS[filtro].first ||
                 // Una serie dejada con temporadas completas también cuenta como vista (y sigue en Dejadas)
-                (ESTADOS[filtro].first == "visto" && it.estado == "dejada" && temporadasCompletas(it, infoVer[it.tmdbId]).isNotEmpty())
+                (ESTADOS[filtro].first == "visto" && it.estado == "dejada" && tipo == "tv" && temporadasCompletas(it, infoVer[it.tmdbId]).isNotEmpty())
         }
         when (orden) {
             0 -> f.sortedWith(compareByDescending<MediaItemDiario> { ultimaVista(it) }.thenBy { it.titulo.lowercase() })
@@ -127,7 +139,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
     val actual = items.firstOrNull { it.id == abierto }
     fun sub(m: MediaItemDiario): String {
         val comp = if (m.estado == "dejada" && ESTADOS[filtro].first == "visto") temporadasCompletas(m, infoVer[m.tmdbId]) else emptyList()
-        return listOfNotNull(m.anio.takeIf { it > 0 }?.toString(), nombreEstado(m.estado), comp.takeIf { it.isNotEmpty() }?.let { "T" + it.joinToString(", T") + " completas" }).joinToString(" · ")
+        return listOfNotNull(m.autor.takeIf { it.isNotBlank() }, m.anio.takeIf { it > 0 }?.toString(), nombreEstado(m.estado, tipo), comp.takeIf { it.isNotEmpty() }?.let { "T" + it.joinToString(", T") + " completas" }).joinToString(" · ")
     }
     var calendarioDe by remember { mutableStateOf(false) }
     var menuOrden by remember { mutableStateOf(false) }
@@ -135,7 +147,8 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
         SectionHeader(seccion.label, seccion.icon, onSettings) {
             GlassIconButton(if (lista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList, if (lista) "Ver en mosaico" else "Ver en lista") { lista = !lista; app.ajustes.diarioEnLista = lista }
-            if (sincronizando) Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+            if (sincronizando || importando) Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+            else if (tipo == "book") GlassIconButton(Icons.Default.Sync, "Importar de Calibre-Web") { importarCalibre() }
             else GlassIconButton(Icons.Default.Sync, "Sincronizar con Trakt") { sincronizar() }
             GlassIconButton(Icons.Default.Add, "Añadir $uno") { anadiendo = true }
             Box {
@@ -150,23 +163,23 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
             }
             GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendarioDe = true }
         }
-        Segmented(ESTADOS.map { Segmento(it.second, 0, when (it.first) { "corazon" -> Icons.Default.Favorite; "buscar" -> Icons.Default.Search; else -> null }) }, filtro, { if (ESTADOS[it].first == "buscar") onBuscar() else filtro = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Segmented(ESTADOS.map { Segmento(if (tipo == "book") when (it.first) { "viendo" -> "Leyendo"; "pendiente" -> "Quiero leer"; "visto" -> "Leído"; "dejada" -> "Abandonados"; else -> it.second } else it.second, 0, when (it.first) { "corazon" -> Icons.Default.Favorite; "buscar" -> Icons.Default.Search; else -> null }) }, filtro, { if (ESTADOS[it].first == "buscar") onBuscar() else filtro = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         if (mostrados.isEmpty()) {
             Column(Modifier.padding(16.dp).fillMaxWidth().tarjeta().padding(20.dp)) {
-                Text(if (items.isEmpty()) "Aún no hay ninguna $uno." else if (ESTADOS[filtro].first == "corazon") "Aún no has marcado ninguna con el corazón." else "Nada con ese estado.", fontWeight = FontWeight.Bold)
-                Text("Pulsa + para buscarla en TMDB o apuntarla a mano.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (items.isEmpty()) (if (tipo == "book") "Aún no hay ningún libro." else "Aún no hay ninguna $uno.") else if (ESTADOS[filtro].first == "corazon") "Aún no has marcado ninguna con el corazón." else "Nada con ese estado.", fontWeight = FontWeight.Bold)
+                Text(if (tipo == "book") "Pulsa + para buscar un libro, o la flecha para importar de Calibre-Web." else "Pulsa + para buscarla en TMDB o apuntarla a mano.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else if (lista) LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(mostrados, key = { it.id }) { m ->
                 val pendiente = m.estado == "pendiente" || m.estado == "viendo"
                 fun poner(estado: String) { val antes = m; scope0.launch {
                     val g = Diario.guardar(app.repo.dao, antes, antes.copy(estado = estado, vistoEn = if (estado == "visto") hoyMs() else antes.vistoEn))
-                    aviso(ctx, if (estado == "visto") "«${m.titulo}»: vista hoy" else "«${m.titulo}»: dejada")
+                    aviso(ctx, if (estado == "visto") "«${m.titulo}»: ${if (tipo == "book") "leído" else "vista"} hoy" else "«${m.titulo}»: ${if (tipo == "book") "abandonado" else "dejada"}")
                     kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.trakt.empujar(antes, g) }
                 } }
                 GestoFila(
                     "diario",
-                    if (pendiente) AccionGesto(Icons.Default.Done, "Vista hoy") { poner("visto") }
+                    if (pendiente) AccionGesto(Icons.Default.Done, if (tipo == "book") "Leído hoy" else "Vista hoy") { poner("visto") }
                     else if (m.estado == "visto") AccionGesto(Icons.Default.Refresh, "La he vuelto a ver") { scope0.launch {
                         val g = Diario.guardar(app.repo.dao, m, m.copy(revistas = (m.volverAVer + hoyMs()).sorted().joinToString(",")))
                         aviso(ctx, "«${m.titulo}»: vuelta a ver hoy")
@@ -204,12 +217,15 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
             }
         }
     }
-    if (anadiendo) AnadirDialog(tipo, onAjustesGenerales, { anadiendo = false }) { abierto = it.id; anadiendo = false }
+    if (anadiendo) { if (tipo == "book") AnadirLibroDialog(onAjustesGenerales, { anadiendo = false }) { abierto = it.id; anadiendo = false }
+        else AnadirDialog(tipo, onAjustesGenerales, { anadiendo = false }) { abierto = it.id; anadiendo = false } }
     if (calendarioDe) CalendarioUnico(setOf(tipo), { calendarioDe = false }) { abierto = it; calendarioDe = false }
     if (actual != null) FichaDiario(actual) { abierto = null }
 }
 
-private fun nombreEstado(e: String) = when (e) { "visto" -> "Visto"; "viendo" -> "Viendo"; "dejada" -> "Dejada"; else -> "Pendiente" }
+private fun nombreEstado(e: String, tipo: String = "") =
+    if (tipo == "book") when (e) { "visto" -> "Leído"; "viendo" -> "Leyendo"; "dejada" -> "Abandonado"; else -> "Quiero leer" }
+    else when (e) { "visto" -> "Visto"; "viendo" -> "Viendo"; "dejada" -> "Dejada"; else -> "Pendiente" }
 
 /** Parte derecha de cada fila de la lista: temporadas, capítulos, última vez, próxima emisión, nota y corazón. */
 @Composable
@@ -232,10 +248,10 @@ private fun DatosFila(m: MediaItemDiario, inf: InfoSerie?) {
     }
 }
 
-/** Pregunta la fecha: día de estreno, hoy u otra. `onElegir` recibe los milisegundos, o -1 para «el estreno de cada uno». */
+/** Pregunta la fecha: día de estreno, hoy u otra. `onElegir` recibe los milisegundos, -1 para «el estreno de cada uno» o -2 para «sin fecha» (libros). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PedirFecha(titulo: String, estrenoTxt: String?, onElegir: (Long) -> Unit, onDismiss: () -> Unit) {
+private fun PedirFecha(titulo: String, estrenoTxt: String?, onElegir: (Long) -> Unit, onDismiss: () -> Unit, sinFecha: Boolean = false) {
     var otra by remember { mutableStateOf(false) }
     if (otra) {
         val st = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())
@@ -249,6 +265,7 @@ private fun PedirFecha(titulo: String, estrenoTxt: String?, onElegir: (Long) -> 
             if (estrenoTxt != null) FilledTonalButton(onClick = { onElegir(-1L) }, Modifier.fillMaxWidth()) { Text(estrenoTxt) }
             FilledTonalButton(onClick = { onElegir(hoyMs()) }, Modifier.fillMaxWidth()) { Text("Hoy") }
             FilledTonalButton(onClick = { otra = true }, Modifier.fillMaxWidth()) { Text("Otra fecha…") }
+            if (sinFecha) FilledTonalButton(onClick = { onElegir(-2L) }, Modifier.fillMaxWidth()) { Text("No me acuerdo (sin fecha)") }
             Spacer(Modifier.height(4.dp))
         }
     }
@@ -327,7 +344,7 @@ fun AnadirDialog(tipo: String, onAjustes: () -> Unit, onDismiss: () -> Unit, tex
 }
 
 @Composable
-private fun EstadosVertical(estado: String, onSelect: (String) -> Unit) {
+private fun EstadosVertical(estado: String, tipo: String, onSelect: (String) -> Unit) {
     val acento = LocalAcentoTexto.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("pendiente", "viendo", "visto", "dejada").forEach { e ->
@@ -337,7 +354,7 @@ private fun EstadosVertical(estado: String, onSelect: (String) -> Unit) {
                 .background(if (on) acento.copy(alpha = .22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = .07f))
                 .border(if (on) 1.5.dp else 1.dp, if (on) acento else MaterialTheme.colorScheme.onSurface.copy(alpha = .14f), forma)
                 .clickable { onSelect(e) }, contentAlignment = Alignment.Center) {
-                Text(nombreEstado(e), style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) acento else MaterialTheme.colorScheme.onSurface)
+                Text(nombreEstado(e, tipo), style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) acento else MaterialTheme.colorScheme.onSurface)
             }
         }
     }
@@ -391,16 +408,16 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
         ocupado = false
     } }
     pidiendo?.let { que ->
-        PedirFecha(if (que == "visto") (if (m.tipo == "tv") "¿Cuándo la terminaste?" else "¿Cuándo la viste?") else if (que == "revisto") "¿Cuándo la volviste a ver?" else "Cambiar la fecha",
+        PedirFecha(if (que == "visto") (if (m.tipo == "book") "¿Cuándo lo terminaste?" else if (m.tipo == "tv") "¿Cuándo la terminaste?" else "¿Cuándo la viste?") else if (que == "revisto") (if (m.tipo == "book") "¿Cuándo lo releíste?" else "¿Cuándo la volviste a ver?") else "Cambiar la fecha",
             if (que == "visto" && conCapitulos) "Día de estreno de cada capítulo" else if (f0 > 0) "Día de estreno (${fechaTxt(f0)})" else null,
             { e -> pidiendo = null
                 if (que == "visto" && conCapitulos) marcarSerieEntera(e)
-                else { val ms = if (e == -1L) f0 else e
+                else { val ms = if (e == -1L) f0 else if (e == -2L) -1L else e
                     cambiar(when (que) {
                         "visto" -> m.copy(estado = "visto", vistoEn = ms, estreno = estrenoEf)
                         "revisto" -> m.copy(revistas = (m.volverAVer + ms).sorted().joinToString(","))
                         else -> m.copy(vistoEn = ms)
-                    }) } }, { pidiendo = null })
+                    }) } }, { pidiendo = null }, sinFecha = m.tipo == "book" && que != "revisto")
     }
 
     PanelDialog(m.titulo, { if (comentario != m.comentario) cambiar(m.copy(comentario = comentario)); onDismiss() }, ancha = true,
@@ -409,24 +426,29 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
             IconButton(onClick = { borrar = true }) { Icon(Icons.Default.Delete, "Quitar", tint = MaterialTheme.colorScheme.error) }
         }) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(listOfNotNull(m.anio.takeIf { it > 0 }?.toString(), if (m.tmdbId > 0) "TMDB" else "A mano").joinToString(" · "),
+            Text(listOfNotNull(m.autor.takeIf { it.isNotBlank() }, m.anio.takeIf { it > 0 }?.toString(), if (m.tipo == "book") (if (m.extId.startsWith("calibre:")) "Calibre-Web" else if (m.extId.isBlank()) "A mano" else null) else if (m.tmdbId > 0) "TMDB" else "A mano").joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Carátula con la fecha debajo a la izquierda; los botones de estado a la derecha, centrados con ese conjunto
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(116.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Cover(m.poster, m.titulo, Modifier.fillMaxWidth().aspectRatio(2f / 3f), corner = 12.dp)
                     if ((m.estado == "visto" || m.estado == "dejada") && m.vistoEn > 0) {
-                        Text((if (m.estado == "dejada") "Dejada tras ver el " else if (m.tipo == "tv") "Terminada el " else "Vista el ") + fechaCorta(m.vistoEn),
+                        Text((if (m.estado == "dejada") (if (m.tipo == "book") "Abandonado el " else "Dejada tras ver el ") else if (m.tipo == "book") "Leído el " else if (m.tipo == "tv") "Terminada el " else "Vista el ") + fechaCorta(m.vistoEn),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (m.estado == "visto") Text("cambiar", Modifier.clip(RoundedCornerShape(8.dp)).clickable { pidiendo = "fecha" }.padding(vertical = 4.dp),
                             style = MaterialTheme.typography.bodySmall, color = LocalAcentoTexto.current, fontWeight = FontWeight.SemiBold)
                     }
+                    if (m.tipo == "book" && m.estado == "visto" && m.vistoEn <= 0) Text("Sin fecha · poner", Modifier.clip(RoundedCornerShape(8.dp)).clickable { pidiendo = "fecha" }.padding(vertical = 4.dp),
+                        style = MaterialTheme.typography.bodySmall, color = LocalAcentoTexto.current, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.weight(1f))
-                EstadosVertical(m.estado) { e -> if (ocupado || e == m.estado) Unit else if (e == "visto") pidiendo = "visto" else cambiar(m.copy(estado = e)) }
+                EstadosVertical(m.estado, m.tipo) { e -> if (ocupado || e == m.estado) Unit else if (e == "visto") pidiendo = "visto" else cambiar(m.copy(estado = e)) }
             }
             if (ocupado) Text("Marcando los capítulos con su fecha de estreno…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (m.sinopsis.isNotBlank()) Text(m.sinopsis, style = MaterialTheme.typography.bodyMedium)
+            if (m.tipo == "book") {
+                if (m.extId.startsWith("isbn:")) OutlinedButton(onClick = { abrirWeb(ctx, "https://www.google.com/books/feeds/volumes?q=isbn:" + m.extId.removePrefix("isbn:")) }, Modifier.fillMaxWidth()) { Text("Ver en Google Books") }
+            }
             if (m.tmdbId > 0) {
                 val clase = if (m.tipo == "tv") "tv" else "movie"
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -436,15 +458,15 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
                 DondeVerBox(m.tipo, m.tmdbId)
             }
             if (m.estado == "visto" || m.estado == "dejada") {
-                Text("Volver a ver", fontWeight = FontWeight.Bold)
-                if (m.volverAVer.isEmpty()) Text("Apunta cada vez que la vuelvas a ver: se guardan todas las fechas, sin tocar la primera.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (m.tipo == "book") "Volver a leer" else "Volver a ver", fontWeight = FontWeight.Bold)
+                if (m.volverAVer.isEmpty()) Text("Apunta cada vez que lo vuelvas a ${if (m.tipo == "book") "leer" else "ver"}: se guardan todas las fechas, sin tocar la primera.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 m.volverAVer.forEach { ms ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Vista otra vez el ${fechaCorta(ms)}", Modifier.weight(1f))
+                        Text("${if (m.tipo == "book") "Releído" else "Visto otra vez"} el ${fechaCorta(ms)}", Modifier.weight(1f))
                         IconButton(onClick = { cambiar(m.copy(revistas = (m.volverAVer - ms).joinToString(","))) }) { Icon(Icons.Default.Delete, "Quitar esta fecha", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
-                OutlinedButton(onClick = { pidiendo = "revisto" }) { Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("La he vuelto a ver") }
+                OutlinedButton(onClick = { pidiendo = "revisto" }) { Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (m.tipo == "book") "Lo he vuelto a leer" else "La he vuelto a ver") }
             }
             if (m.estado == "visto") {
                 Text(if (m.nota > 0) "Tu nota (${m.nota})" else "Tu nota", fontWeight = FontWeight.Bold)
@@ -540,13 +562,13 @@ fun SinPestanas(onSettings: () -> Unit) {
 }
 
 
-private fun abrirWeb(ctx: android.content.Context, url: String) {
+internal fun abrirWeb(ctx: android.content.Context, url: String) {
     runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 /** Dónde verla en España (datos de TMDB, que los recibe de JustWatch). */
 @Composable
-private fun DondeVerBox(tipo: String, tmdbId: Long) {
+internal fun DondeVerBox(tipo: String, tmdbId: Long) {
     val ctx = LocalContext.current
     val app = ctx.app
     var d by remember(tmdbId) { mutableStateOf<DondeVer?>(null) }
@@ -582,6 +604,73 @@ private fun CapituloDialog(tmdbId: Long, t: Int, e: Int, onDismiss: () -> Unit) 
             Text(listOfNotNull(x.fecha.takeIf { it.isNotBlank() }?.let { fechaCorta(estrenoMs(it)) }, x.duracion.takeIf { it > 0 }?.let { "$it min" }, x.nota.takeIf { it > 0 }?.let { "TMDB %.1f".format(it) }).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(x.sinopsis.ifBlank { "TMDB no tiene sinopsis de este capítulo en español." })
+        }
+    }
+}
+
+
+/** Añadir un libro: búsqueda en castellano (Google Books, con Open Library de apoyo) o a mano. */
+@Composable
+fun AnadirLibroDialog(onAjustes: () -> Unit, onDismiss: () -> Unit, onHecho: (MediaItemDiario) -> Unit) {
+    val ctx = LocalContext.current
+    val app = ctx.app
+    val scope = rememberCoroutineScope()
+    var q by remember { mutableStateOf("") }
+    var res by remember { mutableStateOf<List<ResultadoLibro>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var mano by remember { mutableStateOf(false) }
+    var previa by remember { mutableStateOf<ResultadoLibro?>(null) }
+    var titulo by remember { mutableStateOf("") }
+    var autor by remember { mutableStateOf("") }
+    var anio by remember { mutableStateOf("") }
+    fun buscar() { if (q.isBlank()) return; busy = true; scope.launch {
+        res = runCatching { app.libros.buscar(q) }.onFailure { aviso(ctx, it.message ?: "No se pudo buscar") }.getOrNull(); busy = false } }
+    fun anadir(r: ResultadoLibro) { busy = true; scope.launch {
+        onHecho(Diario.crear(app.repo.dao, MediaItemDiario(tipo = "book", titulo = r.titulo, autor = r.autor, anio = r.anio, poster = r.poster, sinopsis = r.sinopsis, extId = r.extId))) } }
+
+    PanelDialog("Añadir libro", onDismiss) {
+        Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val pv = previa
+            if (pv != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Cover(pv.poster, pv.titulo, Modifier.width(96.dp).aspectRatio(2f / 3f), corner = 12.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(pv.titulo, fontWeight = FontWeight.Bold)
+                        Text(listOfNotNull(pv.autor.takeIf { it.isNotBlank() }, pv.anio.takeIf { it > 0 }?.toString(), pv.paginas.takeIf { it > 0 }?.let { "$it págs." }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(pv.sinopsis, maxLines = 8, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Button(enabled = !busy, onClick = { anadir(pv) }, modifier = Modifier.fillMaxWidth()) { Text("Añadir como «Quiero leer»") }
+                TextButton(onClick = { previa = null }, modifier = Modifier.fillMaxWidth()) { Text("Volver a los resultados") }
+            } else if (!mano) {
+                OutlinedTextField(q, { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Título o autor") },
+                    leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(50),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { buscar() }))
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                res?.let { l ->
+                    if (l.isEmpty()) Text("No hay resultados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    l.forEach { r ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy) { previa = r }.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Cover(r.poster, r.titulo, Modifier.width(52.dp).aspectRatio(2f / 3f), corner = 8.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(r.titulo, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(listOfNotNull(r.autor.takeIf { it.isNotBlank() }, r.anio.takeIf { it > 0 }?.toString()).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            } else {
+                OutlinedTextField(titulo, { titulo = it }, label = { Text("Título") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(autor, { autor = it }, label = { Text("Autor") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(anio, { anio = it.filter(Char::isDigit).take(4) }, label = { Text("Año") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Number))
+                Button(enabled = titulo.isNotBlank() && !busy, onClick = { busy = true; scope.launch {
+                    onHecho(Diario.crear(app.repo.dao, MediaItemDiario(tipo = "book", titulo = titulo.trim(), autor = autor.trim(), anio = anio.toIntOrNull() ?: 0))) } }) { Text("Añadir a mano") }
+            }
+            if (previa == null) TextButton(onClick = { mano = !mano }) { Text(if (mano) "Volver a buscar" else "No sale: añadir a mano") }
         }
     }
 }

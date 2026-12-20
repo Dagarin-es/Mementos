@@ -48,8 +48,8 @@ private val GRIS = Color(0xFF8A8F9C)
 
 private class Ent(val tipo: String, val titulo: String, val detalle: String, val poster: String?, val color: Color, val itemId: Long?, val nota: Int = 0, val estreno: Boolean = false, val tmdbId: Long = 0)
 
-private fun icono(tipo: String): ImageVector = when (tipo) { "tv" -> Icons.Default.Tv; "movie" -> Icons.Default.Movie; "pod" -> Icons.Default.Podcasts; else -> Icons.Default.MusicNote }
-private fun nombreTipo(tipo: String) = when (tipo) { "tv" -> "Series"; "movie" -> "Películas"; "pod" -> "Podcasts"; else -> "Música" }
+private fun icono(tipo: String): ImageVector = when (tipo) { "tv" -> Icons.Default.Tv; "movie" -> Icons.Default.Movie; "pod" -> Icons.Default.Podcasts; "book" -> Icons.Default.MenuBook; else -> Icons.Default.MusicNote }
+private fun nombreTipo(tipo: String) = when (tipo) { "tv" -> "Series"; "movie" -> "Películas"; "pod" -> "Podcasts"; "book" -> "Libros"; else -> "Música" }
 
 private val ZONA get() = java.time.ZoneId.systemDefault()
 private fun dia(ms: Long): LocalDate = java.time.Instant.ofEpochMilli(ms).atZone(ZONA).toLocalDate()
@@ -94,7 +94,7 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
             val sigue = m.estado == "pendiente"
             if (m.tipo == "tv" && (m.estado == "viendo" || m.estado == "visto" || sigue)) {
                 val inf = app.tmdb.infoSerie(m.tmdbId) ?: continue
-                val det = (if (inf.proximaT > 0) "T${inf.proximaT}·E${inf.proximaE}" else "Próximo capítulo") + if (inf.prevista) " · prevista" else ""
+                val det = (if (inf.proximaT > 0) "T${inf.proximaT}·E${inf.proximaE}" else "Próximo capítulo") + if (inf.fuenteTrakt) " · prevista (Trakt)" else if (inf.prevista) " · prevista" else ""
                 if (inf.proxima.isNotBlank() && inf.proxima >= hoy) out += Estreno(m.tmdbId, "tv", m.titulo, m.poster, inf.proxima, det, sigue)
                 else if (inf.proxima.isBlank() && inf.proximaT > 0) out += Estreno(m.tmdbId, "tv", m.titulo, m.poster, "", det, sigue)
                 else if (sigue && m.estreno.isNotBlank() && m.estreno >= hoy) out += Estreno(m.tmdbId, m.tipo, m.titulo, m.poster, m.estreno.take(10), "Pendiente · estreno", true)
@@ -113,7 +113,9 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
             for (m in items) {
                 if (m.tipo !in tipos) continue
                 val color = when (m.estado) { "visto" -> VERDE; "dejada" -> ROJO; else -> AZUL }
-                if (m.tipo == "movie") {
+                if (m.tipo == "book") {
+                    if (m.estado == "visto" || m.estado == "dejada") meter(m.vistoEn, Ent("book", m.titulo, if (m.estado == "dejada") "Abandonado" else "Leído", m.poster, color, m.id, m.nota))
+                } else if (m.tipo == "movie") {
                     if (m.estado == "visto" || m.estado == "dejada") meter(m.vistoEn, Ent("movie", m.titulo, "Vista", m.poster, color, m.id, m.nota))
                 } else {
                     val f = m.fechas
@@ -163,7 +165,7 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
                 }
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("tv", "movie", "pod", "mus").forEach { t ->
+                    listOf("tv", "movie", "book", "pod", "mus").forEach { t ->
                         ChipCristal(nombreTipo(t), icono(t), t in tipos) { tipos = if (t in tipos) tipos - t else tipos + t }
                     }
                 }

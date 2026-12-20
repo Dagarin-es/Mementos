@@ -145,8 +145,8 @@ private fun Root() {
                         onBuscar = { nav.navigate("buscar?ambito=mus") }, onSettings = abrirAjustes, onConfigurar = { nav.navigate("settings?tab=2") }, onDescargas = { nav.navigate("musica/descargas") },
                         onAlbum = { nav.navigate("musica/album/$it") }, onArtista = { nav.navigate("musica/artista/$it") }, onLista = { nav.navigate("musica/lista/$it") },
                     )
-                    else if (s == Seccion.SERIES || s == Seccion.PELICULAS) es.dagarin.mementos.ui.DiarioScreen(s, abrirAjustes, { nav.navigate("settings?tab=3") },
-                        onBuscar = { nav.navigate("buscar?ambito=" + if (s == Seccion.SERIES) "tv" else "movie") }, abrirId = es.dagarin.mementos.ui.PeticionDiario.id.also { es.dagarin.mementos.ui.PeticionDiario.id = 0L })
+                    else if (s == Seccion.SERIES || s == Seccion.PELICULAS || s == Seccion.LIBROS) es.dagarin.mementos.ui.DiarioScreen(s, abrirAjustes, { nav.navigate(if (s == Seccion.LIBROS) "settings?tab=4" else "settings?tab=3") },
+                        onBuscar = { nav.navigate("buscar?ambito=" + when (s) { Seccion.SERIES -> "tv"; Seccion.LIBROS -> "book"; else -> "movie" }) }, abrirId = es.dagarin.mementos.ui.PeticionDiario.id.also { es.dagarin.mementos.ui.PeticionDiario.id = 0L })
                     else SoonScreen(s, onSettings = abrirAjustes, onConfigurarMusica = { nav.navigate("settings?tab=2") })
                 }
                 composable("buscar?ambito={ambito}", arguments = listOf(navArgument("ambito") { type = NavType.StringType; defaultValue = "todo" })) { e ->
@@ -156,7 +156,7 @@ private fun Root() {
                         onAlbum = { nav.navigate("musica/album/$it") }, onArtista = { nav.navigate("musica/artista/$it") },
                         onDiario = { tipo, id ->
                             es.dagarin.mementos.ui.PeticionDiario.id = id
-                            nav.navigate("seccion/" + if (tipo == "tv") "SERIES" else "PELICULAS") { popUpTo("home") { inclusive = false } }
+                            nav.navigate("seccion/" + when (tipo) { "tv" -> "SERIES"; "book" -> "LIBROS"; else -> "PELICULAS" }) { popUpTo("home") { inclusive = false } }
                         },
                     )
                 }

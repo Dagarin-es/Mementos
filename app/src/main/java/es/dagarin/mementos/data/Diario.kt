@@ -14,7 +14,8 @@ data class DetalleTmdb(val temporadas: List<TemporadaTmdb>) { val totalEps get()
 /** Temporadas y próxima emisión de una serie, para la vista de lista (se guardan en memoria 12 horas). */
 data class InfoSerie(val temporadas: Int, val proxima: String, val proximaT: Int, val proximaE: Int, val capsPorTemporada: Map<Int, Int> = emptyMap(),
     /** La fecha es la de estreno previsto de la temporada (el capítulo aún no trae día). */ val prevista: Boolean = false,
-    /** Carátula de cada temporada (TMDB), si la tiene. */ val posters: Map<Int, String> = emptyMap())
+    /** Carátula de cada temporada (TMDB), si la tiene. */ val posters: Map<Int, String> = emptyMap(),
+    /** La fecha no es de TMDB sino de Trakt (segunda fuente, solo cuando TMDB no da ninguna). */ val fuenteTrakt: Boolean = false)
 data class DondeVer(val link: String, val suscripcion: List<String>, val alquiler: List<String>, val compra: List<String>) { val vacio get() = suscripcion.isEmpty() && alquiler.isEmpty() && compra.isEmpty() }
 data class CapInfo(val titulo: String, val sinopsis: String, val fecha: String, val duracion: Int, val imagen: String?, val nota: Double)
 data class Estreno(val tmdbId: Long, val tipo: String, val titulo: String, val poster: String?, val fecha: String, val detalle: String, val pendiente: Boolean)
@@ -27,6 +28,8 @@ class TmdbError(mensaje: String) : Exception(mensaje)
  * Sirve la «clave de la API» (32 caracteres, va en la dirección) y el «token de acceso» (largo, va en una cabecera).
  */
 class TmdbApi(private val ajustes: Ajustes) {
+    /** Segunda fuente de fechas (Trakt): fecha del próximo capítulo (día en España), su temporada y su número. Solo se usa si TMDB no da fecha. */
+    var fechaDeReserva: (suspend (Long) -> Triple<String, Int, Int>?)? = null
     private val cli = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
 
     val configurado get() = ajustes.tmdbClave.isNotBlank()
@@ -73,18 +76,22 @@ class TmdbApi(private val ajustes: Ajustes) {
         var fecha = n?.optString("air_date").orEmpty().takeIf { it != "null" }.orEmpty()
         val sn = n?.optInt("season_number") ?: 0
         var prevista = false
+        var deTrakt = false; var sn2 = sn; var en2 = n?.optInt("episode_number") ?: 0
         // El capítulo puede venir sin día aunque la temporada ya tenga estreno previsto (caso «Silo» T4)
         if (fecha.isBlank() && sn > 0) {
             val d = runCatching { pedir("/tv/$id/season/$sn") }.getOrNull()?.optString("air_date").orEmpty()
             if (d.isNotBlank() && d != "null") { fecha = d; prevista = true }
         }
+        // Ni el capítulo ni la temporada traen día: se mira en Trakt (si está conectado). TMDB manda siempre.
+        if (fecha.isBlank()) runCatching { fechaDeReserva?.invoke(id) }.getOrNull()?.let { (f, t, e) -> fecha = f; sn2 = t; en2 = e; prevista = true; deTrakt = true }
         val v = InfoSerie(
             (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.count { it.optInt("season_number") > 0 && (it.optInt("episode_count") > 0 || it.optString("air_date").isNotBlank()) },
-            fecha, sn, n?.optInt("episode_number") ?: 0,
+            fecha, sn2, en2,
             (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.filter { it.optInt("season_number") > 0 && it.optInt("episode_count") > 0 }.associate { it.getInt("season_number") to it.getInt("episode_count") },
             prevista,
             (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.filter { it.optInt("season_number") > 0 && it.optString("poster_path").let { x -> x.isNotBlank() && x != "null" } }
-                .associate { it.getInt("season_number") to (poster(it.optString("poster_path")) ?: "") }.filterValues { it.isNotBlank() })
+                .associate { it.getInt("season_number") to (poster(it.optString("poster_path")) ?: "") }.filterValues { it.isNotBlank() },
+            deTrakt)
         cacheInfo[id] = System.currentTimeMillis() to v
         return v
     }
@@ -136,8 +143,11 @@ class TmdbApi(private val ajustes: Ajustes) {
 object Diario {
     suspend fun crear(dao: MementosDao, m: MediaItemDiario): MediaItemDiario {
         if (m.tmdbId > 0) dao.diarioPorTmdb(m.tipo, m.tmdbId)?.let { return it }
+        if (m.tipo == "book") dao.diarioLibro(m.extId, m.titulo, m.autor)?.let { return it }
         val ahora = System.currentTimeMillis()
-        val nuevo = m.copy(nota = m.nota.coerceIn(0, 10), vistoEn = if (m.estado == "visto" && m.vistoEn == 0L) ahora else m.vistoEn, updatedAt = ahora)
+        // Un libro leído importado puede quedar sin fecha (-1 = sin fecha a propósito): no se inventa «hoy»
+        val sinFecha = m.tipo == "book" && m.vistoEn < 0
+        val nuevo = m.copy(nota = m.nota.coerceIn(0, 10), vistoEn = if (sinFecha) 0L else if (m.estado == "visto" && m.vistoEn == 0L) ahora else m.vistoEn, updatedAt = ahora)
         return nuevo.copy(id = dao.diarioInsert(nuevo))
     }
 
@@ -145,7 +155,9 @@ object Diario {
     suspend fun guardar(dao: MementosDao, antes: MediaItemDiario, m: MediaItemDiario): MediaItemDiario {
         val ahora = System.currentTimeMillis()
         var n = m.copy(nota = m.nota.coerceIn(0, 10), updatedAt = ahora)
-        if (n.estado == "visto" && n.vistoEn == 0L) n = n.copy(vistoEn = ahora)
+        val sinFecha = n.tipo == "book" && n.vistoEn < 0 // un libro leído sin fecha: no se inventa «hoy»
+        if (sinFecha) n = n.copy(vistoEn = 0)
+        if (n.estado == "visto" && n.vistoEn == 0L && !sinFecha && !(n.tipo == "book" && antes.estado == "visto")) n = n.copy(vistoEn = ahora)
         // «Dejada» guarda la fecha de lo último que viste (el último capítulo con fecha); los demás estados que no son «visto» no tienen fecha
         if (n.estado != antes.estado && n.estado == "dejada") n = n.copy(vistoEn = n.fechas.values.maxOrNull() ?: 0L)
         else if (n.estado != antes.estado && n.estado != "visto") n = n.copy(vistoEn = 0)

@@ -168,3 +168,55 @@ fun AvisosCard() {
         }
     }
 }
+
+/** Ajustes → Libros: importar de Calibre-Web (OPDS) y clave opcional de Google Books. Todo se guarda cifrado en el móvil; no se sincroniza ni va en la copia. */
+@Composable
+fun LibrosCard() {
+    val app = LocalContext.current.app
+    val ctx = LocalContext.current
+    val a = app.ajustes
+    val scope = rememberCoroutineScope()
+    var casa by remember { mutableStateOf(a.calibreUrlCasa) }
+    var fuera by remember { mutableStateOf(a.calibreUrlFuera) }
+    var usuario by remember { mutableStateOf(a.calibreUsuario) }
+    var clave by remember { mutableStateOf("") }
+    var tieneClave by remember { mutableStateOf(a.calibreClave.isNotBlank()) }
+    var auto by remember { mutableIntStateOf(a.calibreAutoDias) }
+    var busy by remember { mutableStateOf(false) }
+    var detalle by remember { mutableStateOf(a.calibreDetalle) }
+    var gb by remember { mutableStateOf("") }
+    var tieneGb by remember { mutableStateOf(a.gbooksClave.isNotBlank()) }
+    fun guardar() { a.calibreUrlCasa = casa; a.calibreUrlFuera = fuera; a.calibreUsuario = usuario; if (clave.isNotBlank()) { a.calibreClave = clave; clave = ""; tieneClave = true } }
+    val gris = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Calibre-Web", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Importa tu biblioteca de Calibre-Web (por su catálogo OPDS). Solo añade los libros que falten: los leídos entran como «Leído» sin fecha, el resto como «Quiero leer». Lo que ya tengas (notas, fechas, comentarios) no se toca.",
+            style = MaterialTheme.typography.bodySmall, color = gris)
+        OutlinedTextField(casa, { casa = it }, label = { Text("Dirección en casa") }, placeholder = { Text("http://192.168.1.10:8083") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(fuera, { fuera = it }, label = { Text("Dirección fuera de casa") }, placeholder = { Text("https://libros.tudominio.es") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(usuario, { usuario = it }, label = { Text("Usuario") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(clave, { clave = it }, label = { Text(if (tieneClave) "Contraseña (guardada; escribe otra para cambiarla)" else "Contraseña") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
+        Text("Importar solo", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Segmented(listOf(Segmento("A mano"), Segmento("Cada semana"), Segmento("Cada mes")), when (auto) { 7 -> 1; 30 -> 2; else -> 0 }, { auto = listOf(0, 7, 30)[it]; a.calibreAutoDias = auto }, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Button(enabled = !busy && (casa.isNotBlank() || fuera.isNotBlank()), onClick = { guardar(); busy = true; scope.launch {
+                runCatching { app.libros.importarCalibre() }.onFailure { aviso(ctx, it.message ?: "No se pudo importar") }
+                detalle = a.calibreDetalle; busy = false } }) { Text("Importar ahora") }
+            OutlinedButton(onClick = { guardar(); aviso(ctx, "Guardado") }) { Text("Guardar") }
+            if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+        }
+        if (a.calibreUltima > 0) Text("Última importación: " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(a.calibreUltima)) + "\n" + detalle, style = MaterialTheme.typography.bodySmall, color = gris)
+    }
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Buscar libros (Google Books)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("La búsqueda de libros (en castellano) funciona sin configurar nada, con Google Books y Open Library de apoyo. Si Google limitara las búsquedas, puedes pegar aquí una clave gratuita de la API de Google Books.",
+            style = MaterialTheme.typography.bodySmall, color = gris)
+        Text(if (tieneGb) "✓ Hay una clave guardada." else "Sin clave (opcional).", style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(gb, { gb = it }, label = { Text("Clave de Google Books") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = gb.isNotBlank(), onClick = { a.gbooksClave = gb; gb = ""; tieneGb = true }) { Text("Guardar clave") }
+            if (tieneGb) OutlinedButton(onClick = { a.gbooksClave = ""; tieneGb = false }) { Text("Borrar clave") }
+        }
+    }
+}
