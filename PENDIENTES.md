@@ -10,7 +10,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Revisar la 0.21.0 en el móvil** (gestos sin ver en dispositivo real; avisos de estreno; copia automática con hora y día; descargas; calendario).
 - [ ] **«Deshacer»** tras un gesto (hoy el mismo gesto lo revierte). Bajar en el reproductor = cerrar: no hecho.
 - [ ] **Avisos de estreno**: elegir la **hora** del aviso (hoy se comprueba cada 6 h); sin avisos en la web.
-- [ ] Opcional: **Trakt** (`/calendars/my/shows`) como segunda fuente de fechas de estreno.
+- [ ] **Trakt como segunda fuente de fechas de estreno** (Daniel, 20-dic-2026, para la 0.22.0): `/calendars/my/shows`, cruzando por id de TMDB. TMDB sigue mandando; Trakt solo rellena cuando TMDB no da fecha ni de capítulo ni de temporada. Se marca «prevista (Trakt)» y se usa su hora (hora de España). Solo si Trakt está conectado en ese sitio (app y servidor). Sin confirmar contra Trakt real.
 - [ ] **Pantalla «Mementos»** (diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado). Hoy solo icono + «próximamente»; Daniel aún no ha definido qué lleva.
 - [ ] «Tu año en Mementos»: solo idea futura.
 
