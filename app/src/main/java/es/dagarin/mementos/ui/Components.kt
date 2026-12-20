@@ -212,13 +212,17 @@ fun GlassCoverFill(url: String?, description: String?, modifier: Modifier = Modi
 val LocalEnPildora = androidx.compose.runtime.compositionLocalOf { false }
 
 @androidx.compose.runtime.Composable
-fun GlassIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
-    // Dentro de la píldora de la cabecera el botón va plano, sin su propio cristal
+fun GlassIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) = GlassIconToggle(icon, description, false, onClick)
+
+/** Botón de la píldora que puede estar marcado (pieza elevada): los modos de una vista. */
+@androidx.compose.runtime.Composable
+fun GlassIconToggle(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, activo: Boolean, onClick: () -> Unit) {
+    // Dentro de la píldora de la cabecera el botón va plano, sin su propio cristal; `activo` = pieza elevada (modo marcado)
     val plano = LocalEnPildora.current
     Box(
-        (if (plano) Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape) else Modifier.size(44.dp).glass()).clickable(onClick = onClick),
+        (if (plano) Modifier.size(40.dp).then(if (activo) Modifier.pieza(androidx.compose.foundation.shape.CircleShape) else Modifier).clip(androidx.compose.foundation.shape.CircleShape) else Modifier.size(44.dp).glass()).clickable(onClick = onClick),
         contentAlignment = androidx.compose.ui.Alignment.Center,
-    ) { androidx.compose.material3.Icon(icon, description, tint = MaterialTheme.colorScheme.onSurface) }
+    ) { androidx.compose.material3.Icon(icon, description, tint = if (activo && plano) colorPieza() else MaterialTheme.colorScheme.onSurface) }
 }
 
 /** Una pestaña del control segmentado de cristal. */
@@ -245,6 +249,30 @@ fun Modifier.pieza(shape: androidx.compose.ui.graphics.Shape): Modifier {
 /** Color del texto y del icono sobre una [pieza]. */
 @androidx.compose.runtime.Composable
 fun colorPieza(): androidx.compose.ui.graphics.Color = if (LocalCristal.current.oscuro) MaterialTheme.colorScheme.onPrimary else LocalAcentoTexto.current
+
+/** Como [Segmented] pero con varias piezas marcadas a la vez (filtros): pulsar una la marca o la desmarca. Solo texto, para que quepan en una línea. */
+@androidx.compose.runtime.Composable
+fun SegmentedMulti(options: List<Segmento>, marcadas: Set<Int>, onToggle: (Int) -> Unit, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Row(modifier.carril(RoundedCornerShape(50)).padding(3.dp)) {
+        options.forEachIndexed { i, o ->
+            val on = i in marcadas
+            androidx.compose.foundation.layout.Row(
+                Modifier.weight(1f).height(40.dp)
+                    .then(if (on) Modifier.pieza(RoundedCornerShape(50)) else Modifier).clip(RoundedCornerShape(50))
+                    .clickable { onToggle(i) }.padding(horizontal = 2.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            ) {
+                androidx.compose.material3.Text(
+                    o.label, maxLines = 1, softWrap = false,
+                    color = if (on) colorPieza() else MaterialTheme.colorScheme.onSurface.copy(alpha = .8f),
+                    fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
+    }
+}
 
 /** Control segmentado (pestañas internas): carril hundido y pieza elevada para lo marcado. */
 @androidx.compose.runtime.Composable

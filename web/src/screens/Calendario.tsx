@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Escuchas, type Estreno, type ItemDiario, type TipoMedia } from "../api";
 import { Modal } from "../ui";
 import { Anadir } from "./Diario";
-import { Back, Calendar as IcoCal, Eye, Film, Mic, Music, Plus, Rows, Tv, Book } from "../icons";
+import { Back, Calendar as IcoCal, Eye, Film, Mic, Music, Plus, Rows, Today, Tv, Book } from "../icons";
 
 type Clase = "tv" | "movie" | "book" | "podcast" | "musica";
 type Color = "verde" | "rojo" | "azul" | "ambar" | "gris";
@@ -54,8 +54,8 @@ export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: Cla
   const [estrenos, setEstrenos] = useState<Estreno[]>([]);
   const [esc, setEsc] = useState<Escuchas | null>(null);
   const toqueX = useRef(0);
-  const [vistas, setVistas] = useState(true);
-  const [proximos, setProximos] = useState(false);
+  const vistas = true; // siempre sale todo: los colores distinguen lo visto, lo dejado, lo que está en curso y los estrenos
+  const proximos = true;
   const [clases, setClases] = useState<Set<Clase>>(new Set([tipoInicial]));
   const [agenda, setAgenda] = useState(() => localStorage.getItem("mementos-cal-agenda") === "1");
   const [seguir, setSeguir] = useState<"elegir" | TipoMedia | null>(null);
@@ -85,26 +85,21 @@ export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: Cla
   const diasAgenda = useMemo(() => [...new Set([...porDia.keys(), hoy])].sort(), [porDia, hoy]);
   useEffect(() => { if (agenda && items) hoyRef.current?.scrollIntoView({ block: "start" }); }, [agenda, items, diasAgenda.length]);
   const alternar = (c: Clase) => setClases((s) => { const n = new Set(s); if (n.has(c)) { if (n.size > 1) n.delete(c); } else n.add(c); return n; });
-  // Uno de los dos «qué» siempre pulsado
-  const alternarQue = (cual: "vistas" | "proximos") => {
-    if (cual === "vistas") { if (vistas && !proximos) return; setVistas(!vistas); } else { if (proximos && !vistas) return; setProximos(!proximos); }
-  };
+  const irAHoy = () => { const d = new Date(); setMes(new Date(d.getFullYear(), d.getMonth(), 1)); setDia(hoy); };
+  const CORTO: Record<string, string> = { tv: "Series", movie: "Pelis", book: "Libros", podcast: "Podcasts", musica: "Música" };
 
   return (
     <Modal title="Calendario" icono={<IcoCal />} onClose={onClose} className="diario-modal calendario" cabecera={
-      <div className="cal-pildora" role="group" aria-label="Qué mostrar">
-        <button className={`cal-tog txt${vistas ? " on" : ""}`} aria-pressed={vistas} title="Vistos y escuchados" onClick={() => alternarQue("vistas")}><Eye /> Vistos</button>
-        <button className={`cal-tog txt${proximos ? " on" : ""}`} aria-pressed={proximos} title="Próximos estrenos" onClick={() => alternarQue("proximos")}><IcoCal /> Próximos</button>
-        <button className="cal-tog txt" onClick={() => setSeguir("elegir")} title="Buscar en TMDB una serie o película y apuntarla"><Plus /> Seguir</button>
+      <div className="cal-pildora glass" role="group" aria-label="Acciones">
+        <button className="cal-tog" onClick={() => setSeguir("elegir")} title="Seguir un estreno: buscar en TMDB y apuntarlo" aria-label="Seguir un estreno"><Plus /></button>
+        <button className={`cal-tog${!agenda ? " on" : ""}`} aria-pressed={!agenda} onClick={() => ponerAgenda(false)} title="Vista de mes" aria-label="Vista de mes"><IcoCal /></button>
+        <button className={`cal-tog${agenda ? " on" : ""}`} aria-pressed={agenda} onClick={() => ponerAgenda(true)} title="Vista de agenda" aria-label="Vista de agenda"><Rows /></button>
+        <button className="cal-tog" onClick={irAHoy} title="Ir a hoy" aria-label="Ir a hoy"><Today /></button>
       </div>
     }>
-      <div className="cal-filtros" role="group" aria-label="Vista">
-        <button className={`cal-filtro glass${!agenda ? " on" : ""}`} aria-pressed={!agenda} onClick={() => ponerAgenda(false)}><IcoCal />Mes</button>
-        <button className={`cal-filtro glass${agenda ? " on" : ""}`} aria-pressed={agenda} onClick={() => ponerAgenda(true)}><Rows />Agenda</button>
-      </div>
-      <div className="cal-filtros" role="group" aria-label="De qué">
+      <div className="cal-filtros una-linea" role="group" aria-label="De qué">
         {(["tv", "movie", "book", "podcast", "musica"] as Clase[]).map((c) => (
-          <button key={c} className={`cal-filtro glass${clases.has(c) ? " on" : ""}`} aria-pressed={clases.has(c)} onClick={() => alternar(c)}>{ICONO[c]}{NOMBRE[c]}</button>
+          <button key={c} className={`cal-filtro glass${clases.has(c) ? " on" : ""}`} aria-pressed={clases.has(c)} onClick={() => alternar(c)}>{CORTO[c]}</button>
         ))}
       </div>
       {agenda ? (
@@ -142,9 +137,8 @@ export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: Cla
         <div className="cal-mes">
           <div className="cal-cab">
             <button className="glass-btn glass" onClick={() => mover(-1)} aria-label="Mes anterior"><Back /></button>
-            <strong>{(t => t.charAt(0).toUpperCase() + t.slice(1))(mes.toLocaleDateString("es-ES", { month: "long", year: "numeric" }))}{items !== null && delMes > 0 ? ` (${delMes})` : ""}</strong>
+            <strong className="cal-mes-nombre" role="button" tabIndex={0} title="Ir a hoy" onClick={irAHoy} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") irAHoy(); }}>{(t => t.charAt(0).toUpperCase() + t.slice(1))(mes.toLocaleDateString("es-ES", { month: "long", year: "numeric" }))}{items !== null && delMes > 0 ? ` (${delMes})` : ""}</strong>
             <button className="glass-btn glass" onClick={() => mover(1)} aria-label="Mes siguiente" style={{ transform: "scaleX(-1)" }}><Back /></button>
-            <button className="glass-btn glass pill cal-hoy" onClick={() => { const d = new Date(); setMes(new Date(d.getFullYear(), d.getMonth(), 1)); setDia(hoy); }}>Hoy</button>
           </div>
           <div className="cal-rejilla" role="grid">
             {["L", "M", "X", "J", "V", "S", "D"].map((d) => <span key={d} className="cal-dow">{d}</span>)}

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.dagarin.mementos.app
 import es.dagarin.mementos.data.*
@@ -70,8 +71,8 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
     var musica by remember { mutableStateOf<List<MusicListen>>(emptyList()) }
     var estrenos by remember { mutableStateOf<List<Estreno>>(emptyList()) }
     var tipos by remember { mutableStateOf(inicial) }
-    var vistas by remember { mutableStateOf(true) }
-    var proximos by remember { mutableStateOf(true) }
+    val vistas = true // siempre sale todo: los colores distinguen lo visto, lo dejado, lo que está en curso y los estrenos
+    val proximos = true
     var agenda by rememberSaveable { mutableStateOf(false) }
     var mes by remember { mutableStateOf(YearMonth.now()) }
     var sel by remember { mutableStateOf(LocalDate.now()) }
@@ -150,26 +151,18 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
         }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Cerrar") }
-                    Icon(Icons.Default.CalendarMonth, null, Modifier.size(26.dp), tint = acento)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Calendario", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    BotonCristal("Seguir", icono = Icons.Default.Add) { elegirTipo = true }
+                // Misma cabecera que Series: logo › icono y título, y a la derecha la píldora con las acciones
+                SectionHeader("Calendario", Icons.Default.CalendarMonth, null) {
+                    GlassIconButton(Icons.Default.Add, "Seguir un estreno") { elegirTipo = true }
+                    GlassIconToggle(Icons.Default.CalendarMonth, "Vista de mes", !agenda) { agenda = false }
+                    GlassIconToggle(Icons.Default.ViewAgenda, "Vista de agenda", agenda) { agenda = true }
+                    GlassIconButton(Icons.Default.Today, "Ir a hoy") { mes = YearMonth.now(); sel = LocalDate.now() }
                 }
-                // Qué se ve (con texto) y cómo: mes o agenda
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    ChipCristal("Vistos", Icons.Default.Visibility, vistas) { if (!(vistas && !proximos)) vistas = !vistas }
-                    ChipCristal("Próximos", Icons.Default.Event, proximos) { if (!(proximos && !vistas)) proximos = !proximos }
-                    Segmented(listOf(Segmento("Mes", 0, Icons.Default.CalendarMonth), Segmento("Agenda", 0, Icons.Default.ViewAgenda)), if (agenda) 1 else 0, { agenda = it == 1 })
-                }
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("tv", "movie", "book", "pod", "mus").forEach { t ->
-                        ChipCristal(nombreTipo(t), icono(t), t in tipos) { tipos = if (t in tipos) tipos - t else tipos + t }
-                    }
-                }
+                // Qué tipos se ven: una sola línea, con el formato del selector de Series
+                val ordenTipos = listOf("tv", "movie", "book", "pod", "mus")
+                val etiquetas = mapOf("tv" to "Series", "movie" to "Pelis", "book" to "Libros", "pod" to "Podcasts", "mus" to "Música")
+                SegmentedMulti(ordenTipos.map { Segmento(etiquetas.getValue(it)) }, ordenTipos.indices.filter { ordenTipos[it] in tipos }.toSet(),
+                    { k -> val t = ordenTipos[k]; tipos = if (t in tipos) tipos - t else tipos + t }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 if (!agenda) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).pointerInput(Unit) {
                         // Deslizar a izquierda o derecha cambia de mes
@@ -178,10 +171,8 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
                     }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { mes = mes.minusMonths(1) }, Modifier.size(36.dp)) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mes anterior") }
-                            Text(mes.format(MESES).replaceFirstChar { it.uppercase() } + (if (delMes > 0) " ($delMes)" else ""), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            Text(mes.format(MESES).replaceFirstChar { it.uppercase() } + (if (delMes > 0) " ($delMes)" else ""), Modifier.clip(RoundedCornerShape(10.dp)).clickable { mes = YearMonth.now(); sel = LocalDate.now() }.padding(horizontal = 6.dp, vertical = 6.dp), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                             IconButton(onClick = { mes = mes.plusMonths(1) }, Modifier.size(36.dp)) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mes siguiente") }
-                            Spacer(Modifier.weight(1f))
-                            BotonCristal("Hoy", icono = Icons.Default.Today) { mes = YearMonth.now(); sel = LocalDate.now() }
                         }
                         Row(Modifier.fillMaxWidth()) { listOf("L", "M", "X", "J", "V", "S", "D").forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
                         val celdas = List(primero) { null } + (1..mes.lengthOfMonth()).map { mes.atDay(it) }
@@ -198,10 +189,10 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
                                                 .background(if (colores.isNotEmpty()) colores.first().copy(alpha = .30f) else Color.Transparent)
                                                 .then(if (d == sel) Modifier.border(2.dp, acento, forma) else if (colores.isNotEmpty()) Modifier.border(1.dp, colores.first().copy(alpha = .7f), forma) else if (d == LocalDate.now()) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, forma) else Modifier)
                                                 .clickable { sel = d }, contentAlignment = Alignment.Center) {
-                                                Text(d.dayOfMonth.toString(), Modifier.align(Alignment.TopCenter).padding(top = 2.dp), style = MaterialTheme.typography.bodySmall, fontWeight = if (es.isNotEmpty()) FontWeight.ExtraBold else FontWeight.Normal)
+                                                Text(d.dayOfMonth.toString(), Modifier.align(Alignment.TopCenter).padding(top = 1.dp), style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 16.sp), fontWeight = if (es.isNotEmpty()) FontWeight.ExtraBold else FontWeight.Normal)
                                                 // Un icono por tipo (serie, película, podcast, música), con el color de su estado
-                                                if (es.isNotEmpty()) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                                                    es.groupBy { it.tipo }.entries.take(3).forEach { (t, l) -> Icon(icono(t), null, Modifier.size(12.dp), tint = l.first().color) }
+                                                if (es.isNotEmpty()) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                    es.groupBy { it.tipo }.entries.take(3).forEach { (t, l) -> Icon(icono(t), null, Modifier.size(15.dp), tint = l.first().color) }
                                                 }
                                                 if (es.size > 1) Text(es.size.toString(), Modifier.align(Alignment.TopEnd).padding(end = 3.dp), style = MaterialTheme.typography.labelSmall, color = acento)
                                             }
@@ -246,7 +237,7 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
     }
     if (elegirTipo) AlertDialog(
         onDismissRequest = { elegirTipo = false }, title = { Text("Seguir un estreno") },
-        text = { Text("Busca en TMDB una serie o película y se apunta como pendiente, con la campana de aviso puesta. Saldrá en «Próximos» cuando tenga fecha.") },
+        text = { Text("Busca en TMDB una serie o película y se apunta como pendiente, con la campana de aviso puesta. Saldrá en el calendario cuando tenga fecha.") },
         confirmButton = { Row { TextButton(onClick = { elegirTipo = false; seguirTipo = "tv" }) { Text("Serie") }; TextButton(onClick = { elegirTipo = false; seguirTipo = "movie" }) { Text("Película") } } },
         dismissButton = { TextButton(onClick = { elegirTipo = false }) { Text("Cancelar") } },
     )

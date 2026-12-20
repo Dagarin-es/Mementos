@@ -895,3 +895,17 @@ dialog.modal.calendario[open] { display: flex; flex-direction: column; }
 .temporada-poster { width: 30px; height: 45px; object-fit: cover; border-radius: 5px; margin-right: .6rem; background: color-mix(in oklab, var(--text) 10%, transparent); }
 .temporada-cab { align-items: center; }
 .temporada-cab-fila { display: flex; align-items: center; gap: .25rem; } .temporada-cab-fila .icon { flex: none; }
+
+/* Calendario (0.22): filtros en una línea, mes pulsable, día e iconos más grandes */
+.cal-filtros.una-linea { flex-wrap: nowrap; gap: .25rem; padding: 3px; border-radius: 999px; background: color-mix(in oklab, var(--text) 10%, transparent); }
+html.dark .cal-filtros.una-linea { background: #0b0c1f; }
+.cal-filtros.una-linea .cal-filtro { flex: 1; justify-content: center; min-width: 0; padding: .45rem .2rem; font-size: .85rem; box-shadow: none; background: none; white-space: nowrap; }
+.cal-filtros.una-linea .cal-filtro.on { background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .22); }
+html.dark .cal-filtros.una-linea .cal-filtro.on { background: var(--accent); }
+.cal-mes-nombre { cursor: pointer; border-radius: 10px; padding: .2rem .5rem; }
+.cal-dia { font-size: 1.05rem; gap: 6px; }
+.cal-ti svg { width: 15px; height: 15px; }
+.cal-puntos { height: 16px; gap: 1px; }
+.cal-pildora .cal-tog { background: none; box-shadow: none; }
+.cal-pildora .cal-tog.on { background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .22); }
+html.dark .cal-pildora .cal-tog.on { background: var(--accent); }
