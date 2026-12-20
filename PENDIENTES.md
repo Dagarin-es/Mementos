@@ -17,7 +17,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
   - «Reintentar» solo si algo ha fallado.
   - Quitar el ⋮ del cuadro y poner las canciones con cristal (hoy salen planas).
   - Selección múltiple para descargar (el gesto ayuda).
-- [ ] **Calendario**:
+- [ ] **Calendario** (Agenda confirmada por Daniel: una fila por día con algo, con su fecha e iconos; los días vacíos no salen):
   - Pantalla completa (no ventana).
   - Texto «Vistos» y «Próximos» junto a los iconos de cabecera.
   - Vista **Agenda** además de Mes: se coloca en hoy, lo más antiguo hacia arriba y lo más reciente hacia abajo.
@@ -26,14 +26,13 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Copia automática** (app y servidor): quitar «cada 12 horas» y «cada 3 días»; elegir la hora y, si es semanal, el día de la semana; quitar la tarjeta «Copia de seguridad» y dejar junto a «Hacer ahora» un botón «Importar copia» que abra el selector de archivos.
 - [ ] **Web**: botón de ordenar a la derecha de la píldora de pestañas, tras la lupa, en un cuadro aparte.
 
-### Antes
-- [ ] **Gestos que faltan** (tabla aprobada): álbumes y playlists en lista (← a continuación · → quitar la descarga), series y películas ya vistas (← «Volver a ver»), reproductor (← siguiente · → anterior; bajar = cerrar), y «Deshacer» tras un gesto (hoy el mismo gesto lo revierte). La fecha de «Vista» por gesto es siempre hoy.
+- [ ] **Gestos que faltan** (Daniel: van en la próxima versión; tabla aprobada): álbumes y playlists en lista (← a continuación · → quitar la descarga), series y películas ya vistas (← «Volver a ver»), reproductor (← siguiente · → anterior; bajar = cerrar), y «Deshacer» tras un gesto (hoy el mismo gesto lo revierte). La fecha de «Vista» por gesto es siempre hoy.
 - [ ] **Pantalla «Mementos»** (diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado). Hoy solo icono + «próximamente»; Daniel aún no ha definido qué lleva.
 - [ ] **Aviso de estreno**: opcional, desactivado por defecto.
 - [ ] «Tu año en Mementos»: solo idea futura.
 
 ## Sin confirmar contra servicios reales
-- Trakt: orden para ocultar series dejadas (`POST /users/hidden/dropped` y `/remove`, con alternativa `progress_watched`); flujo PKCE; progreso por serie a escala (429).
+- Trakt: flujo PKCE y progreso por serie a escala (429). Series dejadas (`POST /users/hidden/dropped`): **confirmado por Daniel el 20-dic-2026**.
 - Navidrome 0.65: la carátula de playlist transparente sí funciona (confirmado el 19-dic).
 
 ## Si algo falla, lo más probable
