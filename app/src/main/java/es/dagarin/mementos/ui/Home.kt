@@ -448,9 +448,17 @@ private fun NewsList(
             val arrastrando = dragKey == ep.id
             val playingThis = s.mediaId == es.dagarin.mementos.playback.episodeMediaId(ep.id)
             var more by remember { mutableStateOf(false) }
+            val ctxG = LocalContext.current
+            GestoFila(
+                if (corazones) "corazones" else "novedades",
+                AccionGesto(if (ep.played) Icons.Default.Undo else Icons.Default.Done, if (ep.played) "No escuchado" else "Escuchado") { scope.launch { app.repo.setPlayed(ep.id, !ep.played) } },
+                if (corazones) AccionGesto(Icons.Default.FavoriteBorder, "Quitar corazón") { scope.launch { app.repo.toggleLike(ep.id) } }
+                else AccionGesto(Icons.Default.Close, "Quitar") { scope.launch { app.repo.dismissNew(ep.id) } },
+                Modifier.then(if (arrastrando) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset; scaleX = 1.02f; scaleY = 1.02f } else Modifier.animateItem())
+                    .padding(vertical = 4.dp),
+            ) {
             Row(
-                Modifier.fillMaxWidth().then(if (arrastrando) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset; scaleX = 1.02f; scaleY = 1.02f } else Modifier.animateItem())
-                    .padding(vertical = 4.dp)
+                Modifier.fillMaxWidth()
                     .tarjeta(RoundedCornerShape(18.dp))
                     .clickable { player.playQueue(shown.map { it.episode.id }, ep.id); onPlayer() }.padding(vertical = 10.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -518,6 +526,7 @@ private fun NewsList(
                             onClick = { more = false; onOpen(ep.podcastId) })
                     }
                 }
+            }
             }
         }
     }

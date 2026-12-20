@@ -398,6 +398,12 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
     var capsOpen by rememberSaveable(ep.id) { mutableStateOf(false) }
     var caps by remember(ep.id) { mutableStateOf<List<es.dagarin.mementos.data.Chapter>?>(null) }
     LaunchedEffect(capsOpen) { if (capsOpen && caps == null) caps = app.repo.chapters(ep) }
+    GestoFila(
+        "episodios",
+        AccionGesto(if (ep.played) Icons.Default.Undo else Icons.Default.Done, if (ep.played) "No escuchado" else "Escuchado") { scope.launch { app.repo.setPlayed(ep.id, !ep.played) } },
+        if (ep.downloadProgress == 100) AccionGesto(Icons.Default.Delete, "Borrar descarga") { scope.launch { app.repo.deleteDownload(ep) } } else null,
+        forma = RoundedCornerShape(12.dp),
+    ) {
     Column {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
@@ -499,6 +505,7 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
                 }
             }
         }
+    }
     }
     }
 }
@@ -793,6 +800,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                 }
             }
             if (pestana == 0) item { PestanasCard() }
+            if (pestana == 0) item { GestosCard() }
             if (pestana == 4 || pestana == 5) item {
                 Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp)) {
                     Text(if (pestana == 4) "Libros" else "Mementos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

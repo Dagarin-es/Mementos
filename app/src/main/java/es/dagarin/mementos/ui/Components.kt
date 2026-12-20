@@ -223,28 +223,50 @@ fun GlassIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, descr
 /** Una pestaña del control segmentado de cristal. */
 data class Segmento(val label: String, val count: Int = 0, val icon: androidx.compose.ui.graphics.vector.ImageVector? = null)
 
-/** Control segmentado de cristal (pestañas internas, como en Agendario). */
+/** Carril hundido (lo que no está marcado): más oscuro que el fondo, con sombra interior arriba. */
+@androidx.compose.runtime.Composable
+fun Modifier.carril(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val c = LocalCristal.current
+    val fondo = if (c.oscuro) androidx.compose.ui.graphics.Color(0xFF0B0C1F) else MaterialTheme.colorScheme.onSurface.copy(alpha = .10f)
+    return this.background(fondo, shape).border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Black.copy(alpha = if (c.oscuro) .7f else .22f), androidx.compose.ui.graphics.Color.Transparent)), shape)
+}
+
+/** Pieza elevada (lo marcado): clara con sombra en modo claro; con el color de acento y brillo en modo oscuro. */
+@androidx.compose.runtime.Composable
+fun Modifier.pieza(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val c = LocalCristal.current
+    val cs = MaterialTheme.colorScheme
+    return if (c.oscuro) this.shadow(6.dp, shape, ambientColor = cs.primary, spotColor = cs.primary).background(cs.primary, shape)
+        .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = .4f), androidx.compose.ui.graphics.Color.Transparent)), shape)
+    else this.shadow(3.dp, shape).background(androidx.compose.ui.graphics.Color.White, shape)
+}
+
+/** Color del texto y del icono sobre una [pieza]. */
+@androidx.compose.runtime.Composable
+fun colorPieza(): androidx.compose.ui.graphics.Color = if (LocalCristal.current.oscuro) MaterialTheme.colorScheme.onPrimary else LocalAcentoTexto.current
+
+/** Control segmentado (pestañas internas): carril hundido y pieza elevada para lo marcado. */
 @androidx.compose.runtime.Composable
 fun Segmented(options: List<Segmento>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = LocalCristal.current
-    androidx.compose.foundation.layout.Row(modifier.glass().padding(3.dp)) {
+    androidx.compose.foundation.layout.Row(modifier.carril(RoundedCornerShape(50)).padding(3.dp)) {
         options.forEachIndexed { i, o ->
             val on = i == selected
             androidx.compose.foundation.layout.Row(
-                Modifier.weight(if (o.label.isEmpty()) .55f else 1f).height(40.dp).clip(RoundedCornerShape(50))
-                    .background(if (on) c.activo else androidx.compose.ui.graphics.Color.Transparent)
+                Modifier.weight(if (o.label.isEmpty()) .55f else 1f).height(40.dp)
+                    .then(if (on) Modifier.pieza(RoundedCornerShape(50)) else Modifier).clip(RoundedCornerShape(50))
                     .clickable { onSelect(i) }.padding(horizontal = if (options.size >= 5) 6.dp else 12.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
                 o.icon?.let {
                     androidx.compose.material3.Icon(it, o.label.ifEmpty { null }, Modifier.size(20.dp),
-                        tint = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
+                        tint = if (on) colorPieza() else MaterialTheme.colorScheme.onSurface.copy(alpha = .8f))
                     if (o.label.isNotEmpty()) androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
                 }
                 if (o.label.isNotEmpty()) androidx.compose.material3.Text(
                     o.label, maxLines = 1,
-                    color = if (on) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface,
+                    color = if (on) colorPieza() else MaterialTheme.colorScheme.onSurface.copy(alpha = .8f),
                     fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
                     style = if (options.size >= 6) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                 )
@@ -554,30 +576,27 @@ fun BotonCristal(
 }
 
 
-/** Chip de cristal: pulsado = cristal teñido con el acento y filo; sin pulsar = cristal apagado. */
+/** Chip: pulsado = pieza elevada; sin pulsar = carril hundido. */
 @Composable
 fun ChipCristal(texto: String, icono: androidx.compose.ui.graphics.vector.ImageVector, activo: Boolean, onClick: () -> Unit) {
-    val acento = LocalAcentoTexto.current
     val forma = RoundedCornerShape(50)
     androidx.compose.foundation.layout.Row(
-        Modifier.height(40.dp).glass(forma)
-            .then(if (activo) Modifier.background(acento.copy(alpha = .26f), forma).border(1.5.dp, acento.copy(alpha = .85f), forma) else Modifier)
+        Modifier.height(40.dp).then(if (activo) Modifier.pieza(forma) else Modifier.carril(forma))
             .clip(forma).clickable(onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
     ) {
-        val c = if (activo) acento else MaterialTheme.colorScheme.onSurface.copy(alpha = .55f)
+        val c = if (activo) colorPieza() else MaterialTheme.colorScheme.onSurface.copy(alpha = .8f)
         androidx.compose.material3.Icon(icono, null, Modifier.size(18.dp), tint = c)
         androidx.compose.material3.Text(texto, color = c, fontWeight = if (activo) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 1)
     }
 }
 
-/** Interruptor redondo para una píldora de cabecera: pulsado = teñido con el acento. */
+/** Interruptor redondo (por ejemplo, en la cabecera del calendario): pulsado = pieza elevada; sin pulsar = carril hundido. */
 @Composable
 fun ToggleCristal(icono: androidx.compose.ui.graphics.vector.ImageVector, descripcion: String, activo: Boolean, onClick: () -> Unit) {
-    val acento = LocalAcentoTexto.current
     Box(
-        Modifier.size(38.dp).clip(CircleShape).then(if (activo) Modifier.background(acento.copy(alpha = .30f), CircleShape).border(1.5.dp, acento.copy(alpha = .85f), CircleShape) else Modifier).clickable(onClick = onClick),
+        Modifier.size(40.dp).then(if (activo) Modifier.pieza(CircleShape) else Modifier.carril(CircleShape)).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = androidx.compose.ui.Alignment.Center,
-    ) { androidx.compose.material3.Icon(icono, descripcion, Modifier.size(22.dp), tint = if (activo) acento else MaterialTheme.colorScheme.onSurface.copy(alpha = .55f)) }
+    ) { androidx.compose.material3.Icon(icono, descripcion, Modifier.size(22.dp), tint = if (activo) colorPieza() else MaterialTheme.colorScheme.onSurface.copy(alpha = .8f)) }
 }

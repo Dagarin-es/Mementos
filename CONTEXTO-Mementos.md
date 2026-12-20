@@ -17,6 +17,7 @@ Resumen para que cualquier chat nuevo arranque sabiendo todo. Detalle de decisio
 - 0.10–0.15: música por Subsonic (biblioteca, cola, playlists, descargas solo wifi, estadísticas, letras, cristal 3D), widgets (Seguir escuchando, Novedades), minirreproductor web.
 - 0.16–0.17: valoración 1–10 enteras; menú inferior (Podcasts, Música, Series, Películas, Libros); pestañas a elegir; Series y Películas con TMDB.
 - 0.19.0: calendario único (vistas, escuchas y estrenos), volver a ver, dónde verla, capítulo emergente, cabeceras nuevas, búsqueda global, contadores sin escuchar, copia automática (app y servidor) y música con fecha.
+- 0.20.0: botones con relieve (hundido/elevado, claro y oscuro) y gestos de deslizar en la app con guía y interruptores en Ajustes.
 - 0.19.2: sin deslizar entre secciones, Podcasts sin ⋮, Ajustes con 6 pestañas, Mementos al final, calendario con deslizar e iconos por tipo.
 - 0.19.1: cabecera en píldora de cristal, Ajustes en el logo, icono Mementos (próximamente), sin Buscar abajo (lupas → búsqueda global filtrada), calendario con filtros en la cabecera y chips de cristal.
 - 0.18–0.18.8: corazón y fechas de visionado (por capítulo en series), calendario, Trakt por la API (PKCE, sin secreto), importación con paginación, estado «Dejada», marcado de serie con el estreno de cada capítulo, ficha rediseñada, botón Sincronizar, lista con más datos.
@@ -29,7 +30,7 @@ Resumen para que cualquier chat nuevo arranque sabiendo todo. Detalle de decisio
 - Dependencias congeladas: Media3 1.9.4, Compose BOM 2026.06.01, Glance 1.1.1 (subir exige AGP 9.1, versión propia).
 
 ## Estado a 20 dic 2026
-- 0.19.2 entregada y subida a `main` (zip + PDF de comprobaciones); pendiente la pantalla Mementos y el aviso de estreno (opcional). Daniel confirmó que la importación de series de Trakt ya funciona (0.18.7).
+- 0.20.0 entregada y subida a `main` (zip + PDF de comprobaciones); pendiente la pantalla Mementos y el aviso de estreno (opcional). Daniel confirmó que la importación de series de Trakt ya funciona (0.18.7).
 - Sin confirmar contra servicios reales: orden de Trakt para ocultar series dejadas (`POST /users/hidden/dropped`, con alternativa `progress_watched`), subida de carátula de playlist a Navidrome 0.65.
 - **Android Auto entero sin probar** (apartado aparte en el PDF).
 - Pendientes de futuro: sección Libros, diario/línea de tiempo unida, app de Windows, episodio de «Están locos estos romanos» que no suena en la web (aparcado).

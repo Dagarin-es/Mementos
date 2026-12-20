@@ -1,17 +1,22 @@
-# Pendientes (al 20-dic-2026, tras la 0.19.2)
+# Pendientes (al 20-dic-2026, tras la 0.20.0)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.19.2 entregada (zip + PDF); antes 0.19.1 y 0.19.0 (zip + PDF) y subida a `main`. Daniel confirmó que la importación de series de Trakt funciona (0.18.7).
+- 0.20.0 entregada (zip + PDF); antes 0.19.2 y 0.19.1 y 0.19.0 (zip + PDF) y subida a `main`. Daniel confirmó que la importación de series de Trakt funciona (0.18.7).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **Gestos que faltan** (aprobados en la tabla de Daniel, 20-dic-2026): álbumes y playlists en lista (← a continuación · → quitar la descarga), series y películas ya vistas (← «Volver a ver»), reproductor (← siguiente · → anterior; bajar = cerrar), y «Deshacer» tras un gesto largo (hoy: el mismo gesto en la fila ya cambiada lo revierte). La fecha de «Vista» por gesto es siempre hoy (la ficha deja cambiarla).
 - [ ] **Pantalla «Mementos»** (el diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado). Hoy es solo icono + «próximamente»; Daniel aún no ha definido qué lleva.
 - [ ] **Aviso de estreno**: opcional, desactivado por defecto.
 - [ ] «Tu año en Mementos»: solo idea futura.
 
-## Probar la 0.19.2 (lo primero)
+## Probar la 0.20.0 (lo primero)
+- [ ] Botones: selector de modo, pestañas internas y chips del calendario, en claro y en oscuro (hundido / elevado).
+- [ ] Gestos en Novedades, episodios, Corazones, En cola, canciones, Descargas, lista de Series y Películas y capítulos de la ficha; Ajustes → General → Gestos (interruptor por gesto).
+
+## Probar la 0.19.2
 - [ ] Calendario: deslizar entre meses, iconos de tipo en cada día, ojo y calendario separados.
 - [ ] Podcasts sin ⋮: «Vaciar» junto a «Todas»; «Editar lista» al elegir una lista.
 - [ ] Ajustes en dos líneas con Libros y Mementos; Mementos al final del menú inferior; ya no se cambia de sección deslizando.

@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -83,6 +85,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
     var anadiendo by remember { mutableStateOf(false) }
     var abierto by remember { mutableStateOf<Long?>(abrirId.takeIf { it > 0 }) }
     val ctx0 = LocalContext.current
+    val scope0 = rememberCoroutineScope()
     var orden by remember { mutableIntStateOf(ctx0.getSharedPreferences("diario", 0).getInt("orden-$tipo", 0)) }
     var lista by remember { mutableStateOf(app.ajustes.diarioEnLista) }
     val ctx = LocalContext.current
@@ -154,6 +157,18 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
             }
         } else if (lista) LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(mostrados, key = { it.id }) { m ->
+                val pendiente = m.estado == "pendiente" || m.estado == "viendo"
+                fun poner(estado: String) { val antes = m; scope0.launch {
+                    val g = Diario.guardar(app.repo.dao, antes, antes.copy(estado = estado, vistoEn = if (estado == "visto") hoyMs() else antes.vistoEn))
+                    aviso(ctx, if (estado == "visto") "«${m.titulo}»: vista hoy" else "«${m.titulo}»: dejada")
+                    kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.trakt.empujar(antes, g) }
+                } }
+                GestoFila(
+                    "diario",
+                    if (pendiente) AccionGesto(Icons.Default.Done, "Vista hoy") { poner("visto") } else null,
+                    if (pendiente) AccionGesto(Icons.Default.Close, "Dejar") { poner("dejada") } else null,
+                    forma = RoundedCornerShape(12.dp),
+                ) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { abierto = m.id }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Cover(m.poster, m.titulo, Modifier.width(48.dp).aspectRatio(2f / 3f), corner = 8.dp)
                     Column(Modifier.weight(1f)) {
@@ -161,6 +176,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
                         Text(sub(m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     DatosFila(m, info[m.tmdbId])
+                }
                 }
             }
         } else LazyVerticalGrid(
@@ -483,6 +499,11 @@ private fun ProgresoSerie(m: MediaItemDiario, cambiar: (MediaItemDiario) -> Unit
                     if (k in vistos) { val f = m.fechas.toMutableMap(); f.remove(k); guardar(vistos - k, f) }
                     else fecha = "¿Cuándo viste el capítulo ${c.n}?" to listOf(k to estrenoMs(c.fecha))
                 }
+                GestoFila("capitulos",
+                    if (k !in vistos) AccionGesto(Icons.Default.Done, "Visto") { alternar() } else null,
+                    if (k in vistos) AccionGesto(Icons.Default.Close, "Desmarcar") { alternar() } else null,
+                    forma = RoundedCornerShape(10.dp),
+                ) {
                 Row(Modifier.fillMaxWidth().clickable { alternar() }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(k in vistos, { alternar() })
                     Column(Modifier.weight(1f)) {
@@ -490,6 +511,7 @@ private fun ProgresoSerie(m: MediaItemDiario, cambiar: (MediaItemDiario) -> Unit
                         m.fechas[k]?.let { Text(fechaCorta(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     IconButton(onClick = { capSel = t.n to c.n }) { Icon(Icons.Default.Info, "Información del capítulo") }
+                }
                 }
             }
         }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.QueuePlayNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import es.dagarin.mementos.playback.QueueEntry
 fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada después de lo que suena.", musica: Boolean? = null) {
     val player = LocalContext.current.app.player
     val toda by player.queue.collectAsStateWithLifecycle()
+    val st by player.state.collectAsStateWithLifecycle()
     // Cada sección enseña solo lo suyo: lo que suena de la otra no se mezcla
     val queue = if (musica == null) toda else toda.filter { it.mediaId.startsWith("song:") == musica }
     val estado = rememberLazyListState()
@@ -57,9 +59,18 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu�
         items(shown, key = { it.mediaId + "#" + it.index }) { q ->
             val k = q.mediaId + "#" + q.index
             val arrastrando = r.arrastrando == k
+            GestoFila(
+                "cola",
+                AccionGesto(Icons.Default.QueuePlayNext, "A continuación") {
+                    val cur = queue.firstOrNull { it.mediaId == st.mediaId }?.index ?: -1
+                    if (q.index != cur) player.moveInQueue(q.index, if (q.index > cur) cur + 1 else cur)
+                },
+                AccionGesto(Icons.Default.Close, "Quitar") { player.removeFromQueue(q.index) },
+                Modifier.then(if (arrastrando) Modifier.zIndex(1f).graphicsLayer { translationY = r.offset; scaleX = 1.02f; scaleY = 1.02f } else Modifier),
+                RoundedCornerShape(20.dp),
+            ) {
             Row(
                 Modifier.fillMaxWidth()
-                    .then(if (arrastrando) Modifier.zIndex(1f).graphicsLayer { translationY = r.offset; scaleX = 1.02f; scaleY = 1.02f } else Modifier)
                     .glass(RoundedCornerShape(20.dp), elevation = arrastrando).padding(vertical = 4.dp, horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -76,6 +87,7 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu�
                     }
                 }
                 IconButton(onClick = { player.removeFromQueue(q.index) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Close, "Quitar de la cola") }
+            }
             }
         }
     }

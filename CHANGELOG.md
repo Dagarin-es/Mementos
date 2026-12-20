@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.20.0 — 20 dic 2026
+**Botones con relieve (app y web)**
+- Lo que no está marcado va **hundido** (carril más oscuro que el fondo) y lo marcado sale como una **pieza elevada**: en modo claro, blanca con sombra; en modo oscuro, con el color de acento y un brillo suave. Vale para el selector de modo, las pestañas internas, los chips del calendario y los iconos Vistas / Próximos estrenos.
+**Gestos de deslizar (solo en la app)**
+- **Izquierda = lo positivo, derecha = lo negativo**, siempre. Hay que llegar a un tercio del ancho; si sueltas antes, la fila vuelve y no pasa nada.
+- Novedades: ← escuchado · → quitar de la lista. Episodios de un podcast: ← escuchado · → borrar la descarga. Corazones: ← escuchado · → quitar el corazón. En cola: ← a continuación · → quitar. Canciones: ← a continuación · → quitar de la playlist. Descargas de música: → borrar (pide confirmación). Series y películas (lista): ← vista hoy · → dejar (solo en pendientes o viendo). Capítulos de una serie: ← visto · → desmarcar.
+- **Ajustes → General → Gestos**: la guía y un interruptor por cada gesto.
+
 ## 0.19.2 — 20 dic 2026
 - **Calendario**: se cambia de mes **deslizando** a izquierda o derecha; cada día muestra un **icono por tipo** (serie, película, podcast, música) con el color de su estado; el ojo (Vistas) y el calendario (Próximos estrenos) van sueltos, sin píldora.
 - **Podcasts**: quitado el menú ⋮. «Vaciar» (Novedades) está justo a la derecha de «Todas»; al elegir una lista sale «Editar lista» (elegir podcasts, renombrar, borrar) al final de la barra.

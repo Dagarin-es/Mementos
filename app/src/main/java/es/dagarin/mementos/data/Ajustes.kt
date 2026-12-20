@@ -140,4 +140,12 @@ class Ajustes(context: Context) {
     var musicaPassword: String
         get() = prefs.getString("musica.password", null)?.let { Secretos.descifrar(it) } ?: ""
         set(v) { prefs.edit().apply { if (v.isEmpty()) remove("musica.password") else putString("musica.password", Secretos.cifrar(v)) }.apply() }
+
+    /** Gestos de deslizar en las filas: `gestos_off` guarda los desactivados; «gestos» es el interruptor general. */
+    private val _gestosOff = MutableStateFlow(prefs.getString("gestos_off", "")?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet())
+    val gestosOff: StateFlow<Set<String>> = _gestosOff
+    fun setGestoActivo(id: String, on: Boolean) {
+        val n = if (on) _gestosOff.value - id else _gestosOff.value + id
+        prefs.edit().putString("gestos_off", n.joinToString(",")).apply(); _gestosOff.value = n
+    }
 }

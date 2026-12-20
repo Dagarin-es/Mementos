@@ -514,11 +514,18 @@ private class EdicionFila(val sube: (() -> Unit)?, val baja: (() -> Unit)?, val 
 @Composable
 private fun FilaCancion(
     c: Cancion, conPista: Boolean, caratula: String?, edicion: EdicionFila? = null, onAlbum: ((String) -> Unit)? = null,
-    asa: (@Composable () -> Unit)? = null, modifier: Modifier = Modifier, onPlay: () -> Unit,
+    asa: (@Composable () -> Unit)? = null, modifier: Modifier = Modifier, alQuitar: (() -> Unit)? = null, onPlay: () -> Unit,
 ) {
     val api = LocalContext.current.app.musica
     val sonando = LocalContext.current.app.player.state.collectAsStateWithLifecycle().value.mediaId == "song:${c.id}"
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onPlay).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val playerG = LocalContext.current.app.player
+    GestoFila(
+        "canciones",
+        AccionGesto(Icons.Default.SkipNext, "A continuación") { playerG.songsNext(listOf(c.toMediaItem(api))) },
+        alQuitar?.let { q -> AccionGesto(Icons.Default.Close, "Quitar") { q() } },
+        modifier, RoundedCornerShape(12.dp),
+    ) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onPlay).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         asa?.invoke()
         if (conPista) Text(if (c.pista > 0) c.pista.toString() else "", Modifier.width(28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         else Cover(caratula, null, Modifier.size(44.dp).then(if (onAlbum != null && c.albumId != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAlbum(c.albumId) } else Modifier), corner = 8.dp)
@@ -536,6 +543,7 @@ private fun FilaCancion(
             Text(mmss(c.segundos), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             MenuCola({ listOf(c.toMediaItem(api)) }, canciones = { listOf(c) }, info = c)
         }
+    }
     }
 }
 
@@ -622,6 +630,7 @@ fun ListaScreen(id: String, onBack: () -> Unit, onSettings: () -> Unit, onAlbum:
                             })
                         }),
                         modifier = if (arrastrando) Modifier.zIndex(1f).graphicsLayer { translationY = r.offset; scaleX = 1.02f; scaleY = 1.02f }.tarjeta(RoundedCornerShape(14.dp)) else Modifier,
+                        alQuitar = if (editar) null else ({ cambiar { api.quitarDeLista(l.id, i) } }),
                     ) { if (!editar) player.playSongs(canciones.map { x -> x.toMediaItem(api) }, i) }
                 }
             }
@@ -672,6 +681,7 @@ fun DescargasScreen(onBack: () -> Unit, onSettings: () -> Unit) {
             items(grupos, key = { it.id }) { g ->
                 val ids = MusicaDescargas.ids(g)
                 val k = ids.count { it in hechas }
+                GestoFila("descargas", null, AccionGesto(Icons.Default.Delete, "Borrar") { aBorrar = g }, forma = RoundedCornerShape(12.dp)) {
                 Fila(api.caratula(g.caratula, 200), g.nombre,
                     (if (k == ids.size) songsN(k) + " descargadas" else "$k de ${ids.size} descargadas · el resto, con wifi"),
                     menu = { IconButton(onClick = { aBorrar = g }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Delete, "Borrar descarga") } },
@@ -681,6 +691,7 @@ fun DescargasScreen(onBack: () -> Unit, onSettings: () -> Unit) {
                         val lista = ids.mapNotNull { m[it] }.filter { it.localPath != null }.map { it.toCancion().toMediaItem(api) }
                         if (lista.isEmpty()) aviso(ctx, "Todavía no hay nada descargado de esto") else player.playSongs(lista, 0)
                     }
+                }
                 }
             }
         }
