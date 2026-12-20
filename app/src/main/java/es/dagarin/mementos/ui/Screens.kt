@@ -44,6 +44,7 @@ import androidx.core.text.HtmlCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.dagarin.mementos.app
 import es.dagarin.mementos.data.Episode
+import es.dagarin.mementos.data.Podcast
 import es.dagarin.mementos.data.Modo
 import es.dagarin.mementos.playback.episodeIdOrNull
 import kotlinx.coroutines.Dispatchers
@@ -152,6 +153,7 @@ internal fun AddFeedDialog(onDismiss: () -> Unit, onAdded: (Long) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit, onSettings: () -> Unit = {}) {
+    val abrirVista = LocalAbrirVista.current
     val app = LocalContext.current.app
     val podcast by app.repo.podcast(id).collectAsStateWithLifecycle(null)
     val episodes by app.repo.episodes(id).collectAsStateWithLifecycle(emptyList())
@@ -227,7 +229,7 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit, onSettings
                     modifier = Modifier.fillMaxWidth().tarjeta().padding(20.dp))
             }
             items(shown, key = { it.id }) { ep ->
-                EpisodeTile(ep, podcast?.imageUrl, onPlay = { app.player.playEpisode(ep.id); onPlayer() })
+                EpisodeTile(ep, podcast?.imageUrl, onPlay = { app.player.reproducirDesdeVista(ep.id); onPlayer() }, onOpen = { abrirVista(ep.id, emptyList(), false) })
             }
         } else LazyColumn(Modifier.padding(pad), state = rememberRestoredListState("podcast-$id-lista", listo), contentPadding = PaddingValues(bottom = 16.dp)) {
             item { header() }
@@ -243,8 +245,8 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit, onSettings
                 ) {
                     if (i > 0) HorizontalDivider(Modifier.padding(start = 82.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     EpisodeRow(ep, podcastImage = podcast?.imageUrl, onPlay = {
-                        app.player.playEpisode(ep.id); onPlayer()
-                    }, onPlayFrom = { ms -> app.player.playEpisode(ep.id, ms); onPlayer() })
+                        app.player.reproducirDesdeVista(ep.id); onPlayer()
+                    }, onPlayFrom = { ms -> app.player.reproducirDesdeVista(ep.id, ms); onPlayer() }, onOpen = { abrirVista(ep.id, emptyList(), false) })
                 }
             }
         }
@@ -320,7 +322,7 @@ private fun PodcastHeader(
 /** Un episodio en el mosaico: su carátula de cristal, título y fecha. Mantener pulsado abre el menú. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit) {
+private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit, onOpen: () -> Unit = onPlay) {
     val app = LocalContext.current.app
     val scope = rememberCoroutineScope()
     val s by app.player.state.collectAsStateWithLifecycle()
@@ -328,7 +330,7 @@ private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit) 
     var more by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     if (info) InfoDialog(ep.podcastId, ep.id) { info = false }
-    Column(Modifier.clip(RoundedCornerShape(16.dp)).combinedClickable(onClick = onPlay, onLongClick = { more = true })) {
+    Column(Modifier.clip(RoundedCornerShape(16.dp)).combinedClickable(onClick = onOpen, onLongClick = { more = true })) {
         Box {
             GlassTile(ep.imageUrl ?: podcastImage, ep.title,
                 Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { alpha = if (ep.played && !playingThis) .55f else 1f }, corner = 14.dp)
@@ -389,7 +391,7 @@ private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit) 
 }
 
 @Composable
-private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, onPlayFrom: (Long) -> Unit = {}) {
+private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, onPlayFrom: (Long) -> Unit = {}, onOpen: () -> Unit = onPlay) {
     val app = LocalContext.current.app
     val scope = rememberCoroutineScope()
     val s by app.player.state.collectAsStateWithLifecycle()
@@ -408,7 +410,7 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
     ) {
     Column {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onPlay).padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -676,6 +678,9 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
                     val hayLetra = cancionId != null
                     SegAccion("CC", Icons.Default.Subtitles, if (hayLetra) "Ir a la letra" else if (tiene) "Ir a los subtítulos" else "Este episodio no trae subtítulos", activo = tiene || hayLetra, enabled = tiene || hayLetra) {
                         alPanel.launch { listState.animateScrollToItem(5) }
+                    }
+                    if (chapters.isNotEmpty()) SegAccion("Cap. ${chapters.size}", Icons.AutoMirrored.Filled.ViewList, "Ir a los capítulos") {
+                        alPanel.launch { listState.animateScrollToItem(7) }
                     }
                     SegAccion(if (inCola.isNotEmpty()) "En cola ${inCola.size}" else "En cola", Icons.AutoMirrored.Filled.QueueMusic, "En cola") { cola = true }
                 }
@@ -1133,4 +1138,95 @@ private fun OpmlCard() {
         estado?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
     importDoc?.let { doc -> ImportOpmlDialog(doc) { importDoc = null } }
+}
+
+
+/** Lo que pasa a la vista previa un episodio tocado en Novedades o Corazones: su lista, para seguir con ella al darle a Reproducir. */
+val LocalAbrirVista = staticCompositionLocalOf<(Long, List<Long>, Boolean) -> Unit> { { _, _, _ -> } }
+object PeticionPreview { var cola: List<Long> = emptyList(); var deNovedades: Boolean = false }
+
+/** Vista previa de un episodio: se ve la ficha (carátula, notas, capítulos) sin reproducir nada ni tocar lo que suena. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VistaPreviaScreen(episodeId: Long, onBack: () -> Unit, onSettings: () -> Unit, onPlayer: () -> Unit) {
+    val app = LocalContext.current.app
+    val ctx = LocalContext.current
+    val player = app.player
+    val repo = app.repo
+    var ep by remember(episodeId) { mutableStateOf<Episode?>(null) }
+    var podcast by remember(episodeId) { mutableStateOf<Podcast?>(null) }
+    var caps by remember(episodeId) { mutableStateOf<List<es.dagarin.mementos.data.Chapter>>(emptyList()) }
+    var info by remember { mutableStateOf(false) }
+    val liked by repo.dao.likedFlow(episodeId).collectAsStateWithLifecycle(null)
+    val estado by player.state.collectAsStateWithLifecycle()
+    LaunchedEffect(episodeId) {
+        ep = repo.dao.episode(episodeId); podcast = ep?.let { repo.dao.podcastNow(it.podcastId) }
+        ep?.let { caps = runCatching { repo.chapters(it) }.getOrDefault(emptyList()) }
+    }
+    // Si es justo el que suena, no hay vista previa: se abre el reproductor de siempre
+    LaunchedEffect(estado.mediaId) { if (estado.mediaId == es.dagarin.mementos.playback.episodeMediaId(episodeId)) onPlayer() }
+    val e = ep
+    Scaffold(
+        containerColor = Color.Transparent, contentWindowInsets = topOnly(),
+        topBar = { TopAppBar(colors = clearBar(), title = { Text(podcast?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = { Box(Modifier.padding(start = 12.dp, end = 4.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack)) { AppLogo(size = 36.dp) } },
+            actions = { Box(Modifier.padding(end = 12.dp)) { MenuAjustes(onSettings) } }) },
+    ) { pad ->
+        if (e == null) { Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Scaffold }
+        fun reproducir(ms: Long? = null) { player.reproducirDesdeVista(e.id, ms, PeticionPreview.cola, PeticionPreview.deNovedades); onPlayer() }
+        BoxWithConstraints(Modifier.padding(pad)) {
+            val lado = minOf(maxWidth - 48.dp, 260.dp)
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                item { GlassCoverFill(e.imageUrl ?: podcast?.imageUrl, e.title, Modifier.padding(vertical = 8.dp).size(lado)) }
+                item {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                        Text(podcast?.title.orEmpty().uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(e.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (e.durationSec > 0) Text(formatTime(e.durationSec * 1000L), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        GlassCircleButton(if (liked == true) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Me gusta", 48.dp,
+                            tint = if (liked == true) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface) { app.player.let { _ -> kotlinx.coroutines.GlobalScope.launch { repo.toggleLike(e.id) } } }
+                        Spacer(Modifier.width(12.dp))
+                        Row(Modifier.height(56.dp).glass().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { PlayButton(false, onClick = { reproducir() }, size = 48.dp) }
+                        Spacer(Modifier.width(12.dp))
+                        GlassCircleButton(Icons.Default.Info, "Información del episodio", 48.dp) { info = true }
+                    }
+                }
+                item {
+                    Row(Modifier.padding(horizontal = 24.dp).padding(top = 12.dp).fillMaxWidth().height(40.dp).glass().padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SegAccion("A continuación", Icons.Default.QueuePlayNext, "Reproducir a continuación") { player.playNext(e.id); aviso(ctx, "Suena a continuación") }
+                        SegAccion("A la cola", Icons.AutoMirrored.Filled.QueueMusic, "Añadir al final de En cola") { player.addToQueue(e.id); aviso(ctx, "Añadido a En cola") }
+                    }
+                }
+                val notas = e.description
+                if (!notas.isNullOrBlank()) item {
+                    var abierto by rememberSaveable(e.id) { mutableStateOf(false) }
+                    Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp).fillMaxWidth().tarjeta().padding(16.dp)) {
+                        Text("Notas del episodio", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current)
+                        Spacer(Modifier.height(6.dp))
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            Text(htmlAnotado(notas), style = MaterialTheme.typography.bodySmall.copy(lineHeight = 17.sp), maxLines = if (abierto) Int.MAX_VALUE else 10, overflow = TextOverflow.Ellipsis)
+                        }
+                        TextButton(onClick = { abierto = !abierto }) { Text(if (abierto) "Ver menos" else "Ver más") }
+                    }
+                }
+                if (caps.isNotEmpty()) {
+                    item { Text("Capítulos", style = MaterialTheme.typography.titleSmall, modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) }
+                    itemsIndexed(caps) { _, c ->
+                        Row(Modifier.fillMaxWidth().clickable { reproducir(c.startMs) }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Cover(c.imageUrl ?: e.imageUrl ?: podcast?.imageUrl, c.title, Modifier.size(48.dp), corner = 8.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(c.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(formatTime(c.startMs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (info) InfoDialog(e.podcastId, e.id) { info = false }
+    }
 }

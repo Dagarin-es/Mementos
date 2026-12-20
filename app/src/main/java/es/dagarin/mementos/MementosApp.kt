@@ -1,5 +1,6 @@
 package es.dagarin.mementos
 
+import kotlinx.coroutines.launch
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -49,6 +50,9 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
         ajustes.setIcono(es.dagarin.mementos.ui.AppIcons.current(this))
         player = PlayerHolder(this, repo)
         musica = es.dagarin.mementos.data.MusicaApi(this, ajustes)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default).launch {
+            db.dao().news().collect { l -> player.sincronizarNovedades(l.map { it.episode.id }) }
+        }
         tmdb = es.dagarin.mementos.data.TmdbApi(ajustes)
         libros = es.dagarin.mementos.data.LibrosApi(ajustes, db.dao())
         trakt = es.dagarin.mementos.data.TraktApi(ajustes, tmdb, db.dao())

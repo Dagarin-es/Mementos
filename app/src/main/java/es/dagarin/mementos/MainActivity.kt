@@ -122,6 +122,9 @@ private fun Root() {
     CompositionLocalProvider(LocalNotasMusica provides mapaMusica, LocalNotasPodcast provides mapaPodcast, es.dagarin.mementos.ui.LocalDescargadas provides idsBajadas) {
     Ambiente {
         Column(Modifier.fillMaxSize().navigationBarsPadding().then(deslizar)) {
+            androidx.compose.runtime.CompositionLocalProvider(es.dagarin.mementos.ui.LocalAbrirVista provides { id, cola, nov ->
+                es.dagarin.mementos.ui.PeticionPreview.cola = cola; es.dagarin.mementos.ui.PeticionPreview.deNovedades = nov; nav.navigate("preview/$id")
+            }) {
             NavHost(nav, startDestination = "home", modifier = Modifier.weight(1f)) {
                 composable("home") {
                     if (elegidas.isEmpty()) es.dagarin.mementos.ui.SinPestanas(abrirAjustes) else HomeScreen(
@@ -164,10 +167,15 @@ private fun Root() {
                 composable("musica/album/{id}") { AlbumScreen(it.arguments?.getString("id").orEmpty(), { nav.popBackStack() }, abrirAjustes, { a -> nav.navigate("musica/artista/$a") }) }
                 composable("musica/artista/{id}") { ArtistaScreen(it.arguments?.getString("id").orEmpty(), { nav.popBackStack() }, abrirAjustes, { a -> nav.navigate("musica/album/$a") }) }
                 composable("musica/lista/{id}") { ListaScreen(it.arguments?.getString("id").orEmpty(), { nav.popBackStack() }, abrirAjustes, { a -> nav.navigate("musica/album/$a") }) }
+                composable("preview/{id}") { e ->
+                    es.dagarin.mementos.ui.VistaPreviaScreen(e.arguments?.getString("id")?.toLongOrNull() ?: 0L, { nav.popBackStack() }, abrirAjustes,
+                        { nav.navigate("player") { popUpTo("preview/{id}") { inclusive = true } } })
+                }
                 composable("player") { PlayerScreen(onBack = { nav.popBackStack() }, onSettings = abrirAjustes, onAlbum = { a -> nav.navigate("musica/album/$a") }) }
                 composable("settings?tab={tab}", arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) {
                     SettingsScreen(onBack = { nav.popBackStack() }, pestanaInicial = it.arguments?.getInt("tab") ?: 0)
                 }
+            }
             }
             if (state.mediaId != null && route != "player") {
                 MiniPlayer(onOpen = { nav.navigate("player") })

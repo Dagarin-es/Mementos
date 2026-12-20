@@ -403,6 +403,7 @@ private fun NewsList(
     news: List<NewsItem>, onOpen: (Long) -> Unit, onPlayer: () -> Unit, onReorder: (List<Long>) -> Unit,
     corazones: Boolean = false, stateKey: String = "novedades",
 ) {
+    val abrirVista = LocalAbrirVista.current
     val app = LocalContext.current.app
     val player = app.player
     val s by player.state.collectAsStateWithLifecycle()
@@ -460,7 +461,7 @@ private fun NewsList(
             Row(
                 Modifier.fillMaxWidth()
                     .tarjeta(RoundedCornerShape(18.dp))
-                    .clickable { player.playQueue(shown.map { it.episode.id }, ep.id); onPlayer() }.padding(vertical = 10.dp, horizontal = 4.dp),
+                    .clickable { if (playingThis) onPlayer() else abrirVista(ep.id, shown.map { it.episode.id }, !corazones) }.padding(vertical = 10.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -494,7 +495,7 @@ private fun NewsList(
                     }
                 }
                 PlayButton(playingThis && s.isPlaying, onClick = {
-                    if (playingThis) player.togglePlay() else player.playQueue(shown.map { it.episode.id }, ep.id)
+                    if (playingThis) player.togglePlay() else player.reproducirDesdeVista(ep.id, null, shown.map { it.episode.id }, !corazones)
                 }, loading = playingThis && s.buffering)
                 Box {
                     IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, "Más") }

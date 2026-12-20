@@ -45,6 +45,7 @@ fun BuscarScreen(
     onAlbum: (String) -> Unit, onArtista: (String) -> Unit, onDiario: (String, Long) -> Unit,
 ) {
     val app = LocalContext.current.app
+    val abrirVista = LocalAbrirVista.current
     val ambitos = listOf("todo" to "Todo", "pod" to "Podcasts", "mus" to "Música", "tv" to "Series", "movie" to "Películas", "book" to "Libros")
     var ambito by rememberSaveable { mutableStateOf(ambitoInicial) }
     // «Mi contenido» busca en lo tuyo; «Fuera» busca información en TMDB, Google Books/Open Library y MusicBrainz
@@ -104,7 +105,7 @@ fun BuscarScreen(
         else LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             fun titulo(t: String) = item(key = "t-$t") { Text(t, Modifier.padding(top = 10.dp, bottom = 2.dp), fontWeight = FontWeight.ExtraBold, color = LocalAcentoTexto.current) }
             if (res.podcasts.isNotEmpty()) { titulo("Podcasts"); items(res.podcasts, key = { "p${it.id}" }) { p -> Fila(p.imageUrl, p.title, p.author.orEmpty(), true) { onPodcast(p.id) } } }
-            if (res.episodios.isNotEmpty()) { titulo("Episodios"); items(res.episodios, key = { "e${it.id}" }) { e -> Fila(e.imagen, e.titulo, e.podcast, true) { app.player.playEpisode(e.id); onPlayer() } } }
+            if (res.episodios.isNotEmpty()) { titulo("Episodios"); items(res.episodios, key = { "e${it.id}" }) { e -> Fila(e.imagen, e.titulo, e.podcast, true) { abrirVista(e.id, emptyList(), false) } } }
             res.musica?.let { m ->
                 if (m.artistas.isNotEmpty()) { titulo("Artistas"); items(m.artistas, key = { "ar${it.id}" }) { a -> Fila(a.caratula?.let { app.musica.caratula(it, 120) }, a.nombre, if (a.albumes == 1) "1 álbum" else "${a.albumes} álbumes", true) { onArtista(a.id) } } }
                 if (m.albumes.isNotEmpty()) { titulo("Álbumes"); items(m.albumes, key = { "al${it.id}" }) { a -> Fila(a.caratula?.let { app.musica.caratula(it, 120) }, a.nombre, a.artista, true) { onAlbum(a.id) } } }

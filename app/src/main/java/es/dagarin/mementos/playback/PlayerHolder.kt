@@ -137,7 +137,17 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         }
     }
 
+    /** Lo que se dejó a medias al reproducir otra cosa por delante: al volver a sonar retoma ese punto. */
+    private val retomar = HashMap<String, Long>()
+    private val colaPrefs by lazy { context.getSharedPreferences("colaAuto", Context.MODE_PRIVATE) }
+    private fun leerIds(k: String) = colaPrefs.getString(k, "").orEmpty().split(",").mapNotNull { it.toLongOrNull() }.toSet()
+    private fun guardarIds(k: String, v: Collection<Long>) { colaPrefs.edit().putString(k, v.joinToString(",")).apply() }
+
     private fun refresh(c: Player, events: Player.Events? = null) {
+        if (events != null && events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+            c.currentMediaItem?.mediaId?.let { id -> retomar.remove(id)?.let { pos -> c.seekTo(pos) } }
+        }
+        if (events != null && events.contains(Player.EVENT_TIMELINE_CHANGED) && c.mediaItemCount > 0) volcarPendientes(c)
         if (events == null || events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) refreshQueue(c)
         val item = c.currentMediaItem
         val id = item?.mediaId
@@ -197,7 +207,8 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
      * Empieza [id] con [ids] como cola, en ese orden (p. ej. Novedades tal como se ven): al terminar suena el siguiente
      * de esa lista. Con un solo episodio, sigue la cola normal del podcast.
      */
-    fun playQueue(ids: List<Long>, id: Long) = withController {
+    fun playQueue(ids: List<Long>, id: Long, deNovedades: Boolean = false) = withController {
+        if (deNovedades) guardarIds("auto", leerIds("auto") + ids)
         if (it.currentMediaItem?.mediaId == episodeMediaId(id)) { // ya suena: se deja tal cual, con su cola
             if (it.playbackState == Player.STATE_IDLE) it.prepare()
             it.play()
@@ -209,6 +220,61 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         it.setMediaItems(items, list.indexOf(id), C.TIME_UNSET)
         it.prepare()
         it.play()
+    }
+
+    /**
+     * Botón «Reproducir» de la vista previa: si suena otra cosa, el nuevo suena ya y lo anterior queda justo detrás
+     * (en el punto donde iba) con su cola después; si no suena nada, empieza normal (con [cola] si viene de Novedades o Corazones).
+     */
+    fun reproducirDesdeVista(id: Long, startMs: Long? = null, cola: List<Long> = emptyList(), deNovedades: Boolean = false) {
+        scope.launch(Dispatchers.IO) {
+            val guardada = repo.dao.episode(id)?.let { if (it.played) 0L else it.positionMs } ?: 0L
+            kotlinx.coroutines.withContext(Dispatchers.Main) { withController { c ->
+                val mid = episodeMediaId(id)
+                val cur = c.currentMediaItem
+                if (cur == null || c.mediaItemCount == 0 || cur.mediaId == mid || !c.isPlaying) {
+                    if (startMs == null && cola.size > 1) playQueue(cola, id, deNovedades) else playEpisode(id, startMs)
+                    return@withController
+                }
+                retomar[cur.mediaId] = c.currentPosition
+                for (i in c.mediaItemCount - 1 downTo 0) if (i != c.currentMediaItemIndex && c.getMediaItemAt(i).mediaId == mid) c.removeMediaItem(i)
+                val at = c.currentMediaItemIndex
+                c.addMediaItem(at, idItem(id))
+                c.seekTo(at, startMs ?: guardada)
+                c.play()
+            } }
+        }
+    }
+
+    // ── Novedades → En cola ──
+    /** Episodios que llegan a Novedades se añaden solos al final de En cola; los que salen (quitados o escuchados) se quitan. Lo añadido a mano no se toca. */
+    fun sincronizarNovedades(ids: List<Long>) = withController { c ->
+        val enNov = ids.toSet()
+        val inicial = !colaPrefs.contains("vistos")
+        val vistos = leerIds("vistos"); var auto = leerIds("auto"); var pend = leerIds("pend")
+        val nuevos = if (inicial) emptyList() else ids.filter { it !in vistos }
+        if (c.mediaItemCount > 0) {
+            for (i in c.mediaItemCount - 1 downTo 0) {
+                if (i == c.currentMediaItemIndex) continue
+                val e = c.getMediaItemAt(i).mediaId.episodeIdOrNull() ?: continue
+                if (e in auto && e !in enNov) c.removeMediaItem(i)
+            }
+            val enCola = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaId.episodeIdOrNull() }.toSet()
+            for (n in nuevos) if (n !in enCola) c.addMediaItem(idItem(n))
+            auto = (auto + nuevos).filter { it in enNov }.toSet()
+        } else { pend = (pend + nuevos).filter { it in enNov }.toSet(); auto = auto.filter { it in enNov }.toSet() }
+        guardarIds("vistos", enNov); guardarIds("auto", auto); guardarIds("pend", pend)
+    }
+
+    /** Si había novedades esperando porque no había nada cargado, entran ahora al final de la cola. */
+    private fun volcarPendientes(c: Player) {
+        val pend = leerIds("pend"); if (pend.isEmpty()) return
+        val enCola = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaId.episodeIdOrNull() }.toSet()
+        val poner = pend.filter { it !in enCola }
+        guardarIds("pend", emptyList())
+        if (poner.isEmpty()) return
+        guardarIds("auto", leerIds("auto") + poner)
+        poner.forEach { c.addMediaItem(idItem(it)) }
     }
 
     // ── Música: canciones sueltas, álbumes o playlists ──
