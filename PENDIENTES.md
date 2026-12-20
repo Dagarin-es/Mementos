@@ -30,7 +30,9 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
   - Hoy solo salen series «viendo»/«vistas» con TMDB y próximo capítulo (y pendientes con fecha); una serie que no está en el diario, o que TMDB aún no fecha, no sale.
   - Botón en el calendario (app y web) para **buscar en TMDB o Trakt y seguir** una serie o película sin ponerla vista ni pendiente.
   - Campana por serie (apagada por defecto, serie a serie) en la ficha y en la lista; interruptor general y hora en Ajustes → Series y películas; comprobación diaria con TMDB en la app (sin servidor; en la web, sin avisos).
-  - **Series con próximo capítulo sin fecha** (caso «Silo», T4 aún sin fecha): hoy el calendario las descarta. Mostrarlas en un apartado «Sin fecha» y que la campana avise cuando TMDB (o Trakt) les ponga fecha.
+  - **Silo (T4)**: TMDB y Trakt sí tienen fecha (TMDB: «prevista» 8-jul-2027 en la temporada; Trakt: 9-jul-2027 03:00, hora de España). El episodio de `next_episode_to_air` viene sin `air_date`; **usar la fecha de la temporada** (`/tv/{id}/season/{n}`) como alternativa y, si tampoco, Trakt. Marcar en el calendario como «prevista».
+  - Aun así, series realmente sin fecha: apartado «Sin fecha» y aviso cuando aparezca.
+  - **Carátula de cada temporada** (TMDB `seasons[].poster_path`) en la ficha de la serie y en la lista de temporadas, con la de la serie como respaldo. Hoy no se usa.
   - Opcional: Trakt (`/calendars/my/shows`) como segunda fuente de fechas. («Simular» era «similar»: no hay nada que aclarar.)
 - [ ] **Gestos que faltan** (Daniel: van en la próxima versión; tabla aprobada): álbumes y playlists en lista (← a continuación · → quitar la descarga), series y películas ya vistas (← «Volver a ver»), reproductor (← siguiente · → anterior; bajar = cerrar), y «Deshacer» tras un gesto (hoy el mismo gesto lo revierte). La fecha de «Vista» por gesto es siempre hoy.
 - [ ] **Pantalla «Mementos»** (diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado). Hoy solo icono + «próximamente»; Daniel aún no ha definido qué lleva.
