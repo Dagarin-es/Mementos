@@ -82,6 +82,8 @@ function save(force = false, played?: boolean, terminado = false) {
 /** Empieza a escuchar `ep`. `list` son los episodios del podcast (en cualquier orden). */
 /** `desde` (segundos): empezar en ese punto (p. ej. un capítulo) en lugar de donde se dejó. */
 export async function play(ep: Episode, list: Episode[], podcastTitle: string, podcastImage: string | null, desde?: number) {
+  // Si ya es el que está cargado, no se recarga: solo se sigue (o se salta al punto pedido)
+  if (state.episode?.id === ep.id) { if (desde !== undefined) audio.currentTime = desde; void audio.play().catch(() => {}); return; }
   if (state.episode) save(true);
   const queue = [...list].filter((e) => e.pub_date >= ep.pub_date).sort((a, b) => a.pub_date - b.pub_date || a.id - b.id);
   let index = queue.findIndex((e) => e.id === ep.id);
@@ -94,6 +96,8 @@ export async function play(ep: Episode, list: Episode[], podcastTitle: string, p
  * esa lista, sea del podcast que sea.
  */
 export function playQueue(ep: Episode, lista: Episode[], desde?: number) {
+  // Si ya es el que está cargado, no se recarga: solo se sigue (o se salta al punto pedido)
+  if (state.episode?.id === ep.id) { if (desde !== undefined) audio.currentTime = desde; void audio.play().catch(() => {}); return; }
   if (state.episode) save(true);
   const queue = lista.some((e) => e.id === ep.id) ? [...lista] : [ep];
   load(queue, queue.findIndex((e) => e.id === ep.id), ep.podcast_title ?? "", ep.podcast_image ?? null, true, desde);

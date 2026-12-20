@@ -7,6 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [x] **Arreglado en `main`, sin versión** (Daniel, 20-dic-2026): al volver a entrar en el episodio que ya suena, se recargaba (se cortaba y «descargaba» 1-2 s). `PlayerHolder.playEpisode/playQueue` y `player.ts` `play/playQueue` ya no recargan si es el mismo episodio. Sin probar en móvil; sale en la próxima «genera».
 - [ ] **Revisar la 0.21.0 en el móvil** (gestos sin ver en dispositivo real; avisos de estreno; copia automática con hora y día; descargas; calendario).
 - [ ] **«Deshacer»** tras un gesto (hoy el mismo gesto lo revierte). Bajar en el reproductor = cerrar: no hecho.
 - [ ] **Avisos de estreno**: elegir la **hora** del aviso (hoy se comprueba cada 6 h); sin avisos en la web.

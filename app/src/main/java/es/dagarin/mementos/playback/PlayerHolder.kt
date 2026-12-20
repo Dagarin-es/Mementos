@@ -179,6 +179,13 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     /** `startMs`: empezar en ese punto (p. ej. un capítulo) en lugar de donde se dejó. */
     fun playEpisode(id: Long, startMs: Long? = null) = withController {
         // El servicio completa el elemento y arma la cola del podcast
+        // Si ya es el que está cargado, no se recarga (se cortaba el audio y volvía a «descargar»): solo se sigue o se salta
+        if (it.currentMediaItem?.mediaId == episodeMediaId(id)) {
+            if (startMs != null) it.seekTo(startMs)
+            if (it.playbackState == Player.STATE_IDLE) it.prepare()
+            it.play()
+            return@withController
+        }
         val item = MediaItem.Builder().setMediaId(episodeMediaId(id)).build()
         it.shuffleModeEnabled = false
         if (startMs != null) it.setMediaItem(item, startMs) else it.setMediaItem(item)
@@ -191,6 +198,11 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
      * de esa lista. Con un solo episodio, sigue la cola normal del podcast.
      */
     fun playQueue(ids: List<Long>, id: Long) = withController {
+        if (it.currentMediaItem?.mediaId == episodeMediaId(id)) { // ya suena: se deja tal cual, con su cola
+            if (it.playbackState == Player.STATE_IDLE) it.prepare()
+            it.play()
+            return@withController
+        }
         it.shuffleModeEnabled = false
         val list = if (id in ids) ids else listOf(id)
         val items = list.map { n -> MediaItem.Builder().setMediaId(episodeMediaId(n)).build() }
