@@ -19,8 +19,27 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
   - Título de la ventana **más grande y con icono de calendario** (app y web).
   - Series y películas se distinguen **por icono** cuando se mezclan. Color por estado: **verde = terminada, rojo = dejada, en curso = azul** (recomendado: el índigo de la paleta; el rojo y el verde solos fallan con daltonismo, por eso además va el icono). Próximo estreno = ámbar, para que no se confunda con ningún estado.
   - **Leyenda debajo del calendario** (app y web): icono de serie y de película; verde = terminada, rojo = dejada, azul = en curso, ámbar = próximo estreno. Colores confirmados por Daniel.
+  - **Lo escuchado también va en este calendario** (podcasts y música), con sus iconos y filtros que se ponen y quitan igual que Series y Películas (cuatro: Series, Películas, Podcasts, Música). Ojo: la música hoy solo guarda la **última** reproducción por canción (`lastPlayed`), así que hace falta una tabla con cada escucha y su fecha (Room + servidor) y empezar a guardarla ya; lo anterior no se puede reconstruir.
   - **Próximos estrenos**: series empezadas y no dejadas con fecha del siguiente capítulo o temporada (TMDB `next_episode_to_air` y fechas de temporada), más series y películas **pendientes** (las que quiere ver) con su fecha de estreno. Sin cambios de base de datos si se puede (caché como `InfoSerie`).
   - **Error a revisar y corregir**: no se marca el capítulo visto de una serie **dejada**. Pista del código (`vistosPorDia`, `Diario.tsx` y `DiarioScreen.kt`): los capítulos con fecha entran siempre, pero si la serie dejada no tiene fechas por capítulo (p. ej. vino de Trakt solo con `visto_en`) no se mete en ningún día, porque el caso «sin fechas» solo vale para `visto`; y las películas dejadas tampoco. Hay que meter también `dejada` con su `visto_en`, y comprobar que cada estado queda bien marcado (vista, viendo, dejada; serie y película).
+
+### Series y películas (más pedidos, 20-dic-2026)
+- [ ] **Volver a ver**: varias fechas por película y por serie, sin pisar las anteriores (cada visionado conserva su fecha; copia de seguridad y Trakt incluidos).
+- [ ] **Ventana emergente por capítulo** en la ficha de la serie: información del capítulo (TMDB: sinopsis, fecha de emisión, duración, imagen, nota…), además de su fecha vista.
+- [ ] **Dónde verla** (TMDB «watch providers», región España): **imprescindible en la ventana de búsqueda al seleccionar una serie o película**; también en la ficha, en pendientes y en los próximos estrenos.
+- [ ] **Aviso de estreno**: opcional, **desactivado por defecto**. (Para el resto no hay notificaciones: ver «Descartado».)
+
+### Podcasts, música y general (20-dic-2026)
+- [ ] **Contador de «nuevos»** (episodios nuevos que aún no se han agregado a Novedades): en el total y en cada lista. Sin notificaciones; Daniel manda a Novedades los que le interesan.
+- [ ] **Copia de seguridad automática**: frecuencia a elegir por Daniel y destino **Google Drive**; la copia **siempre incluye el diario** (series, películas, escuchas…).
+- [ ] **Búsqueda global**: un botón adicional abajo que busca en podcasts, música, series y películas a la vez.
+
+### Reordenar las cabeceras (Podcasts, Música, Series, Películas…) — app y web
+- [ ] **Título con su icono arriba a la izquierda**, justo a la derecha del icono de la app.
+- [ ] **Parte derecha, antes de Ajustes (⋮)**: cambiar lista/mosaico, actualizar y **añadir**. En Podcasts desaparece la barra de añadir actual: el botón añadir abre una opción para escribir (pegar el feed) o buscar.
+- [ ] **Barra principal de opciones** de cada sección: todas con su botón de **búsqueda**, su **corazón** y, donde proceda, su botón de **lista de reproducción** (en cola).
+- [ ] **Podcasts**: quitar los botones de importar/exportar OPML (se quedan solo en Ajustes → Podcasts) y quitar el texto que dice en qué opción estamos (ya lo dice la cabecera). **Barra nueva abajo** con las distintas listas y, en cada una, el número de podcasts con episodios sin escuchar.
+- [ ] **Ajustes**: las conexiones de **Trakt y TMDB pasan a una pestaña nueva** (no en General).
 
 ## Probar la 0.18.8 (lo primero)
 - [ ] Serie con varias temporadas → Visto → «Día de estreno de cada capítulo»: cada capítulo con su fecha; si quedan sin emitir, sigue en Viendo con aviso.
@@ -55,7 +74,10 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Minirreproductor web como ventana propia con el audio (aparcado).
 - Subir Media3 y Compose (piden AGP 9.1: versión propia); hoy Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1.
 
+- **Tu año en Mementos** (resumen anual): de podcasts, música, series, películas…, **por separado y todo junto**. Se calcula con las fechas del diario (por eso conviene guardar cada escucha de música con su fecha cuanto antes).
+
 ## Aparcado / descartado
+- Descartados el 20-dic-2026: botón «+1 capítulo» en la lista de series (no se ven series en Mementos); notificaciones de episodios nuevos (se usa Novedades + contador de nuevos).
 - Episodio «Exceso en la cadena de subcontratación» de «Están locos estos romanos» que no suena en la web (en la app sí): aparcado por Daniel.
 - Descartados: nivelar volumen, saltar silencios, velocidad por podcast, capítulos incrustados en MP3, escribir etiquetas en archivos de música / carpeta de música / MusicBrainz (no volver a proponerlo).
 - Contacto de la landing: `mementos@dagarin.com`.
