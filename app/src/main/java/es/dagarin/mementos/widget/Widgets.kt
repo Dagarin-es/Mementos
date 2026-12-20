@@ -193,7 +193,7 @@ class NovedadesWidget : GlanceAppWidget() {
         val siguientes = WidgetEstado.siguientes(context)
         // Con algo cargado en el reproductor (podcast o música) el widget enseña la cola: lo que suena arriba con su barra y lo que viene detrás
         if (ahora != null) {
-            val arteAhora = bitmap(context, ahora.arte, 260)
+            val arteAhora = bitmap(context, ahora.arte, 400)
             val arteSig = siguientes.map { bitmap(context, it.arte, 120) }
             provideContent {
                 GlanceTheme {
@@ -206,8 +206,8 @@ class NovedadesWidget : GlanceAppWidget() {
                             Spacer(GlanceModifier.height(6.dp))
                             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Caratula(arteAhora, 64)
-                                    BotonCristal(ahora.suena, colaAccion(context, -1), 30)
+                                    Caratula(arteAhora, 96)
+                                    BotonCristal(ahora.suena, colaAccion(context, -1), 38)
                                 }
                                 Spacer(GlanceModifier.width(10.dp))
                                 Column(GlanceModifier.defaultWeight().clickable(entra(context))) { Titulo(ahora.titulo, 2); Sub(ahora.sub) }
