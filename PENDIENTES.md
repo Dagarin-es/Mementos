@@ -26,9 +26,13 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Copia automática** (app y servidor): quitar «cada 12 horas» y «cada 3 días»; elegir la hora y, si es semanal, el día de la semana; quitar la tarjeta «Copia de seguridad» y dejar junto a «Hacer ahora» un botón «Importar copia» que abra el selector de archivos.
 - [ ] **Web**: botón de ordenar a la derecha de la píldora de pestañas, tras la lupa, en un cuadro aparte.
 
+- [ ] **Seguimiento y avisos de estreno** (Daniel, 20-dic-2026): el calendario no le marca ningún estreno y hay una serie que quiere que le avise.
+  - Hoy solo salen series «viendo»/«vistas» con TMDB y próximo capítulo (y pendientes con fecha); una serie que no está en el diario, o que TMDB aún no fecha, no sale.
+  - Botón en el calendario (app y web) para **buscar en TMDB o Trakt y seguir** una serie o película sin ponerla vista ni pendiente.
+  - Campana por serie (apagada por defecto, serie a serie) en la ficha y en la lista; interruptor general y hora en Ajustes → Series y películas; comprobación diaria con TMDB en la app (sin servidor; en la web, sin avisos).
+  - Por aclarar con Daniel: qué es «simular» y si los estrenos pueden venir también de Trakt (`/calendars/my/shows`).
 - [ ] **Gestos que faltan** (Daniel: van en la próxima versión; tabla aprobada): álbumes y playlists en lista (← a continuación · → quitar la descarga), series y películas ya vistas (← «Volver a ver»), reproductor (← siguiente · → anterior; bajar = cerrar), y «Deshacer» tras un gesto (hoy el mismo gesto lo revierte). La fecha de «Vista» por gesto es siempre hoy.
 - [ ] **Pantalla «Mementos»** (diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado). Hoy solo icono + «próximamente»; Daniel aún no ha definido qué lleva.
-- [ ] **Aviso de estreno**: opcional, desactivado por defecto.
 - [ ] «Tu año en Mementos»: solo idea futura.
 
 ## Sin confirmar contra servicios reales
