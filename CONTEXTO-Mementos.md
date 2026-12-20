@@ -40,3 +40,6 @@ Versión de arreglos tras la revisión de la 0.20.0: gestos (dibujado y nuevos),
 
 ## 0.22.0 (20-dic-2026)
 Nace la sección **Libros** (diario con Calibre-Web por OPDS, búsqueda en castellano con Google Books y Open Library), la búsqueda general **Mi contenido / Fuera**, Trakt como segunda fuente de fechas de estreno, la **vista previa** de episodio (pulsar ya no reproduce; Reproducir deja lo anterior justo detrás), el botón «Cap. N» del reproductor, **Novedades → En cola** automático y el widget de Novedades convertido en la **cola de reproducción** con barra de progreso. Más los arreglos sueltos (reproductor sin recarga, cabecera del calendario, diálogos de confirmación, En cola). Detalle en `CHANGELOG.md` y `CLAUDE.md`. Sin ver en móvil.
+
+## 0.23.0 (20-dic-2026)
+Carátulas de Calibre-Web bajadas con credenciales; calendario rehecho; fichas de temporada y capítulo; dejadas con comentario; gestos y descargas pulidos. Detalle en CLAUDE.md y CHANGELOG.md.
