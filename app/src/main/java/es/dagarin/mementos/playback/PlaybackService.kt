@@ -150,7 +150,17 @@ class PlaybackService : MediaLibraryService() {
 
         basePlayer = player
         player.addListener(object : Player.Listener {
-            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) = updateChapter()
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                updateChapter()
+                // Al cambiar a otro episodio sin que el anterior acabe, se apunta el punto exacto donde iba (no el de hace 5 s)
+                val viejo = oldPosition.mediaItem?.mediaId?.episodeIdOrNull()
+                val nuevo = newPosition.mediaItem?.mediaId?.episodeIdOrNull()
+                if (viejo != null && viejo != nuevo && reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION && oldPosition.positionMs > 3_000) {
+                    val dur = oldPosition.mediaItem?.mediaMetadata?.durationMs
+                    val casiFin = dur != null && dur > 0 && oldPosition.positionMs > dur - 20_000
+                    if (!casiFin) scope.launch(Dispatchers.IO) { repo.savePosition(viejo, oldPosition.positionMs, false) }
+                }
+            }
 
             override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = apuntarWidget(player)
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = apuntarWidget(player)
@@ -177,6 +187,14 @@ class PlaybackService : MediaLibraryService() {
                 }
                 currentId?.let { prefs.edit().putLong("last", it).apply() }
                 if (currentSong != null) saveNow(player)
+                // Un episodio que entra por la cola (añadido, siguiente...) arranca en 0: se le devuelve el punto donde lo dejó
+                val entra = currentId
+                if (entra != null && entra != prev && mediaItem != null) scope.launch(Dispatchers.IO) {
+                    val ep = repo.dao.episode(entra) ?: return@launch
+                    if (!ep.played && ep.positionMs > 5_000) kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        if (player.currentMediaItem?.mediaId == mediaItem.mediaId && player.currentPosition < 2_000) player.seekTo(ep.positionMs)
+                    }
+                }
                 loadChaptersAndLike(currentId)
             }
 
@@ -348,7 +366,11 @@ class PlaybackService : MediaLibraryService() {
         val pos = player.currentPosition
         val dur = player.duration
         val nearEnd = dur != C.TIME_UNSET && dur > 0 && pos > dur - 20_000
-        scope.launch(Dispatchers.IO) { repo.savePosition(id, pos, nearEnd) }
+        scope.launch(Dispatchers.IO) {
+            // Recién cargado (posición ~0) no se pisa un punto guardado: se perdía lo escuchado al añadir un episodio a medias
+            if (pos < 3_000 && !nearEnd) { val ep = repo.dao.episode(id); if (ep != null && !ep.played && ep.positionMs > 10_000) return@launch }
+            repo.savePosition(id, pos, nearEnd)
+        }
         prefs.edit().putLong("last", id).apply()
     }
 

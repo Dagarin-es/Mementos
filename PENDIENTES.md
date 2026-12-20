@@ -7,6 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [x] **Hecho en `main`, sin versión** (Daniel, 20-dic-2026): **no perder el punto de un episodio a medias**. Causa: un episodio añadido a la cola (o que entra como siguiente) arrancaba en 0 y a los 5 s se guardaba ese 0 encima del punto. Ahora (`PlaybackService`): al entrar un episodio por la cola se le devuelve su punto guardado; no se pisa un punto guardado con una posición <3 s; y al cambiar a otro episodio se apunta al instante el punto exacto del anterior. Sin ver en móvil.
 - [x] **Hecho en `main`, sin versión** (Daniel, 20-dic-2026): mosaico de Series, Películas y Libros: el recorte redondeado de la celda cortaba la esquina de la última línea («Leído»); ahora solo se redondea la carátula.
 - [x] **Hecho en `main`, sin versión** (Daniel, 20-dic-2026): filtro de Libros: «Quiero leer» → «Quiero» (el texto largo se salía y quedaba pegado a la izquierda) y «Abandonados» → «Dejados» (también «Dejado» en fichas y calendario; app y web).
 - [ ] **Revisar la 0.21.0, 0.22.0 y 0.23.0 en el móvil** (gestos, avisos de estreno, copia automática, descargas, calendario; y de la 0.22: Libros, Calibre-Web, vista previa, Capítulos, Novedades→En cola, búsqueda Fuera, widget de cola).
