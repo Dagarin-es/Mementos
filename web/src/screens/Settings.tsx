@@ -6,7 +6,7 @@ import { confirmar } from "../ui";
 import { TODAS, ponerPestanas, usePestanas, type IdPestana } from "../tabs";
 import { ICONOS, iconoUrl, setIcono, setModo, useTema, type Modo } from "../theme";
 
-export type PestanaAjustes = "general" | "podcasts" | "musica";
+export type PestanaAjustes = "general" | "podcasts" | "musica" | "series";
 
 export function Settings({ user, onLogout, pestana = "general" }: { user: string; onLogout: () => void; pestana?: PestanaAjustes }) {
   const [actual, setActual] = useState("");
@@ -60,9 +60,8 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
 
   return (
     <div className="settings">
-      <h1 className="large-title">Ajustes</h1>
       <nav className="segmented glass" aria-label="Secciones de ajustes">
-        {([["general", "General", "#/ajustes"], ["podcasts", "Podcasts", "#/ajustes/podcasts"], ["musica", "Música", "#/ajustes/musica"]] as const).map(([id, nombre, href]) => (
+        {([["general", "General", "#/ajustes"], ["podcasts", "Podcasts", "#/ajustes/podcasts"], ["musica", "Música", "#/ajustes/musica"], ["series", "Series y películas", "#/ajustes/series"]] as const).map(([id, nombre, href]) => (
           <a key={id} href={href} className={`seg${pestana === id ? " is-on" : ""}`} aria-current={pestana === id ? "page" : undefined}>{nombre}</a>
         ))}
       </nav>
@@ -89,8 +88,6 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
         </div>
       </section>
       <PestanasCard />
-      <TmdbCard />
-      <TraktCard />
       <section className="card">
         <h2>Estadísticas de escucha</h2>
         {stats ? (
@@ -107,10 +104,12 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
       </section>
       </>)}
       {pestana === "musica" && <MusicaCard />}
+      {pestana === "series" && (<><TmdbCard /><TraktCard /></>)}
       {pestana === "podcasts" && (
         <section className="card">
           <h2>Podcasts</h2>
-          <p className="muted">En la web no hay ajustes propios de podcasts por ahora: el servidor busca episodios nuevos cada hora. Las descargas automáticas de Novedades y el espacio de lo descargado están en la app de Android.</p>
+          <OpmlCard />
+          <p className="muted">En la web no hay más ajustes de podcasts por ahora: el servidor busca episodios nuevos cada hora. Las descargas automáticas de Novedades y el espacio de lo descargado están en la app de Android.</p>
         </section>
       )}
       {pestana === "general" && (<>
@@ -124,6 +123,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
           <input ref={fichero} type="file" accept="application/json,.json" hidden onChange={importar} />
         </div>
       </section>
+      <CopiaAutoCard />
       <section className="card">
         <h2>Sesión</h2>
         <p>Has entrado como <strong>{user}</strong>.</p>
@@ -402,6 +402,82 @@ function TraktCard() {
       {st?.tieneApp && <div className="row"><button className="link" onClick={() => guardar("", "")}>Borrar los datos de Trakt</button></div>}
       {aviso && <p className="muted small">{aviso}</p>}
       <p className="muted small">Para ponerles título y carátula en español, Mementos usa TMDB: configura antes su clave. Los datos de Trakt se guardan cifrados en el servidor; la app de Android tiene los suyos.</p>
+    </section>
+  );
+}
+
+
+/** Importar y exportar OPML (antes estaba en la pantalla de podcasts). */
+function OpmlCard() {
+  const fichero = useRef<HTMLInputElement>(null);
+  const [opml, setOpml] = useState<{ texto: string; nombre: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const elegir = async (f: File | undefined) => {
+    if (!f) return;
+    setOpml({ texto: await f.text(), nombre: "" });
+    if (fichero.current) fichero.current.value = "";
+  };
+  const importar = async () => {
+    if (!opml) return;
+    setBusy(true);
+    try {
+      const r = await api.importarOpml(opml.texto, opml.nombre.trim() || undefined);
+      notify(`Importados ${r.añadidos} podcasts${r.fallidos.length ? `. No se pudieron leer ${r.fallidos.length}` : ""}`);
+      setOpml(null);
+    } catch (e) { notify((e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <div>
+      <h3>OPML</h3>
+      <p className="muted small">Lleva tus podcasts a otra aplicación o tráelos de ella.</p>
+      <div className="row-actions">
+        <button className="glass-btn glass pill" onClick={() => fichero.current?.click()} disabled={busy}>Importar OPML</button>
+        <a className="glass-btn glass pill" href="/api/opml" download>Exportar OPML</a>
+        <input ref={fichero} type="file" accept=".opml,.xml,text/xml,text/x-opml,application/xml" hidden onChange={(e) => elegir(e.target.files?.[0])} />
+      </div>
+      {opml && (
+        <div className="opml-importar">
+          <p>Se añadirán los podcasts del fichero que aún no tengas.</p>
+          <label>Guardarlos también como lista (opcional)
+            <input placeholder="Nombre de la lista" value={opml.nombre} onChange={(e) => setOpml({ ...opml, nombre: e.target.value })} />
+          </label>
+          <div className="row-actions">
+            <button className="primary pill-strong" onClick={importar} disabled={busy}>{busy ? "Importando…" : "Importar"}</button>
+            <button className="glass-btn glass pill" onClick={() => setOpml(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Copia de seguridad automática del servidor: cada cuántas horas y en qué carpeta (del servidor). Siempre incluye el diario. */
+function CopiaAutoCard() {
+  const [a, setA] = useState<{ horas: number; carpeta: string; ultima: number; ultimoError: string } | null>(null);
+  const [carpeta, setCarpeta] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.copiaAuto().then((x) => { setA(x); setCarpeta(x.carpeta); }, () => {}); }, []);
+  if (!a) return null;
+  const OPCIONES: [number, string][] = [[0, "Apagada"], [12, "Cada 12 horas"], [24, "Cada día"], [72, "Cada 3 días"], [168, "Cada semana"], [720, "Cada mes"]];
+  const guardar = (b: Partial<{ horas: number; carpeta: string }>) => api.copiaAutoGuardar(b).then((x) => { setA(x); setCarpeta(x.carpeta); }, (e) => notify((e as Error).message));
+  const ahora = async () => { setBusy(true); try { const r = await api.copiaAutoAhora(); setA(r); notify(`Copia guardada: ${r.fichero}`); } catch (e) { notify((e as Error).message); } setBusy(false); };
+  return (
+    <section className="card">
+      <h2>Copia automática del servidor</h2>
+      <p className="muted small">El servidor guarda solo una copia con todo (podcasts, escuchas, música, <b>y siempre el diario de series y películas</b>) y conserva las 14 últimas.
+        La app de Android tiene la suya, independiente. Para llevarla a Google Drive, pon como carpeta una que ya se sincronice con Drive (por ejemplo montada con rclone).</p>
+      <label>Frecuencia
+        <select value={a.horas} onChange={(e) => guardar({ horas: Number(e.target.value) })}>
+          {OPCIONES.map(([h, n]) => <option key={h} value={h}>{n}</option>)}
+          {!OPCIONES.some(([h]) => h === a.horas) && <option value={a.horas}>Cada {a.horas} horas</option>}
+        </select>
+      </label>
+      <label>Carpeta (en el servidor)
+        <input value={carpeta} onChange={(e) => setCarpeta(e.target.value)} onBlur={() => carpeta.trim() && carpeta !== a.carpeta && guardar({ carpeta })} />
+      </label>
+      <p className="muted small">{a.ultima ? `Última copia: ${new Date(a.ultima).toLocaleString("es-ES")}` : "Aún no se ha hecho ninguna."}{a.ultimoError && <span className="error"> · Error: {a.ultimoError}</span>}</p>
+      <button className="glass-btn glass pill" onClick={ahora} disabled={busy}>{busy ? "Guardando…" : "Hacer una copia ahora"}</button>
     </section>
   );
 }

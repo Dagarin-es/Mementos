@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { api, type Contadores } from "./api";
 import { onProgressSaved } from "./player";
 
-let snap: Contadores = { novedades: 0, listas: {}, podcasts: {} };
+let snap: Contadores = { novedades: 0, listas: {}, podcasts: {}, sinEscuchar: 0, sinEscucharListas: {} };
 const listeners = new Set<() => void>();
 let pending: Promise<void> | null = null;
 

@@ -1,3 +1,4 @@
+import { CabAcciones } from "../cabecera";
 import { NotaChip } from "../notas";
 import { useEffect, useMemo, useState } from "react";
 import { api, duracion, duracionLarga, fecha, type Episode, type Lista } from "../api";
@@ -72,15 +73,12 @@ export function NewsPage() {
 
   return (
     <div>
-      <div className="toolbar">
-        <h1 className="large-title">Novedades</h1>
-        <div className="toolbar-actions">
-          <SortMenu opciones={ORDENES_NOVEDADES} valor={orden} onPick={elegirOrden} />
-          <button className="glass-btn glass pill" onClick={refreshAll} disabled={busy}><Refresh /> {busy ? "Buscando…" : "Buscar nuevos"}</button>
-          {!!eps?.length && <button className="glass-btn glass pill" onClick={clearAll}><DoneAll /> Vaciar</button>}
-        </div>
-      </div>
-      {listas.length > 0 && (
+      <CabAcciones>
+        <button className={`glass-btn glass${busy ? " girando" : ""}`} onClick={refreshAll} disabled={busy} title="Buscar episodios nuevos" aria-label="Buscar episodios nuevos"><Refresh /></button>
+        {!!eps?.length && <button className="glass-btn glass pill" onClick={clearAll}><DoneAll /> Vaciar</button>}
+      </CabAcciones>
+      <div className="row" style={{ marginBottom: ".4rem" }}><SortMenu opciones={ORDENES_NOVEDADES} valor={orden} onPick={elegirOrden} /></div>
+      {(
         <div className="chips">
           <button className={lista === 0 ? "chip on" : "chip"} onClick={() => setLista(0)}>
             Todas{counters.novedades ? <span className="count">{counters.novedades}</span> : null}

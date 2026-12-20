@@ -47,7 +47,6 @@ export function ListsPage() {
 
   return (
     <div>
-      <h1 className="large-title">Listas</h1>
       <p className="muted">Agrupa tus podcasts (por ejemplo «Coche» o «Noticias»). En la pantalla de podcasts puedes filtrar por lista y exportarla a OPML.</p>
       <form onSubmit={create} className="addfeed">
         <input placeholder="Nombre de la lista nueva" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={100} aria-label="Nombre de la lista nueva" />

@@ -3,7 +3,7 @@ import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
 import { Back10, Chapters, Close, Descargando, Down, Fwd30, Heart, InfoIcon, Next, Pause, Play, PipIcon, Prev, Star, Subtitles, Up, Zzz } from "./icons";
-import { Estrellas } from "./notas";
+import { Estrellas, notaTxt } from "./notas";
 import { notify } from "./App";
 import { ASA_ICONO, useReordenar } from "./Reordenar";
 import { Enlazado, InfoModal, LetraPanel, TranscriptPanel } from "./Info";
@@ -44,7 +44,7 @@ export function PlayerBar() {
             {musica ? <span className="muted">{s.podcastTitle}</span> : <a href={`#/podcast/${s.episode.podcast_id}`} onClick={() => setOpen(false)} className="muted">{s.podcastTitle}</a>}
             <h2>{s.episode.title}</h2>
             {ch && <p className="chapter-now">{capTxt}{ch.title ? ` · ${ch.title}` : ""}</p>}
-            <div className="nota-reproductor"><span className="muted small">Tu nota</span><Estrellas valor={miNota} onChange={valorar} size={24} /></div>
+            <div className="nota-reproductor"><span className="muted small">Tu nota{miNota > 0 ? ` (${notaTxt(miNota)})` : ""}</span><Estrellas valor={miNota} onChange={valorar} size={24} texto={false} /></div>
             {musica ? null : s.chapters.length > 0 ? (
               <ol className="chapters">
                 {s.chapters.map((c, i) => (
@@ -143,7 +143,7 @@ export function PlayerBar() {
         </div>
       </footer>
       {nota && (
-        <Modal title="Tu nota" onClose={() => setNota(false)}>
+        <Modal title={miNota > 0 ? `Tu nota (${notaTxt(miNota)})` : "Tu nota"} onClose={() => setNota(false)}>
           <p className="muted">{s.episode.title}</p>
           <Estrellas valor={miNota} onChange={valorar} size={26} />
         </Modal>

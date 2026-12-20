@@ -1,10 +1,13 @@
 // Series y películas: tu diario (pendiente, viendo, visto), con corazón, fecha de visionado, la nota de 10 estrellas, un comentario y, en las series, los capítulos vistos.
 // Se busca en TMDB (títulos y carátulas en español); si no sale, se puede añadir a mano. Nota y comentario solo salen cuando está vista.
 import { useEffect, useMemo, useState } from "react";
-import { api, type CapituloTmdb, type DetalleTmdb, type EstadoMedia, type InfoSerie, type ItemDiario, type ResultadoTmdb, type TipoMedia } from "../api";
+import { api, type CapituloInfo, type CapituloTmdb, type DetalleTmdb, type DondeVer, type EstadoMedia, type InfoSerie, type ItemDiario, type ResultadoTmdb, type TipoMedia } from "../api";
 import { Estrellas, NotaChip } from "../notas";
-import { Modal, confirmar } from "../ui";
-import { Back, Calendar, Grid, Heart, Plus, Rows, Search, Sync, Trash } from "../icons";
+import { Modal, SortMenu, confirmar } from "../ui";
+import { Calendar, Grid, Heart, InfoIcon, Plus, Rows, Search, Sync, Trash } from "../icons";
+import { CabAcciones } from "../cabecera";
+import { Calendario } from "./Calendario";
+import type { Orden } from "../orden";
 import { notify } from "../App";
 
 const NOMBRES: Record<TipoMedia, { plural: string; uno: string }> = {
@@ -26,8 +29,17 @@ const fechaTxt = (ms: number) => new Date(ms).toLocaleDateString("es-ES", { day:
 const estrenoMs = (s: string) => (/^\d{4}-\d{2}-\d{2}/.test(s) ? deInput(s.slice(0, 10)) : 0);
 const hoyMs = () => deInput(aInput(Date.now()));
 const fCorta = (ms: number) => new Date(ms).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+const ORDENES_DIARIO: Orden[] = ["nuevo", "antiguo", "az", "za"];
+const ETIQ_DIARIO: Partial<Record<Orden, string>> = { nuevo: "Vista hace menos primero", antiguo: "Vista hace más primero", az: "Alfabético (A → Z)", za: "Alfabético inverso (Z → A)" };
+const urlTmdb = (i: ItemDiario) => `https://www.themoviedb.org/${i.tipo}/${i.tmdb_id}`;
+const urlTrakt = (i: ItemDiario) => `https://trakt.tv/search/tmdb/${i.tmdb_id}?id_type=${i.tipo === "tv" ? "show" : "movie"}`;
+/** Temporadas de una serie con todos sus capítulos vistos (hace falta saber cuántos tiene cada una, de TMDB). */
+const temporadasCompletas = (i: ItemDiario, inf?: InfoSerie): number[] => {
+  if (i.tipo !== "tv" || !inf?.capsPorTemporada) return [];
+  return Object.entries(inf.capsPorTemporada).filter(([n, c]) => c > 0 && i.eps.filter((k) => k.startsWith(`${n}x`)).length >= c).map(([n]) => Number(n)).sort((a, b) => a - b);
+};
 /** Última vez que viste algo de ella: el último capítulo con fecha (series) o la fecha de visionado. */
-const ultimaVez = (i: ItemDiario) => Math.max(0, i.visto_en || 0, ...Object.values(i.eps_fechas ?? {}));
+const ultimaVez = (i: ItemDiario) => Math.max(0, i.visto_en || 0, ...Object.values(i.eps_fechas ?? {}), ...(i.revistas ?? []));
 
 export function Diario({ tipo }: { tipo: TipoMedia }) {
   const n = NOMBRES[tipo];
@@ -37,11 +49,19 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
   const [anadiendo, setAnadiendo] = useState(false);
   const [calendario, setCalendario] = useState(false);
   const [lista, setLista] = useState(localStorage.getItem("mementos-diario-vista") === "lista");
+  const [orden, setOrden] = useState<Orden>(() => { const o = localStorage.getItem(`mementos-diario-orden-${tipo}`) as Orden | null; return o && ORDENES_DIARIO.includes(o) ? o : "nuevo"; });
+  const elegirOrden = (o: Orden) => { localStorage.setItem(`mementos-diario-orden-${tipo}`, o); setOrden(o); };
 
   const [info, setInfo] = useState<Record<number, InfoSerie>>({});
   const [sinc, setSinc] = useState(false);
   const cargar = () => api.diario(tipo).then(setItems, (e) => { notify(errorTxt(e)); setItems([]); });
-  useEffect(() => { setItems(null); setFiltro("todo"); setInfo({}); cargar(); if (tipo === "tv") api.infoSeries().then(setInfo, () => {}); }, [tipo]);
+  useEffect(() => { setItems(null); setFiltro("todo"); setInfo({}); setOrden(((l) => (l && ORDENES_DIARIO.includes(l as Orden) ? l : "nuevo") as Orden)(localStorage.getItem(`mementos-diario-orden-${tipo}`))); cargar(); if (tipo === "tv") api.infoSeries().then(setInfo, () => {}); }, [tipo]);
+  // Venir desde la búsqueda o el calendario: abre la ficha de esa serie o película
+  useEffect(() => {
+    if (!items) return;
+    const v = sessionStorage.getItem("abrirDiario");
+    if (v && items.some((i) => i.id === Number(v))) { sessionStorage.removeItem("abrirDiario"); setAbierto(Number(v)); }
+  }, [items]);
   const sincronizar = async () => {
     if (sinc) return;
     try {
@@ -56,30 +76,44 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
     setSinc(false);
   };
 
-  const vistos = useMemo(() => (items ?? []).filter((i) => filtro === "todo" || (filtro === "corazon" ? i.liked : i.estado === filtro)), [items, filtro]);
+  // Una serie dejada a medias con temporadas completas sale también en «Visto» (con esas temporadas); en «Pendiente» nunca
+  const enVisto = (i: ItemDiario) => i.estado === "visto" || (i.estado === "dejada" && temporadasCompletas(i, info[i.tmdb_id]).length > 0);
+  const vistos = useMemo(() => {
+    const l = (items ?? []).filter((i) => filtro === "todo" || (filtro === "corazon" ? i.liked : filtro === "visto" ? enVisto(i) : i.estado === filtro));
+    const t = (i: ItemDiario) => i.titulo.toLowerCase();
+    switch (orden) {
+      case "az": return [...l].sort((a, b) => t(a).localeCompare(t(b), "es"));
+      case "za": return [...l].sort((a, b) => t(b).localeCompare(t(a), "es"));
+      case "antiguo": return [...l].sort((a, b) => (ultimaVez(a) || Infinity) - (ultimaVez(b) || Infinity) || t(a).localeCompare(t(b), "es"));
+      default: return [...l].sort((a, b) => ultimaVez(b) - ultimaVez(a) || b.id - a.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, filtro, orden, info]);
   const actual = items?.find((i) => i.id === abierto) ?? null;
   const reemplazar = (it: ItemDiario) => setItems((l) => (l ?? []).map((x) => (x.id === it.id ? it : x)));
   const cambiarVista = () => { localStorage.setItem("mementos-diario-vista", lista ? "mosaico" : "lista"); setLista(!lista); };
-  const sub = (i: ItemDiario) => [i.anio || null, TXT_ESTADO[i.estado]].filter(Boolean).join(" · ");
+  const sub = (i: ItemDiario) => {
+    const c = i.estado === "dejada" && filtro === "visto" ? temporadasCompletas(i, info[i.tmdb_id]) : [];
+    return [i.anio || null, TXT_ESTADO[i.estado], c.length ? `${c.length === 1 ? "temporada" : "temporadas"} completa${c.length === 1 ? "" : "s"}: ${c.join(", ")}` : null].filter(Boolean).join(" · ");
+  };
 
   return (
     <div>
-      <div className="toolbar">
-        <h1 className="large-title">{n.plural}</h1>
-        <div className="row">
-          <button className={`glass-btn glass${sinc ? " girando" : ""}`} onClick={sincronizar} disabled={sinc} title="Sincronizar con Trakt" aria-label="Sincronizar con Trakt"><Sync /></button>
-          <button className="glass-btn glass" onClick={() => setCalendario(true)} title="Calendario de lo visto" aria-label="Calendario de lo visto"><Calendar /></button>
-          <button className="glass-btn glass" onClick={cambiarVista} title={lista ? "Ver en mosaico" : "Ver en lista"} aria-label={lista ? "Ver en mosaico" : "Ver en lista"}>{lista ? <Grid /> : <Rows />}</button>
-          <button className="glass-btn glass pill" onClick={() => setAnadiendo(true)}><Plus /> Añadir</button>
-        </div>
-      </div>
+      <CabAcciones>
+        <button className={`glass-btn glass${sinc ? " girando" : ""}`} onClick={sincronizar} disabled={sinc} title="Sincronizar con Trakt" aria-label="Sincronizar con Trakt"><Sync /></button>
+        <button className="glass-btn glass" onClick={() => setCalendario(true)} title="Calendario" aria-label="Calendario"><Calendar /></button>
+        <button className="glass-btn glass" onClick={cambiarVista} title={lista ? "Ver en mosaico" : "Ver en lista"} aria-label={lista ? "Ver en mosaico" : "Ver en lista"}>{lista ? <Grid /> : <Rows />}</button>
+        <button className="glass-btn glass pill" onClick={() => setAnadiendo(true)}><Plus /> Añadir</button>
+      </CabAcciones>
       <nav className="segmented glass" aria-label="Estado">
         {ESTADOS.map((e) => (
           <button key={e.id} className={`seg${filtro === e.id ? " is-on" : ""}`} onClick={() => setFiltro(e.id)} aria-label={e.id === "corazon" ? "Favoritas" : e.nombre} title={e.id === "corazon" ? "Favoritas" : undefined}>
             {e.id === "corazon" ? <Heart on={filtro === "corazon"} size={18} /> : e.nombre}
           </button>
         ))}
+        <a href={`#/buscar/${tipo === "tv" ? "series" : "peliculas"}`} className="seg seg-icon" title={`Buscar en ${n.plural.toLowerCase()}`} aria-label={`Buscar en ${n.plural.toLowerCase()}`}><Search /></a>
       </nav>
+      <div className="row diario-orden"><SortMenu opciones={ORDENES_DIARIO} valor={orden} onPick={elegirOrden} etiquetas={ETIQ_DIARIO} /></div>
       {items === null ? <p className="muted">Cargando…</p> : vistos.length === 0 ? (
         <div className="empty card">
           <p><strong>{items.length === 0 ? `Aún no hay ninguna ${n.uno}.` : filtro === "corazon" ? "Aún no has marcado ninguna con el corazón." : "Nada con ese estado."}</strong></p>
@@ -110,7 +144,10 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
         </div>
       )}
       {anadiendo && <Anadir tipo={tipo} onClose={() => setAnadiendo(false)} onHecho={(it) => { setAnadiendo(false); cargar().then(() => setAbierto(it.id)); }} />}
-      {calendario && items && <Calendario items={items} tipo={tipo} onClose={() => setCalendario(false)} onAbrir={(id) => { setCalendario(false); setAbierto(id); }} />}
+      {calendario && <Calendario tipoInicial={tipo} onClose={() => setCalendario(false)} onAbrir={(it) => {
+        setCalendario(false);
+        if (it.tipo === tipo) setAbierto(it.id); else { try { sessionStorage.setItem("abrirDiario", String(it.id)); } catch { /* sin almacenamiento */ } location.hash = it.tipo === "tv" ? "#/series" : "#/peliculas"; }
+      }} />}
       {actual && <Ficha item={actual} onClose={() => setAbierto(null)} onCambio={reemplazar} onBorrado={() => { setAbierto(null); cargar(); }} />}
     </div>
   );
@@ -136,6 +173,46 @@ function Poster({ src, alt }: { src: string | null; alt: string }) {
   return src ? <img className="diario-poster" src={src} alt={alt} loading="lazy" /> : <div className="diario-poster sin" aria-hidden="true">{alt.slice(0, 1).toUpperCase()}</div>;
 }
 
+// ───────── Dónde verla (TMDB, datos de JustWatch) ─────────
+function DondeVerBox({ tipo, tmdbId }: { tipo: TipoMedia; tmdbId: number }) {
+  const [d, setD] = useState<DondeVer | null | false>(null);
+  useEffect(() => { setD(null); if (tmdbId > 0) api.dondeVer(tipo, tmdbId).then(setD, () => setD(false)); else setD(false); }, [tipo, tmdbId]);
+  if (d === null) return <p className="muted small">Buscando dónde verla…</p>;
+  if (d === false) return null;
+  const grupo = (titulo: string, l: DondeVer["suscripcion"]) => l.length === 0 ? null : (
+    <div className="donde-grupo"><span className="muted small">{titulo}</span>
+      <span className="donde-logos">{l.map((p) => <span key={p.nombre} className="donde-plat" title={p.nombre}>{p.logo ? <img src={p.logo} alt={p.nombre} /> : p.nombre}</span>)}</span></div>
+  );
+  const vacio = d.suscripcion.length + d.alquiler.length + d.compra.length === 0;
+  return (
+    <div className="donde-ver">
+      <h3>Dónde verla <span className="muted small">(España)</span></h3>
+      {vacio ? <p className="muted small">No consta en ninguna plataforma.</p> : <>{grupo("Incluida en", d.suscripcion)}{grupo("Alquiler", d.alquiler)}{grupo("Compra", d.compra)}</>}
+      <p className="muted small">Datos de JustWatch{d.link ? <> · <a href={d.link} target="_blank" rel="noreferrer">ver en TMDB</a></> : ""}</p>
+    </div>
+  );
+}
+
+/** Ventana emergente con la información de un capítulo (TMDB). */
+function CapituloModal({ serieId, t, e, visto, onClose }: { serieId: number; t: number; e: number; visto?: number; onClose: () => void }) {
+  const [c, setC] = useState<CapituloInfo | null | false>(null);
+  useEffect(() => { api.capitulo(serieId, t, e).then(setC, () => setC(false)); }, [serieId, t, e]);
+  return (
+    <Modal title={c ? `${e}. ${c.titulo || "Sin título"}` : `Temporada ${t} · capítulo ${e}`} onClose={onClose} className="diario-modal" actions={<button onClick={onClose}>Cerrar</button>}>
+      {c === null && <p className="muted">Cargando…</p>}
+      {c === false && <p className="muted">No se ha podido leer este capítulo en TMDB.</p>}
+      {c && (
+        <div className="capitulo-info">
+          {c.imagen && <img className="capitulo-still" src={c.imagen} alt="" />}
+          <p className="muted small">{[`Temporada ${c.t} · capítulo ${c.e}`, c.fecha ? `Emitido el ${fechaTxt(estrenoMs(c.fecha))}` : null, c.duracion ? `${c.duracion} min` : null, c.nota ? `Nota en TMDB: ${c.nota}` : null].filter(Boolean).join(" · ")}</p>
+          {visto ? <p><strong>Visto el {fechaTxt(visto)}</strong></p> : null}
+          <p className="sinopsis">{c.sinopsis || "TMDB no tiene sinopsis de este capítulo en español."}</p>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 // ───────── Añadir: buscar en TMDB o a mano ─────────
 function Anadir({ tipo, onClose, onHecho }: { tipo: TipoMedia; onClose: () => void; onHecho: (i: ItemDiario) => void }) {
   const n = NOMBRES[tipo];
@@ -147,6 +224,7 @@ function Anadir({ tipo, onClose, onHecho }: { tipo: TipoMedia; onClose: () => vo
   const [titulo, setTitulo] = useState("");
   const [anio, setAnio] = useState("");
   const [busy, setBusy] = useState(false);
+  const [previa, setPrevia] = useState<ResultadoTmdb | null>(null);
   useEffect(() => { api.tmdb().then((t) => setClave(t.tieneClave), () => setClave(false)); }, []);
 
   const buscar = async () => {
@@ -174,7 +252,19 @@ function Anadir({ tipo, onClose, onHecho }: { tipo: TipoMedia; onClose: () => vo
       {clave === false && (
         <p className="muted small">Para buscar hace falta la clave gratuita de TMDB: <a href="#/ajustes">Ajustes → General</a> te explica cómo conseguirla. Mientras tanto puedes añadirla a mano.</p>
       )}
-      {clave && !mano && (
+      {clave && !mano && previa && (
+        <div className="previa">
+          <div className="ficha-cab"><div className="ficha-izq"><Poster src={previa.poster} alt={previa.titulo} /></div>
+            <div><h3>{previa.titulo}{previa.anio ? ` (${previa.anio})` : ""}</h3>{previa.estreno && <p className="muted small">Estreno: {fechaTxt(estrenoMs(previa.estreno))}</p>}</div></div>
+          {previa.sinopsis && <p className="sinopsis">{previa.sinopsis}</p>}
+          <DondeVerBox tipo={tipo} tmdbId={previa.tmdbId} />
+          <div className="row-actions">
+            <button className="primary pill-strong" onClick={() => elegir(previa)} disabled={busy}>Añadir como pendiente</button>
+            <button className="glass-btn glass pill" onClick={() => setPrevia(null)}>Volver</button>
+          </div>
+        </div>
+      )}
+      {clave && !mano && !previa && (
         <>
           <form className="buscar-form" onSubmit={(e) => { e.preventDefault(); buscar(); }}>
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Título de la ${n.uno}`} />
@@ -184,7 +274,7 @@ function Anadir({ tipo, onClose, onHecho }: { tipo: TipoMedia; onClose: () => vo
           <ul className="resultados">
             {(res ?? []).map((r) => (
               <li key={r.tmdbId}>
-                <button className="resultado" onClick={() => elegir(r)} disabled={busy}>
+                <button className="resultado" onClick={() => setPrevia(r)} disabled={busy}>
                   <Poster src={r.poster} alt={r.titulo} />
                   <span><strong>{r.titulo}</strong>{r.anio ? ` (${r.anio})` : ""}<br /><span className="muted small">{r.sinopsis.slice(0, 140)}{r.sinopsis.length > 140 ? "…" : ""}</span></span>
                 </button>
@@ -200,7 +290,7 @@ function Anadir({ tipo, onClose, onHecho }: { tipo: TipoMedia; onClose: () => vo
           <button className="primary pill-strong" onClick={aMano} disabled={busy || !titulo.trim()}>Añadir a mano</button>
         </div>
       )}
-      {clave && <button className="link" onClick={() => setMano(!mano)}>{mano ? "Volver a buscar en TMDB" : "No sale: añadir a mano"}</button>}
+      {clave && !previa && <button className="link" onClick={() => setMano(!mano)}>{mano ? "Volver a buscar en TMDB" : "No sale: añadir a mano"}</button>}
       {error && <p className="error">{error}</p>}
     </Modal>
   );
@@ -227,7 +317,7 @@ function PedirFecha({ titulo, estreno, estrenoTxt, onElegir, onClose }: { titulo
 // ───────── Ficha ─────────
 function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClose: () => void; onCambio: (i: ItemDiario) => void; onBorrado: () => void }) {
   const [comentario, setComentario] = useState(item.comentario);
-  const [pidiendo, setPidiendo] = useState<"visto" | "fecha" | null>(null);
+  const [pidiendo, setPidiendo] = useState<"visto" | "fecha" | "revisto" | null>(null);
   const [ocupado, setOcupado] = useState(false);
   useEffect(() => setComentario(item.comentario), [item.id]);
   const cambiar = (b: Partial<ItemDiario>) => api.diarioCambiar(item.id, b).then(onCambio, (e) => notify(errorTxt(e)));
@@ -268,7 +358,19 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
     const ms = e === "estreno" ? f0 : e;
     cambiar(modo === "visto" ? { estado: "visto", visto_en: ms } : { visto_en: ms });
   };
-  const alEstado = (e: EstadoMedia) => { if (e === item.estado) return; if (e === "visto") setPidiendo("visto"); else cambiar({ estado: e }); };
+  /** Una película apuntada sin día de estreno (a mano o desde Trakt) lo pide a TMDB antes de preguntar la fecha. */
+  const alEstado = async (e: EstadoMedia) => {
+    if (e === item.estado) return;
+    if (e !== "visto") { cambiar({ estado: e }); return; }
+    if (item.tipo === "movie" && item.tmdb_id > 0 && !item.estreno) {
+      setOcupado(true);
+      try { const d = await api.tmdbDetalle("movie", item.tmdb_id); if (d.estreno) await cambiar({ estreno: d.estreno }); } catch { /* sin estreno: solo hoy u otra fecha */ }
+      setOcupado(false);
+    }
+    setPidiendo("visto");
+  };
+  const volverAVer = (e: Eleccion) => { setPidiendo(null); const ms = e === "estreno" ? hoyMs() : e; cambiar({ revistas: [...(item.revistas ?? []), ms] }); };
+  const quitarRevista = (ms: number) => cambiar({ revistas: (item.revistas ?? []).filter((x) => x !== ms) });
   const corazon = (
     <button className={`glass-btn glass corazon${item.liked ? " is-on" : ""}`} onClick={() => cambiar({ liked: !item.liked })} aria-pressed={item.liked} title={item.liked ? "Quitar de favoritas" : "Marcar como favorita"} aria-label={item.liked ? "Quitar de favoritas" : "Marcar como favorita"}><Heart on={item.liked} /></button>
   );
@@ -294,21 +396,39 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
       </div>
       {ocupado && <p className="muted small">Marcando los capítulos con su fecha de estreno…</p>}
       {item.sinopsis && <p className="sinopsis">{item.sinopsis}</p>}
+      {item.tmdb_id > 0 && (
+        <p className="enlaces-ext">
+          <a className="glass-btn glass pill" href={urlTmdb(item)} target="_blank" rel="noreferrer">Ver en TMDB</a>
+          <a className="glass-btn glass pill" href={urlTrakt(item)} target="_blank" rel="noreferrer">Ver en Trakt</a>
+        </p>
+      )}
+      {item.tmdb_id > 0 && item.estado !== "visto" && <DondeVerBox tipo={item.tipo} tmdbId={item.tmdb_id} />}
       {item.estado === "visto" && (
         <>
-          <h3>Tu nota</h3>
-          <Estrellas valor={item.nota} onChange={(v) => cambiar({ nota: v })} size={22} />
+          <h3>Tu nota{item.nota > 0 ? ` (${item.nota})` : ""}</h3>
+          <Estrellas valor={item.nota} onChange={(v) => cambiar({ nota: v })} size={22} texto={false} />
           <label className="comentario">Tu comentario
             <textarea rows={3} value={comentario} onChange={(e) => setComentario(e.target.value)} onBlur={() => comentario !== item.comentario && cambiar({ comentario })} placeholder="Qué te ha parecido…" />
           </label>
         </>
       )}
+      {item.estado === "visto" && (
+        <div className="revisionados">
+          <h3>Volver a ver</h3>
+          {(item.revistas ?? []).length === 0 ? <p className="muted small">Si la vuelves a ver, apunta cuándo: la fecha anterior se conserva.</p> : (
+            <ul className="revistas">{(item.revistas ?? []).map((ms) => (
+              <li key={ms}><span>Vista otra vez el {fechaTxt(ms)}</span><button className="icon" title="Quitar esa fecha" aria-label="Quitar esa fecha" onClick={() => quitarRevista(ms)}><Trash /></button></li>
+            ))}</ul>
+          )}
+          <button className="glass-btn glass pill" onClick={() => setPidiendo("revisto")}><Plus /> La he vuelto a ver</button>
+        </div>
+      )}
       {item.tipo === "tv" && <Progreso item={item} cambiar={cambiar} />}
       {pidiendo && (
-        <PedirFecha titulo={pidiendo === "visto" ? `¿Cuándo ${item.tipo === "tv" ? "la terminaste" : "la viste"}?` : "Cambiar la fecha"}
-          estreno={pidiendo === "visto" && conCapitulos ? true : f0 > 0}
+        <PedirFecha titulo={pidiendo === "revisto" ? "¿Cuándo la has vuelto a ver?" : pidiendo === "visto" ? `¿Cuándo ${item.tipo === "tv" ? "la terminaste" : "la viste"}?` : "Cambiar la fecha"}
+          estreno={pidiendo === "revisto" ? false : pidiendo === "visto" && conCapitulos ? true : f0 > 0}
           estrenoTxt={pidiendo === "visto" && conCapitulos ? "Día de estreno de cada capítulo" : f0 ? `Día de estreno (${fechaTxt(f0)})` : undefined}
-          onElegir={elegida} onClose={() => setPidiendo(null)} />
+          onElegir={pidiendo === "revisto" ? volverAVer : elegida} onClose={() => setPidiendo(null)} />
       )}
     </Modal>
   );
@@ -320,6 +440,7 @@ function Progreso({ item, cambiar }: { item: ItemDiario; cambiar: (b: Partial<It
   const [abierta, setAbierta] = useState<number | null>(null);
   const [caps, setCaps] = useState<CapituloTmdb[]>([]);
   const [fecha, setFecha] = useState<{ titulo: string; claves: { k: string; estreno: number }[] } | null>(null);
+  const [cap, setCap] = useState<{ t: number; e: number } | null>(null);
   useEffect(() => { if (item.tmdb_id) api.tmdbDetalle("tv", item.tmdb_id).then(setDet, () => setDet(false)); else setDet(false); }, [item.id]);
   useEffect(() => { if (abierta !== null) api.tmdbTemporada(item.tmdb_id, abierta).then(setCaps, () => setCaps([])); }, [abierta]);
   const vistos = new Set(item.eps);
@@ -356,14 +477,15 @@ function Progreso({ item, cambiar }: { item: ItemDiario; cambiar: (b: Partial<It
                 {caps.map((c) => {
                   const k = `${t.n}x${c.n}`;
                   return (
-                    <label key={c.n} className="check">
-                      <input type="checkbox" checked={vistos.has(k)} onChange={(e) => {
+                    <div key={c.n} className="check cap-fila">
+                      <input type="checkbox" aria-label={`Capítulo ${c.n} visto`} checked={vistos.has(k)} onChange={(e) => {
                         if (e.target.checked) { setFecha({ titulo: `¿Cuándo viste el capítulo ${c.n}?`, claves: [{ k, estreno: estrenoMs(c.fecha) }] }); return; }
                         const s = new Set(vistos); s.delete(k); const f = { ...item.eps_fechas }; delete f[k];
                         guardar(s, f, det.totalEps);
-                      }} /> {c.n}. {c.titulo || "Sin título"}
+                      }} />
+                      <button className="link cap-titulo" onClick={() => setCap({ t: t.n, e: c.n })} title="Ver información del capítulo">{c.n}. {c.titulo || "Sin título"} <InfoIcon /></button>
                       {item.eps_fechas[k] ? <span className="muted small"> · {new Date(item.eps_fechas[k]).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}</span> : null}
-                    </label>
+                    </div>
                   );
                 })}
               </div>
@@ -371,67 +493,8 @@ function Progreso({ item, cambiar }: { item: ItemDiario; cambiar: (b: Partial<It
           </div>
         );
       })}
+      {cap && <CapituloModal serieId={item.tmdb_id} t={cap.t} e={cap.e} visto={item.eps_fechas[`${cap.t}x${cap.e}`]} onClose={() => setCap(null)} />}
       {fecha && <PedirFecha titulo={fecha.titulo} estreno={fecha.claves.some((c) => c.estreno > 0)} estrenoTxt={fecha.claves.length === 1 ? `Día de estreno (${fechaTxt(fecha.claves[0].estreno)})` : "Día de estreno de cada capítulo"} onElegir={marcar} onClose={() => setFecha(null)} />}
     </div>
-  );
-}
-
-// ───────── Calendario de lo visto ─────────
-interface Visto { item: ItemDiario; detalle: string }
-function vistosPorDia(items: ItemDiario[]): Map<string, Visto[]> {
-  const m = new Map<string, Visto[]>();
-  const meter = (ms: number, v: Visto) => { if (ms <= 0) return; const k = aInput(ms); (m.get(k) ?? m.set(k, []).get(k)!).push(v); };
-  for (const i of items) {
-    if (i.tipo === "movie") { if (i.estado === "visto") meter(i.visto_en, { item: i, detalle: "" }); continue; }
-    const fechas = Object.entries(i.eps_fechas ?? {});
-    for (const [k, ms] of fechas) { const [t, e] = k.split("x"); meter(ms, { item: i, detalle: `T${t}·E${e}` }); }
-    if (fechas.length === 0 && i.estado === "visto") meter(i.visto_en, { item: i, detalle: "Serie entera" });
-  }
-  return m;
-}
-
-function Calendario({ items, tipo, onClose, onAbrir }: { items: ItemDiario[]; tipo: TipoMedia; onClose: () => void; onAbrir: (id: number) => void }) {
-  const dias = useMemo(() => vistosPorDia(items), [items]);
-  const [mes, setMes] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
-  const [dia, setDia] = useState(aInput(Date.now()));
-  const mover = (n: number) => setMes((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
-  const primero = (mes.getDay() + 6) % 7; // la semana empieza en lunes
-  const total = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
-  const celdas = [...Array(primero).fill(null), ...Array.from({ length: total }, (_, i) => i + 1)];
-  const clave = (d: number) => `${mes.getFullYear()}-${pad(mes.getMonth() + 1)}-${pad(d)}`;
-  const delMes = [...dias].filter(([k]) => k.startsWith(`${mes.getFullYear()}-${pad(mes.getMonth() + 1)}`)).reduce((a, [, v]) => a + v.length, 0);
-  const seleccion = dias.get(dia) ?? [];
-  return (
-    <Modal title={`Calendario de ${NOMBRES[tipo].plural.toLowerCase()}`} onClose={onClose} className="diario-modal calendario">
-      <div className="cal-cab">
-        <button className="glass-btn glass" onClick={() => mover(-1)} aria-label="Mes anterior"><Back /></button>
-        <strong>{(t => t.charAt(0).toUpperCase() + t.slice(1))(mes.toLocaleDateString("es-ES", { month: "long", year: "numeric" }))}</strong>
-        <button className="glass-btn glass" onClick={() => mover(1)} aria-label="Mes siguiente" style={{ transform: "scaleX(-1)" }}><Back /></button>
-      </div>
-      <p className="muted small cal-sub">{delMes === 0 ? "Nada visto este mes." : `${delMes} ${delMes === 1 ? "visto" : "vistos"} este mes.`} <button className="link" onClick={() => { const d = new Date(); setMes(new Date(d.getFullYear(), d.getMonth(), 1)); setDia(aInput(Date.now())); }}>Hoy</button></p>
-      <div className="cal-rejilla" role="grid">
-        {["L", "M", "X", "J", "V", "S", "D"].map((d) => <span key={d} className="cal-dow">{d}</span>)}
-        {celdas.map((d, i) => d === null ? <span key={`v${i}`} /> : (
-          <button key={d} className={`cal-dia${dias.has(clave(d)) ? " con" : ""}${clave(d) === dia ? " sel" : ""}${clave(d) === aInput(Date.now()) ? " hoy" : ""}`} onClick={() => setDia(clave(d))}
-            aria-label={`${d}${dias.has(clave(d)) ? `, ${dias.get(clave(d))!.length} vistos` : ""}`}>
-            {d}{dias.has(clave(d)) && <i className="cal-punto">{dias.get(clave(d))!.length > 1 ? dias.get(clave(d))!.length : ""}</i>}
-          </button>
-        ))}
-      </div>
-      <h3>{fechaTxt(deInput(dia))}</h3>
-      {seleccion.length === 0 ? <p className="muted small">Nada visto ese día.</p> : (
-        <ul className="diario-lista">
-          {seleccion.map((v, i) => (
-            <li key={i}>
-              <button className="diario-fila" onClick={() => onAbrir(v.item.id)}>
-                <Poster src={v.item.poster} alt={v.item.titulo} />
-                <span className="diario-fila-txt"><strong>{v.item.titulo}</strong><span className="muted small">{v.detalle || (v.item.anio ? String(v.item.anio) : "")}</span></span>
-                <NotaChip valor={v.item.nota} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Modal>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type AlbumM, type ArtistaM, type Cancion, type ListaM } from "../api";
 import { Back, Grid, Heart, QueueNext, Refresh, Rows, Search, Close, Subtitles } from "../icons";
-import { Estrellas, NotaChip, olvidarNotasMusica, ponerNotaCancion, useNotasMusica } from "../notas";
+import { Estrellas, NotaChip, notaTxt, olvidarNotasMusica, ponerNotaCancion, useNotasMusica } from "../notas";
 import { Cover, GlassCover, Modal, confirmar } from "../ui";
 import { notify } from "../App";
 import * as P from "../player";
@@ -174,8 +174,8 @@ function InfoCancion({ c, onClose }: { c: Cancion; onClose: () => void }) {
   return (
     <Modal title={c.titulo} onClose={onClose}>
       <p className="muted">{[c.artista, c.album, c.anio || ""].filter(Boolean).join(" · ")}</p>
-      <h3>Tu nota</h3>
-      <Estrellas valor={notaDe(c.id)} onChange={valorar} size={24} />
+      <h3>Tu nota{notaDe(c.id) > 0 ? ` (${notaTxt(notaDe(c.id))})` : ""}</h3>
+      <Estrellas valor={notaDe(c.id)} onChange={valorar} size={24} texto={false} />
       <Estado c={e}>{({ st, listas }) => (
         <ul className="info-cancion">
           <li><strong>Reproducida:</strong> {st ? `${st.plays} ${st.plays === 1 ? "vez" : "veces"} en este navegador` : "todavía no"}</li>

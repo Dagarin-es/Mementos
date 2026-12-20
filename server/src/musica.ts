@@ -281,6 +281,9 @@ export function apuntarEscucha(c: { id: string; title: string; artist?: string; 
       plays = plays + excluded.plays, last_played = CASE WHEN excluded.plays > 0 THEN excluded.last_played ELSE last_played END,
       listened_ms = listened_ms + excluded.listened_ms`)
     .run(c.id, c.title.slice(0, 300), (c.artist ?? "").slice(0, 300), (c.album ?? "").slice(0, 300), c.reproduccion ? 1 : 0, c.reproduccion ? Date.now() : 0, ms);
+  // 0.19: cada reproducción con su fecha (calendario y «Tu año»)
+  if (c.reproduccion) db.prepare("INSERT INTO music_listens (song_id, title, artist, album, at) VALUES (?, ?, ?, ?, ?)")
+    .run(c.id, c.title.slice(0, 300), (c.artist ?? "").slice(0, 300), (c.album ?? "").slice(0, 300), Date.now());
 }
 export const estadisticaCancion = (id: string) => db.prepare("SELECT * FROM music_stats WHERE song_id = ?").get(id) as EstadisticaCancion | undefined;
 export function estadisticasMusica() {

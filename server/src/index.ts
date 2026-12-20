@@ -13,6 +13,7 @@ import { buscar } from "./buscar.js";
 import * as musica from "./musica.js";
 import * as letras from "./letras.js";
 import * as diario from "./diario.js";
+import * as copiaauto from "./copiaauto.js";
 import * as trakt from "./trakt.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -266,6 +267,37 @@ app.get("/api/tmdb/tv/:id/temporada/:n", async (req) => {
   const p = req.params as Record<string, string>;
   return envolver(() => diario.temporada(Number(p.id), Number(p.n)));
 });
+app.get("/api/buscar-local", async (req) => {
+  const q = String(((req.query ?? {}) as Record<string, string>).q ?? "").trim();
+  if (q.length < 2) return { podcasts: [], episodios: [] };
+  const like = `%${q.replace(/[%_\\]/g, (c) => "\\" + c)}%`;
+  return {
+    podcasts: db.prepare("SELECT id, title, image_url FROM podcasts WHERE title LIKE ? ESCAPE '\\' OR author LIKE ? ESCAPE '\\' ORDER BY title LIMIT 30").all(like, like),
+    episodios: db.prepare(`SELECT e.id, e.podcast_id, e.title, p.title AS podcast, COALESCE(e.image_url, p.image_url) AS image_url FROM episodes e
+      JOIN podcasts p ON p.id = e.podcast_id WHERE e.title LIKE ? ESCAPE '\\' ORDER BY e.pub_date DESC LIMIT 40`).all(like),
+  };
+});
+app.get("/api/diario/estrenos", async () => envolver(() => diario.estrenos()));
+app.get("/api/tmdb/:tipo/:id/donde", async (req) => {
+  const p = req.params as Record<string, string>;
+  return envolver(() => diario.dondeVer(tipoDe(p.tipo), Number(p.id)));
+});
+app.get("/api/tmdb/tv/:id/temporada/:t/capitulo/:e", async (req) => {
+  const p = req.params as Record<string, string>;
+  return envolver(() => diario.capitulo(Number(p.id), Number(p.t), Number(p.e)));
+});
+// Lo escuchado (podcasts enteros y reproducciones de música con fecha) para el calendario
+app.get("/api/escuchas", async (req) => {
+  const q = req.query as Record<string, string>;
+  const desde = Number(q.desde) || Date.now() - 800 * 86400_000;
+  const podcasts = db.prepare(`SELECT e.id, e.title AS titulo, p.title AS podcast, e.listened_at AS at, COALESCE(e.image_url, p.image_url) AS imagen
+    FROM episodes e JOIN podcasts p ON p.id = e.podcast_id WHERE e.listened_at >= ? ORDER BY e.listened_at`).all(desde);
+  const musica = db.prepare("SELECT song_id AS id, title AS titulo, artist AS artista, album, at FROM music_listens WHERE at >= ? ORDER BY at").all(desde);
+  return { podcasts, musica };
+});
+app.get("/api/copia/auto", async () => copiaauto.ajustes());
+app.put("/api/copia/auto", async (req) => envolver(async () => copiaauto.guardar(body<Record<string, unknown>>(req))));
+app.post("/api/copia/auto/ahora", async () => envolver(async () => ({ fichero: copiaauto.hacerCopia(), ...copiaauto.ajustes() })));
 app.get("/api/diario", async (req) => diario.lista((req.query as Record<string, string>).tipo));
 app.post("/api/diario", async (req) => envolver(() => diario.crear((req.body ?? {}) as Record<string, unknown>)));
 app.put("/api/diario/:id", async (req) => envolver(() => {
@@ -440,4 +472,5 @@ process.on("SIGINT", close);
 
 await app.listen({ port: PORT, host: "0.0.0.0" });
 trakt.iniciarAuto();
+copiaauto.iniciarAuto();
 app.log.info(`Mementos ${APP_VERSION} escuchando en el puerto ${PORT}`);

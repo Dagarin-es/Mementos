@@ -261,10 +261,16 @@ export function counters() {
     JOIN list_podcasts lp ON lp.podcast_id = e.podcast_id WHERE ${NEW_EP} GROUP BY lp.list_id`).all() as { id: number; n: number }[];
   const byPodcast = db.prepare(`SELECT e.podcast_id AS id, COUNT(*) AS n FROM episodes e WHERE ${NEW_EP} GROUP BY e.podcast_id`)
     .all() as { id: number; n: number }[];
+  // 0.19: episodios sin escuchar (todos, no solo los nuevos): total y por lista
+  const sinTotal = (db.prepare("SELECT COUNT(*) AS n FROM episodes e WHERE e.played = 0").get() as { n: number }).n;
+  const sinLista = db.prepare(`SELECT lp.list_id AS id, COUNT(*) AS n FROM episodes e
+    JOIN list_podcasts lp ON lp.podcast_id = e.podcast_id WHERE e.played = 0 GROUP BY lp.list_id`).all() as { id: number; n: number }[];
   return {
     novedades: total,
     listas: Object.fromEntries(byList.map((r) => [r.id, r.n])),
     podcasts: Object.fromEntries(byPodcast.map((r) => [r.id, r.n])),
+    sinEscuchar: sinTotal,
+    sinEscucharListas: Object.fromEntries(sinLista.map((r) => [r.id, r.n])),
   };
 }
 
@@ -370,8 +376,10 @@ export function exportBackup() {
     diario: (db.prepare("SELECT * FROM media_items ORDER BY id").all() as Record<string, unknown>[]).map((m) => ({
       tipo: m.tipo, tmdbId: m.tmdb_id, titulo: m.titulo, anio: m.anio, poster: m.poster, sinopsis: m.sinopsis, estado: m.estado, nota: m.nota,
       comentario: m.comentario, vistoEn: m.visto_en, eps: JSON.parse(String(m.eps)), totalEps: m.total_eps,
-      liked: !!m.liked, estreno: m.estreno, epsFechas: JSON.parse(String(m.eps_fechas ?? "{}")),
+      liked: !!m.liked, estreno: m.estreno, epsFechas: JSON.parse(String(m.eps_fechas ?? "{}")), revistas: JSON.parse(String(m.revistas ?? "[]")),
     })),
+    // 0.19: cada escucha de música con su fecha
+    musicaEscuchas: db.prepare("SELECT song_id AS id, title, artist, album, at FROM music_listens ORDER BY at").all(),
   };
 }
 const lists_ = lists;
@@ -418,8 +426,13 @@ export async function importBackup(b: ReturnType<typeof exportBackup> | Record<s
       try {
         diario.crear({ tipo: m.tipo, tmdb_id: m.tmdbId, titulo: m.titulo, anio: m.anio, poster: m.poster, sinopsis: m.sinopsis, estado: m.estado, nota: m.nota,
           comentario: m.comentario, visto_en: m.vistoEn, eps: m.eps, total_eps: m.totalEps,
-          liked: m.liked, estreno: m.estreno, eps_fechas: m.epsFechas });
+          liked: m.liked, estreno: m.estreno, eps_fechas: m.epsFechas, revistas: m.revistas });
       } catch { /* una ficha rara no impide importar el resto */ }
+    }
+    for (const m of (o.musicaEscuchas ?? []) as { id: string; title: string; artist: string; album: string; at: number }[]) {
+      if (!m?.id || !Number.isFinite(m.at)) continue;
+      const ya = db.prepare("SELECT 1 FROM music_listens WHERE song_id = ? AND at = ?").get(m.id, m.at);
+      if (!ya) db.prepare("INSERT INTO music_listens (song_id, title, artist, album, at) VALUES (?, ?, ?, ?, ?)").run(m.id, String(m.title ?? ""), String(m.artist ?? ""), String(m.album ?? ""), m.at);
     }
     for (const t of (o.escucha ?? []) as { feed: string; guid: string; day: string; ms: number }[]) {
       const id = epId(t);

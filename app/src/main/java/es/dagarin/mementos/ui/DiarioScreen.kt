@@ -338,7 +338,7 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
             if (ocupado) Text("Marcando los capítulos con su fecha de estreno…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (m.sinopsis.isNotBlank()) Text(m.sinopsis, style = MaterialTheme.typography.bodyMedium)
             if (m.estado == "visto") {
-                Text("Tu nota", fontWeight = FontWeight.Bold)
+                Text(if (m.nota > 0) "Tu nota (${m.nota})" else "Tu nota", fontWeight = FontWeight.Bold)
                 Estrellas(m.nota, tam = 27.dp) { cambiar(m.copy(nota = it)) }
                 OutlinedTextField(comentario, { comentario = it }, label = { Text("Tu comentario") }, minLines = 2, modifier = Modifier.fillMaxWidth().onFocusChanged {
                     if (!it.isFocused && comentario != m.comentario) cambiar(m.copy(comentario = comentario))

@@ -23,7 +23,6 @@ export function HeartsPage() {
 
   return (
     <div>
-      <div className="toolbar"><h1 className="large-title">Corazones</h1></div>
       {eps === null ? <p className="muted">Cargando…</p> : eps.length === 0 ? (
         <div className="empty card">
           <p><strong>Aún no hay ninguno.</strong></p>

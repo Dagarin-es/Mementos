@@ -47,11 +47,11 @@ export interface ListaM { id: string; nombre: string; canciones: number; segundo
 export interface NotaMusica { song_id: string; rating: number; title: string; artist: string; album: string; album_id: string | null; cover: string | null; seconds: number }
 export type TipoMedia = "tv" | "movie";
 export type EstadoMedia = "pendiente" | "viendo" | "visto" | "dejada";
-export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean }
+export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean; capsPorTemporada: Record<string, number> }
 export interface ItemDiario {
   id: number; tipo: TipoMedia; tmdb_id: number; titulo: string; anio: number; poster: string | null; sinopsis: string;
   estado: EstadoMedia; nota: number; comentario: string; visto_en: number; eps: string[]; total_eps: number;
-  liked: boolean; estreno: string; eps_fechas: Record<string, number>;
+  liked: boolean; estreno: string; eps_fechas: Record<string, number>; revistas: number[];
 }
 export interface ResultadoTmdb { tmdbId: number; tipo: TipoMedia; titulo: string; anio: number; poster: string | null; sinopsis: string; estreno: string }
 export interface EstadoTrakt { tieneApp: boolean; conectado: boolean; usuario: string; ultima?: number }
@@ -59,7 +59,16 @@ export interface CodigoTrakt { device_code: string; user_code: string; verificat
 export interface ProgresoTrakt { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; nuevos: number; actualizados: number; sinId: number; mensaje: string; detalle?: string }
 export interface DetalleTmdb extends ResultadoTmdb { temporadas: { n: number; capitulos: number; nombre: string }[]; totalEps: number }
 export interface CapituloTmdb { n: number; titulo: string; fecha: string }
-export interface Contadores { novedades: number; listas: Record<number, number>; podcasts: Record<number, number> }
+export interface Plataforma { nombre: string; logo: string | null }
+export interface DondeVer { link: string; suscripcion: Plataforma[]; alquiler: Plataforma[]; compra: Plataforma[] }
+export interface CapituloInfo { t: number; e: number; titulo: string; sinopsis: string; fecha: string; duracion: number; imagen: string | null; nota: number }
+export interface Estreno { id: number; tipo: TipoMedia; titulo: string; poster: string | null; fecha: string; detalle: string; origen: "serie" | "pendiente" }
+export interface Escuchas {
+  podcasts: { id: number; titulo: string; podcast: string; at: number; imagen: string | null }[];
+  musica: { id: string; titulo: string; artista: string; album: string; at: number }[];
+}
+export interface AjustesCopia { horas: number; carpeta: string; ultima: number; ultimoError: string }
+export interface Contadores { novedades: number; listas: Record<number, number>; podcasts: Record<number, number>; sinEscuchar: number; sinEscucharListas: Record<number, number> }
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -139,6 +148,15 @@ export const api = {
   tmdbBuscar: (q: string, tipo: TipoMedia) => call<ResultadoTmdb[]>("GET", `/api/tmdb/buscar?tipo=${tipo}&q=${encodeURIComponent(q)}`),
   tmdbDetalle: (tipo: TipoMedia, id: number) => call<DetalleTmdb>("GET", `/api/tmdb/${tipo}/${id}`),
   tmdbTemporada: (id: number, n: number) => call<CapituloTmdb[]>("GET", `/api/tmdb/tv/${id}/temporada/${n}`),
+  diarioTodo: () => call<ItemDiario[]>("GET", "/api/diario"),
+  dondeVer: (tipo: TipoMedia, id: number) => call<DondeVer>("GET", `/api/tmdb/${tipo}/${id}/donde`),
+  capitulo: (id: number, t: number, e: number) => call<CapituloInfo>("GET", `/api/tmdb/tv/${id}/temporada/${t}/capitulo/${e}`),
+  estrenos: () => call<Estreno[]>("GET", "/api/diario/estrenos"),
+  escuchas: () => call<Escuchas>("GET", "/api/escuchas"),
+  copiaAuto: () => call<AjustesCopia>("GET", "/api/copia/auto"),
+  copiaAutoGuardar: (b: Partial<{ horas: number; carpeta: string }>) => call<AjustesCopia>("PUT", "/api/copia/auto", b),
+  copiaAutoAhora: () => call<AjustesCopia & { fichero: string }>("POST", "/api/copia/auto/ahora"),
+  buscarLocal: (q: string) => call<{ podcasts: { id: number; title: string; image_url: string | null }[]; episodios: { id: number; podcast_id: number; title: string; podcast: string; image_url: string | null }[] }>("GET", `/api/buscar-local?q=${encodeURIComponent(q)}`),
   diario: (tipo: TipoMedia) => call<ItemDiario[]>("GET", `/api/diario?tipo=${tipo}`),
   diarioNuevo: (b: Partial<ItemDiario>) => call<ItemDiario>("POST", "/api/diario", b),
   diarioCambiar: (id: number, b: Partial<ItemDiario>) => call<ItemDiario>("PUT", `/api/diario/${id}`, b),

@@ -7,6 +7,7 @@ import { onProgressSaved, play } from "../player";
 import { NotaChip } from "../notas";
 import { Check, Close, DoneAll, Grid, Play, Plus, Refresh, Rows, Search, Trash, Warn } from "../icons";
 import { refreshCounters, useCounters } from "../counters";
+import { CabAcciones } from "../cabecera";
 
 export function Home() {
   const [listas, setListas] = useState<Lista[]>([]);
@@ -15,9 +16,8 @@ export function Home() {
   const [cont, setCont] = useState<Episode[]>([]);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const [opml, setOpml] = useState<{ texto: string; nombre: string } | null>(null);
+  const [anadiendo, setAnadiendo] = useState(false);
   const [fallidos, setFallidos] = useState<{ titulo: string; error: string }[] | null>(null);
-  const file = useRef<HTMLInputElement>(null);
   const counters = useCounters();
   const [orden, setOrden] = useState<Orden>(() => leerGuardado("ordenPodcasts", ORDENES_PODCASTS, "az"));
   const elegirOrden = (o: Orden) => { localStorage.setItem("ordenPodcasts", o); setOrden(o); };
@@ -108,29 +108,6 @@ export function Home() {
     }
   };
 
-  const pickOpml = async (f: File | undefined) => {
-    if (!f) return;
-    const texto = await f.text();
-    setOpml({ texto, nombre: "" });
-    if (file.current) file.current.value = "";
-  };
-  const importOpml = async () => {
-    if (!opml) return;
-    const { texto, nombre } = opml;
-    setOpml(null);
-    setBusy("Importando… (puede tardar un poco)");
-    try {
-      const r = await api.importarOpml(texto, nombre.trim() || undefined);
-      notify(`Importados ${r.añadidos} podcasts`);
-      if (r.fallidos.length) setFallidos(r.fallidos.map((x) => ({ titulo: x.titulo ?? x.url, error: x.error })));
-      load();
-    } catch (err) {
-      notify((err as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const marcarEscuchado = async (p: Podcast) => {
     if (!(await confirmar({ titulo: `¿Marcar «${p.title}» como escuchado?`, texto: "Todos sus episodios quedan como escuchados y salen de Novedades.", aceptar: "Marcar" }))) return;
     await api.todoEscuchado(p.id);
@@ -151,31 +128,21 @@ export function Home() {
 
   return (
     <div>
-      <div className="toolbar">
-        <h1 className="large-title">Podcasts</h1>
-      </div>
-      <div className="toolbar">
-        <form onSubmit={add} className="addfeed">
-          <input type="text" placeholder="Título del podcast o dirección del feed" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Título del podcast o dirección del feed" />
-          <button className="primary" disabled={!!busy}>{url.trim() && !esDireccion(url.trim()) ? <><Search /> Buscar</> : "Añadir"}</button>
-        </form>
-        <div className="toolbar-actions">
-          <button onClick={refreshAll} disabled={!!busy} title="Buscar episodios nuevos en todos"><Refresh /> Buscar nuevos</button>
-          <button onClick={() => file.current?.click()} disabled={!!busy}>Importar OPML</button>
-          <a className="button" href={`/api/opml${lista ? `?lista=${lista}` : ""}`} download>Exportar OPML</a>
-          <input ref={file} type="file" accept=".opml,.xml,text/xml,text/x-opml,application/xml" hidden onChange={(e) => pickOpml(e.target.files?.[0])} />
-        </div>
-      </div>
+      <CabAcciones>
+        <button className="glass-btn glass" onClick={cambiarVista} title={enLista ? "Ver en mosaico" : "Ver en lista"} aria-label={enLista ? "Ver en mosaico" : "Ver en lista"}>{enLista ? <Grid /> : <Rows />}</button>
+        <button className={`glass-btn glass${busy === "Actualizando…" ? " girando" : ""}`} onClick={refreshAll} disabled={!!busy} title="Buscar episodios nuevos en todos" aria-label="Buscar episodios nuevos"><Refresh /></button>
+        <button className="glass-btn glass pill" onClick={() => setAnadiendo(true)}><Plus /> Añadir</button>
+      </CabAcciones>
       {busy && <p className="busy">{busy}</p>}
 
-      {listas.length > 0 && (
+      {(
         <div className="chips" role="tablist">
           <button className={lista === 0 ? "chip on" : "chip"} onClick={() => setLista(0)}>
-            Todos{counters.novedades ? <span className="count" title="Nuevos">{counters.novedades}</span> : null}
+            Todos{counters.sinEscuchar ? <span className="count" title="Episodios sin escuchar">{counters.sinEscuchar}</span> : null}
           </button>
           {listas.map((l) => (
             <button key={l.id} className={lista === l.id ? "chip on" : "chip"} onClick={() => setLista(l.id)}>
-              {l.name}{counters.listas[l.id] ? <span className="count" title="Nuevos">{counters.listas[l.id]}</span> : null}
+              {l.name}{counters.sinEscucharListas[l.id] ? <span className="count" title="Episodios sin escuchar">{counters.sinEscucharListas[l.id]}</span> : null}
             </button>
           ))}
         </div>
@@ -211,14 +178,11 @@ export function Home() {
 
       <section>
         <div className="section-head">
-          <h2>{lista ? listas.find((l) => l.id === lista)?.name ?? "Podcasts" : "Podcasts"}</h2>
           <SortMenu opciones={ORDENES_PODCASTS} valor={orden} onPick={elegirOrden} />
-          <button className="glass-btn glass" onClick={cambiarVista} title={enLista ? "Ver en mosaico" : "Ver en lista"}
-            aria-label={enLista ? "Ver en mosaico" : "Ver en lista"}>{enLista ? <Grid /> : <Rows />}</button>
         </div>
         {podcastsOrd === null ? <p className="muted">Cargando…</p> : podcastsOrd.length === 0 ? (
           <p className="empty">{lista ? "Esta lista está vacía. Añade podcasts desde la página de cada uno (Listas…) o en la pestaña Listas." :
-            "Aún no tienes podcasts. Pega arriba la dirección de un feed o importa el OPML de tu reproductor."}</p>
+            "Aún no tienes podcasts. Pulsa «Añadir» para pegar la dirección de un feed o buscarlo por título (el OPML se importa en Ajustes → Podcasts)."}</p>
         ) : enLista ? (
           <ul className="podcast-rows">
             {podcastsOrd.map((p) => (
@@ -270,15 +234,13 @@ export function Home() {
           </ul>
         </Modal>
       )}
-      {opml && (
-        <Modal title="Importar OPML" onClose={() => setOpml(null)} actions={<>
-          <button onClick={() => setOpml(null)}>Cancelar</button>
-          <button className="primary" onClick={importOpml}>Importar</button>
-        </>}>
-          <p>Se añadirán los podcasts del fichero que aún no tengas.</p>
-          <label>Guardarlos también como lista (opcional)
-            <input placeholder="Nombre de la lista" value={opml.nombre} onChange={(e) => setOpml({ ...opml, nombre: e.target.value })} />
-          </label>
+      {anadiendo && (
+        <Modal title="Añadir un podcast" onClose={() => setAnadiendo(false)}>
+          <form onSubmit={async (e) => { await add(e); setAnadiendo(false); }} className="addfeed">
+            <input autoFocus type="text" placeholder="Título del podcast o dirección del feed" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Título del podcast o dirección del feed" />
+            <button className="primary" disabled={!!busy || !url.trim()}>{url.trim() && !esDireccion(url.trim()) ? <><Search /> Buscar</> : "Añadir"}</button>
+          </form>
+          <p className="muted small">Escribe el título para buscarlo (Apple Podcasts y fyyd) o pega la dirección del feed.</p>
         </Modal>
       )}
       {fallidos && (

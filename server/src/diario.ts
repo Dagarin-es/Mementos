@@ -8,7 +8,7 @@ export type Estado = "pendiente" | "viendo" | "visto" | "dejada";
 export interface Item {
   id: number; tipo: Tipo; tmdb_id: number; titulo: string; anio: number; poster: string | null; sinopsis: string;
   estado: Estado; nota: number; comentario: string; visto_en: number; eps: string[]; total_eps: number; created_at: number; updated_at: number;
-  liked: boolean; estreno: string; eps_fechas: Record<string, number>;
+  liked: boolean; estreno: string; eps_fechas: Record<string, number>; revistas: number[];
 }
 export interface Resultado { tmdbId: number; tipo: Tipo; titulo: string; anio: number; poster: string | null; sinopsis: string; estreno: string }
 
@@ -78,7 +78,7 @@ export async function temporada(id: number, n: number) {
 }
 
 /** Temporadas y próxima emisión de una serie, para la vista de lista. Se guarda en memoria 12 horas (no se toca la base de datos). */
-export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean }
+export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean; capsPorTemporada: Record<string, number> }
 const cacheInfo = new Map<number, { t: number; v: InfoSerie }>();
 export async function infoSeries(ids: number[]): Promise<Record<number, InfoSerie>> {
   const out: Record<number, InfoSerie> = {};
@@ -95,6 +95,7 @@ export async function infoSeries(ids: number[]): Promise<Record<number, InfoSeri
           temporadas: ((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0 && (s.episode_count > 0 || s.air_date)).length,
           proxima: String(n?.air_date ?? ""), proximaT: Number(n?.season_number ?? 0), proximaE: Number(n?.episode_number ?? 0),
           enEmision: j.in_production === true && j.status !== "Ended" && j.status !== "Canceled",
+          capsPorTemporada: Object.fromEntries(((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0).map((s) => [String(s.season_number), Number(s.episode_count ?? 0)])),
         };
         cacheInfo.set(id, { t: Date.now(), v }); out[id] = v;
       } catch { /* sin datos de esa serie */ }
@@ -104,9 +105,66 @@ export async function infoSeries(ids: number[]): Promise<Record<number, InfoSeri
   return out;
 }
 
+/** Dónde ver una serie o película en España (TMDB, datos de JustWatch). Caché en memoria 12 horas. */
+export interface Plataforma { nombre: string; logo: string | null }
+export interface DondeVer { link: string; suscripcion: Plataforma[]; alquiler: Plataforma[]; compra: Plataforma[] }
+const cacheDonde = new Map<string, { t: number; v: DondeVer }>();
+export async function dondeVer(tipo: Tipo, id: number): Promise<DondeVer> {
+  const k = `${tipo}:${id}`; const c = cacheDonde.get(k);
+  if (c && Date.now() - c.t < 12 * 3600_000) return c.v;
+  const j = await tmdb(`/${tipo}/${id}/watch/providers`);
+  const es = j?.results?.ES ?? {};
+  const mapa = (a: any[] | undefined): Plataforma[] => (a ?? []).map((p) => ({ nombre: String(p.provider_name ?? ""), logo: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : null })).filter((p) => p.nombre);
+  const v: DondeVer = { link: String(es.link ?? ""), suscripcion: mapa(es.flatrate), alquiler: mapa(es.rent), compra: mapa(es.buy) };
+  cacheDonde.set(k, { t: Date.now(), v }); return v;
+}
+
+/** Ficha de un capítulo (para la ventana emergente). */
+export async function capitulo(id: number, t: number, e: number) {
+  const j = await tmdb(`/tv/${id}/season/${t}/episode/${e}`);
+  return {
+    t, e, titulo: String(j.name ?? ""), sinopsis: String(j.overview ?? ""), fecha: String(j.air_date ?? ""), duracion: Number(j.runtime ?? 0),
+    imagen: j.still_path ? `https://image.tmdb.org/t/p/w300${j.still_path}` : null, nota: Math.round(Number(j.vote_average ?? 0) * 10) / 10,
+  };
+}
+
+/** Próximos estrenos: siguiente capítulo de las series empezadas (viendo o vistas, no dejadas) y fecha de las pendientes. */
+export interface Estreno { id: number; tipo: Tipo; titulo: string; poster: string | null; fecha: string; detalle: string; origen: "serie" | "pendiente" }
+const cacheEstreno = new Map<string, { t: number; v: { fecha: string; detalle: string } }>();
+export async function estrenos(): Promise<Estreno[]> {
+  const hoy = new Date().toISOString().slice(0, 10);
+  const todos = lista().filter((i) => i.tmdb_id > 0 && i.estado !== "dejada");
+  const series = todos.filter((i) => i.tipo === "tv" && (i.estado === "viendo" || i.estado === "visto"));
+  const pend = todos.filter((i) => i.estado === "pendiente");
+  const out: Estreno[] = [];
+  const info = await infoSeries(series.map((i) => i.tmdb_id)).catch(() => ({} as Record<number, InfoSerie>));
+  for (const i of series) {
+    const f = info[i.tmdb_id];
+    if (f?.proxima && f.proxima >= hoy) out.push({ id: i.id, tipo: "tv", titulo: i.titulo, poster: i.poster, fecha: f.proxima, detalle: f.proximaT ? `T${f.proximaT}·E${f.proximaE}` : "Próximo capítulo", origen: "serie" });
+  }
+  let n = 0;
+  const obrero = async () => {
+    while (n < pend.length) {
+      const i = pend[n++]; const k = `${i.tipo}:${i.tmdb_id}`; let v = cacheEstreno.get(k);
+      if (!v || Date.now() - v.t > 12 * 3600_000) {
+        try {
+          const j = await tmdb(`/${i.tipo}/${i.tmdb_id}`);
+          const fecha = i.tipo === "tv" ? String(j.next_episode_to_air?.air_date ?? j.first_air_date ?? "") : String(j.release_date ?? "");
+          v = { t: Date.now(), v: { fecha, detalle: i.tipo === "tv" ? (j.next_episode_to_air ? `T${j.next_episode_to_air.season_number}·E${j.next_episode_to_air.episode_number}` : "Estreno") : "Estreno" } };
+          cacheEstreno.set(k, v);
+        } catch { continue; }
+      }
+      if (v.v.fecha && v.v.fecha >= hoy) out.push({ id: i.id, tipo: i.tipo, titulo: i.titulo, poster: i.poster, fecha: v.v.fecha, detalle: v.v.detalle, origen: "pendiente" });
+    }
+  };
+  await Promise.all([obrero(), obrero(), obrero(), obrero(), obrero(), obrero()]);
+  return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+
 // ---------- Diario ----------
 const json = <T,>(s: string, vacio: T): T => { try { return JSON.parse(s) ?? vacio; } catch { return vacio; } };
-const fila = (r: any): Item => ({ ...r, eps: json<string[]>(r.eps, []), eps_fechas: json<Record<string, number>>(r.eps_fechas, {}), liked: !!r.liked });
+const fila = (r: any): Item => ({ ...r, eps: json<string[]>(r.eps, []), eps_fechas: json<Record<string, number>>(r.eps_fechas, {}), revistas: json<number[]>(r.revistas, []), liked: !!r.liked });
+const revistasLimpias = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v.map(Number).filter((x) => Number.isFinite(x) && x > 0))].sort((a, b) => a - b) : []);
 const fechasLimpias = (v: unknown, eps: string[]): Record<string, number> => {
   const o: Record<string, number> = {};
   if (v && typeof v === "object") for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (eps.includes(k) && Number.isFinite(x) && Number(x) > 0) o[k] = Number(x);
@@ -140,12 +198,12 @@ export function crear(b: Record<string, unknown>): Item {
   }
   const estado = ESTADOS.has(String(b.estado)) ? String(b.estado) : "pendiente";
   const ahora = Date.now();
-  const r = db.prepare(`INSERT INTO media_items (tipo, tmdb_id, titulo, anio, poster, sinopsis, estado, nota, comentario, visto_en, eps, total_eps, created_at, updated_at, liked, estreno, eps_fechas)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+  const r = db.prepare(`INSERT INTO media_items (tipo, tmdb_id, titulo, anio, poster, sinopsis, estado, nota, comentario, visto_en, eps, total_eps, created_at, updated_at, liked, estreno, eps_fechas, revistas)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     tipo, tmdbId, titulo, Number.isInteger(b.anio) ? b.anio as number : 0, typeof b.poster === "string" && b.poster ? b.poster : null, String(b.sinopsis ?? ""),
     estado, b.nota === undefined ? 0 : notaValida(b.nota), String(b.comentario ?? ""), Number.isFinite(b.visto_en) ? Number(b.visto_en) : (estado === "visto" ? ahora : 0),
     JSON.stringify(Array.isArray(b.eps) ? b.eps.map(String) : []), Number.isInteger(b.total_eps) ? b.total_eps as number : 0, ahora, ahora,
-    b.liked ? 1 : 0, String(b.estreno ?? ""), JSON.stringify(fechasLimpias(b.eps_fechas, Array.isArray(b.eps) ? b.eps.map(String) : [])));
+    b.liked ? 1 : 0, String(b.estreno ?? ""), JSON.stringify(fechasLimpias(b.eps_fechas, Array.isArray(b.eps) ? b.eps.map(String) : [])), JSON.stringify(revistasLimpias(b.revistas)));
   return uno(Number(r.lastInsertRowid))!;
 }
 
@@ -167,6 +225,7 @@ export function cambiar(id: number, b: Record<string, unknown>): Item {
   if (b.visto_en !== undefined) n.visto_en = Number(b.visto_en) || 0;
   if (b.liked !== undefined) n.liked = !!b.liked;
   if (b.estreno !== undefined) n.estreno = String(b.estreno);
+  if (b.revistas !== undefined) n.revistas = revistasLimpias(b.revistas);
   if (Array.isArray(b.eps)) n.eps = b.eps.map(String);
   if (b.eps_fechas !== undefined || Array.isArray(b.eps)) n.eps_fechas = fechasLimpias(b.eps_fechas ?? n.eps_fechas, n.eps);
   if (b.titulo !== undefined && String(b.titulo).trim()) n.titulo = String(b.titulo).trim();
@@ -180,8 +239,8 @@ export function cambiar(id: number, b: Record<string, unknown>): Item {
     else if (n.eps.length > 0 && (n.estado === "pendiente" || n.estado === "visto") && n.total_eps > 0) { n.estado = "viendo"; n.visto_en = 0; }
     else if (n.eps.length > 0 && n.estado === "pendiente") n.estado = "viendo";
   }
-  db.prepare("UPDATE media_items SET titulo=?, anio=?, sinopsis=?, estado=?, nota=?, comentario=?, visto_en=?, eps=?, total_eps=?, updated_at=?, liked=?, estreno=?, eps_fechas=? WHERE id=?")
-    .run(n.titulo, n.anio, n.sinopsis, n.estado, n.nota, n.comentario, n.visto_en, JSON.stringify(n.eps), n.total_eps, Date.now(), n.liked ? 1 : 0, n.estreno, JSON.stringify(n.eps_fechas), id);
+  db.prepare("UPDATE media_items SET titulo=?, anio=?, sinopsis=?, estado=?, nota=?, comentario=?, visto_en=?, eps=?, total_eps=?, updated_at=?, liked=?, estreno=?, eps_fechas=?, revistas=? WHERE id=?")
+    .run(n.titulo, n.anio, n.sinopsis, n.estado, n.nota, n.comentario, n.visto_en, JSON.stringify(n.eps), n.total_eps, Date.now(), n.liked ? 1 : 0, n.estreno, JSON.stringify(n.eps_fechas), JSON.stringify(n.revistas), id);
   return uno(id)!;
 }
 

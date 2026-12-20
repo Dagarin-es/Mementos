@@ -72,6 +72,11 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE media_items ADD COLUMN liked INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE media_items ADD COLUMN estreno TEXT NOT NULL DEFAULT '';
    ALTER TABLE media_items ADD COLUMN eps_fechas TEXT NOT NULL DEFAULT '{}';`,
+  // 0.19: volver a ver (fechas extra de cada visionado, JSON [ms]) y cada escucha de música con su fecha (para el calendario y «Tu año»).
+  `ALTER TABLE media_items ADD COLUMN revistas TEXT NOT NULL DEFAULT '[]';
+   CREATE TABLE music_listens (
+     id INTEGER PRIMARY KEY, song_id TEXT NOT NULL, title TEXT NOT NULL, artist TEXT NOT NULL DEFAULT '', album TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL);
+   CREATE INDEX music_listens_at ON music_listens (at);`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

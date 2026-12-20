@@ -4,7 +4,6 @@ import { ColaVista } from "./Music";
 export function ColaPage() {
   return (
     <div>
-      <div className="toolbar"><h1 className="large-title">En cola</h1></div>
       <ColaVista musica={false} />
     </div>
   );

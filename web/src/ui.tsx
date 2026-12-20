@@ -13,7 +13,7 @@ export function Cover({ src, alt, size }: { src: string | null | undefined; alt:
 }
 
 /** Ventana modal con <dialog>. */
-export function Modal({ title, onClose, children, actions, className, cabecera }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; className?: string; cabecera?: ReactNode }) {
+export function Modal({ title, onClose, children, actions, className, cabecera, icono }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; className?: string; cabecera?: ReactNode; icono?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -24,7 +24,7 @@ export function Modal({ title, onClose, children, actions, className, cabecera }
   }, []);
   return (
     <dialog ref={ref} className={`modal${className ? ` ${className}` : ""}`} onCancel={(e) => { e.preventDefault(); onClose(); }}>
-      {cabecera ? <div className="modal-cab"><h2>{title}</h2>{cabecera}</div> : <h2>{title}</h2>}
+      {cabecera ? <div className="modal-cab"><h2>{title}</h2>{cabecera}</div> : icono ? <h2 className="modal-titulo-grande">{icono}<span>{title}</span></h2> : <h2>{title}</h2>}
       {children && <div className="modal-body">{children}</div>}
       <div className="modal-actions">{actions ?? <button onClick={onClose}>Cerrar</button>}</div>
     </dialog>
@@ -81,7 +81,7 @@ export function GlassCover({ src, alt, size }: { src: string | null | undefined;
 }
 
 /** Botón de cristal con el menú de ordenar. */
-export function SortMenu({ opciones, valor, onPick }: { opciones: Orden[]; valor: Orden; onPick: (o: Orden) => void }) {
+export function SortMenu({ opciones, valor, onPick, etiquetas }: { opciones: Orden[]; valor: Orden; onPick: (o: Orden) => void; etiquetas?: Partial<Record<Orden, string>> }) {
   const [abierto, setAbierto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -97,7 +97,7 @@ export function SortMenu({ opciones, valor, onPick }: { opciones: Orden[]; valor
         <ul className="menu glass" role="menu">
           {opciones.map((o) => (
             <li key={o}><button role="menuitemradio" aria-checked={o === valor} className={o === valor ? "on" : ""}
-              onClick={() => { setAbierto(false); onPick(o); }}>{o === valor ? "✓ " : ""}{ETIQUETAS[o]}</button></li>
+              onClick={() => { setAbierto(false); onPick(o); }}>{o === valor ? "✓ " : ""}{etiquetas?.[o] ?? ETIQUETAS[o]}</button></li>
           ))}
         </ul>
       )}

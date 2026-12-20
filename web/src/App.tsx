@@ -18,7 +18,9 @@ import { MusicaPage } from "./screens/Music";
 import { restaurarMusica, stop } from "./player";
 import { useCounters } from "./counters";
 import { useTema, iconoUrl } from "./theme";
-import { Book, Film, Gear, Heart, Mic, Music, QueueNext, Tv } from "./icons";
+import { Book, Film, Gear, Heart, Mic, Music, QueueNext, Search, Tv } from "./icons";
+import { huecoRef } from "./cabecera";
+import { BuscarPage } from "./screens/Buscar";
 
 // Avisos breves en la parte de abajo.
 let toastListener: (t: string) => void = () => {};
@@ -58,6 +60,13 @@ const SECCIONES = [
   { id: "libros", nombre: "Libros", icono: <Book />, href: "#/libros" },
 ];
 
+/** Título de la cabecera según la sección. */
+const TITULOS: Record<string, { nombre: string; icono: React.ReactNode }> = {
+  podcasts: { nombre: "Podcasts", icono: <Mic /> }, musica: { nombre: "Música", icono: <Music /> }, series: { nombre: "Series", icono: <Tv /> },
+  peliculas: { nombre: "Películas", icono: <Film /> }, libros: { nombre: "Libros", icono: <Book /> }, ajustes: { nombre: "Ajustes", icono: <Gear /> },
+  buscar: { nombre: "Buscar", icono: <Search /> },
+};
+
 function Shell({ route, user, onLogout, toast, clearToast }: {
   route: string; user: string; onLogout: () => void; toast: string | null; clearToast: () => void;
 }) {
@@ -70,7 +79,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   useEffect(() => {
     if (section === "musica") api.musica().then((m) => setMusicaOk(!!m.usuario && !!(m.urlLocal || m.urlExterna)), () => setMusicaOk(undefined));
   }, [section]);
-  const seccion = ["musica", "series", "peliculas", "libros", "ajustes"].includes(section) ? section : "podcasts";
+  const seccion = ["musica", "series", "peliculas", "libros", "ajustes", "buscar"].includes(section) ? section : "podcasts";
   const visibles = usePestanas();
   const dock = SECCIONES.filter((s) => visibles.includes(s.id as never));
   // Si la sección de inicio (Podcasts) está oculta, se entra por la primera que se vea
@@ -84,7 +93,8 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   else if (section === "corazones") page = <HeartsPage />;
   else if (section === "cola") page = <ColaPage />;
   else if (section === "listas") page = <ListsPage />;
-  else if (section === "ajustes") page = <Settings user={user} onLogout={onLogout} pestana={(["podcasts", "musica"].includes(arg) ? arg : "general") as PestanaAjustes} />;
+  else if (section === "buscar") page = <BuscarPage ambito={arg} />;
+  else if (section === "ajustes") page = <Settings user={user} onLogout={onLogout} pestana={(["podcasts", "musica", "series"].includes(arg) ? arg : "general") as PestanaAjustes} />;
   else if (section === "musica" && musicaOk) page = <MusicaPage sub={arg} arg={arg2} />;
   else if (!section && visibles.length === 0) page = (
     <div className="soon card"><h1>Sin pestañas</h1><p className="muted">Has ocultado todas las pestañas. Puedes volver a mostrarlas en Ajustes → General.</p>
@@ -103,8 +113,10 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   return (
     <div className="app">
       <header className="webbar glass">
-        <a href="#/" className="brand"><img src={iconoUrl(tema.icono)} alt="" width={34} height={34} />Mementos</a>
-        <a href={section === "musica" ? "#/ajustes/musica" : seccion === "podcasts" ? "#/ajustes/podcasts" : "#/ajustes"} className={`glass-btn glass${section === "ajustes" ? " is-on" : ""}`} title="Ajustes" aria-label="Ajustes"><Gear /></a>
+        <a href="#/" className="brand" title="Mementos" aria-label="Mementos"><img src={iconoUrl(tema.icono)} alt="" width={34} height={34} /></a>
+        <h1 className="cab-titulo">{TITULOS[seccion]?.icono}<span>{TITULOS[seccion]?.nombre}</span></h1>
+        <div className="cab-acciones" ref={huecoRef} />
+        <a href={section === "musica" ? "#/ajustes/musica" : seccion === "podcasts" ? "#/ajustes/podcasts" : seccion === "series" || seccion === "peliculas" ? "#/ajustes/series" : "#/ajustes"} className={`glass-btn glass${section === "ajustes" ? " is-on" : ""}`} title="Ajustes" aria-label="Ajustes"><Gear /></a>
       </header>
       <main className="content">
         {seccion === "podcasts" && section !== "podcast" && (
@@ -116,6 +128,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
               aria-current={section === "corazones" ? "page" : undefined}><Heart on={section === "corazones"} /></a>
             <a href="#/cola" className={`seg seg-icon${section === "cola" ? " is-on" : ""}`} title="En cola" aria-label="En cola"
               aria-current={section === "cola" ? "page" : undefined}><QueueNext /></a>
+            <a href="#/buscar/podcasts" className="seg seg-icon" title="Buscar en podcasts" aria-label="Buscar en podcasts"><Search /></a>
           </nav>
         )}
         {page}
@@ -126,9 +139,12 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
             <a key={s.id} href={s.href} className={`dock-item${seccion === s.id ? " is-on" : ""}`} aria-current={seccion === s.id ? "page" : undefined}>
               {s.icono}
               <span className="dock-label">{s.nombre}</span>
-              {s.id === "podcasts" && counters.novedades > 0 && <span className="dock-badge">{counters.novedades > 99 ? "99+" : counters.novedades}</span>}
+              {s.id === "podcasts" && counters.sinEscuchar > 0 && <span className="dock-badge" title="Episodios sin escuchar">{counters.sinEscuchar > 999 ? "999+" : counters.sinEscuchar}</span>}
             </a>
           ))}
+          <a href="#/buscar" className={`dock-item${seccion === "buscar" ? " is-on" : ""}`} aria-label="Búsqueda global" aria-current={seccion === "buscar" ? "page" : undefined}>
+            <Search /><span className="dock-label">Buscar</span>
+          </a>
         </div>
       </nav>
       <PlayerBar />
