@@ -12,7 +12,10 @@ data class ResultadoTmdb(val tmdbId: Long, val tipo: String, val titulo: String,
 data class TemporadaTmdb(val n: Int, val capitulos: Int)
 data class DetalleTmdb(val temporadas: List<TemporadaTmdb>) { val totalEps get() = temporadas.sumOf { it.capitulos } }
 /** Temporadas y próxima emisión de una serie, para la vista de lista (se guardan en memoria 12 horas). */
-data class InfoSerie(val temporadas: Int, val proxima: String, val proximaT: Int, val proximaE: Int)
+data class InfoSerie(val temporadas: Int, val proxima: String, val proximaT: Int, val proximaE: Int, val capsPorTemporada: Map<Int, Int> = emptyMap())
+data class DondeVer(val link: String, val suscripcion: List<String>, val alquiler: List<String>, val compra: List<String>) { val vacio get() = suscripcion.isEmpty() && alquiler.isEmpty() && compra.isEmpty() }
+data class CapInfo(val titulo: String, val sinopsis: String, val fecha: String, val duracion: Int, val imagen: String?, val nota: Double)
+data class Estreno(val tmdbId: Long, val tipo: String, val titulo: String, val poster: String?, val fecha: String, val detalle: String, val pendiente: Boolean)
 data class CapituloTmdb(val n: Int, val titulo: String, val fecha: String = "")
 
 class TmdbError(mensaje: String) : Exception(mensaje)
@@ -28,14 +31,14 @@ class TmdbApi(private val ajustes: Ajustes) {
 
     private suspend fun pedir(ruta: String, params: Map<String, String> = emptyMap()): JSONObject = withContext(Dispatchers.IO) {
         val k = ajustes.tmdbClave
-        if (k.isBlank()) throw TmdbError("Falta la clave de TMDB (Ajustes → General)")
+        if (k.isBlank()) throw TmdbError("Falta la clave de TMDB (Ajustes → Series y películas)")
         val b = "https://api.themoviedb.org/3$ruta".toHttpUrl().newBuilder().addQueryParameter("language", "es-ES")
         params.forEach { (a, v) -> b.addQueryParameter(a, v) }
         val rb = Request.Builder().header("Accept", "application/json")
         if (k.length > 40) rb.header("Authorization", "Bearer $k") else b.addQueryParameter("api_key", k)
         try {
             cli.newCall(rb.url(b.build()).build()).execute().use { r ->
-                if (r.code == 401) throw TmdbError("TMDB no acepta la clave. Revísala en Ajustes → General")
+                if (r.code == 401) throw TmdbError("TMDB no acepta la clave. Revísala en Ajustes → Series y películas")
                 if (!r.isSuccessful) throw TmdbError("TMDB respondió ${r.code}")
                 JSONObject(r.body?.string().orEmpty())
             }
@@ -67,7 +70,8 @@ class TmdbApi(private val ajustes: Ajustes) {
         val n = j.optJSONObject("next_episode_to_air")
         val v = InfoSerie(
             (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.count { it.optInt("season_number") > 0 && (it.optInt("episode_count") > 0 || it.optString("air_date").isNotBlank()) },
-            n?.optString("air_date").orEmpty().takeIf { it != "null" }.orEmpty(), n?.optInt("season_number") ?: 0, n?.optInt("episode_number") ?: 0)
+            n?.optString("air_date").orEmpty().takeIf { it != "null" }.orEmpty(), n?.optInt("season_number") ?: 0, n?.optInt("episode_number") ?: 0,
+            (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }.filter { it.optInt("season_number") > 0 && it.optInt("episode_count") > 0 }.associate { it.getInt("season_number") to it.getInt("episode_count") })
         cacheInfo[id] = System.currentTimeMillis() to v
         return v
     }
@@ -87,6 +91,26 @@ class TmdbApi(private val ajustes: Ajustes) {
         val d = if (tipo == "tv") j.optJSONArray("seasons")?.let { a -> DetalleTmdb((0 until a.length()).map { a.getJSONObject(it) }
             .filter { it.optInt("season_number") > 0 && it.optInt("episode_count") > 0 }.map { TemporadaTmdb(it.getInt("season_number"), it.getInt("episode_count")) }) } ?: DetalleTmdb(emptyList()) else null
         return r to d
+    }
+
+    private val cacheDonde = mutableMapOf<String, Pair<Long, DondeVer>>()
+
+    /** Dónde verla en España (TMDB / JustWatch): suscripción, alquiler y compra. */
+    suspend fun dondeVer(tipo: String, id: Long): DondeVer? {
+        val k = "$tipo/$id"
+        cacheDonde[k]?.let { (t, v) -> if (System.currentTimeMillis() - t < 12 * 3600_000L) return v }
+        val es = runCatching { pedir("/$tipo/$id/watch/providers") }.getOrNull()?.optJSONObject("results")?.optJSONObject("ES") ?: return null
+        fun nombres(c: String) = es.optJSONArray(c)?.let { a -> (0 until a.length()).map { a.getJSONObject(it).optString("provider_name") } }.orEmpty()
+        val v = DondeVer(es.optString("link"), nombres("flatrate"), nombres("rent"), nombres("buy"))
+        cacheDonde[k] = System.currentTimeMillis() to v
+        return v
+    }
+
+    /** Información de un capítulo (título, sinopsis, fecha, duración, imagen y nota media). */
+    suspend fun capitulo(id: Long, t: Int, e: Int): CapInfo {
+        val j = pedir("/tv/$id/season/$t/episode/$e")
+        return CapInfo(j.optString("name"), j.optString("overview"), j.optString("air_date").takeIf { it != "null" }.orEmpty(), j.optInt("runtime"),
+            j.optString("still_path").takeIf { it.isNotBlank() && it != "null" }?.let { "https://image.tmdb.org/t/p/w300$it" }, j.optDouble("vote_average", 0.0))
     }
 
     suspend fun temporada(id: Long, n: Int): List<CapituloTmdb> {

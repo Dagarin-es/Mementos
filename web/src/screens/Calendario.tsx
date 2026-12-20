@@ -2,7 +2,7 @@
 // Dos filtros de «qué» (Vistas / Próximos estrenos) y cuatro de «de qué» (Series, Películas, Podcasts, Música): se puede tener uno o varios pulsados.
 // Colores: verde = terminada, rojo = dejada, azul = en curso, ámbar = próximo estreno. Series y películas se distinguen además por su icono.
 import { useEffect, useMemo, useState } from "react";
-import { api, type Escuchas, type Estreno, type ItemDiario, type TipoMedia } from "../api";
+import { api, type Escuchas, type Estreno, type ItemDiario } from "../api";
 import { Modal } from "../ui";
 import { Back, Calendar as IcoCal, Film, Mic, Music, Tv } from "../icons";
 
@@ -43,7 +43,7 @@ function entradas(items: ItemDiario[], estrenos: Estreno[], esc: Escuchas | null
   return out;
 }
 
-export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: TipoMedia; onClose: () => void; onAbrir: (i: ItemDiario) => void }) {
+export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: Clase; onClose: () => void; onAbrir: (i: ItemDiario) => void }) {
   const [items, setItems] = useState<ItemDiario[] | null>(null);
   const [estrenos, setEstrenos] = useState<Estreno[]>([]);
   const [esc, setEsc] = useState<Escuchas | null>(null);

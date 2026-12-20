@@ -126,10 +126,20 @@ data class MediaItemDiario(
     val vistoEn: Long = 0, val eps: String = "", val totalEps: Int = 0, val updatedAt: Long = 0,
     /** 0.18: corazón, día de estreno (AAAA-MM-DD) y fecha de visionado de cada capítulo («1x1:ms,1x2:ms»). */
     val liked: Boolean = false, val estreno: String = "", val epsFechas: String = "",
+    /** 0.19: fechas de cada vez que la has vuelto a ver (ms separados por comas). */
+    @ColumnInfo(defaultValue = "") val revistas: String = "",
 ) {
+    val volverAVer: List<Long> get() = revistas.split(",").mapNotNull { it.toLongOrNull() }.sorted()
     val capitulos: Set<String> get() = eps.split(",").filter { it.isNotBlank() }.toSet()
     val fechas: Map<String, Long> get() = epsFechas.split(",").mapNotNull { p -> p.split(":").takeIf { it.size == 2 }?.let { (k, v) -> v.toLongOrNull()?.let { k to it } } }.toMap()
 }
+
+/** 0.19: cada reproducción de música con su fecha (calendario y «Tu año»). */
+@Entity(tableName = "music_listens", indices = [Index("at")])
+data class MusicListen(@PrimaryKey(autoGenerate = true) val id: Long = 0, val songId: String, val titulo: String, val artista: String = "", val at: Long)
+
+/** Un episodio escuchado entero, con lo justo para pintarlo en el calendario. */
+data class EscuchaPodcast(val id: Long, val titulo: String, val podcast: String, val at: Long, val imagen: String?)
 
 fun fechasATexto(m: Map<String, Long>) = m.entries.joinToString(",") { "${it.key}:${it.value}" }
 
@@ -224,6 +234,37 @@ interface MementosDao {
 
     @Query("SELECT * FROM media_items WHERE tipo = :tipo AND tmdbId = 0 AND titulo = :titulo AND anio = :anio LIMIT 1")
     suspend fun diarioManual(tipo: String, titulo: String, anio: Int): MediaItemDiario?
+
+    @Query("SELECT * FROM media_items ORDER BY id")
+    fun diarioTodoFlow(): Flow<List<MediaItemDiario>>
+
+    @Insert
+    suspend fun insertMusicListen(l: MusicListen)
+
+    @Query("SELECT * FROM music_listens WHERE at >= :desde ORDER BY at")
+    suspend fun musicListensDesde(desde: Long): List<MusicListen>
+
+    @Query("SELECT COUNT(*) FROM music_listens WHERE songId = :id AND at = :at")
+    suspend fun musicListenExiste(id: String, at: Long): Int
+
+    @Query("SELECT e.id AS id, e.title AS titulo, p.title AS podcast, e.listenedAt AS at, COALESCE(e.imageUrl, p.imageUrl) AS imagen FROM episodes e JOIN podcasts p ON p.id = e.podcastId WHERE e.listenedAt >= :desde ORDER BY e.listenedAt")
+    suspend fun escuchasPodcastDesde(desde: Long): List<EscuchaPodcast>
+
+    @Query("SELECT l.listId AS id, COUNT(*) AS n FROM episodes e JOIN list_podcasts l ON l.podcastId = e.podcastId WHERE e.played = 0 GROUP BY l.listId")
+    fun sinEscucharPorLista(): Flow<List<IdCount>>
+
+    @Query("SELECT * FROM podcasts WHERE title LIKE :q ESCAPE '\\' OR author LIKE :q ESCAPE '\\' ORDER BY title LIMIT 30")
+    suspend fun buscarPodcasts(q: String): List<Podcast>
+
+    @Query("SELECT e.id AS id, e.title AS titulo, p.title AS podcast, e.pubDate AS at, COALESCE(e.imageUrl, p.imageUrl) AS imagen FROM episodes e JOIN podcasts p ON p.id = e.podcastId WHERE e.title LIKE :q ESCAPE '\\' ORDER BY e.pubDate DESC LIMIT 40")
+    suspend fun buscarEpisodios(q: String): List<EscuchaPodcast>
+
+    @Query("SELECT * FROM media_items WHERE titulo LIKE :q ESCAPE '\\' AND (:tipo = '' OR tipo = :tipo) ORDER BY titulo LIMIT 60")
+    suspend fun buscarDiario(q: String, tipo: String): List<MediaItemDiario>
+
+    /** Episodios sin escuchar: total y por lista (para los contadores). */
+    @Query("SELECT COUNT(*) FROM episodes WHERE played = 0")
+    fun sinEscucharTotal(): Flow<Int>
 
     @Insert
     suspend fun diarioInsert(m: MediaItemDiario): Long
@@ -459,7 +500,7 @@ interface MementosDao {
     suspend fun deleteMusicGroup(id: String)
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class], version = 10, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class, MusicListen::class], version = 11, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -498,6 +539,15 @@ abstract class MementosDb : RoomDatabase() {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `music_songs` (`id` TEXT NOT NULL, `titulo` TEXT NOT NULL, `artista` TEXT NOT NULL, `album` TEXT NOT NULL, `albumId` TEXT, `pista` INTEGER NOT NULL, `anio` INTEGER NOT NULL, `segundos` INTEGER NOT NULL, `caratula` TEXT, `plays` INTEGER NOT NULL, `lastPlayed` INTEGER NOT NULL, `listenedMs` INTEGER NOT NULL, `localPath` TEXT, `downloadedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `music_dl_groups` (`id` TEXT NOT NULL, `nombre` TEXT NOT NULL, `caratula` TEXT, `songIdsJson` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            }
+        }
+
+        /** 0.18 → 0.19: volver a ver y cada escucha de música con su fecha. */
+        val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE media_items ADD COLUMN revistas TEXT NOT NULL DEFAULT ''")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `music_listens` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `songId` TEXT NOT NULL, `titulo` TEXT NOT NULL, `artista` TEXT NOT NULL, `at` INTEGER NOT NULL)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_music_listens_at` ON `music_listens` (`at`)")
             }
         }
 

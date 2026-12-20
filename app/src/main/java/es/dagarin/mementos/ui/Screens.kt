@@ -740,7 +740,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
     var soloWifi by remember { mutableStateOf(ajustes.soloWifi) }
     var borrar by remember { mutableStateOf(ajustes.borrarEscuchados) }
     // Una pestaña por sección del menú inferior: General, Podcasts y Música
-    var pestana by rememberSaveable { mutableIntStateOf(pestanaInicial.coerceIn(0, 2)) }
+    var pestana by rememberSaveable { mutableIntStateOf(pestanaInicial.coerceIn(0, 3)) }
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = topOnly(),
@@ -752,7 +752,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
     ) { pad ->
         Column(Modifier.padding(pad)) {
         Segmented(
-            listOf(Segmento("General", 0, Icons.Default.Tune), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("Música", 0, Icons.Default.MusicNote)),
+            listOf(Segmento("General", 0, Icons.Default.Tune), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("Música", 0, Icons.Default.MusicNote), Segmento("Series y pelis", 0, Icons.Default.Tv)),
             pestana, { pestana = it }, Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
         )
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -786,8 +786,8 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                 }
             }
             if (pestana == 0) item { PestanasCard() }
-            if (pestana == 0) item { TmdbCard() }
-            if (pestana == 0) item { TraktCard() }
+            if (pestana == 3) item { TmdbCard() }
+            if (pestana == 3) item { TraktCard() }
             if (pestana == 1) item {
                 Column(Modifier.fillMaxWidth().tarjeta().padding(vertical = 8.dp)) {
                     Text("Novedades y descargas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
@@ -805,6 +805,8 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
             }
             if (pestana == 2) item { MusicaCard() }
             if (pestana == 0) item { BackupCard() }
+            if (pestana == 0) item { CopiaAutoCard() }
+            if (pestana == 1) item { OpmlCard() }
             if (pestana == 0) item { EstadisticasCard() }
             if (pestana == 1) item { EspacioCard() }
             if (pestana == 0) item {
@@ -1020,4 +1022,82 @@ private fun SleepDialog(activo: Boolean, onDismiss: () -> Unit, onSet: (Int) -> 
         },
         dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Cancelar") } },
     )
+}
+
+
+/** 0.19: copia automática en una carpeta que eliges (puede ser de Google Drive). Siempre incluye el diario. Independiente del servidor. */
+@Composable
+private fun CopiaAutoCard() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var horas by remember { mutableIntStateOf(es.dagarin.mementos.data.CopiaAuto.horas(ctx)) }
+    var carpeta by remember { mutableStateOf(es.dagarin.mementos.data.CopiaAuto.carpeta(ctx)) }
+    var ultima by remember { mutableLongStateOf(es.dagarin.mementos.data.CopiaAuto.ultima(ctx)) }
+    var error by remember { mutableStateOf(es.dagarin.mementos.data.CopiaAuto.error(ctx)) }
+    var estado by remember { mutableStateOf<String?>(null) }
+    var trabajando by remember { mutableStateOf(false) }
+    val elegir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching { ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        carpeta = uri.toString(); es.dagarin.mementos.data.CopiaAuto.guardar(ctx, horas, carpeta)
+    }
+    val opciones = listOf(0 to "Nunca", 12 to "12 h", 24 to "Cada día", 72 to "3 días", 168 to "Cada semana")
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Copia automática", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Guarda sola el archivo de copia (con tu diario de series y películas, lo escuchado y las fechas) en una carpeta. " +
+            "Para Google Drive, elige su carpeta en el selector: sale «Drive» en el menú lateral. Se guardan las últimas 14 copias. No depende del servidor.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Cada cuánto", fontWeight = FontWeight.SemiBold)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(opciones.size) { i -> val (h, t) = opciones[i]
+                FilterChip(horas == h, { horas = h; es.dagarin.mementos.data.CopiaAuto.guardar(ctx, h, carpeta) }, label = { Text(t) }) }
+        }
+        OutlinedButton(onClick = { elegir.launch(null) }) { Icon(Icons.Default.FolderOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (carpeta.isBlank()) "Elegir carpeta" else "Cambiar carpeta") }
+        if (carpeta.isNotBlank()) Text(android.net.Uri.decode(carpeta).substringAfterLast(":"), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        OutlinedButton(enabled = carpeta.isNotBlank() && !trabajando, onClick = {
+            trabajando = true; estado = "Guardando…"
+            scope.launch {
+                estado = runCatching { es.dagarin.mementos.data.CopiaAuto.hacerCopia(ctx) }.fold({ "Copia guardada: $it" }, { "No se pudo: ${it.message}" })
+                ultima = es.dagarin.mementos.data.CopiaAuto.ultima(ctx); trabajando = false
+            }
+        }) { Text("Hacer una copia ahora") }
+        if (trabajando) LinearProgressIndicator(Modifier.fillMaxWidth())
+        estado?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        if (ultima > 0) Text("Última copia: " + java.text.SimpleDateFormat("d MMM yyyy HH:mm", java.util.Locale("es", "ES")).format(java.util.Date(ultima)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (error.isNotBlank()) Text("Último fallo: $error", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+/** Importar y exportar suscripciones en OPML (antes estaba en la cabecera de Podcasts). */
+@Composable
+private fun OpmlCard() {
+    val ctx = LocalContext.current
+    val app = ctx.app
+    val scope = rememberCoroutineScope()
+    var estado by remember { mutableStateOf<String?>(null) }
+    var importDoc by remember { mutableStateOf<es.dagarin.mementos.data.OpmlDoc?>(null) }
+    val abrir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { app.repo.readOpml(ctx.contentResolver.openInputStream(uri) ?: error("No se pudo abrir el archivo")) } }
+                .onSuccess { importDoc = it }.onFailure { estado = "No parece un archivo OPML válido" }
+        }
+    }
+    val guardar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-opml")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            estado = runCatching { withContext(Dispatchers.IO) { app.repo.exportOpml(ctx.contentResolver.openOutputStream(uri) ?: error("No se pudo escribir"), null) } }
+                .fold({ "Exportados $it podcasts" }, { "No se pudo exportar: ${it.message}" })
+        }
+    }
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Importar y exportar (OPML)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("El OPML es el archivo de suscripciones que usan todas las apps de podcasts (por ejemplo, el de Pocket Casts).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = { abrir.launch(arrayOf("*/*")) }, Modifier.weight(1f)) { Icon(Icons.Default.FileOpen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Importar") }
+            OutlinedButton(onClick = { guardar.launch("mementos.opml") }, Modifier.weight(1f)) { Icon(Icons.Default.SaveAlt, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Exportar") }
+        }
+        estado?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
+    importDoc?.let { doc -> ImportOpmlDialog(doc) { importDoc = null } }
 }

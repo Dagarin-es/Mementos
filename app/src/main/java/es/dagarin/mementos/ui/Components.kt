@@ -278,7 +278,7 @@ enum class Seccion(val label: String, val icon: androidx.compose.ui.graphics.vec
 
 /** Menú inferior: píldora de cristal con las secciones (como la barra de Agendario). */
 @androidx.compose.runtime.Composable
-fun Dock(secciones: List<Seccion>, current: Seccion?, badge: Int, onSelect: (Seccion) -> Unit, modifier: Modifier = Modifier) {
+fun Dock(secciones: List<Seccion>, current: Seccion?, badge: Int, onSelect: (Seccion) -> Unit, modifier: Modifier = Modifier, buscando: Boolean = false, onBuscar: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().height(64.dp).glass().padding(4.dp)) {
         secciones.forEach { s ->
@@ -299,6 +299,22 @@ fun Dock(secciones: List<Seccion>, current: Seccion?, badge: Int, onSelect: (Sec
                 }
                 if (s == Seccion.PODCASTS && badge > 0) {
                     CountBadge(badge, Modifier.align(androidx.compose.ui.Alignment.TopCenter).offset(x = 16.dp, y = 2.dp))
+                }
+            }
+        }
+        // 0.19: búsqueda global, un icono más en el menú
+        if (onBuscar != null) {
+            Box(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
+                    .background(if (buscando) cs.primary.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { onBuscar() },
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Search, null, Modifier.size(24.dp), tint = if (buscando) LocalAcentoTexto.current else cs.onSurface)
+                    androidx.compose.material3.Text("Buscar", style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                        fontWeight = if (buscando) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        color = if (buscando) LocalAcentoTexto.current else cs.onSurface)
                 }
             }
         }

@@ -168,3 +168,12 @@ Dos entregas por versión, con el mismo número:
 - Ficha: carátula + fecha a la izquierda, `EstadosVertical` a la derecha centrado, corazón en la cabecera; `PanelDialog(ancha=true)`. Lista de series: `InfoSerie` de TMDB (temporadas, próxima emisión) en caché de memoria 12 h (`GET /api/diario/info-series`), sin cambios de base de datos.
 - Botón Sincronizar con Trakt junto al calendario (app y web).
 
+
+## Hecho en la 0.19.0 (decisiones)
+- **Calendario único** (app `ui/Calendario.kt`, web `screens/Calendario.tsx`): lo visto/escuchado y los próximos estrenos; filtros Vistas / Próximos estrenos y Series / Películas / Podcasts / Música (se abre con el tipo de la pestaña). Colores: **verde = terminada, rojo = dejada, azul = en curso, ámbar = estreno, gris = escuchado**; leyenda debajo. Las dejadas con solo `visto_en` también se marcan. Próximos estrenos: series viendo/vistas (no dejadas) con `next_episode_to_air` y pendientes con fecha futura.
+- **Dejadas con temporadas completas** salen también en Visto (`InfoSerie.capsPorTemporada`); orden por fecha de visionado o A–Z (guardado por tipo); enlaces TMDB/Trakt; **volver a ver** = `revistas` (Room v11, servidor migración 17; nunca pisa la primera fecha); ventana de capítulo (TMDB); **dónde verla** (TMDB `watch/providers`, ES) al añadir y en la ficha.
+- **Música con fecha**: cada reproducción que cuenta se guarda en `music_listens` (app) / `music_listens` (servidor). Sirve al calendario y a «Tu año».
+- **Cabeceras**: logo › icono y título › botones (lista/mosaico, actualizar, añadir, calendario) › ⋮. Podcasts: «+» abre pegar feed o buscar; OPML en Ajustes → Podcasts; segunda barra de listas con **sin escuchar** (Novedades muestra los nuevos); el menú inferior de Podcasts lleva el total sin escuchar. **Búsqueda global** = icono en el menú inferior (`ui/Buscar.kt`, web `#/buscar/<ámbito>`); la lupa de cada sección la abre acotada. Ajustes tiene la pestaña **Series y películas** (TMDB y Trakt).
+- **Copia automática** independiente en app (`data/CopiaAuto.kt`: WorkManager + carpeta del selector de Android, puede ser Drive, 14 copias) y servidor (`copiaauto.ts`: carpeta configurable, 14 copias). Siempre incluye el diario. La copia ahora conserva `dejada`, `revistas` y las escuchas de música.
+- «Tu nota (N)»: el número de estrellas entre paréntesis.
+- **Sin hacer**: aviso de estreno (opcional, desactivado por defecto). **Tu año en Mementos**: solo idea futura.

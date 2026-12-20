@@ -90,6 +90,8 @@ private fun Root() {
     }
 
     // Sección del menú inferior según la pantalla (null = pantallas sin menú: reproductor, ajustes)
+    val enBuscar = route?.startsWith("buscar") == true
+    val sinEscuchar by app.repo.dao.sinEscucharTotal().collectAsStateWithLifecycle(0)
     val seccion = when {
         route == "home" || route?.startsWith("podcast/") == true -> Seccion.PODCASTS
         route?.startsWith("musica/") == true -> Seccion.MUSICA
@@ -97,7 +99,7 @@ private fun Root() {
         else -> null
     }
     // Ajustes se abre en la pestaña de la sección en la que estás: Música 2, Podcasts 1, el resto General (el reproductor, según lo que suena)
-    val abrirAjustes = { nav.navigate("settings?tab=" + when { seccion == Seccion.MUSICA -> 2; seccion == Seccion.PODCASTS -> 1; route == "player" -> if (state.esMusica) 2 else 1; else -> 0 }) }
+    val abrirAjustes = { nav.navigate("settings?tab=" + when { seccion == Seccion.MUSICA -> 2; seccion == Seccion.PODCASTS -> 1; seccion == Seccion.SERIES || seccion == Seccion.PELICULAS -> 3; route == "player" -> if (state.esMusica) 2 else 1; else -> 0 }) }
     val notasMusica by app.repo.dao.musicRatings().collectAsStateWithLifecycle(emptyList())
     val notasPodcast by app.repo.dao.podcastRatings().collectAsStateWithLifecycle(emptyList())
     val mapaMusica = remember(notasMusica) { notasMusica.filter { it.rating > 0 }.associate { it.id to it.rating } }
@@ -142,6 +144,7 @@ private fun Root() {
                         onOpen = { nav.navigate("podcast/$it") },
                         onSettings = abrirAjustes,
                         onPlayer = { nav.navigate("player") },
+                        onBuscar = { nav.navigate("buscar?ambito=pod") },
                     )
                 }
                 composable("podcast/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
@@ -158,8 +161,20 @@ private fun Root() {
                         onSettings = abrirAjustes, onConfigurar = { nav.navigate("settings?tab=2") }, onDescargas = { nav.navigate("musica/descargas") },
                         onAlbum = { nav.navigate("musica/album/$it") }, onArtista = { nav.navigate("musica/artista/$it") }, onLista = { nav.navigate("musica/lista/$it") },
                     )
-                    else if (s == Seccion.SERIES || s == Seccion.PELICULAS) es.dagarin.mementos.ui.DiarioScreen(s, abrirAjustes) { nav.navigate("settings?tab=0") }
+                    else if (s == Seccion.SERIES || s == Seccion.PELICULAS) es.dagarin.mementos.ui.DiarioScreen(s, abrirAjustes, { nav.navigate("settings?tab=3") },
+                        onBuscar = { nav.navigate("buscar?ambito=" + if (s == Seccion.SERIES) "tv" else "movie") }, abrirId = es.dagarin.mementos.ui.PeticionDiario.id.also { es.dagarin.mementos.ui.PeticionDiario.id = 0L })
                     else SoonScreen(s, onSettings = abrirAjustes, onConfigurarMusica = { nav.navigate("settings?tab=2") })
+                }
+                composable("buscar?ambito={ambito}", arguments = listOf(navArgument("ambito") { type = NavType.StringType; defaultValue = "todo" })) { e ->
+                    es.dagarin.mementos.ui.BuscarScreen(
+                        ambitoInicial = e.arguments?.getString("ambito") ?: "todo", onSettings = abrirAjustes,
+                        onPodcast = { nav.navigate("podcast/$it") }, onPlayer = { nav.navigate("player") },
+                        onAlbum = { nav.navigate("musica/album/$it") }, onArtista = { nav.navigate("musica/artista/$it") },
+                        onDiario = { tipo, id ->
+                            es.dagarin.mementos.ui.PeticionDiario.id = id
+                            nav.navigate("seccion/" + if (tipo == "tv") "SERIES" else "PELICULAS") { popUpTo("home") { inclusive = false } }
+                        },
+                    )
                 }
                 composable("musica/descargas") { es.dagarin.mementos.ui.DescargasScreen({ nav.popBackStack() }, abrirAjustes) }
                 composable("musica/album/{id}") { AlbumScreen(it.arguments?.getString("id").orEmpty(), { nav.popBackStack() }, abrirAjustes, { a -> nav.navigate("musica/artista/$a") }) }
@@ -173,9 +188,10 @@ private fun Root() {
             if (state.mediaId != null && route != "player") {
                 MiniPlayer(onOpen = { nav.navigate("player") })
             }
-            if (seccion != null && visibles.isNotEmpty()) {
+            if ((seccion != null || enBuscar) && visibles.isNotEmpty()) {
                 Dock(
-                    secciones = visibles, current = seccion, badge = counts.sumOf { it.n },
+                    secciones = visibles, current = seccion, badge = sinEscuchar,
+                    buscando = enBuscar, onBuscar = { if (!enBuscar) nav.navigate("buscar?ambito=todo") { launchSingleTop = true } },
                     // Pulsar una sección lleva siempre a su página principal (se cierra lo que hubiera abierto dentro de ella)
                     onSelect = irASeccion,
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),

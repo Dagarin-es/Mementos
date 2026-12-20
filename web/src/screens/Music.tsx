@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type AlbumM, type ArtistaM, type Cancion, type ListaM } from "../api";
-import { Back, Grid, Heart, QueueNext, Refresh, Rows, Search, Close, Subtitles } from "../icons";
+import { Back, Calendar as IcoCal, Grid, Heart, QueueNext, Refresh, Rows, Search, Close, Subtitles } from "../icons";
+import { CabAcciones } from "../cabecera";
+import { Calendario } from "./Calendario";
 import { Estrellas, NotaChip, notaTxt, olvidarNotasMusica, ponerNotaCancion, useNotasMusica } from "../notas";
 import { Cover, GlassCover, Modal, confirmar } from "../ui";
 import { notify } from "../App";
@@ -232,16 +234,18 @@ function Biblioteca() {
   const [enLista, setEnLista] = useState(localStorage.getItem("musicaLista") === "1");
   const cambiarVista = () => { const v = !enLista; localStorage.setItem("musicaLista", v ? "1" : "0"); setEnLista(v); };
   const [recarga, setRecarga] = useState(0);
+  const [calendario, setCalendario] = useState(false);
   const releer = () => { cacheAlbumes = cacheArtistas = cacheListas = null; portadasListas.clear(); olvidarNotasMusica(); setRecarga((n) => n + 1); };
   return (
     <section className="musica">
-      <div className="musica-top">
-        <h1>Música</h1>
+      {calendario && <Calendario tipoInicial="musica" onClose={() => setCalendario(false)} onAbrir={() => {}} />}
+      <CabAcciones>
         <span className="musica-top-btns">
           <button className="glass-btn glass" onClick={cambiarVista} title={enLista ? "Ver en mosaico" : "Ver en lista"} aria-label={enLista ? "Ver en mosaico" : "Ver en lista"}>{enLista ? <Grid /> : <Rows />}</button>
           <button className="glass-btn glass" onClick={releer} title="Volver a leer la biblioteca" aria-label="Volver a leer la biblioteca"><Refresh /></button>
+          <button className="glass-btn glass" onClick={() => setCalendario(true)} title="Calendario" aria-label="Calendario"><IcoCal /></button>
         </span>
-      </div>
+      </CabAcciones>
       <nav className="segmented glass" aria-label="Música">
         {([["albumes", "Álbumes"], ["artistas", "Artistas"], ["listas", "Playlists"]] as const).map(([id, n]) => (
           <button key={id} className={`seg${tab === id ? " is-on" : ""}`} onClick={() => setTab(id)}>{n}</button>

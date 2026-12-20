@@ -270,10 +270,13 @@ fun MusicaScreen(onSettings: () -> Unit, onConfigurar: () -> Unit, onDescargas: 
     var recarga by remember { mutableIntStateOf(0) }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
-        SectionHeader("Música") {
+        var calendario by remember { mutableStateOf(false) }
+        if (calendario) CalendarioUnico(setOf("mus"), { calendario = false }) { }
+        SectionHeader("Música", Seccion.MUSICA.icon) {
             GlassIconButton(if (enLista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList, if (enLista) "Ver en mosaico" else "Ver en lista") { ajustes.setMusicaEnLista(!enLista) }
-            GlassIconButton(Icons.Default.Download, "Descargas de música") { onDescargas() }
             GlassIconButton(Icons.Default.Refresh, "Volver a leer la biblioteca") { api.olvidar(); recarga++ }
+            GlassIconButton(Icons.Default.Download, "Descargas de música") { onDescargas() }
+            GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendario = true }
             MenuAjustes(onSettings)
         }
         Segmented(

@@ -1,5 +1,30 @@
 # Cambios
 
+## 0.19.0 — 20 dic 2026
+**Series y películas**
+- **Calendario único** (app y web): lo visto y lo escuchado, y los próximos estrenos. Filtros «Vistas» y «Próximos estrenos» (uno o los dos) y Series / Películas / Podcasts / Música (cualquier combinación; se abre con el tipo de la pestaña desde la que lo pulsas). Título grande con icono, días con algo bien marcados, lista del día destacada, icono por tipo y **leyenda** debajo: verde = terminada, rojo = dejada, azul = en curso, ámbar = próximo estreno. Arreglado: no se marcaban las series ni películas **dejadas** que solo tenían una fecha.
+- **Próximos estrenos**: de las series que sigues (no dejadas) con próximo capítulo, y de lo pendiente con fecha futura (TMDB).
+- **Serie dejada con temporadas completas**: sale también en «Visto» (con «T1, T2 completas») y sigue en «Dejadas»; nunca en pendiente.
+- **Películas**: al marcar como vista ya sale siempre «día de estreno / hoy / otra fecha» (si la ficha no tenía el estreno, se pide a TMDB).
+- **Orden** de la lista (visto hace poco / hace mucho, A→Z, Z→A), **búsqueda** y enlaces **Ver en TMDB / Ver en Trakt** en la ficha.
+- **Volver a ver**: varias fechas por película o serie sin pisar la primera; van a la copia de seguridad y al calendario.
+- **Ventana por capítulo** (botón ⓘ en la ficha de la serie): sinopsis, fecha, duración, imagen y nota de TMDB.
+- **Dónde verla (España)**, de TMDB/JustWatch: al elegir una serie o película para añadirla (con botón «Añadir como pendiente») y en la ficha.
+- «Tu nota (N)»: al poner estrellas aparece el número entre paréntesis (app y web).
+
+**Cabeceras y navegación (app y web)**
+- Título con su icono a la derecha del logo; a la derecha, lista/mosaico, actualizar, añadir, calendario y ⋮. En Podcasts, «+» abre «pegar feed o buscar por título» y desaparece la barra de añadir; OPML pasa a Ajustes → Podcasts.
+- **Podcasts**: segunda barra con las listas y el número de episodios **sin escuchar** de cada una (en Novedades, los nuevos); el total sin escuchar sale en el icono de Podcasts del menú inferior.
+- **Búsqueda global** (icono nuevo en el menú inferior): podcasts, episodios, música, series y películas. La lupa de cada sección la abre ya acotada.
+- Ajustes: nueva pestaña **Series y películas** con TMDB y Trakt.
+
+**Copias y datos**
+- **Copia automática** (app y servidor, cada uno por su cuenta): frecuencia a elegir y carpeta (en la app, con el selector de Android, que puede ser de Google Drive; en el servidor, una carpeta que puede ser la de Drive sincronizada). Guarda las últimas 14; siempre incluye el diario.
+- **Cada escucha de música se guarda con su fecha** (Room v11, servidor migración 17) para el calendario y futuros resúmenes. Lo anterior no se puede reconstruir.
+- La copia de seguridad ahora conserva las series **dejadas** (la app las descartaba al importar), las fechas de «volver a ver» y las escuchas de música.
+- Dependencias sin cambios (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1); `npm audit` sin vulnerabilidades.
+- **No incluido**: aviso de estreno (opcional) — queda pendiente.
+
 ## 0.18.8 — 20 dic 2026
 - **Series: «Visto» marca cada capítulo en su fecha de estreno.** Antes, al marcar como vista una serie con varias temporadas solo salía una fecha. Ahora la opción «Día de estreno de cada capítulo» (o la fecha que elijas) marca todos los capítulos ya emitidos, cada uno con su fecha; los que ya tenían fecha la conservan. Si quedan capítulos sin emitir, la serie sigue en «Viendo» y se avisa.
 - **Nuevo estado «Dejada»** (Series y Películas, con su pestaña «Dejadas»): no vista y no pendiente. Conserva los capítulos vistos con sus fechas. En Trakt se marca como oculta (dejada) y, al importar, las series dejadas en Trakt entran como «Dejada». *(La orden para ocultar en Trakt está sin confirmar contra Trakt real.)*

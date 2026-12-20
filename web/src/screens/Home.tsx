@@ -5,11 +5,13 @@ import { confirmar, Cover, Modal, SortMenu } from "../ui";
 import { leerGuardado, ordenarPodcasts, ORDENES_PODCASTS, type Orden } from "../orden";
 import { onProgressSaved, play } from "../player";
 import { NotaChip } from "../notas";
-import { Check, Close, DoneAll, Grid, Play, Plus, Refresh, Rows, Search, Trash, Warn } from "../icons";
+import { Calendar as IcoCal, Check, Close, DoneAll, Grid, Play, Plus, Refresh, Rows, Search, Trash, Warn } from "../icons";
+import { Calendario } from "./Calendario";
 import { refreshCounters, useCounters } from "../counters";
 import { CabAcciones } from "../cabecera";
 
 export function Home() {
+  const [calendario, setCalendario] = useState(false);
   const [listas, setListas] = useState<Lista[]>([]);
   const [lista, setLista] = useState<number>(Number(localStorage.getItem("lista") ?? 0));
   const [podcasts, setPodcasts] = useState<Podcast[] | null>(null);
@@ -131,8 +133,10 @@ export function Home() {
       <CabAcciones>
         <button className="glass-btn glass" onClick={cambiarVista} title={enLista ? "Ver en mosaico" : "Ver en lista"} aria-label={enLista ? "Ver en mosaico" : "Ver en lista"}>{enLista ? <Grid /> : <Rows />}</button>
         <button className={`glass-btn glass${busy === "Actualizando…" ? " girando" : ""}`} onClick={refreshAll} disabled={!!busy} title="Buscar episodios nuevos en todos" aria-label="Buscar episodios nuevos"><Refresh /></button>
+        <button className="glass-btn glass" onClick={() => setCalendario(true)} title="Calendario" aria-label="Calendario"><IcoCal /></button>
         <button className="glass-btn glass pill" onClick={() => setAnadiendo(true)}><Plus /> Añadir</button>
       </CabAcciones>
+      {calendario && <Calendario tipoInicial="podcast" onClose={() => setCalendario(false)} onAbrir={() => {}} />}
       {busy && <p className="busy">{busy}</p>}
 
       {(

@@ -54,7 +54,9 @@ object Backup {
                     .put("eps", JSONArray(m.capitulos.toList())).put("totalEps", m.totalEps)
                     .put("liked", m.liked).put("estreno", m.estreno)
                     .put("epsFechas", JSONObject(m.fechas.mapValues { it.value }))
+                    .put("revistas", JSONArray(m.volverAVer))
             }))
+            .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).map { l -> JSONObject().put("id", l.songId).put("title", l.titulo).put("artist", l.artista).put("at", l.at) }))
             .put("miOrden", JSONArray(a.ordenManual.value.mapNotNull { id ->
                 val ep = dao.episode(id) ?: return@mapNotNull null
                 key(ep.podcastId, ep.guid)
@@ -137,12 +139,22 @@ object Backup {
             val eps = o.optJSONArray("eps")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
             Diario.crear(dao, MediaItemDiario(
                 tipo = tipo, tmdbId = tmdb, titulo = titulo, anio = anio, poster = o.optString("poster").takeIf { it.isNotBlank() && it != "null" },
-                sinopsis = o.optString("sinopsis"), estado = o.optString("estado").takeIf { it in setOf("pendiente", "viendo", "visto") } ?: "pendiente",
+                sinopsis = o.optString("sinopsis"), estado = o.optString("estado").takeIf { it in setOf("pendiente", "viendo", "visto", "dejada") } ?: "pendiente",
                 nota = o.optInt("nota").coerceIn(0, 10), comentario = o.optString("comentario"), vistoEn = o.optLong("vistoEn"),
                 eps = eps.joinToString(","), totalEps = o.optInt("totalEps"),
                 liked = o.optBoolean("liked"), estreno = o.optString("estreno"),
+                revistas = o.optJSONArray("revistas")?.let { a -> (0 until a.length()).map { a.optLong(it) }.filter { it > 0 }.joinToString(",") }.orEmpty(),
                 epsFechas = fechasATexto(o.optJSONObject("epsFechas")?.let { f -> f.keys().asSequence().associateWith { f.optLong(it) } }.orEmpty().filterKeys { it in eps }),
             ))
+        }
+        // 4c) Cada escucha de música con su fecha (no se repite la misma canción a la misma hora)
+        root.optJSONArray("musicaEscuchas")?.let { a ->
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                val id = o.optString("id"); val at = o.optLong("at")
+                if (id.isBlank() || at <= 0 || dao.musicListenExiste(id, at) > 0) continue
+                dao.insertMusicListen(MusicListen(songId = id, titulo = o.optString("title"), artista = o.optString("artist"), at = at))
+            }
         }
         // 5) «Mi orden» y ajustes
         val mo = root.optJSONArray("miOrden")

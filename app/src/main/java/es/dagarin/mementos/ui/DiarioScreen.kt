@@ -24,6 +24,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,7 +48,18 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private val ESTADOS = listOf("todo" to "Todo", "viendo" to "Viendo", "pendiente" to "Pendiente", "visto" to "Visto", "dejada" to "Dejadas", "corazon" to "")
+private val ESTADOS = listOf("todo" to "Todo", "viendo" to "Viendo", "pendiente" to "Pendiente", "visto" to "Visto", "dejada" to "Dejadas", "corazon" to "", "buscar" to "")
+private val ORDENES = listOf("Visto hace poco", "Visto hace mucho", "A → Z", "Z → A")
+
+/** Última vez que se vio algo de este título (episodio, película o repetición). */
+private fun ultimaVista(m: MediaItemDiario) = maxOf(m.vistoEn, m.fechas.values.maxOrNull() ?: 0L, m.volverAVer.maxOrNull() ?: 0L)
+
+/** Temporadas de una serie con todos sus capítulos vistos (según TMDB). */
+private fun temporadasCompletas(m: MediaItemDiario, inf: InfoSerie?): List<Int> {
+    if (m.tipo != "tv" || inf == null) return emptyList()
+    val vistos = m.capitulos
+    return inf.capsPorTemporada.filter { (t, n) -> n > 0 && (1..n).all { "${t}x$it" in vistos } }.keys.sorted()
+}
 
 
 // ───────── Fechas (a mediodía local, para que ningún huso horario cambie el día) ─────────
@@ -60,15 +74,16 @@ private fun fechaCorta(ms: Long) = diaDe(ms).format(java.time.format.DateTimeFor
 
 /** Series o películas: tu diario (pendiente, viendo, visto) con corazón, fecha, nota de 10 estrellas y comentario (solo si está vista) y capítulos vistos. Funciona sin servidor. */
 @Composable
-fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: () -> Unit) {
+fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: () -> Unit, onBuscar: () -> Unit = {}, abrirId: Long = 0L) {
     val app = LocalContext.current.app
     val tipo = if (seccion == Seccion.SERIES) "tv" else "movie"
     val uno = if (tipo == "tv") "serie" else "película"
     val items by app.repo.dao.diario(tipo).collectAsStateWithLifecycle(emptyList())
     var filtro by rememberSaveable { mutableIntStateOf(0) }
     var anadiendo by remember { mutableStateOf(false) }
-    var calendario by remember { mutableStateOf(false) }
-    var abierto by remember { mutableStateOf<Long?>(null) }
+    var abierto by remember { mutableStateOf<Long?>(abrirId.takeIf { it > 0 }) }
+    val ctx0 = LocalContext.current
+    var orden by remember { mutableIntStateOf(ctx0.getSharedPreferences("diario", 0).getInt("orden-$tipo", 0)) }
     var lista by remember { mutableStateOf(app.ajustes.diarioEnLista) }
     val ctx = LocalContext.current
     val prog by app.trakt.progreso.collectAsStateWithLifecycle()
@@ -76,34 +91,63 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
     val info = remember { mutableStateMapOf<Long, InfoSerie>() }
     // Para la vista de lista de series: temporadas y próxima emisión (de TMDB, de 4 en 4, guardadas en memoria)
     LaunchedEffect(lista, items.size) {
-        if (tipo == "tv" && lista && app.tmdb.configurado) {
-            val faltan = items.map { it.tmdbId }.filter { it > 0 && it !in info }.distinct()
+        if (tipo == "tv" && app.tmdb.configurado) {
+            // En lista se necesita de todas; si no, solo de las dejadas (para saber qué temporadas tienen completas)
+            val faltan = items.filter { lista || it.estado == "dejada" }.map { it.tmdbId }.filter { it > 0 && it !in info }.distinct()
             coroutineScope { faltan.chunked(4).forEach { g -> g.map { id -> async { app.tmdb.infoSerie(id)?.let { info[id] = it } } }.forEach { it.await() } } }
         }
     }
     @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
     fun sincronizar() {
-        if (!app.trakt.conectado) { aviso(ctx, "Trakt no está conectado: se conecta en Ajustes → Trakt."); onAjustesGenerales(); return }
+        if (!app.trakt.conectado) { aviso(ctx, "Trakt no está conectado: se conecta en Ajustes → Series y películas."); onAjustesGenerales(); return }
         kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             app.trakt.traer()
             val p = app.trakt.progreso.value
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { aviso(ctx, if (p.estado == "error") p.mensaje else "Trakt: ${p.nuevos} nuevos y ${p.actualizados} actualizados.") }
         }
     }
-    val mostrados = remember(items, filtro) { items.filter { filtro == 0 || (ESTADOS[filtro].first == "corazon" && it.liked) || it.estado == ESTADOS[filtro].first } }
+    val infoVer = info.toMap()
+    val mostrados = remember(items, filtro, orden, infoVer) {
+        val f = items.filter {
+            filtro == 0 || (ESTADOS[filtro].first == "corazon" && it.liked) || it.estado == ESTADOS[filtro].first ||
+                // Una serie dejada con temporadas completas también cuenta como vista (y sigue en Dejadas)
+                (ESTADOS[filtro].first == "visto" && it.estado == "dejada" && temporadasCompletas(it, infoVer[it.tmdbId]).isNotEmpty())
+        }
+        when (orden) {
+            0 -> f.sortedWith(compareByDescending<MediaItemDiario> { ultimaVista(it) }.thenBy { it.titulo.lowercase() })
+            1 -> f.sortedWith(compareBy<MediaItemDiario> { if (ultimaVista(it) == 0L) Long.MAX_VALUE else ultimaVista(it) }.thenBy { it.titulo.lowercase() })
+            2 -> f.sortedBy { it.titulo.lowercase() }
+            else -> f.sortedByDescending { it.titulo.lowercase() }
+        }
+    }
     val actual = items.firstOrNull { it.id == abierto }
-    fun sub(m: MediaItemDiario) = listOfNotNull(m.anio.takeIf { it > 0 }?.toString(), nombreEstado(m.estado)).joinToString(" · ")
+    fun sub(m: MediaItemDiario): String {
+        val comp = if (m.estado == "dejada" && ESTADOS[filtro].first == "visto") temporadasCompletas(m, infoVer[m.tmdbId]) else emptyList()
+        return listOfNotNull(m.anio.takeIf { it > 0 }?.toString(), nombreEstado(m.estado), comp.takeIf { it.isNotEmpty() }?.let { "T" + it.joinToString(", T") + " completas" }).joinToString(" · ")
+    }
+    var calendarioDe by remember { mutableStateOf(false) }
+    var menuOrden by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
-        SectionHeader(seccion.label) {
+        SectionHeader(seccion.label, seccion.icon) {
+            GlassIconButton(if (lista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList, if (lista) "Ver en mosaico" else "Ver en lista") { lista = !lista; app.ajustes.diarioEnLista = lista }
             if (sincronizando) Box(Modifier.size(44.dp).glass(), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
             else GlassIconButton(Icons.Default.Sync, "Sincronizar con Trakt") { sincronizar() }
-            GlassIconButton(Icons.Default.CalendarMonth, "Calendario de lo visto") { calendario = true }
-            GlassIconButton(if (lista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList, if (lista) "Ver en mosaico" else "Ver en lista") { lista = !lista; app.ajustes.diarioEnLista = lista }
             GlassIconButton(Icons.Default.Add, "Añadir $uno") { anadiendo = true }
+            Box {
+                GlassIconButton(Icons.AutoMirrored.Filled.Sort, "Ordenar") { menuOrden = true }
+                DropdownMenu(menuOrden, { menuOrden = false }, shape = RoundedCornerShape(18.dp)) {
+                    ORDENES.forEachIndexed { i, t ->
+                        DropdownMenuItem(text = { Text(t, fontWeight = if (i == orden) FontWeight.Bold else FontWeight.Normal) },
+                            leadingIcon = { if (i == orden) Icon(Icons.Default.Check, null, tint = LocalAcentoTexto.current) else Spacer(Modifier.size(24.dp)) },
+                            onClick = { menuOrden = false; orden = i; ctx.getSharedPreferences("diario", 0).edit().putInt("orden-$tipo", i).apply() })
+                    }
+                }
+            }
+            GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendarioDe = true }
             MenuAjustes(onSettings)
         }
-        Segmented(ESTADOS.map { Segmento(it.second, 0, if (it.first == "corazon") Icons.Default.Favorite else null) }, filtro, { filtro = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Segmented(ESTADOS.map { Segmento(it.second, 0, when (it.first) { "corazon" -> Icons.Default.Favorite; "buscar" -> Icons.Default.Search; else -> null }) }, filtro, { if (ESTADOS[it].first == "buscar") onBuscar() else filtro = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         if (mostrados.isEmpty()) {
             Column(Modifier.padding(16.dp).fillMaxWidth().tarjeta().padding(20.dp)) {
                 Text(if (items.isEmpty()) "Aún no hay ninguna $uno." else if (ESTADOS[filtro].first == "corazon") "Aún no has marcado ninguna con el corazón." else "Nada con ese estado.", fontWeight = FontWeight.Bold)
@@ -140,7 +184,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
         }
     }
     if (anadiendo) AnadirDialog(tipo, onAjustesGenerales, { anadiendo = false }) { abierto = it.id; anadiendo = false }
-    if (calendario) CalendarioDialog(seccion.label, items, { calendario = false }) { abierto = it; calendario = false }
+    if (calendarioDe) CalendarioUnico(setOf(tipo), { calendarioDe = false }) { abierto = it; calendarioDe = false }
     if (actual != null) FichaDiario(actual) { abierto = null }
 }
 
@@ -204,6 +248,7 @@ private fun AnadirDialog(tipo: String, onAjustes: () -> Unit, onDismiss: () -> U
 
     fun buscar() { if (q.isBlank()) return; busy = true; scope.launch {
         res = runCatching { app.tmdb.buscar(q, tipo) }.onFailure { aviso(ctx, it.message ?: "No se pudo buscar") }.getOrNull(); busy = false } }
+    var previa by remember { mutableStateOf<ResultadoTmdb?>(null) }
     fun elegir(r: ResultadoTmdb) { busy = true; scope.launch {
         val total = if (tipo == "tv") runCatching { app.tmdb.detalleSerie(r.tmdbId).totalEps }.getOrDefault(0) else 0
         onHecho(Diario.crear(app.repo.dao, MediaItemDiario(tipo = tipo, tmdbId = r.tmdbId, titulo = r.titulo, anio = r.anio, poster = r.poster, sinopsis = r.sinopsis, estreno = r.estreno, totalEps = total)))
@@ -212,11 +257,24 @@ private fun AnadirDialog(tipo: String, onAjustes: () -> Unit, onDismiss: () -> U
     PanelDialog("Añadir $uno", onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!app.tmdb.configurado) {
-                Text("Para buscar hace falta la clave gratuita de TMDB. En Ajustes → General te explico cómo conseguirla. Mientras tanto puedes añadirla a mano.",
+                Text("Para buscar hace falta la clave gratuita de TMDB. En Ajustes → Series y películas te explico cómo conseguirla. Mientras tanto puedes añadirla a mano.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { onDismiss(); onAjustes() }) { Text("Ir a Ajustes") }
             }
-            if (!mano) {
+            val pv = previa
+            if (pv != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Cover(pv.poster, pv.titulo, Modifier.width(96.dp).aspectRatio(2f / 3f), corner = 12.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(pv.titulo + if (pv.anio > 0) " (${pv.anio})" else "", fontWeight = FontWeight.Bold)
+                        Text(pv.sinopsis, maxLines = 8, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                DondeVerBox(tipo, pv.tmdbId)
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Button(enabled = !busy, onClick = { elegir(pv) }, modifier = Modifier.fillMaxWidth()) { Text("Añadir como pendiente") }
+                TextButton(onClick = { previa = null }, modifier = Modifier.fillMaxWidth()) { Text("Volver a los resultados") }
+            } else if (!mano) {
                 OutlinedTextField(q, { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Título de la $uno") },
                     leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(50),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search),
@@ -225,7 +283,7 @@ private fun AnadirDialog(tipo: String, onAjustes: () -> Unit, onDismiss: () -> U
                 res?.let { l ->
                     if (l.isEmpty()) Text("No hay resultados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     l.forEach { r ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy) { elegir(r) }.padding(vertical = 4.dp),
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy) { previa = r }.padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Cover(r.poster, r.titulo, Modifier.width(52.dp).aspectRatio(2f / 3f), corner = 8.dp)
                             Column(Modifier.weight(1f)) {
@@ -242,7 +300,7 @@ private fun AnadirDialog(tipo: String, onAjustes: () -> Unit, onDismiss: () -> U
                 Button(enabled = titulo.isNotBlank() && !busy, onClick = { busy = true; scope.launch {
                     onHecho(Diario.crear(app.repo.dao, MediaItemDiario(tipo = tipo, titulo = titulo.trim(), anio = anio.toIntOrNull() ?: 0))) } }) { Text("Añadir a mano") }
             }
-            if (app.tmdb.configurado) TextButton(onClick = { mano = !mano }) { Text(if (mano) "Volver a buscar en TMDB" else "No sale: añadir a mano") }
+            if (previa == null && app.tmdb.configurado) TextButton(onClick = { mano = !mano }) { Text(if (mano) "Volver a buscar en TMDB" else "No sale: añadir a mano") }
         }
     }
 }
@@ -283,7 +341,13 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
         title = { Text("¿Quitar «${m.titulo}» del diario?") }, text = { Text("Se borran también tu nota y tu comentario.") },
         confirmButton = { TextButton(onClick = { scope.launch { app.repo.dao.diarioBorrar(m.id); onDismiss() } }) { Text("Quitar") } },
         dismissButton = { TextButton(onClick = { borrar = false }) { Text("Cancelar") } })
-    val f0 = estrenoMs(m.estreno)
+    // Películas (y series) sin día de estreno guardado: se pide a TMDB para poder ofrecerlo al marcar como vista
+    var estrenoExtra by remember(inicial.id) { mutableStateOf("") }
+    LaunchedEffect(inicial.id) {
+        if (inicial.estreno.isBlank() && inicial.tmdbId > 0 && app.tmdb.configurado) runCatching { app.tmdb.ficha(inicial.tipo, inicial.tmdbId).first.estreno }.onSuccess { estrenoExtra = it }
+    }
+    val estrenoEf = m.estreno.ifBlank { estrenoExtra }
+    val f0 = estrenoMs(estrenoEf)
     val conCapitulos = m.tipo == "tv" && m.tmdbId > 0
     var ocupado by remember(inicial.id) { mutableStateOf(false) }
 
@@ -306,11 +370,16 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
         ocupado = false
     } }
     pidiendo?.let { que ->
-        PedirFecha(if (que == "visto") (if (m.tipo == "tv") "¿Cuándo la terminaste?" else "¿Cuándo la viste?") else "Cambiar la fecha",
+        PedirFecha(if (que == "visto") (if (m.tipo == "tv") "¿Cuándo la terminaste?" else "¿Cuándo la viste?") else if (que == "revisto") "¿Cuándo la volviste a ver?" else "Cambiar la fecha",
             if (que == "visto" && conCapitulos) "Día de estreno de cada capítulo" else if (f0 > 0) "Día de estreno (${fechaTxt(f0)})" else null,
             { e -> pidiendo = null
                 if (que == "visto" && conCapitulos) marcarSerieEntera(e)
-                else { val ms = if (e == -1L) f0 else e; cambiar(if (que == "visto") m.copy(estado = "visto", vistoEn = ms) else m.copy(vistoEn = ms)) } }, { pidiendo = null })
+                else { val ms = if (e == -1L) f0 else e
+                    cambiar(when (que) {
+                        "visto" -> m.copy(estado = "visto", vistoEn = ms, estreno = estrenoEf)
+                        "revisto" -> m.copy(revistas = (m.volverAVer + ms).sorted().joinToString(","))
+                        else -> m.copy(vistoEn = ms)
+                    }) } }, { pidiendo = null })
     }
 
     PanelDialog(m.titulo, { if (comentario != m.comentario) cambiar(m.copy(comentario = comentario)); onDismiss() }, ancha = true,
@@ -337,6 +406,25 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
             }
             if (ocupado) Text("Marcando los capítulos con su fecha de estreno…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (m.sinopsis.isNotBlank()) Text(m.sinopsis, style = MaterialTheme.typography.bodyMedium)
+            if (m.tmdbId > 0) {
+                val clase = if (m.tipo == "tv") "tv" else "movie"
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { abrirWeb(ctx, "https://www.themoviedb.org/$clase/${m.tmdbId}") }, Modifier.weight(1f)) { Text("Ver en TMDB") }
+                    OutlinedButton(onClick = { abrirWeb(ctx, "https://trakt.tv/search/tmdb/${m.tmdbId}?id_type=${if (m.tipo == "tv") "show" else "movie"}") }, Modifier.weight(1f)) { Text("Ver en Trakt") }
+                }
+                DondeVerBox(m.tipo, m.tmdbId)
+            }
+            if (m.estado == "visto" || m.estado == "dejada") {
+                Text("Volver a ver", fontWeight = FontWeight.Bold)
+                if (m.volverAVer.isEmpty()) Text("Apunta cada vez que la vuelvas a ver: se guardan todas las fechas, sin tocar la primera.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                m.volverAVer.forEach { ms ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Vista otra vez el ${fechaCorta(ms)}", Modifier.weight(1f))
+                        IconButton(onClick = { cambiar(m.copy(revistas = (m.volverAVer - ms).joinToString(","))) }) { Icon(Icons.Default.Delete, "Quitar esta fecha", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
+                OutlinedButton(onClick = { pidiendo = "revisto" }) { Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("La he vuelto a ver") }
+            }
             if (m.estado == "visto") {
                 Text(if (m.nota > 0) "Tu nota (${m.nota})" else "Tu nota", fontWeight = FontWeight.Bold)
                 Estrellas(m.nota, tam = 27.dp) { cambiar(m.copy(nota = it)) }
@@ -359,6 +447,8 @@ private fun ProgresoSerie(m: MediaItemDiario, cambiar: (MediaItemDiario) -> Unit
     var abierta by remember(m.id) { mutableStateOf<Int?>(null) }
     var caps by remember { mutableStateOf<List<CapituloTmdb>>(emptyList()) }
     var fecha by remember { mutableStateOf<Pair<String, List<Pair<String, Long>>>?>(null) } // título, (clave, estreno)
+    var capSel by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    capSel?.let { (t, e) -> CapituloDialog(m.tmdbId, t, e) { capSel = null } }
     LaunchedEffect(m.id) { if (m.tmdbId > 0) runCatching { app.tmdb.detalleSerie(m.tmdbId) }.onSuccess { det = it }.onFailure { fallo = true } else fallo = true }
     LaunchedEffect(abierta) { abierta?.let { n -> caps = runCatching { app.tmdb.temporada(m.tmdbId, n) }.getOrDefault(emptyList()) } }
     val vistos = m.capitulos
@@ -396,83 +486,13 @@ private fun ProgresoSerie(m: MediaItemDiario, cambiar: (MediaItemDiario) -> Unit
                 }
                 Row(Modifier.fillMaxWidth().clickable { alternar() }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(k in vistos, { alternar() })
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text("${c.n}. ${c.titulo.ifBlank { "Sin título" }}", maxLines = 2, overflow = TextOverflow.Ellipsis)
                         m.fechas[k]?.let { Text(fechaCorta(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
+                    IconButton(onClick = { capSel = t.n to c.n }) { Icon(Icons.Default.Info, "Información del capítulo") }
                 }
             }
-        }
-    }
-}
-
-// ───────── Calendario de lo visto ─────────
-private fun vistosPorDia(items: List<MediaItemDiario>): Map<java.time.LocalDate, List<Pair<MediaItemDiario, String>>> {
-    val out = mutableMapOf<java.time.LocalDate, MutableList<Pair<MediaItemDiario, String>>>()
-    fun meter(ms: Long, m: MediaItemDiario, det: String) { if (ms > 0) out.getOrPut(diaDe(ms)) { mutableListOf() }.add(m to det) }
-    for (m in items) {
-        if (m.tipo == "movie") { if (m.estado == "visto") meter(m.vistoEn, m, ""); continue }
-        val f = m.fechas
-        f.forEach { (k, ms) -> val (t, e) = k.split("x").let { it.getOrElse(0) { "" } to it.getOrElse(1) { "" } }; meter(ms, m, "T$t·E$e") }
-        if (f.isEmpty() && m.estado == "visto") meter(m.vistoEn, m, "Serie entera")
-    }
-    return out
-}
-
-@Composable
-private fun CalendarioDialog(titulo: String, items: List<MediaItemDiario>, onDismiss: () -> Unit, onAbrir: (Long) -> Unit) {
-    val dias = remember(items) { vistosPorDia(items) }
-    var mes by remember { mutableStateOf(java.time.YearMonth.now()) }
-    var sel by remember { mutableStateOf(java.time.LocalDate.now()) }
-    val acento = LocalAcentoTexto.current
-    val delMes = dias.filterKeys { java.time.YearMonth.from(it) == mes }.values.sumOf { it.size }
-    val primero = mes.atDay(1).dayOfWeek.value - 1 // la semana empieza en lunes
-    PanelDialog("Calendario de ${titulo.lowercase(ES)}", onDismiss) {
-        Column(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { mes = mes.minusMonths(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mes anterior") }
-                Text(mes.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", ES)).replaceFirstChar { it.uppercase() }, Modifier.weight(1f), fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                IconButton(onClick = { mes = mes.plusMonths(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mes siguiente") }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (delMes == 0) "Nada visto este mes." else "$delMes ${if (delMes == 1) "visto" else "vistos"} este mes.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { mes = java.time.YearMonth.now(); sel = java.time.LocalDate.now() }) { Text("Hoy") }
-            }
-            Row(Modifier.fillMaxWidth()) { listOf("L", "M", "X", "J", "V", "S", "D").forEach { Text(it, Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
-            val celdas = List(primero) { null } + (1..mes.lengthOfMonth()).map { mes.atDay(it) }
-            celdas.chunked(7).forEach { sem ->
-                Row(Modifier.fillMaxWidth()) {
-                    for (i in 0 until 7) {
-                        val d = sem.getOrNull(i)
-                        Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
-                            if (d != null) {
-                                val n = dias[d]?.size ?: 0
-                                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-                                    .background(if (n > 0) acento.copy(alpha = .16f) else androidx.compose.ui.graphics.Color.Transparent)
-                                    .then(if (d == sel) Modifier.border(1.5.dp, acento, RoundedCornerShape(12.dp)) else if (d == java.time.LocalDate.now()) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)) else Modifier)
-                                    .clickable { sel = d }, contentAlignment = Alignment.Center) {
-                                    Text(d.dayOfMonth.toString(), fontWeight = if (n > 0) FontWeight.Bold else FontWeight.Normal)
-                                    if (n > 1) Text(n.toString(), Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 2.dp), style = MaterialTheme.typography.labelSmall, color = acento)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Text(fechaTxt(aMs(sel)), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-            val delDia = dias[sel].orEmpty()
-            if (delDia.isEmpty()) Text("Nada visto ese día.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            delDia.forEach { (m, det) ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onAbrir(m.id) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Cover(m.poster, m.titulo, Modifier.width(44.dp).aspectRatio(2f / 3f), corner = 8.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(m.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                        Text(det.ifBlank { m.anio.takeIf { it > 0 }?.toString().orEmpty() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (m.nota > 0) NotaChip(m.nota)
-                }
-            }
-            Spacer(Modifier.height(4.dp))
         }
     }
 }
@@ -486,6 +506,53 @@ fun SinPestanas(onSettings: () -> Unit) {
             Text("Sin pestañas", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             Text("Has ocultado todas las pestañas. Puedes volver a mostrarlas en Ajustes → General.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = onSettings) { Text("Ir a Ajustes") }
+        }
+    }
+}
+
+
+private fun abrirWeb(ctx: android.content.Context, url: String) {
+    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** Dónde verla en España (datos de TMDB, que los recibe de JustWatch). */
+@Composable
+private fun DondeVerBox(tipo: String, tmdbId: Long) {
+    val ctx = LocalContext.current
+    val app = ctx.app
+    var d by remember(tmdbId) { mutableStateOf<DondeVer?>(null) }
+    var cargado by remember(tmdbId) { mutableStateOf(false) }
+    LaunchedEffect(tmdbId) { if (app.tmdb.configurado) d = runCatching { app.tmdb.dondeVer(tipo, tmdbId) }.getOrNull(); cargado = true }
+    if (!cargado) return
+    Column(Modifier.fillMaxWidth().tarjeta().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Dónde verla (España)", fontWeight = FontWeight.Bold)
+        val v = d
+        if (v == null || v.vacio) Text("TMDB no tiene datos de plataformas para España.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else {
+            listOf("Suscripción" to v.suscripcion, "Alquiler" to v.alquiler, "Compra" to v.compra).forEach { (t, l) ->
+                if (l.isNotEmpty()) Text("$t: ${l.joinToString(", ")}", style = MaterialTheme.typography.bodyMedium)
+            }
+            if (v.link.isNotBlank()) TextButton(onClick = { abrirWeb(ctx, v.link) }) { Text("Abrir la página de dónde verla") }
+        }
+        Text("Datos de JustWatch, vía TMDB.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Ventana con la información de un capítulo, sacada de TMDB. */
+@Composable
+private fun CapituloDialog(tmdbId: Long, t: Int, e: Int, onDismiss: () -> Unit) {
+    val app = LocalContext.current.app
+    var c by remember { mutableStateOf<CapInfo?>(null) }
+    var fallo by remember { mutableStateOf(false) }
+    LaunchedEffect(tmdbId, t, e) { runCatching { app.tmdb.capitulo(tmdbId, t, e) }.onSuccess { c = it }.onFailure { fallo = true } }
+    PanelDialog("T$t·E$e" + (c?.titulo?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), onDismiss) {
+        val x = c
+        if (x == null) Text(if (fallo) "No se ha podido leer el capítulo." else "Cargando…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            x.imagen?.let { Cover(it, x.titulo, Modifier.fillMaxWidth().aspectRatio(16f / 9f), corner = 12.dp) }
+            Text(listOfNotNull(x.fecha.takeIf { it.isNotBlank() }?.let { fechaCorta(estrenoMs(it)) }, x.duracion.takeIf { it > 0 }?.let { "$it min" }, x.nota.takeIf { it > 0 }?.let { "TMDB %.1f".format(it) }).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(x.sinopsis.ifBlank { "TMDB no tiene sinopsis de este capítulo en español." })
         }
     }
 }

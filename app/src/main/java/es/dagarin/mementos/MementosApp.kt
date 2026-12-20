@@ -34,7 +34,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         val db = Room.databaseBuilder(this, MementosDb::class.java, "mementos.db")
-            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7, MementosDb.MIGRATION_7_8, MementosDb.MIGRATION_8_9, MementosDb.MIGRATION_9_10)
+            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7, MementosDb.MIGRATION_7_8, MementosDb.MIGRATION_8_9, MementosDb.MIGRATION_9_10, MementosDb.MIGRATION_10_11)
             .build()
         val http = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
@@ -57,6 +57,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
             NotificationChannel(CHANNEL_DOWNLOADS, "Descargas", NotificationManager.IMPORTANCE_LOW),
         )
 
+        es.dagarin.mementos.data.CopiaAuto.programar(this)
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "refresh-feeds",
             ExistingPeriodicWorkPolicy.UPDATE,

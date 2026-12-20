@@ -22,6 +22,7 @@ import androidx.media3.session.SessionResult
 import es.dagarin.mementos.data.Cancion
 import es.dagarin.mementos.data.Chapter
 import es.dagarin.mementos.data.Episode
+import es.dagarin.mementos.data.MusicListen
 import es.dagarin.mementos.data.Ordenar
 import es.dagarin.mementos.data.Podcast
 import com.google.common.collect.ImmutableList
@@ -96,6 +97,7 @@ class PlaybackService : MediaLibraryService() {
             val dao = repo.dao
             dao.insertMusicSong(MusicSong(id, m.title?.toString().orEmpty(), m.artist?.toString().orEmpty(), m.albumTitle?.toString().orEmpty(), segundos = ((m.durationMs ?: 0L) / 1000).toInt()))
             dao.addMusicListen(id, if (cuenta) 1 else 0, System.currentTimeMillis(), ms)
+            if (cuenta) dao.insertMusicListen(MusicListen(songId = id, titulo = m.title?.toString().orEmpty(), artista = m.artist?.toString().orEmpty(), at = System.currentTimeMillis()))
             if (cuenta && applicationContext.app.ajustes.musica.scrobble) runCatching { applicationContext.app.musica.scrobble(id) }
         }
     }

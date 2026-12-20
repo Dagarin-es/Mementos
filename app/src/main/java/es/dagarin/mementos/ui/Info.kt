@@ -90,7 +90,7 @@ private fun enlace(url: String, texto: String = url): AnnotatedString {
 
 /** Ventana alta con el estilo de la app, con desplazamiento y un botón de cerrar. */
 @Composable
-fun PanelDialog(title: String, onDismiss: () -> Unit, actions: @Composable RowScope.() -> Unit = {}, ancha: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun PanelDialog(title: String, onDismiss: () -> Unit, actions: @Composable RowScope.() -> Unit = {}, ancha: Boolean = false, icono: androidx.compose.ui.graphics.vector.ImageVector? = null, content: @Composable ColumnScope.() -> Unit) {
     val cs = MaterialTheme.colorScheme
     val c = LocalCristal.current
     val shape = RoundedCornerShape(28.dp)
@@ -104,7 +104,8 @@ fun PanelDialog(title: String, onDismiss: () -> Unit, actions: @Composable RowSc
                 .padding(top = 18.dp, bottom = 12.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = if (ancha) 14.dp else 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (icono != null) { Icon(icono, null, Modifier.size(30.dp), tint = LocalAcentoTexto.current); Spacer(Modifier.width(8.dp)) }
+                Text(title, Modifier.weight(1f), style = if (icono != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 actions()
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Cerrar") }
             }

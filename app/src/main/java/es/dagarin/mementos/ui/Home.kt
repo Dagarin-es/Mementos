@@ -49,16 +49,18 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun topOnlyInsets() = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
 
-/** Título de la sección en la línea de los menús: icono a la izquierda, texto centrado y los botones a la derecha. */
+/** Cabecera: el logo de la app, el título de la sección con su icono justo a su derecha y, a la derecha, los botones redondos de cristal. */
 @Composable
-fun SectionHeader(title: String, actions: @Composable RowScope.() -> Unit = {}) {
+fun SectionHeader(title: String, icono: androidx.compose.ui.graphics.vector.ImageVector? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         AppLogo(Modifier.padding(start = 4.dp), 36.dp)
-        Text(
-            title, Modifier.weight(1f).padding(horizontal = 6.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+        Row(Modifier.weight(1f).padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icono != null) { Icon(icono, null, Modifier.size(24.dp), tint = LocalAcentoTexto.current); Spacer(Modifier.width(6.dp)) }
+            Text(
+                title, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
@@ -84,13 +86,15 @@ private fun SortButton(opciones: List<Orden>, actual: Orden, onPick: (Orden) -> 
 // ───────────────────────── Podcasts: Novedades y tus podcasts ─────────────────────────
 
 @Composable
-fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> Unit) {
+fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> Unit, onBuscar: () -> Unit = {}, onCalendario: () -> Unit = {}) {
     val ctx = LocalContext.current
     val app = ctx.app
     val listsN by app.repo.lists.collectAsState<List<es.dagarin.mementos.data.PodcastList>, List<es.dagarin.mementos.data.PodcastList>?>(null)
     val lists = listsN ?: emptyList()
     val byPodcast by app.repo.newCountsByPodcast.collectAsStateWithLifecycle(emptyList())
     val byList by app.repo.newCountsByList.collectAsStateWithLifecycle(emptyList())
+    val sinPorLista by app.repo.dao.sinEscucharPorLista().collectAsStateWithLifecycle(emptyList())
+    val sinListaMap = sinPorLista.associate { it.id to it.n }
     val podCounts = byPodcast.associate { it.id to it.n }
     val listCounts = byList.associate { it.id to it.n }
     val total = podCounts.values.sum()
@@ -132,6 +136,7 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     var showAdd by remember { mutableStateOf(false) }
+    var calendarioAbierto by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var newList by remember { mutableStateOf(false) }
@@ -139,47 +144,17 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
     var deleteList by remember { mutableStateOf(false) }
     var editMembers by remember { mutableStateOf(false) }
     var clearNews by remember { mutableStateOf(false) }
-    var importDoc by remember { mutableStateOf<OpmlDoc?>(null) }
-
-    val pickOpml = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    app.repo.readOpml(ctx.contentResolver.openInputStream(uri) ?: error("No se pudo abrir el archivo"))
-                }
-            }.onSuccess { importDoc = it }
-                .onFailure { snack.showSnackbar("No parece un archivo OPML válido") }
-        }
-    }
-    val saveOpml = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-opml")) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val listId = current?.id
-        scope.launch {
-            runCatching {
-                app.repo.exportOpml(ctx.contentResolver.openOutputStream(uri) ?: error("No se pudo escribir"), listId)
-            }.onSuccess { snack.showSnackbar("Exportados $it podcasts") }
-                .onFailure { snack.showSnackbar("No se pudo exportar: ${it.message}") }
-        }
-    }
     val refreshAll: () -> Unit = { scope.launch { refreshing = true; app.repo.refreshAll(); refreshing = false } }
 
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = topOnlyInsets(),
         snackbarHost = { SnackbarHost(snack) },
-        floatingActionButton = {
-            if (tab == 1) FloatingActionButton(
-                onClick = { showAdd = true },
-                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp),
-            ) { Icon(Icons.Default.Add, "Añadir feed") }
-        },
     ) { pad ->
         Column(Modifier.padding(pad)) {
             // Cabecera: icono y título de la sección, y los botones redondos de cristal
             SectionHeader(
-                when (tab) { 0 -> "Novedades"; 1 -> "Podcasts"; else -> "Corazones" },
+                "Podcasts", Icons.Default.Podcasts,
             ) {
                 if (tab == 0) SortButton(ORDENES_NOVEDADES, ordenNov) { app.ajustes.setOrdenNovedades(it) }
                 else if (tab == 1) SortButton(ORDENES_PODCASTS, ordenPod) { app.ajustes.setOrdenPodcasts(it) }
@@ -190,6 +165,8 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                     ) { app.ajustes.setPodcastsEnLista(!enLista) }
                 }
                 GlassIconButton(Icons.Default.Refresh, "Buscar episodios nuevos", refreshAll)
+                GlassIconButton(Icons.Default.Add, "Añadir podcast") { showAdd = true }
+                GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendarioAbierto = true }
                 Box {
                     GlassIconButton(Icons.Default.MoreVert, "Más") { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(18.dp)) {
@@ -201,25 +178,6 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                             )
                             HorizontalDivider()
                         }
-                        DropdownMenuItem(
-                            text = { Text("Añadir podcast…") },
-                            leadingIcon = { Icon(Icons.Default.Add, null) },
-                            onClick = { menu = false; showAdd = true },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Importar OPML…") },
-                            leadingIcon = { Icon(Icons.Default.FileOpen, null) },
-                            onClick = { menu = false; pickOpml.launch(arrayOf("*/*")) },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(if (current == null) "Exportar OPML…" else "Exportar esta lista a OPML…") },
-                            leadingIcon = { Icon(Icons.Default.SaveAlt, null) },
-                            onClick = {
-                                menu = false
-                                val base = current?.name?.replace(Regex("[^\\p{L}\\p{N} _-]"), "")?.trim()?.ifEmpty { null } ?: "mementos"
-                                saveOpml.launch("$base.opml")
-                            },
-                        )
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text("Nueva lista…") },
@@ -255,18 +213,20 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
             }
             Spacer(Modifier.height(2.dp))
             Segmented(
-                listOf(Segmento("Novedades", total, Icons.Default.AutoAwesome), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("", 0, Icons.Default.Favorite), Segmento("", 0, Icons.Default.QueuePlayNext)), tab, { tab = it },
+                listOf(Segmento("Novedades", total, Icons.Default.AutoAwesome), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("", 0, Icons.Default.Favorite), Segmento("", 0, Icons.Default.QueuePlayNext), Segmento("", 0, Icons.Default.Search)), tab, { if (it == 4) onBuscar() else tab = it },
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
             )
             if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
-            if (lists.isNotEmpty() && tab < 2) {
+            if (tab < 2) {
+                // Segunda barra: las listas, con los episodios nuevos (Novedades) o sin escuchar (Podcasts) de cada una
+                val totalSin = statsById.values.sumOf { it.unplayed }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    item { CountChip(if (tab == 0) "Todas" else "Todos", total, current == null) { selected = -1L } }
+                    item { CountChip(if (tab == 0) "Todas" else "Todos", if (tab == 0) total else totalSin, current == null) { selected = -1L } }
                     items(lists, key = { it.id }) { l ->
-                        CountChip(l.name, listCounts[l.id] ?: 0, l.id == current?.id) { selected = l.id }
+                        CountChip(l.name, if (tab == 0) (listCounts[l.id] ?: 0) else (sinListaMap[l.id] ?: 0), l.id == current?.id) { selected = l.id }
                     }
                     item {
                         AddChip("Lista") { newList = true }
@@ -303,9 +263,9 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                     "Elegir podcasts",
                 ) { editMembers = true }
                 podcasts.isEmpty() -> EmptyState(
-                    "Todavía no sigues ningún podcast.\nPulsa + y pega la dirección de su feed RSS, o importa un OPML (por ejemplo, el que exporta Pocket Casts).",
-                    "Importar OPML",
-                ) { pickOpml.launch(arrayOf("*/*")) }
+                    "Todavía no sigues ningún podcast.\nPulsa + y pega la dirección de su feed RSS o búscalo por su título. El OPML (por ejemplo, el de Pocket Casts) se importa en Ajustes → Podcasts.",
+                    "Añadir podcast",
+                ) { showAdd = true }
                 enLista -> LazyColumn(state = rememberRestoredListState("podcasts-lista-$selected", podcasts.isNotEmpty()), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp)) {
                     items(podcasts, key = { it.id }) { p ->
                         PodcastRow(
@@ -337,13 +297,13 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
         }
     }
 
+    if (calendarioAbierto) CalendarioUnico(setOf("pod"), { calendarioAbierto = false }) { }
     if (showAdd) AddFeedDialog(onDismiss = { showAdd = false }, onAdded = { id ->
         showAdd = false
         // Si estás viendo una lista, el podcast nuevo entra en ella
         current?.let { l -> scope.launch { app.repo.setInList(l.id, id, true) } }
         onOpen(id)
     })
-    importDoc?.let { doc -> ImportOpmlDialog(doc) { listId -> importDoc = null; if (listId != null) selected = listId } }
     if (newList) ListNameDialog("Nueva lista", "", "Crear", onDismiss = { newList = false }) { name ->
         newList = false
         scope.launch { val id = app.repo.createList(name); selected = id; editMembers = true }
