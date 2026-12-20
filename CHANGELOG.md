@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.19.1 — 20 dic 2026
+**Cabecera y menú (app y web)**
+- **Una sola píldora de cristal** con las acciones de cada sección: el título ya no se corta en Podcasts ni en Películas.
+- **Ajustes está en el logo de Mementos** (arriba a la izquierda): al pulsarlo salen Ajustes, la versión y «Cambios de la versión». En pantallas con «volver», el logo sigue volviendo.
+- **Nuevo icono «Mementos» en el menú inferior** (entre Música y Series): de momento una pantalla de «próximamente»; será el diario unido de todo lo visto y escuchado. Se puede ocultar en Ajustes → General.
+- **Quitado «Buscar» del menú inferior**: la lupa de cada sección abre la búsqueda global ya filtrada por esa sección (Música también; su pestaña lupa lleva a la global).
+- Arreglado: el segmento «Novedades» se veía como una barra morada (se quita el contador del segmento).
+**Calendario**
+- «Vistas» y «Próximos estrenos» pasan a la cabecera, junto al título, como dos iconos en una píldora de cristal.
+- Series / Películas / Podcasts / Música son chips de cristal: pulsados se tiñen del color de acento y llevan borde; sin pulsar se ven apagados.
+
 ## 0.19.0 — 20 dic 2026
 **Series y películas**
 - **Calendario único** (app y web): lo visto y lo escuchado, y los próximos estrenos. Filtros «Vistas» y «Próximos estrenos» (uno o los dos) y Series / Películas / Podcasts / Música (cualquier combinación; se abre con el tipo de la pestaña desde la que lo pulsas). Título grande con icono, días con algo bien marcados, lista del día destacada, icono por tipo y **leyenda** debajo: verde = terminada, rojo = dejada, azul = en curso, ámbar = próximo estreno. Arreglado: no se marcaban las series ni películas **dejadas** que solo tenían una fecha.

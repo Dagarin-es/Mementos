@@ -1,19 +1,21 @@
-# Pendientes (al 20-dic-2026, tras la 0.19.0)
+# Pendientes (al 20-dic-2026, tras la 0.19.1)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.19.0 entregada (zip + PDF) y subida a `main`. Daniel confirmó que la importación de series de Trakt funciona (0.18.7).
+- 0.19.1 entregada (zip + PDF); antes 0.19.0 (zip + PDF) y subida a `main`. Daniel confirmó que la importación de series de Trakt funciona (0.18.7).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] **Cabecera (pedido 20-dic-2026, 01:57, sin generar)**: los botones redondos se comen el título en Podcasts y Películas. Propuesta: **una sola píldora de cristal** con los iconos (lista/mosaico, actualizar, añadir, ordenar, calendario y Ajustes dentro), en app y web; en pantallas estrechas, los que no quepan pasan al menú ⋮. Píldora vertical: descartada de entrada (a confirmar con Daniel).
-- [ ] **Cabecera, giro (20-dic-2026, 02:05)**: Daniel prefiere **Ajustes en el icono de Mementos de la izquierda** (en pantallas con «volver», el logo sigue volviendo). Así se gana ese espacio y la píldora de la derecha pierde el ⋮ de Ajustes. A decidir con él.
-- [ ] **Botón «Mementos» abajo** (el diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado, con las fechas que ya se guardan). A definir qué lleva. Con Podcasts, Música, Series, Películas, Libros y Buscar ya son 7 iconos: decidir qué se quita o cómo se agrupa.
-- [ ] **Lupas**: quitar la lupa propia de cada barra; la lupa abre la búsqueda global ya filtrada por la sección (Podcasts, Música, Series, Películas). Música deja su pestaña lupa.
-- [ ] **Bug en Novedades (app)**: con la lupa añadida, el segmento «Novedades» queda estrecho y su contador se ve como una barra. Quitar el contador del segmento (ya sale en la ficha «Todas»).
-- [ ] **Aviso de estreno**: opcional, desactivado por defecto (Daniel lo pidió como opcional; no se hizo en la 0.19.0).
-- [ ] Música en la app: su búsqueda sigue siendo la pestaña lupa propia (la búsqueda global también existe, en el menú inferior).
+- [ ] **Pantalla «Mementos»** (el diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado). Hoy es solo icono + «próximamente»; Daniel aún no ha definido qué lleva.
+- [ ] **Aviso de estreno**: opcional, desactivado por defecto.
+- [ ] «Tu año en Mementos»: solo idea futura.
+
+## Probar la 0.19.1 (lo primero)
+- [ ] Cabecera en píldora en Podcasts, Música, Series y Películas: el título ya no se corta.
+- [ ] Logo arriba a la izquierda → menú con Ajustes, versión y Cambios; en pantallas con «volver» sigue volviendo.
+- [ ] Menú inferior: icono Mementos (próximamente) y sin Buscar; lupas de cada sección → búsqueda global filtrada.
+- [ ] Novedades sin barra rara. Calendario: iconos Vistas/Estrenos arriba y chips de cristal pulsados/apagados (app y web).
 
 ## Probar la 0.19.0 (lo primero)
 - [ ] Calendario único (app y web) desde Series, Películas, Podcasts y Música: filtros, colores, leyenda, estrenos, dejadas marcadas, escuchados y música con fecha (la música solo cuenta desde esta versión).

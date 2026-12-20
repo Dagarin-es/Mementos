@@ -177,3 +177,8 @@ Dos entregas por versión, con el mismo número:
 - **Copia automática** independiente en app (`data/CopiaAuto.kt`: WorkManager + carpeta del selector de Android, puede ser Drive, 14 copias) y servidor (`copiaauto.ts`: carpeta configurable, 14 copias). Siempre incluye el diario. La copia ahora conserva `dejada`, `revistas` y las escuchas de música.
 - «Tu nota (N)»: el número de estrellas entre paréntesis.
 - **Sin hacer**: aviso de estreno (opcional, desactivado por defecto). **Tu año en Mementos**: solo idea futura.
+
+## Hecho en la 0.19.1 (decisiones)
+- **Cabecera**: una sola píldora de cristal con las acciones (`SectionHeader(actions)` + `LocalEnPildora`; web `.cab-acciones`). **Ajustes vive en el logo** (menú: Ajustes, versión, Cambios; con «volver» el logo vuelve). Sin engranaje ni ⋮-Ajustes.
+- **Menú inferior**: Podcasts, Música, **Mementos** (solo «próximamente»; será el diario unido), Series, Películas, Libros. **Sin «Buscar»**: la lupa de cada sección abre la búsqueda global filtrada (ruta `buscar?ambito=`; web `#/buscar/<ámbito>`). Migración única que activa Mementos a quien ya había elegido pestañas.
+- Calendario: Vistas/Estrenos = iconos en píldora en la cabecera del diálogo; chips de cristal (`ChipCristal`, `ToggleCristal`; web `.cal-pildora`, `.cal-filtro.glass`). Contador de Novedades quitado del segmento.
