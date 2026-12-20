@@ -23,7 +23,7 @@ function entradas(items: ItemDiario[], estrenos: Estreno[], esc: Escuchas | null
   for (const i of items) {
     const color = colorDe(i);
     if (i.tipo === "book") {
-      if ((i.estado === "visto" || i.estado === "dejada") && i.visto_en > 0) out.push({ dia: aDia(i.visto_en), clase: "book", color, titulo: i.titulo, detalle: i.estado === "dejada" ? "Abandonado" : "Leído", poster: i.poster, item: i });
+      if ((i.estado === "visto" || i.estado === "dejada") && i.visto_en > 0) out.push({ dia: aDia(i.visto_en), clase: "book", color, titulo: i.titulo, detalle: i.estado === "dejada" ? "Dejado" : "Leído", poster: i.poster, item: i });
       for (const ms of i.revistas ?? []) out.push({ dia: aDia(ms), clase: "book", color, titulo: i.titulo, detalle: "Releído", poster: i.poster, item: i });
       continue;
     }

@@ -7,6 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [x] **Hecho en `main`, sin versión** (Daniel, 20-dic-2026): filtro de Libros: «Quiero leer» → «Quiero» (el texto largo se salía y quedaba pegado a la izquierda) y «Abandonados» → «Dejados» (también «Dejado» en fichas y calendario; app y web).
 - [ ] **Revisar la 0.21.0, 0.22.0 y 0.23.0 en el móvil** (gestos, avisos de estreno, copia automática, descargas, calendario; y de la 0.22: Libros, Calibre-Web, vista previa, Capítulos, Novedades→En cola, búsqueda Fuera, widget de cola).
 - [ ] **«Deshacer»** tras un gesto (hoy el mismo gesto lo revierte). Bajar en el reproductor = cerrar: no hecho.
 - [ ] **Avisos de estreno**: elegir la **hora** del aviso (hoy se comprueba cada 6 h); sin avisos en la web.

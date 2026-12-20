@@ -15,13 +15,13 @@ const NOMBRES: Record<TipoMedia, { plural: string; uno: string }> = {
   movie: { plural: "Películas", uno: "película" },
   book: { plural: "Libros", uno: "libro" },
 };
-const ETIQ_LIBRO: Record<string, string> = { viendo: "Leyendo", pendiente: "Quiero leer", visto: "Leído", dejada: "Abandonados" };
+const ETIQ_LIBRO: Record<string, string> = { viendo: "Leyendo", pendiente: "Quiero", visto: "Leído", dejada: "Dejados" };
 type Filtro = EstadoMedia | "todo" | "corazon";
 const ESTADOS: { id: Filtro; nombre: string }[] = [
   { id: "todo", nombre: "Todo" }, { id: "viendo", nombre: "Viendo" }, { id: "pendiente", nombre: "Pendiente" }, { id: "visto", nombre: "Visto" }, { id: "dejada", nombre: "Dejadas" }, { id: "corazon", nombre: "" },
 ];
 const TXT_ESTADO: Record<EstadoMedia, string> = { pendiente: "Pendiente", viendo: "Viendo", visto: "Visto", dejada: "Dejada" };
-const TXT_LIBRO: Record<EstadoMedia, string> = { pendiente: "Quiero leer", viendo: "Leyendo", visto: "Leído", dejada: "Abandonado" };
+const TXT_LIBRO: Record<EstadoMedia, string> = { pendiente: "Quiero leer", viendo: "Leyendo", visto: "Leído", dejada: "Dejado" };
 const txtEstado = (i: { tipo: TipoMedia; estado: EstadoMedia }) => (i.tipo === "book" ? TXT_LIBRO : TXT_ESTADO)[i.estado];
 const errorTxt = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -414,7 +414,7 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
           <Poster src={item.poster} alt={item.titulo} />
           {(item.estado === "visto" || item.estado === "dejada") && item.visto_en > 0 && (
             <p className="muted small ficha-fecha">
-              {item.estado === "dejada" ? (item.tipo === "book" ? "Abandonado el" : "Dejada tras ver el") : item.tipo === "book" ? "Leído el" : item.tipo === "tv" ? "Terminada el" : "Vista el"} {fCorta(item.visto_en)}
+              {item.estado === "dejada" ? (item.tipo === "book" ? "Dejado el" : "Dejada tras ver el") : item.tipo === "book" ? "Leído el" : item.tipo === "tv" ? "Terminada el" : "Vista el"} {fCorta(item.visto_en)}
               {item.estado === "visto" && <> · <button className="link" onClick={() => setPidiendo("fecha")}>cambiar</button></>}
             </p>
           )}

@@ -163,7 +163,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
             }
             GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendarioDe = true }
         }
-        Segmented(ESTADOS.map { Segmento(if (tipo == "book") when (it.first) { "viendo" -> "Leyendo"; "pendiente" -> "Quiero leer"; "visto" -> "Leído"; "dejada" -> "Abandonados"; else -> it.second } else it.second, 0, when (it.first) { "corazon" -> Icons.Default.Favorite; "buscar" -> Icons.Default.Search; else -> null }) }, filtro, { if (ESTADOS[it].first == "buscar") onBuscar() else filtro = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Segmented(ESTADOS.map { Segmento(if (tipo == "book") when (it.first) { "viendo" -> "Leyendo"; "pendiente" -> "Quiero"; "visto" -> "Leído"; "dejada" -> "Dejados"; else -> it.second } else it.second, 0, when (it.first) { "corazon" -> Icons.Default.Favorite; "buscar" -> Icons.Default.Search; else -> null }) }, filtro, { if (ESTADOS[it].first == "buscar") onBuscar() else filtro = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         if (mostrados.isEmpty()) {
             Column(Modifier.padding(16.dp).fillMaxWidth().tarjeta().padding(20.dp)) {
                 Text(if (items.isEmpty()) (if (tipo == "book") "Aún no hay ningún libro." else "Aún no hay ninguna $uno.") else if (ESTADOS[filtro].first == "corazon") "Aún no has marcado ninguna con el corazón." else "Nada con ese estado.", fontWeight = FontWeight.Bold)
@@ -224,7 +224,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
 }
 
 private fun nombreEstado(e: String, tipo: String = "") =
-    if (tipo == "book") when (e) { "visto" -> "Leído"; "viendo" -> "Leyendo"; "dejada" -> "Abandonado"; else -> "Quiero leer" }
+    if (tipo == "book") when (e) { "visto" -> "Leído"; "viendo" -> "Leyendo"; "dejada" -> "Dejado"; else -> "Quiero leer" }
     else when (e) { "visto" -> "Visto"; "viendo" -> "Viendo"; "dejada" -> "Dejada"; else -> "Pendiente" }
 
 /** Parte derecha de cada fila de la lista: temporadas, capítulos, última vez, próxima emisión, nota y corazón. */
@@ -434,7 +434,7 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
                 Column(Modifier.width(116.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Cover(m.poster, m.titulo, Modifier.fillMaxWidth().aspectRatio(2f / 3f), corner = 12.dp)
                     if ((m.estado == "visto" || m.estado == "dejada") && m.vistoEn > 0) {
-                        Text((if (m.estado == "dejada") (if (m.tipo == "book") "Abandonado el " else "Dejada tras ver el ") else if (m.tipo == "book") "Leído el " else if (m.tipo == "tv") "Terminada el " else "Vista el ") + fechaCorta(m.vistoEn),
+                        Text((if (m.estado == "dejada") (if (m.tipo == "book") "Dejado el " else "Dejada tras ver el ") else if (m.tipo == "book") "Leído el " else if (m.tipo == "tv") "Terminada el " else "Vista el ") + fechaCorta(m.vistoEn),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (m.estado == "visto") Text("cambiar", Modifier.clip(RoundedCornerShape(8.dp)).clickable { pidiendo = "fecha" }.padding(vertical = 4.dp),
                             style = MaterialTheme.typography.bodySmall, color = LocalAcentoTexto.current, fontWeight = FontWeight.SemiBold)

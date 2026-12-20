@@ -116,7 +116,7 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
                 if (m.tipo !in tipos) continue
                 val color = when (m.estado) { "visto" -> VERDE; "dejada" -> ROJO; else -> AZUL }
                 if (m.tipo == "book") {
-                    if (m.estado == "visto" || m.estado == "dejada") meter(m.vistoEn, Ent("book", m.titulo, if (m.estado == "dejada") "Abandonado" else "Leído", m.poster, color, m.id, m.nota))
+                    if (m.estado == "visto" || m.estado == "dejada") meter(m.vistoEn, Ent("book", m.titulo, if (m.estado == "dejada") "Dejado" else "Leído", m.poster, color, m.id, m.nota))
                 } else if (m.tipo == "movie") {
                     if (m.estado == "visto" || m.estado == "dejada") meter(m.vistoEn, Ent("movie", m.titulo, "Vista", m.poster, color, m.id, m.nota))
                 } else {
