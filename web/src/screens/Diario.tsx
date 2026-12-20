@@ -1,7 +1,7 @@
 // Series y películas: tu diario (pendiente, viendo, visto), con corazón, fecha de visionado, la nota de 10 estrellas, un comentario y, en las series, los capítulos vistos.
 // Se busca en TMDB (títulos y carátulas en español); si no sale, se puede añadir a mano. Nota y comentario solo salen cuando está vista.
 import { useEffect, useMemo, useState } from "react";
-import { api, type CapituloInfo, type CapituloTmdb, type DetalleTmdb, type DondeVer, type EstadoMedia, type InfoSerie, type ItemDiario, type ResultadoTmdb, type TipoMedia } from "../api";
+import { api, type ResultadoLibro, type CapituloInfo, type CapituloTmdb, type DetalleTmdb, type DondeVer, type EstadoMedia, type InfoSerie, type ItemDiario, type ResultadoTmdb, type TipoMedia } from "../api";
 import { Estrellas, NotaChip } from "../notas";
 import { Modal, SortMenu, confirmar } from "../ui";
 import { Calendar, Grid, Heart, InfoIcon, Plus, Rows, Search, Sync, Trash } from "../icons";
@@ -13,12 +13,16 @@ import { notify } from "../App";
 const NOMBRES: Record<TipoMedia, { plural: string; uno: string }> = {
   tv: { plural: "Series", uno: "serie" },
   movie: { plural: "Películas", uno: "película" },
+  book: { plural: "Libros", uno: "libro" },
 };
+const ETIQ_LIBRO: Record<string, string> = { viendo: "Leyendo", pendiente: "Quiero leer", visto: "Leído", dejada: "Abandonados" };
 type Filtro = EstadoMedia | "todo" | "corazon";
 const ESTADOS: { id: Filtro; nombre: string }[] = [
   { id: "todo", nombre: "Todo" }, { id: "viendo", nombre: "Viendo" }, { id: "pendiente", nombre: "Pendiente" }, { id: "visto", nombre: "Visto" }, { id: "dejada", nombre: "Dejadas" }, { id: "corazon", nombre: "" },
 ];
 const TXT_ESTADO: Record<EstadoMedia, string> = { pendiente: "Pendiente", viendo: "Viendo", visto: "Visto", dejada: "Dejada" };
+const TXT_LIBRO: Record<EstadoMedia, string> = { pendiente: "Quiero leer", viendo: "Leyendo", visto: "Leído", dejada: "Abandonado" };
+const txtEstado = (i: { tipo: TipoMedia; estado: EstadoMedia }) => (i.tipo === "book" ? TXT_LIBRO : TXT_ESTADO)[i.estado];
 const errorTxt = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // ───────── Fechas (siempre a mediodía local, para que ningún huso horario cambie el día) ─────────
@@ -64,6 +68,12 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
   }, [items]);
   const sincronizar = async () => {
     if (sinc) return;
+    if (tipo === "book") {
+      setSinc(true);
+      try { const r = await api.calibreImportar(); await cargar(); notify(`Calibre-Web: ${r.nuevos} libros nuevos, ${r.existentes} ya estaban.`); }
+      catch (e) { const m = errorTxt(e); notify(m); if (/Falta la direcci/i.test(m)) location.hash = "#/ajustes/libros"; }
+      setSinc(false); return;
+    }
     try {
       const t = await api.trakt();
       if (!t.conectado) { notify("Trakt no está conectado: se conecta en Ajustes → Trakt."); location.hash = "#/ajustes"; return; }
@@ -94,13 +104,13 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
   const cambiarVista = () => { localStorage.setItem("mementos-diario-vista", lista ? "mosaico" : "lista"); setLista(!lista); };
   const sub = (i: ItemDiario) => {
     const c = i.estado === "dejada" && filtro === "visto" ? temporadasCompletas(i, info[i.tmdb_id]) : [];
-    return [i.anio || null, TXT_ESTADO[i.estado], c.length ? `${c.length === 1 ? "temporada" : "temporadas"} completa${c.length === 1 ? "" : "s"}: ${c.join(", ")}` : null].filter(Boolean).join(" · ");
+    return [i.autor || null, i.anio || null, txtEstado(i), c.length ? `${c.length === 1 ? "temporada" : "temporadas"} completa${c.length === 1 ? "" : "s"}: ${c.join(", ")}` : null].filter(Boolean).join(" · ");
   };
 
   return (
     <div>
       <CabAcciones>
-        <button className={`glass-btn glass${sinc ? " girando" : ""}`} onClick={sincronizar} disabled={sinc} title="Sincronizar con Trakt" aria-label="Sincronizar con Trakt"><Sync /></button>
+        <button className={`glass-btn glass${sinc ? " girando" : ""}`} onClick={sincronizar} disabled={sinc} title={tipo === "book" ? "Importar de Calibre-Web" : "Sincronizar con Trakt"} aria-label={tipo === "book" ? "Importar de Calibre-Web" : "Sincronizar con Trakt"}><Sync /></button>
         <button className="glass-btn glass" onClick={() => setCalendario(true)} title="Calendario" aria-label="Calendario"><Calendar /></button>
         <button className="glass-btn glass" onClick={cambiarVista} title={lista ? "Ver en mosaico" : "Ver en lista"} aria-label={lista ? "Ver en mosaico" : "Ver en lista"}>{lista ? <Grid /> : <Rows />}</button>
         <button className="glass-btn glass pill" onClick={() => setAnadiendo(true)}><Plus /> Añadir</button>
@@ -109,17 +119,17 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
       <nav className="segmented glass" aria-label="Estado">
         {ESTADOS.map((e) => (
           <button key={e.id} className={`seg${filtro === e.id ? " is-on" : ""}`} onClick={() => setFiltro(e.id)} aria-label={e.id === "corazon" ? "Favoritas" : e.nombre} title={e.id === "corazon" ? "Favoritas" : undefined}>
-            {e.id === "corazon" ? <Heart on={filtro === "corazon"} size={18} /> : e.nombre}
+            {e.id === "corazon" ? <Heart on={filtro === "corazon"} size={18} /> : tipo === "book" && ETIQ_LIBRO[e.id] ? ETIQ_LIBRO[e.id] : e.nombre}
           </button>
         ))}
-        <a href={`#/buscar/${tipo === "tv" ? "series" : "peliculas"}`} className="seg seg-icon" title={`Buscar en ${n.plural.toLowerCase()}`} aria-label={`Buscar en ${n.plural.toLowerCase()}`}><Search /></a>
+        <a href={`#/buscar/${tipo === "tv" ? "series" : tipo === "book" ? "libros" : "peliculas"}`} className="seg seg-icon" title={`Buscar en ${n.plural.toLowerCase()}`} aria-label={`Buscar en ${n.plural.toLowerCase()}`}><Search /></a>
       </nav>
       <SortMenu opciones={ORDENES_DIARIO} valor={orden} onPick={elegirOrden} etiquetas={ETIQ_DIARIO} />
       </div>
       {items === null ? <p className="muted">Cargando…</p> : vistos.length === 0 ? (
         <div className="empty card">
-          <p><strong>{items.length === 0 ? `Aún no hay ninguna ${n.uno}.` : filtro === "corazon" ? "Aún no has marcado ninguna con el corazón." : "Nada con ese estado."}</strong></p>
-          <p className="muted">Pulsa «Añadir» para buscarla en TMDB o apuntarla a mano.</p>
+          <p><strong>{items.length === 0 ? (tipo === "book" ? "Aún no hay ningún libro." : `Aún no hay ninguna ${n.uno}.`) : filtro === "corazon" ? "Aún no has marcado ninguna con el corazón." : "Nada con ese estado."}</strong></p>
+          <p className="muted">{tipo === "book" ? "Pulsa «Añadir» para buscar un libro, o la flecha para importar de Calibre-Web." : "Pulsa «Añadir» para buscarla en TMDB o apuntarla a mano."}</p>
         </div>
       ) : lista ? (
         <ul className="diario-lista">
@@ -145,10 +155,11 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
           ))}
         </div>
       )}
-      {anadiendo && <Anadir tipo={tipo} onClose={() => setAnadiendo(false)} onHecho={(it) => { setAnadiendo(false); cargar().then(() => setAbierto(it.id)); }} />}
+      {anadiendo && tipo === "book" && <AnadirLibro onClose={() => setAnadiendo(false)} onHecho={(it) => { setAnadiendo(false); cargar().then(() => setAbierto(it.id)); }} />}
+      {anadiendo && tipo !== "book" && <Anadir tipo={tipo} onClose={() => setAnadiendo(false)} onHecho={(it) => { setAnadiendo(false); cargar().then(() => setAbierto(it.id)); }} />}
       {calendario && <Calendario tipoInicial={tipo} onClose={() => setCalendario(false)} onAbrir={(it) => {
         setCalendario(false);
-        if (it.tipo === tipo) setAbierto(it.id); else { try { sessionStorage.setItem("abrirDiario", String(it.id)); } catch { /* sin almacenamiento */ } location.hash = it.tipo === "tv" ? "#/series" : "#/peliculas"; }
+        if (it.tipo === tipo) setAbierto(it.id); else { try { sessionStorage.setItem("abrirDiario", String(it.id)); } catch { /* sin almacenamiento */ } location.hash = it.tipo === "tv" ? "#/series" : it.tipo === "book" ? "#/libros" : "#/peliculas"; }
       }} />}
       {actual && <Ficha item={actual} onClose={() => setAbierto(null)} onCambio={reemplazar} onBorrado={() => { setAbierto(null); cargar(); }} />}
     </div>
@@ -299,14 +310,15 @@ export function Anadir({ tipo, onClose, onHecho }: { tipo: TipoMedia; onClose: (
 }
 
 // ───────── Preguntar la fecha: estreno, hoy u otra ─────────
-type Eleccion = "estreno" | number;
-function PedirFecha({ titulo, estreno, estrenoTxt, onElegir, onClose }: { titulo: string; estreno?: boolean; estrenoTxt?: string; onElegir: (e: Eleccion) => void; onClose: () => void }) {
+type Eleccion = "estreno" | "sin" | number;
+function PedirFecha({ titulo, estreno, estrenoTxt, sinFecha, onElegir, onClose }: { titulo: string; estreno?: boolean; sinFecha?: boolean; estrenoTxt?: string; onElegir: (e: Eleccion) => void; onClose: () => void }) {
   const [otra, setOtra] = useState(aInput(Date.now()));
   return (
     <Modal title={titulo} onClose={onClose} className="fecha-modal">
       <div className="fecha-opciones">
         {estreno && <button className="glass-btn glass pill" onClick={() => onElegir("estreno")}>{estrenoTxt ?? "Día de estreno"}</button>}
         <button className="glass-btn glass pill" onClick={() => onElegir(hoyMs())}>Hoy</button>
+        {sinFecha && <button className="glass-btn glass pill" onClick={() => onElegir("sin")}>No me acuerdo (sin fecha)</button>}
         <div className="fecha-otra">
           <input type="date" value={otra} max={aInput(Date.now() + 86_400_000)} onChange={(e) => setOtra(e.target.value)} aria-label="Otra fecha" />
           <button className="primary pill-strong" disabled={!otra} onClick={() => onElegir(deInput(otra))}>Esa fecha</button>
@@ -343,21 +355,21 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
         for (const c of caps) {
           const k = `${t.n}x${c.n}`; const est = estrenoMs(c.fecha);
           if (est > hoy || (est === 0 && t.n === ultima)) { sinEmitir++; continue; } // todavía sin emitir
-          eps.add(k); if (!f[k]) f[k] = e === "estreno" ? est || hoy : e;
+          eps.add(k); if (!f[k]) f[k] = e === "estreno" ? est || hoy : e === "sin" ? hoy : e;
         }
       }
       await cambiar({ estado: "viendo", eps: [...eps], eps_fechas: f, total_eps: det.totalEps });
       if (sinEmitir) notify(`Hay ${sinEmitir} capítulos sin emitir: la serie sigue en «Viendo».`);
     } catch (err) {
       notify(`No se han podido leer los capítulos (${errorTxt(err)}). Se marca como vista con una sola fecha.`);
-      await cambiar({ estado: "visto", visto_en: e === "estreno" ? f0 || hoyMs() : e });
+      await cambiar({ estado: "visto", visto_en: e === "estreno" ? f0 || hoyMs() : e === "sin" ? hoyMs() : e });
     }
     setOcupado(false);
   };
   const elegida = (e: Eleccion) => {
     const modo = pidiendo; setPidiendo(null);
     if (modo === "visto" && conCapitulos) { marcarSerieEntera(e); return; }
-    const ms = e === "estreno" ? f0 : e;
+    const ms = e === "estreno" ? f0 : e === "sin" ? 0 : e;
     cambiar(modo === "visto" ? { estado: "visto", visto_en: ms } : { visto_en: ms });
   };
   /** Una película apuntada sin día de estreno (a mano o desde Trakt) lo pide a TMDB antes de preguntar la fecha. */
@@ -371,7 +383,7 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
     }
     setPidiendo("visto");
   };
-  const volverAVer = (e: Eleccion) => { setPidiendo(null); const ms = e === "estreno" ? hoyMs() : e; cambiar({ revistas: [...(item.revistas ?? []), ms] }); };
+  const volverAVer = (e: Eleccion) => { setPidiendo(null); const ms = e === "estreno" || e === "sin" ? hoyMs() : e; cambiar({ revistas: [...(item.revistas ?? []), ms] }); };
   const quitarRevista = (ms: number) => cambiar({ revistas: (item.revistas ?? []).filter((x) => x !== ms) });
   const corazon = (
     <button className={`glass-btn glass corazon${item.liked ? " is-on" : ""}`} onClick={() => cambiar({ liked: !item.liked })} aria-pressed={item.liked} title={item.liked ? "Quitar de favoritas" : "Marcar como favorita"} aria-label={item.liked ? "Quitar de favoritas" : "Marcar como favorita"}><Heart on={item.liked} /></button>
@@ -379,20 +391,21 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
   return (
     <Modal title={item.titulo} cabecera={corazon} onClose={onClose} className="diario-modal" actions={<>
       <button className="danger" onClick={borrar}><Trash /> Quitar</button><button onClick={onClose}>Cerrar</button></>}>
-      <p className="muted small ficha-meta">{[item.anio || null, item.tmdb_id ? "TMDB" : "A mano"].filter(Boolean).join(" · ")}</p>
+      <p className="muted small ficha-meta">{[item.autor || null, item.anio || null, item.tipo === "book" ? ((item.ext_id ?? "").startsWith("calibre:") ? "Calibre-Web" : item.ext_id ? null : "A mano") : item.tmdb_id ? "TMDB" : "A mano"].filter(Boolean).join(" · ")}</p>
       <div className="ficha-cab">
         <div className="ficha-izq">
           <Poster src={item.poster} alt={item.titulo} />
           {(item.estado === "visto" || item.estado === "dejada") && item.visto_en > 0 && (
             <p className="muted small ficha-fecha">
-              {item.estado === "dejada" ? "Dejada tras ver el" : item.tipo === "tv" ? "Terminada el" : "Vista el"} {fCorta(item.visto_en)}
+              {item.estado === "dejada" ? (item.tipo === "book" ? "Abandonado el" : "Dejada tras ver el") : item.tipo === "book" ? "Leído el" : item.tipo === "tv" ? "Terminada el" : "Vista el"} {fCorta(item.visto_en)}
               {item.estado === "visto" && <> · <button className="link" onClick={() => setPidiendo("fecha")}>cambiar</button></>}
             </p>
           )}
+          {item.tipo === "book" && item.estado === "visto" && !(item.visto_en > 0) && <p className="muted small ficha-fecha">Sin fecha · <button className="link" onClick={() => setPidiendo("fecha")}>poner</button></p>}
         </div>
         <div className="estados" role="radiogroup" aria-label="Estado">
           {(["pendiente", "viendo", "visto", "dejada"] as EstadoMedia[]).map((e) => (
-            <button key={e} role="radio" aria-checked={item.estado === e} disabled={ocupado} className={`seg${item.estado === e ? " is-on" : ""}`} onClick={() => alEstado(e)}>{TXT_ESTADO[e]}</button>
+            <button key={e} role="radio" aria-checked={item.estado === e} disabled={ocupado} className={`seg${item.estado === e ? " is-on" : ""}`} onClick={() => alEstado(e)}>{(item.tipo === "book" ? TXT_LIBRO : TXT_ESTADO)[e]}</button>
           ))}
         </div>
       </div>
@@ -416,18 +429,18 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
       )}
       {item.estado === "visto" && (
         <div className="revisionados">
-          <h3>Volver a ver</h3>
+          <h3>{item.tipo === "book" ? "Volver a leer" : "Volver a ver"}</h3>
           {(item.revistas ?? []).length === 0 ? <p className="muted small">Si la vuelves a ver, apunta cuándo: la fecha anterior se conserva.</p> : (
             <ul className="revistas">{(item.revistas ?? []).map((ms) => (
-              <li key={ms}><span>Vista otra vez el {fechaTxt(ms)}</span><button className="icon" title="Quitar esa fecha" aria-label="Quitar esa fecha" onClick={() => quitarRevista(ms)}><Trash /></button></li>
+              <li key={ms}><span>{item.tipo === "book" ? "Releído" : "Visto otra vez"} el {fechaTxt(ms)}</span><button className="icon" title="Quitar esa fecha" aria-label="Quitar esa fecha" onClick={() => quitarRevista(ms)}><Trash /></button></li>
             ))}</ul>
           )}
-          <button className="glass-btn glass pill" onClick={() => setPidiendo("revisto")}><Plus /> La he vuelto a ver</button>
+          <button className="glass-btn glass pill" onClick={() => setPidiendo("revisto")}><Plus /> {item.tipo === "book" ? "Lo he vuelto a leer" : "La he vuelto a ver"}</button>
         </div>
       )}
       {item.tipo === "tv" && <Progreso item={item} cambiar={cambiar} />}
       {pidiendo && (
-        <PedirFecha titulo={pidiendo === "revisto" ? "¿Cuándo la has vuelto a ver?" : pidiendo === "visto" ? `¿Cuándo ${item.tipo === "tv" ? "la terminaste" : "la viste"}?` : "Cambiar la fecha"}
+        <PedirFecha sinFecha={item.tipo === "book" && pidiendo !== "revisto"} titulo={pidiendo === "revisto" ? (item.tipo === "book" ? "¿Cuándo lo has vuelto a leer?" : "¿Cuándo la has vuelto a ver?") : pidiendo === "visto" ? (item.tipo === "book" ? "¿Cuándo lo terminaste?" : `¿Cuándo ${item.tipo === "tv" ? "la terminaste" : "la viste"}?`) : "Cambiar la fecha"}
           estreno={pidiendo === "revisto" ? false : pidiendo === "visto" && conCapitulos ? true : f0 > 0}
           estrenoTxt={pidiendo === "visto" && conCapitulos ? "Día de estreno de cada capítulo" : f0 ? `Día de estreno (${fechaTxt(f0)})` : undefined}
           onElegir={pidiendo === "revisto" ? volverAVer : elegida} onClose={() => setPidiendo(null)} />
@@ -450,7 +463,7 @@ function Progreso({ item, cambiar }: { item: ItemDiario; cambiar: (b: Partial<It
   const marcar = (e: Eleccion) => {
     if (!fecha || !det) return;
     const s = new Set(vistos); const f = { ...item.eps_fechas };
-    for (const c of fecha.claves) { s.add(c.k); f[c.k] = e === "estreno" ? c.estreno || hoyMs() : e; }
+    for (const c of fecha.claves) { s.add(c.k); f[c.k] = e === "estreno" ? c.estreno || hoyMs() : e === "sin" ? hoyMs() : e; }
     setFecha(null);
     guardar(s, f, det.totalEps);
   };
@@ -498,5 +511,75 @@ function Progreso({ item, cambiar }: { item: ItemDiario; cambiar: (b: Partial<It
       {cap && <CapituloModal serieId={item.tmdb_id} t={cap.t} e={cap.e} visto={item.eps_fechas[`${cap.t}x${cap.e}`]} onClose={() => setCap(null)} />}
       {fecha && <PedirFecha titulo={fecha.titulo} estreno={fecha.claves.some((c) => c.estreno > 0)} estrenoTxt={fecha.claves.length === 1 ? `Día de estreno (${fechaTxt(fecha.claves[0].estreno)})` : "Día de estreno de cada capítulo"} onElegir={marcar} onClose={() => setFecha(null)} />}
     </div>
+  );
+}
+
+// ───────── Añadir un libro: Google Books (castellano) con Open Library de apoyo, o a mano ─────────
+export function AnadirLibro({ onClose, onHecho }: { onClose: () => void; onHecho: (i: ItemDiario) => void }) {
+  const [q, setQ] = useState("");
+  const [res, setRes] = useState<ResultadoLibro[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [mano, setMano] = useState(false);
+  const [titulo, setTitulo] = useState(""); const [autor, setAutor] = useState(""); const [anio, setAnio] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [previa, setPrevia] = useState<ResultadoLibro | null>(null);
+  const buscar = async () => {
+    if (!q.trim()) return;
+    setBusy(true); setError(null);
+    try { setRes(await api.librosBuscar(q)); } catch (e) { setError(errorTxt(e)); }
+    setBusy(false);
+  };
+  const elegir = async (r: ResultadoLibro) => {
+    setBusy(true);
+    try { onHecho(await api.diarioNuevo({ tipo: "book", titulo: r.titulo, autor: r.autor, anio: r.anio, poster: r.poster, sinopsis: r.sinopsis, ext_id: r.extId })); } catch (e) { setError(errorTxt(e)); setBusy(false); }
+  };
+  const aMano = async () => {
+    if (!titulo.trim()) return;
+    setBusy(true);
+    try { onHecho(await api.diarioNuevo({ tipo: "book", titulo: titulo.trim(), autor: autor.trim(), anio: parseInt(anio, 10) || 0 })); } catch (e) { setError(errorTxt(e)); setBusy(false); }
+  };
+  return (
+    <Modal title="Añadir libro" onClose={onClose} className="diario-modal">
+      {!mano && previa && (
+        <div className="previa">
+          <div className="ficha-cab"><div className="ficha-izq"><Poster src={previa.poster} alt={previa.titulo} /></div>
+            <div><h3>{previa.titulo}</h3><p className="muted small">{[previa.autor, previa.anio || null, previa.paginas ? `${previa.paginas} págs.` : null].filter(Boolean).join(" · ")}</p></div></div>
+          {previa.sinopsis && <p className="sinopsis">{previa.sinopsis}</p>}
+          <div className="row-actions">
+            <button className="primary pill-strong" onClick={() => elegir(previa)} disabled={busy}>Añadir como «Quiero leer»</button>
+            <button className="glass-btn glass pill" onClick={() => setPrevia(null)}>Volver</button>
+          </div>
+        </div>
+      )}
+      {!mano && !previa && (
+        <>
+          <form className="buscar-form" onSubmit={(e) => { e.preventDefault(); buscar(); }}>
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Título o autor" />
+            <button className="glass-btn glass pill" disabled={busy}><Search /> Buscar</button>
+          </form>
+          {res && res.length === 0 && <p className="muted">No hay resultados.</p>}
+          <ul className="resultados">
+            {(res ?? []).map((r, k) => (
+              <li key={r.extId + k}>
+                <button className="resultado" onClick={() => setPrevia(r)} disabled={busy}>
+                  <Poster src={r.poster} alt={r.titulo} />
+                  <span><strong>{r.titulo}</strong><br /><span className="muted small">{[r.autor, r.anio || null].filter(Boolean).join(" · ")}</span></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {mano && (
+        <div className="mano">
+          <label>Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} /></label>
+          <label>Autor<input value={autor} onChange={(e) => setAutor(e.target.value)} /></label>
+          <label>Año<input value={anio} inputMode="numeric" onChange={(e) => setAnio(e.target.value)} /></label>
+          <button className="primary pill-strong" onClick={aMano} disabled={busy || !titulo.trim()}>Añadir a mano</button>
+        </div>
+      )}
+      {!previa && <button className="link" onClick={() => setMano(!mano)}>{mano ? "Volver a buscar" : "No sale: añadir a mano"}</button>}
+      {error && <p className="error">{error}</p>}
+    </Modal>
   );
 }

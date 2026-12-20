@@ -45,14 +45,17 @@ export interface AlbumM { id: string; nombre: string; artista: string; artistaId
 export interface ArtistaM { id: string; nombre: string; caratula: string | null; albumes: number }
 export interface ListaM { id: string; nombre: string; canciones: number; segundos: number; caratula: string | null }
 export interface NotaMusica { song_id: string; rating: number; title: string; artist: string; album: string; album_id: string | null; cover: string | null; seconds: number }
-export type TipoMedia = "tv" | "movie";
+export type TipoMedia = "tv" | "movie" | "book";
 export type EstadoMedia = "pendiente" | "viendo" | "visto" | "dejada";
 export interface InfoSerie { temporadas: number; proxima: string; proximaT: number; proximaE: number; enEmision: boolean; capsPorTemporada: Record<string, number>; prevista?: boolean; posters?: Record<string, string> }
 export interface ItemDiario {
   id: number; tipo: TipoMedia; tmdb_id: number; titulo: string; anio: number; poster: string | null; sinopsis: string;
   estado: EstadoMedia; nota: number; comentario: string; visto_en: number; eps: string[]; total_eps: number;
-  liked: boolean; estreno: string; eps_fechas: Record<string, number>; revistas: number[];
+  liked: boolean; estreno: string; eps_fechas: Record<string, number>; revistas: number[]; autor?: string; ext_id?: string;
 }
+export interface ResultadoLibro { extId: string; titulo: string; autor: string; anio: number; poster: string | null; sinopsis: string; isbn: string; paginas: number }
+export interface ResultadoDisco { id: string; titulo: string; artista: string; anio: number; tipo: string; caratula: string }
+export interface AjustesCalibre { url: string; urlFuera: string; usuario: string; tieneClave: boolean; auto: number; ultima: number; ultimoDetalle: string }
 export interface ResultadoTmdb { tmdbId: number; tipo: TipoMedia; titulo: string; anio: number; poster: string | null; sinopsis: string; estreno: string }
 export interface EstadoTrakt { tieneApp: boolean; conectado: boolean; usuario: string; ultima?: number }
 export interface CodigoTrakt { device_code: string; user_code: string; verification_url: string; interval: number; expires_in: number }
@@ -148,6 +151,13 @@ export const api = {
   tmdbBuscar: (q: string, tipo: TipoMedia) => call<ResultadoTmdb[]>("GET", `/api/tmdb/buscar?tipo=${tipo}&q=${encodeURIComponent(q)}`),
   tmdbDetalle: (tipo: TipoMedia, id: number) => call<DetalleTmdb>("GET", `/api/tmdb/${tipo}/${id}`),
   tmdbTemporada: (id: number, n: number) => call<CapituloTmdb[]>("GET", `/api/tmdb/tv/${id}/temporada/${n}`),
+  librosBuscar: (q: string) => call<ResultadoLibro[]>("GET", `/api/libros/buscar?q=${encodeURIComponent(q)}`),
+  discosFuera: (q: string) => call<ResultadoDisco[]>("GET", `/api/fuera/discos?q=${encodeURIComponent(q)}`),
+  calibre: () => call<AjustesCalibre>("GET", "/api/libros/calibre"),
+  calibreGuardar: (b: Partial<{ url: string; url_fuera: string; usuario: string; clave: string; auto: number }>) => call<AjustesCalibre>("PUT", "/api/libros/calibre", b),
+  calibreImportar: () => call<{ total: number; nuevos: number; existentes: number; avisos: string[] }>("POST", "/api/libros/calibre/importar", {}),
+  googleBooks: () => call<{ tieneClave: boolean }>("GET", "/api/libros/google"),
+  googleBooksClave: (clave: string) => call<{ tieneClave: boolean }>("PUT", "/api/libros/google", { clave }),
   diarioTodo: () => call<ItemDiario[]>("GET", "/api/diario"),
   dondeVer: (tipo: TipoMedia, id: number) => call<DondeVer>("GET", `/api/tmdb/${tipo}/${id}/donde`),
   capitulo: (id: number, t: number, e: number) => call<CapituloInfo>("GET", `/api/tmdb/tv/${id}/temporada/${t}/capitulo/${e}`),

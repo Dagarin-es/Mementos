@@ -103,6 +103,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
       <a className="primary pill-strong" href="#/ajustes">Ir a Ajustes</a></div>
   );
   else if (seccion === "series") page = <Diario tipo="tv" />;
+  else if (seccion === "libros") page = <Diario tipo="book" />;
   else if (seccion === "peliculas") page = <Diario tipo="movie" />;
   else if (seccion !== "podcasts") page = <Soon seccion={SECCIONES.find((s) => s.id === seccion)!.nombre} musicaConfigurada={musicaOk} />;
   else page = <Home />;

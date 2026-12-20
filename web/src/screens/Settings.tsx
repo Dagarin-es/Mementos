@@ -81,7 +81,8 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
       </>)}
       {pestana === "musica" && <MusicaCard />}
       {pestana === "series" && (<><TmdbCard /><TraktCard /></>)}
-      {(pestana === "libros" || pestana === "mementos") && <section className="card"><h2>{pestana === "libros" ? "Libros" : "Mementos"}</h2><p className="muted small">Aquí irán los ajustes de esta sección cuando exista.</p></section>}
+      {pestana === "libros" && <LibrosCard />}
+      {pestana === "mementos" && <section className="card"><h2>Mementos</h2><p className="muted small">Aquí irán los ajustes de esta sección cuando exista.</p></section>}
       {pestana === "podcasts" && (
         <section className="card">
           <h2>Podcasts</h2>
@@ -479,5 +480,54 @@ function CopiaAutoCard() {
         <input ref={fichero} type="file" accept="application/json,.json" hidden onChange={importar} />
       </div>
     </section>
+  );
+}
+
+/** Ajustes → Libros: importar de Calibre-Web (OPDS) y clave opcional de Google Books. El servidor guarda la contraseña cifrada; no va en las copias. */
+function LibrosCard() {
+  const [c, setC] = useState<import("../api").AjustesCalibre | null>(null);
+  const [url, setUrl] = useState(""); const [fuera, setFuera] = useState(""); const [usuario, setUsuario] = useState(""); const [clave, setClave] = useState("");
+  const [auto, setAuto] = useState(0); const [aviso, setAviso] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [gb, setGb] = useState<boolean | null>(null); const [gbClave, setGbClave] = useState("");
+  const poner = (x: import("../api").AjustesCalibre) => { setC(x); setUrl(x.url); setFuera(x.urlFuera); setUsuario(x.usuario); setAuto(x.auto); };
+  useEffect(() => { api.calibre().then(poner, () => {}); api.googleBooks().then((g) => setGb(g.tieneClave), () => {}); }, []);
+  const guardar = async () => { const r = await api.calibreGuardar({ url, url_fuera: fuera, usuario, auto, ...(clave ? { clave } : {}) }); setClave(""); poner(r); return r; };
+  const importar = async () => {
+    setBusy(true); setAviso(null);
+    try { await guardar(); const r = await api.calibreImportar(); setAviso(`${r.total} libros en Calibre-Web: ${r.nuevos} nuevos, ${r.existentes} ya estaban.${r.avisos.length ? " " + r.avisos.join(" ") : ""}`); api.calibre().then(poner, () => {}); }
+    catch (e) { setAviso((e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <section className="card">
+        <h2>Calibre-Web</h2>
+        <p className="muted small">Importa tu biblioteca de Calibre-Web (por su catálogo OPDS). Solo añade los libros que falten: los leídos entran como «Leído» sin fecha, el resto como «Quiero leer». Lo que ya tengas (notas, fechas, comentarios) no se toca.</p>
+        <label>Dirección en casa<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://192.168.1.10:8083" /></label>
+        <label>Dirección fuera de casa<input value={fuera} onChange={(e) => setFuera(e.target.value)} placeholder="https://libros.tudominio.es" /></label>
+        <label>Usuario<input value={usuario} onChange={(e) => setUsuario(e.target.value)} autoComplete="off" /></label>
+        <label>Contraseña<input type="password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder={c?.tieneClave ? "•••••••• (deja vacío para no cambiarla)" : ""} autoComplete="off" /></label>
+        <label>Importar solo
+          <select value={auto} onChange={(e) => setAuto(Number(e.target.value))}><option value={0}>A mano</option><option value={7}>Cada semana</option><option value={30}>Cada mes</option></select>
+        </label>
+        <div className="row">
+          <button className="primary pill-strong" disabled={busy || (!url.trim() && !fuera.trim())} onClick={importar}>Importar ahora</button>
+          <button className="glass-btn glass pill" disabled={busy} onClick={() => guardar().then(() => setAviso("Guardado."), (e) => setAviso((e as Error).message))}>Guardar</button>
+        </div>
+        {aviso && <p className="muted small">{aviso}</p>}
+        {c && c.ultima > 0 && <p className="muted small">Última importación: {new Date(c.ultima).toLocaleString("es-ES")}. {c.ultimoDetalle}</p>}
+        <p className="muted small">Cada sitio guarda lo suyo: esta es la configuración del servidor; la app de Android tiene la suya en su Ajustes. La contraseña no va en las copias.</p>
+      </section>
+      <section className="card">
+        <h2>Buscar libros (Google Books)</h2>
+        <p className="muted small">La búsqueda de libros en castellano funciona sin configurar nada (Google Books con Open Library de apoyo). Si Google limitara las búsquedas, pega aquí una clave gratuita de la API de Google Books.</p>
+        <p className="small">{gb === null ? "" : gb ? "✓ Hay una clave guardada." : "Sin clave (opcional)."}</p>
+        <label>Clave de Google Books<input type="password" value={gbClave} onChange={(e) => setGbClave(e.target.value)} autoComplete="off" /></label>
+        <div className="row">
+          <button className="primary pill-strong" disabled={!gbClave.trim()} onClick={() => api.googleBooksClave(gbClave).then((r) => { setGb(r.tieneClave); setGbClave(""); })}>Guardar clave</button>
+          {gb && <button className="glass-btn glass pill" onClick={() => api.googleBooksClave("").then((r) => setGb(r.tieneClave))}>Borrar clave</button>}
+        </div>
+      </section>
+    </>
   );
 }

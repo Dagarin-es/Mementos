@@ -5,9 +5,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Escuchas, type Estreno, type ItemDiario, type TipoMedia } from "../api";
 import { Modal } from "../ui";
 import { Anadir } from "./Diario";
-import { Back, Calendar as IcoCal, Eye, Film, Mic, Music, Plus, Rows, Tv } from "../icons";
+import { Back, Calendar as IcoCal, Eye, Film, Mic, Music, Plus, Rows, Tv, Book } from "../icons";
 
-type Clase = "tv" | "movie" | "podcast" | "musica";
+type Clase = "tv" | "movie" | "book" | "podcast" | "musica";
 type Color = "verde" | "rojo" | "azul" | "ambar" | "gris";
 interface Entrada { dia: string; clase: Clase; color: Color; titulo: string; detalle: string; poster: string | null; item?: ItemDiario; estreno?: boolean }
 
@@ -15,13 +15,18 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const aDia = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const fechaLarga = (dia: string) => new Date(`${dia}T12:00:00`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const colorDe = (i: ItemDiario): Color => (i.estado === "visto" ? "verde" : i.estado === "dejada" ? "rojo" : "azul");
-const ICONO: Record<Clase, React.ReactNode> = { tv: <Tv />, movie: <Film />, podcast: <Mic />, musica: <Music /> };
-const NOMBRE: Record<Clase, string> = { tv: "Series", movie: "Películas", podcast: "Podcasts", musica: "Música" };
+const ICONO: Record<Clase, React.ReactNode> = { tv: <Tv />, movie: <Film />, book: <Book />, podcast: <Mic />, musica: <Music /> };
+const NOMBRE: Record<Clase, string> = { tv: "Series", movie: "Películas", book: "Libros", podcast: "Podcasts", musica: "Música" };
 
 function entradas(items: ItemDiario[], estrenos: Estreno[], esc: Escuchas | null): Entrada[] {
   const out: Entrada[] = [];
   for (const i of items) {
     const color = colorDe(i);
+    if (i.tipo === "book") {
+      if ((i.estado === "visto" || i.estado === "dejada") && i.visto_en > 0) out.push({ dia: aDia(i.visto_en), clase: "book", color, titulo: i.titulo, detalle: i.estado === "dejada" ? "Abandonado" : "Leído", poster: i.poster, item: i });
+      for (const ms of i.revistas ?? []) out.push({ dia: aDia(ms), clase: "book", color, titulo: i.titulo, detalle: "Releído", poster: i.poster, item: i });
+      continue;
+    }
     if (i.tipo === "movie") {
       // La película vista (y cada vez que la volviste a ver); una dejada también con su fecha
       if ((i.estado === "visto" || i.estado === "dejada") && i.visto_en > 0) out.push({ dia: aDia(i.visto_en), clase: "movie", color, titulo: i.titulo, detalle: i.estado === "dejada" ? "Dejada" : "Vista", poster: i.poster, item: i });
@@ -98,7 +103,7 @@ export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: Cla
         <button className={`cal-filtro glass${agenda ? " on" : ""}`} aria-pressed={agenda} onClick={() => ponerAgenda(true)}><Rows />Agenda</button>
       </div>
       <div className="cal-filtros" role="group" aria-label="De qué">
-        {(["tv", "movie", "podcast", "musica"] as Clase[]).map((c) => (
+        {(["tv", "movie", "book", "podcast", "musica"] as Clase[]).map((c) => (
           <button key={c} className={`cal-filtro glass${clases.has(c) ? " on" : ""}`} aria-pressed={clases.has(c)} onClick={() => alternar(c)}>{ICONO[c]}{NOMBRE[c]}</button>
         ))}
       </div>
