@@ -1,5 +1,25 @@
 # Cambios
 
+## 0.22.0 — 20 dic 2026
+**Libros (app y web)**
+- Nueva sección **Libros**, como Series y Películas: Quiero leer / Leyendo / Leído / Abandonado, corazón, nota entera 0–10, comentario, fecha de lectura (puede quedar **sin fecha**; nunca se pone «hoy» sola), mosaico o lista, calendario y copia de seguridad.
+- **Importar de Calibre-Web** (OPDS): dirección en casa y fuera de casa, usuario y contraseña (cifrada, sin sincronizar y fuera de la copia). Manual o automático (semanal o mensual). Los leídos entran sin fecha, los no leídos como «Quiero leer»; solo añade lo que falta y no pisa notas, fechas ni comentarios.
+- Buscar libros en castellano: Google Books (clave opcional en Ajustes) y Open Library.
+**Búsqueda general: «Mi contenido» / «Fuera» (app y web)**
+- «Fuera» busca en TMDB (series y películas, con «Seguir»), Google Books y Open Library (libros, «Quiero leer») y MusicBrainz (discos, solo información), según el ámbito desde el que se abrió. La web usa el servidor como puente.
+**Episodios (app y web)**
+- **Vista previa**: pulsar un episodio (podcast, Novedades, Corazones, búsqueda) abre su ficha sin reproducirlo ni tocar lo que suena. **Reproducir** lo pone a sonar y, si había otro, este queda justo detrás en su punto con su cola. Tocar un capítulo reproduce desde ahí. Si pulsas el que ya suena, se abre el reproductor.
+- Botón **«Cap. N»** en el reproductor (solo si hay capítulos): baja hasta el índice.
+- **Novedades → En cola**: los episodios nuevos entran solos al final de En cola; si salen de Novedades (X o escuchados) salen también, salvo los añadidos a mano.
+**Series (app y servidor)**
+- **Trakt como segunda fuente de fechas de estreno**: manda TMDB; Trakt solo rellena si TMDB no da fecha. Sale como «prevista (Trakt)», con hora de España.
+**Widget (app)**
+- El widget de Novedades muestra la **cola de reproducción** (música y podcasts): arriba lo que suena, con carátula, play/pausa y barra de progreso a lo ancho, y los 3 siguientes tocables. Sin nada cargado, sigue enseñando Novedades. La barra se actualiza al pausar, cambiar de pista o de cola.
+**Arreglos**
+- Al volver al episodio que ya suena ya no se recarga.
+- Cabecera del calendario (chips en filas, iconos de la barra de estado) y botón de los diálogos de confirmación en una línea.
+- «En cola» sin «Vaciar» y con filas más grandes en la app.
+
 ## 0.21.0 — 20 dic 2026
 **Gestos (app)**
 - Arreglado el dibujado: el color del gesto solo aparece en el hueco que deja la fila al moverse (antes se veía a través de las filas transparentes y se mezclaba con el texto) y cada gesto usa siempre su fila actual (algunos actuaban sobre la fila equivocada o no hacían nada).
