@@ -30,10 +30,13 @@ Resumen para que cualquier chat nuevo arranque sabiendo todo. Detalle de decisio
 - Dependencias congeladas: Media3 1.9.4, Compose BOM 2026.06.01, Glance 1.1.1 (subir exige AGP 9.1, versión propia).
 
 ## Estado a 20 dic 2026
-- 0.20.0 entregada y subida a `main` (zip + PDF de comprobaciones); pendiente la pantalla Mementos y el aviso de estreno (opcional). Daniel confirmó que la importación de series de Trakt ya funciona (0.18.7).
+- 0.22.0 entregada (ver abajo); 0.20.0 entregada y subida a `main` (zip + PDF de comprobaciones); pendiente la pantalla Mementos y el aviso de estreno (opcional). Daniel confirmó que la importación de series de Trakt ya funciona (0.18.7).
 - Sin confirmar contra servicios reales: orden de Trakt para ocultar series dejadas (`POST /users/hidden/dropped`, con alternativa `progress_watched`), subida de carátula de playlist a Navidrome 0.65.
 - **Android Auto entero sin probar** (apartado aparte en el PDF).
-- Pendientes de futuro: sección Libros, diario/línea de tiempo unida, app de Windows, episodio de «Están locos estos romanos» que no suena en la web (aparcado).
+- Pendientes de futuro: diario/línea de tiempo unida, app de Windows, episodio de «Están locos estos romanos» que no suena en la web (aparcado).
 
 ## 0.21.0 (20-dic-2026)
 Versión de arreglos tras la revisión de la 0.20.0: gestos (dibujado y nuevos), descargas de música con marcas y selección múltiple, calendario a pantalla completa con Agenda, estrenos con fecha de temporada («prevista», caso Silo), botón Seguir, avisos de estreno solo en la app, copia automática con hora y día, y carátula propia por temporada. Detalle en `CHANGELOG.md` y `CLAUDE.md`. Daniel confirmó antes: Agenda correcta, series dejadas de Trakt funcionando, checklists 0.18.8–0.20.0 cerrados.
+
+## 0.22.0 (20-dic-2026)
+Nace la sección **Libros** (diario con Calibre-Web por OPDS, búsqueda en castellano con Google Books y Open Library), la búsqueda general **Mi contenido / Fuera**, Trakt como segunda fuente de fechas de estreno, la **vista previa** de episodio (pulsar ya no reproduce; Reproducir deja lo anterior justo detrás), el botón «Cap. N» del reproductor, **Novedades → En cola** automático y el widget de Novedades convertido en la **cola de reproducción** con barra de progreso. Más los arreglos sueltos (reproductor sin recarga, cabecera del calendario, diálogos de confirmación, En cola). Detalle en `CHANGELOG.md` y `CLAUDE.md`. Sin ver en móvil.

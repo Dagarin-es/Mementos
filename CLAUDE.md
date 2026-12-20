@@ -196,3 +196,13 @@ Dos entregas por versión, con el mismo número:
 - **Copia automática**: frecuencia Nunca / Cada día / Cada semana + hora + día de la semana (app `CopiaAuto`: trabajo único con retardo que se reprograma solo; servidor `ultimaProgramada`, comprobación cada 15 min). Quitada la tarjeta manual; «Importar copia» junto a «Hacer ahora».
 - **Carátulas de temporada**: `InfoSerie.posters` / `DetalleTmdb.temporadas[].poster` (TMDB `seasons[].poster_path`), con la de la serie de respaldo.
 - Web: el botón de ordenar va en `.barra-pestanas` junto a las pestañas.
+
+## Hecho en la 0.22.0 (decisiones)
+- **Libros** = `media_items` con `tipo="book"` (+ columnas `autor`, `ext_id`; Room v12, servidor migración 18). Estados: pendiente = Quiero leer, viendo = Leyendo, visto = Leído, dejada = Abandonado. Corazón, nota 0–10, comentario, fecha única, calendario, copia. **Sin fecha** es válido (`visto_en` 0; nunca se pone «hoy» sola). Sin duplicados (ISBN/ext_id o título+autor).
+- **Calibre-Web por OPDS** (`LibrosApi` en app, `libros.ts` en servidor): en casa → fuera de casa, usuario y contraseña cifrados, sin sincronizar y fuera de la copia; manual o automático semanal/mensual. Solo añade lo que falta; leídos sin fecha. Búsqueda en castellano: Google Books (`langRestrict=es`, clave opcional) + Open Library. Hardcover/Goodreads descartados.
+- **Búsqueda «Mi contenido / Fuera»**: Fuera = TMDB (Seguir → pendiente), libros (Quiero leer) y MusicBrainz (discos, solo información). La app busca directo; la web usa el servidor.
+- **Trakt = segunda fuente de fechas** de estreno (`next_episode`, hora de España); solo si TMDB no da fecha; «prevista (Trakt)».
+- **Vista previa de episodio** (app `VistaPreviaScreen`, ruta `preview/{id}`, `LocalAbrirVista`; web `VistaPrevia.tsx`): pulsar no reproduce. Reproducir con otro sonando: el nuevo suena ya y el anterior queda justo detrás en su punto (`reproducirDesdeVista` / `playKeeping`). Widgets y Android Auto reproducen al pulsar. Botón «Cap. N» en el reproductor baja a los capítulos.
+- **Novedades → En cola**: lo nuevo en Novedades se añade al final de la cola; al salir de Novedades se quita solo lo que entró solo. La primera vez solo anota lo que ya había. Si no hay nada cargado, queda pendiente hasta que empiece algo (app: prefs `colaAuto`; web: `localStorage mementos-nov-*`).
+- **Widget de Novedades = cola de reproducción** (música y podcasts): el que suena arriba con barra de progreso a lo ancho y play/pausa, y los 3 siguientes; sin nada cargado, Novedades. Acción `ACCION_WIDGET_COLA`.
+- Daniel descartó (20-dic-2026): Hardcover y Goodreads. No proponer de nuevo escritura de etiquetas, nivelación de volumen, saltar silencios, velocidad por podcast ni capítulos incrustados en MP3.
