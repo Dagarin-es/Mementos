@@ -7,6 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [x] **Hecho en `main`, sin versión** (Daniel, 20-dic-2026): En cola (app): lo que suena va siempre el primero, en una tarjeta destacada (carátula 84 dp, «SUENA AHORA» / «EN PAUSA»), y debajo lo que viene. Web: la tarjeta ya existía; ahora más grande y con el borde de acento. Sin ver en móvil.
 - [x] **Hecho en `main`, sin versión** (Daniel, 20-dic-2026): widget En cola: carátula de lo que suena más grande (64 → 96 dp) y su botón play/pausa algo mayor. Sin ver en móvil.
 - [x] **Hecho en `main`, sin versión** (Daniel, 20-dic-2026): **no perder el punto de un episodio a medias**. Causa: un episodio añadido a la cola (o que entra como siguiente) arrancaba en 0 y a los 5 s se guardaba ese 0 encima del punto. Ahora (`PlaybackService`): al entrar un episodio por la cola se le devuelve su punto guardado; no se pisa un punto guardado con una posición <3 s; y al cambiar a otro episodio se apunta al instante el punto exacto del anterior. Sin ver en móvil.
 - [x] **Hecho en `main`, sin versión** (Daniel, 20-dic-2026): mosaico de Series, Películas y Libros: el recorte redondeado de la celda cortaba la esquina de la última línea («Leído»); ahora solo se redondea la carátula.

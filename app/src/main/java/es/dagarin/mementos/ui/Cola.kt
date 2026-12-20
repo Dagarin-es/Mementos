@@ -52,10 +52,27 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu�
     // Cada sección enseña solo lo suyo: lo que suena de la otra no se mezcla
     val queue = if (musica == null) toda else toda.filter { it.mediaId.startsWith("song:") == musica }
     val estado = rememberLazyListState()
-    val r = rememberReordenar<QueueEntry>(estado) { it.mediaId + "#" + it.index }
+    val r = rememberReordenar<QueueEntry>(estado, antes = 1) { it.mediaId + "#" + it.index }
     val shown = r.trabajo ?: queue
-    if (queue.isEmpty()) { Text(vacio, modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
+    // Lo que suena va siempre el primero, destacado (si es de esta sección)
+    val suena = st.mediaId != null && (musica == null || st.mediaId!!.startsWith("song:") == musica)
+    if (queue.isEmpty() && !suena) { Text(vacio, modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
     LazyColumn(modifier, state = estado, contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item(key = "suena-ahora") {
+            if (suena) {
+                val acento = LocalAcentoTexto.current
+                Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), elevation = true).padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Cover(st.artwork, st.title, Modifier.size(84.dp), corner = 16.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(if (st.isPlaying) "SUENA AHORA" else "EN PAUSA", color = acento, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                        Text(st.title, maxLines = 3, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                        Text(st.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else Spacer(Modifier.size(0.dp))
+        }
+        if (queue.isEmpty()) item(key = "nada-detras") { Text(vacio, Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(shown, key = { it.mediaId + "#" + it.index }) { q ->
             val k = q.mediaId + "#" + q.index
             val arrastrando = r.arrastrando == k
