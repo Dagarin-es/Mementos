@@ -1,5 +1,6 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -419,9 +420,10 @@ fun ConfirmDialog(title: String, text: String?, confirm: String, onConfirm: () -
         confirmButton = {
             androidx.compose.material3.Button(
                 onClick = onConfirm, modifier = Modifier.fillMaxWidth().height(48.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
                 colors = if (peligro) androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = cs.error, contentColor = cs.onError)
                 else androidx.compose.material3.ButtonDefaults.buttonColors(),
-            ) { androidx.compose.material3.Text(confirm, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+            ) { androidx.compose.material3.Text(confirm, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 16.sp)) }
         },
         dismissButton = {
             androidx.compose.material3.TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().height(48.dp),
