@@ -6,7 +6,7 @@ import { confirmar } from "../ui";
 import { TODAS, ponerPestanas, usePestanas, type IdPestana } from "../tabs";
 import { ICONOS, iconoUrl, setIcono, setModo, useTema, type Modo } from "../theme";
 
-export type PestanaAjustes = "general" | "podcasts" | "musica" | "series";
+export type PestanaAjustes = "general" | "podcasts" | "musica" | "series" | "libros" | "mementos";
 
 export function Settings({ user, onLogout, pestana = "general" }: { user: string; onLogout: () => void; pestana?: PestanaAjustes }) {
   const [actual, setActual] = useState("");
@@ -60,8 +60,8 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
 
   return (
     <div className="settings">
-      <nav className="segmented glass" aria-label="Secciones de ajustes">
-        {([["general", "General", "#/ajustes"], ["podcasts", "Podcasts", "#/ajustes/podcasts"], ["musica", "Música", "#/ajustes/musica"], ["series", "Series y películas", "#/ajustes/series"]] as const).map(([id, nombre, href]) => (
+      <nav className="segmented glass ajustes-tabs" aria-label="Secciones de ajustes">
+        {([["general", "General", "#/ajustes"], ["podcasts", "Podcasts", "#/ajustes/podcasts"], ["musica", "Música", "#/ajustes/musica"], ["series", "Series y pelis", "#/ajustes/series"], ["libros", "Libros", "#/ajustes/libros"], ["mementos", "Mementos", "#/ajustes/mementos"]] as const).map(([id, nombre, href]) => (
           <a key={id} href={href} className={`seg${pestana === id ? " is-on" : ""}`} aria-current={pestana === id ? "page" : undefined}>{nombre}</a>
         ))}
       </nav>
@@ -105,6 +105,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
       </>)}
       {pestana === "musica" && <MusicaCard />}
       {pestana === "series" && (<><TmdbCard /><TraktCard /></>)}
+      {(pestana === "libros" || pestana === "mementos") && <section className="card"><h2>{pestana === "libros" ? "Libros" : "Mementos"}</h2><p className="muted small">Aquí irán los ajustes de esta sección cuando exista.</p></section>}
       {pestana === "podcasts" && (
         <section className="card">
           <h2>Podcasts</h2>

@@ -276,10 +276,10 @@ fun CountChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit)
 enum class Seccion(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     PODCASTS("Podcasts", androidx.compose.material.icons.Icons.Default.Podcasts),
     MUSICA("Música", androidx.compose.material.icons.Icons.Default.MusicNote),
-    MEMENTOS("Mementos", androidx.compose.material.icons.Icons.Default.AutoStories),
     SERIES("Series", androidx.compose.material.icons.Icons.Default.Tv),
     PELICULAS("Películas", androidx.compose.material.icons.Icons.Default.Movie),
     LIBROS("Libros", androidx.compose.material.icons.Icons.Default.MenuBook),
+    MEMENTOS("Mementos", androidx.compose.material.icons.Icons.Default.AutoStories),
 }
 
 /** Menú inferior: píldora de cristal con las secciones (como la barra de Agendario). */

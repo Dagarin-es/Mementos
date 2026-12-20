@@ -740,7 +740,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
     var soloWifi by remember { mutableStateOf(ajustes.soloWifi) }
     var borrar by remember { mutableStateOf(ajustes.borrarEscuchados) }
     // Una pestaña por sección del menú inferior: General, Podcasts y Música
-    var pestana by rememberSaveable { mutableIntStateOf(pestanaInicial.coerceIn(0, 3)) }
+    var pestana by rememberSaveable { mutableIntStateOf(pestanaInicial.coerceIn(0, 5)) }
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = topOnly(),
@@ -751,10 +751,17 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
         },
     ) { pad ->
         Column(Modifier.padding(pad)) {
-        Segmented(
-            listOf(Segmento("General", 0, Icons.Default.Tune), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("Música", 0, Icons.Default.MusicNote), Segmento("Series y pelis", 0, Icons.Default.Tv)),
-            pestana, { pestana = it }, Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-        )
+        // Seis pestañas en dos líneas a todo el ancho
+        Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Segmented(
+                listOf(Segmento("General", 0, Icons.Default.Tune), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("Música", 0, Icons.Default.MusicNote)),
+                if (pestana < 3) pestana else -1, { pestana = it }, Modifier.fillMaxWidth(),
+            )
+            Segmented(
+                listOf(Segmento("Series y pelis", 0, Icons.Default.Tv), Segmento("Libros", 0, Icons.Default.MenuBook), Segmento("Mementos", 0, Icons.Default.AutoStories)),
+                if (pestana >= 3) pestana - 3 else -1, { pestana = it + 3 }, Modifier.fillMaxWidth(),
+            )
+        }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (pestana == 0) item {
                 Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -786,6 +793,12 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                 }
             }
             if (pestana == 0) item { PestanasCard() }
+            if (pestana == 4 || pestana == 5) item {
+                Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp)) {
+                    Text(if (pestana == 4) "Libros" else "Mementos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Aquí irán los ajustes de esta sección cuando exista.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             if (pestana == 3) item { TmdbCard() }
             if (pestana == 3) item { TraktCard() }
             if (pestana == 1) item {

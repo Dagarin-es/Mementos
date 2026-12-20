@@ -99,7 +99,7 @@ private fun Root() {
         else -> null
     }
     // Ajustes se abre en la pestaña de la sección en la que estás: Música 2, Podcasts 1, el resto General (el reproductor, según lo que suena)
-    val abrirAjustes = { nav.navigate("settings?tab=" + when { seccion == Seccion.MUSICA -> 2; seccion == Seccion.PODCASTS -> 1; seccion == Seccion.SERIES || seccion == Seccion.PELICULAS -> 3; route == "player" -> if (state.esMusica) 2 else 1; else -> 0 }) }
+    val abrirAjustes = { nav.navigate("settings?tab=" + when { seccion == Seccion.MUSICA -> 2; seccion == Seccion.PODCASTS -> 1; seccion == Seccion.SERIES || seccion == Seccion.PELICULAS -> 3; seccion == Seccion.LIBROS -> 4; seccion == Seccion.MEMENTOS -> 5; route == "player" -> if (state.esMusica) 2 else 1; else -> 0 }) }
     val notasMusica by app.repo.dao.musicRatings().collectAsStateWithLifecycle(emptyList())
     val notasPodcast by app.repo.dao.podcastRatings().collectAsStateWithLifecycle(emptyList())
     val mapaMusica = remember(notasMusica) { notasMusica.filter { it.rating > 0 }.associate { it.id to it.rating } }
@@ -116,25 +116,7 @@ private fun Root() {
     }
     // Deslizar a izquierda o derecha en una pantalla principal cambia de sección. Solo cuenta si nadie ha usado ya el gesto
     // (listas horizontales, asas de arrastre, deslizadores): se mira en la pasada final, cuando los hijos ya han consumido.
-    val deslizar = if (seccion != null && (route == "home" || route?.startsWith("seccion/") == true)) Modifier.pointerInput(seccion) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            var dx = 0f; var dy = 0f; var consumido = false
-            while (true) {
-                val ev = awaitPointerEvent(PointerEventPass.Final)
-                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                if (ch.isConsumed) consumido = true
-                dx += ch.positionChange().x; dy += ch.positionChange().y
-                if (!ch.pressed) break
-            }
-            val umbral = 90.dp.toPx()
-            if (!consumido && kotlin.math.abs(dx) > umbral && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2.2f) {
-                // Solo entre las pestañas que se ven
-                val i = visibles.indexOf(seccion) + if (dx < 0) 1 else -1
-                if (visibles.contains(seccion)) visibles.getOrNull(i)?.let(irASeccion)
-            }
-        }
-    } else Modifier
+    val deslizar = Modifier
     CompositionLocalProvider(LocalNotasMusica provides mapaMusica, LocalNotasPodcast provides mapaPodcast) {
     Ambiente {
         Column(Modifier.fillMaxSize().navigationBarsPadding().then(deslizar)) {

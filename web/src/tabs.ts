@@ -1,7 +1,7 @@
 // Qué pestañas del menú inferior se ven. Se guarda en este navegador (cada dispositivo elige las suyas).
 import { useSyncExternalStore } from "react";
 
-export const TODAS = ["podcasts", "musica", "mementos", "series", "peliculas", "libros"] as const;
+export const TODAS = ["podcasts", "musica", "series", "peliculas", "libros", "mementos"] as const;
 export type IdPestana = (typeof TODAS)[number];
 const CLAVE = "mementos-pestanas";
 

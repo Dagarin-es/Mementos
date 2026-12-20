@@ -6,6 +6,9 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - 0.19.1 entregada (zip + PDF); antes 0.19.0 (zip + PDF) y subida a `main`. Daniel confirmó que la importación de series de Trakt funciona (0.18.7).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
+## Hecho sin versionar (20-dic-2026, tras la 0.19.1; sale en la próxima «genera»)
+- Quitado el deslizar entre secciones (solo funcionaba con la pantalla vacía). Podcasts sin ⋮: «Vaciar» junto a «Todas» y «Editar lista» (elegir podcasts, renombrar, borrar) al final de la barra de listas. Ajustes con 6 pestañas en dos líneas (Libros y Mementos vacías). Mementos al final del menú inferior. Calendario: ojo y calendario sueltos (sin píldora), deslizar para cambiar de mes e iconos de tipo en cada día (libros cuando existan).
+
 ## Abierto
 - [ ] **Pantalla «Mementos»** (el diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado). Hoy es solo icono + «próximamente»; Daniel aún no ha definido qué lleva.
 - [ ] **Aviso de estreno**: opcional, desactivado por defecto.

@@ -1,5 +1,7 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -117,12 +119,16 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
 
     PanelDialog("Calendario", onDismiss, ancha = true, icono = Icons.Default.CalendarMonth, actions = {
         // Qué se ve: vistas y/o próximos estrenos (una sola píldora de cristal)
-        Row(Modifier.glass(androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ToggleCristal(Icons.Default.Visibility, "Vistas", vistas) { if (!(vistas && !proximos)) vistas = !vistas }
             ToggleCristal(Icons.Default.Event, "Próximos estrenos", proximos) { if (!(proximos && !vistas)) proximos = !proximos }
         }
     }) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().pointerInput(Unit) {
+            // Deslizar a izquierda o derecha cambia de mes
+            var dx = 0f
+            detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (dx < -90f) mes = mes.plusMonths(1) else if (dx > 90f) mes = mes.minusMonths(1) }) { _, d -> dx += d }
+        }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("tv", "movie", "pod", "mus").forEach { t ->
                     item(key = t) { ChipCristal(nombreTipo(t), icono(t), t in tipos) { tipos = if (t in tipos) tipos - t else tipos + t } }
@@ -143,7 +149,7 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
                 Row(Modifier.fillMaxWidth()) {
                     for (i in 0 until 7) {
                         val d = sem.getOrNull(i)
-                        Box(Modifier.weight(1f).height(44.dp).padding(2.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.weight(1f).height(54.dp).padding(2.dp), contentAlignment = Alignment.Center) {
                             if (d != null) {
                                 val es = porDia[d].orEmpty()
                                 val colores = es.map { it.color }.distinct().take(3)
@@ -153,8 +159,9 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
                                     .then(if (d == sel) Modifier.border(2.dp, acento, forma) else if (colores.isNotEmpty()) Modifier.border(1.dp, colores.first().copy(alpha = .7f), forma) else if (d == LocalDate.now()) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, forma) else Modifier)
                                     .clickable { sel = d }, contentAlignment = Alignment.Center) {
                                     Text(d.dayOfMonth.toString(), fontWeight = if (es.isNotEmpty()) FontWeight.ExtraBold else FontWeight.Normal)
-                                    if (colores.isNotEmpty()) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        colores.forEach { Box(Modifier.size(5.dp).background(it, CircleShape)) }
+                                    // Un icono por tipo (serie, película, podcast, música), con el color de su estado
+                                    if (es.isNotEmpty()) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        es.groupBy { it.tipo }.entries.take(3).forEach { (t, l) -> Icon(icono(t), null, Modifier.size(13.dp), tint = l.first().color) }
                                     }
                                     if (es.size > 1) Text(es.size.toString(), Modifier.align(Alignment.TopEnd).padding(end = 4.dp, top = 1.dp), style = MaterialTheme.typography.labelSmall, color = acento)
                                 }

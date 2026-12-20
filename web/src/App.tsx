@@ -55,10 +55,10 @@ export function App() {
 const SECCIONES = [
   { id: "podcasts", nombre: "Podcasts", icono: <Mic />, href: "#/" },
   { id: "musica", nombre: "Música", icono: <Music />, href: "#/musica" },
-  { id: "mementos", nombre: "Mementos", icono: <Memento />, href: "#/mementos" },
   { id: "series", nombre: "Series", icono: <Tv />, href: "#/series" },
   { id: "peliculas", nombre: "Películas", icono: <Film />, href: "#/peliculas" },
   { id: "libros", nombre: "Libros", icono: <Book />, href: "#/libros" },
+  { id: "mementos", nombre: "Mementos", icono: <Memento />, href: "#/mementos" },
 ];
 
 /** Título de la cabecera según la sección. */
@@ -88,7 +88,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
     if (!section && !visibles.includes("podcasts") && visibles.length > 0) location.hash = SECCIONES.find((s) => s.id === visibles[0])!.href;
   }, [section, visibles]);
 
-  const ajustesHref = section === "musica" ? "#/ajustes/musica" : seccion === "podcasts" ? "#/ajustes/podcasts" : seccion === "series" || seccion === "peliculas" ? "#/ajustes/series" : "#/ajustes";
+  const ajustesHref = section === "musica" ? "#/ajustes/musica" : seccion === "podcasts" ? "#/ajustes/podcasts" : seccion === "series" || seccion === "peliculas" ? "#/ajustes/series" : seccion === "libros" ? "#/ajustes/libros" : seccion === "mementos" ? "#/ajustes/mementos" : "#/ajustes";
   let page;
   if (section === "podcast" && Number(arg) > 0) page = <PodcastPage key={arg} id={Number(arg)} />;
   else if (section === "novedades") page = <NewsPage />;
@@ -96,7 +96,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   else if (section === "cola") page = <ColaPage />;
   else if (section === "listas") page = <ListsPage />;
   else if (section === "buscar") page = <BuscarPage ambito={arg} />;
-  else if (section === "ajustes") page = <Settings user={user} onLogout={onLogout} pestana={(["podcasts", "musica", "series"].includes(arg) ? arg : "general") as PestanaAjustes} />;
+  else if (section === "ajustes") page = <Settings user={user} onLogout={onLogout} pestana={(["podcasts", "musica", "series", "libros", "mementos"].includes(arg) ? arg : "general") as PestanaAjustes} />;
   else if (section === "musica" && musicaOk) page = <MusicaPage sub={arg} arg={arg2} />;
   else if (!section && visibles.length === 0) page = (
     <div className="soon card"><h1>Sin pestañas</h1><p className="muted">Has ocultado todas las pestañas. Puedes volver a mostrarlas en Ajustes → General.</p>

@@ -180,42 +180,6 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                 GlassIconButton(Icons.Default.Refresh, "Buscar episodios nuevos", refreshAll)
                 GlassIconButton(Icons.Default.Add, "Añadir podcast") { showAdd = true }
                 GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendarioAbierto = true }
-                Box {
-                    GlassIconButton(Icons.Default.MoreVert, "Más") { menu = true }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(18.dp)) {
-                        if (tab == 0 && news.isNotEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text(if (current == null) "Vaciar Novedades…" else "Vaciar Novedades de esta lista…") },
-                                leadingIcon = { Icon(Icons.Default.DoneAll, null) },
-                                onClick = { menu = false; clearNews = true },
-                            )
-                            HorizontalDivider()
-                        }
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text("Nueva lista…") },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
-                            onClick = { menu = false; newList = true },
-                        )
-                        if (current != null) {
-                            DropdownMenuItem(
-                                text = { Text("Elegir podcasts de la lista…") },
-                                leadingIcon = { Icon(Icons.Default.Checklist, null) },
-                                onClick = { menu = false; editMembers = true },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Renombrar lista…") },
-                                leadingIcon = { Icon(Icons.Default.Edit, null) },
-                                onClick = { menu = false; renameList = true },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Borrar lista…") },
-                                leadingIcon = { Icon(Icons.Default.Delete, null) },
-                                onClick = { menu = false; deleteList = true },
-                            )
-                        }
-                    }
-                }
             }
             Spacer(Modifier.height(2.dp))
             Segmented(
@@ -231,11 +195,24 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item { CountChip(if (tab == 0) "Todas" else "Todos", if (tab == 0) total else totalSin, current == null) { selected = -1L } }
+                    if (tab == 0 && news.isNotEmpty()) item {
+                        ChipCristal(if (current == null) "Vaciar" else "Vaciar lista", Icons.Default.DoneAll, false) { clearNews = true }
+                    }
                     items(lists, key = { it.id }) { l ->
                         CountChip(l.name, if (tab == 0) (listCounts[l.id] ?: 0) else (sinListaMap[l.id] ?: 0), l.id == current?.id) { selected = l.id }
                     }
                     item {
                         AddChip("Lista") { newList = true }
+                    }
+                    if (current != null) item {
+                        Box {
+                            ChipCristal("Editar lista", Icons.Default.Edit, false) { menu = true }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(18.dp)) {
+                                DropdownMenuItem(text = { Text("Elegir podcasts de la lista…") }, leadingIcon = { Icon(Icons.Default.Checklist, null) }, onClick = { menu = false; editMembers = true })
+                                DropdownMenuItem(text = { Text("Renombrar lista…") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; renameList = true })
+                                DropdownMenuItem(text = { Text("Borrar lista…") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = { menu = false; deleteList = true })
+                            }
+                        }
                     }
                 }
             } else Spacer(Modifier.height(10.dp))

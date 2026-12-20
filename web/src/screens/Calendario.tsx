@@ -1,7 +1,7 @@
 // Calendario único de Mementos: lo visto y lo escuchado (series, películas, podcasts y música) y los próximos estrenos.
 // Dos filtros de «qué» (Vistas / Próximos estrenos) y cuatro de «de qué» (Series, Películas, Podcasts, Música): se puede tener uno o varios pulsados.
 // Colores: verde = terminada, rojo = dejada, azul = en curso, ámbar = próximo estreno. Series y películas se distinguen además por su icono.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Escuchas, type Estreno, type ItemDiario } from "../api";
 import { Modal } from "../ui";
 import { Back, Calendar as IcoCal, Eye, Film, Mic, Music, Tv } from "../icons";
@@ -47,6 +47,7 @@ export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: Cla
   const [items, setItems] = useState<ItemDiario[] | null>(null);
   const [estrenos, setEstrenos] = useState<Estreno[]>([]);
   const [esc, setEsc] = useState<Escuchas | null>(null);
+  const toqueX = useRef(0);
   const [vistas, setVistas] = useState(true);
   const [proximos, setProximos] = useState(false);
   const [clases, setClases] = useState<Set<Clase>>(new Set([tipoInicial]));
@@ -78,7 +79,7 @@ export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: Cla
 
   return (
     <Modal title="Calendario" icono={<IcoCal />} onClose={onClose} className="diario-modal calendario" cabecera={
-      <div className="cal-pildora glass" role="group" aria-label="Qué mostrar">
+      <div className="cal-pildora" role="group" aria-label="Qué mostrar">
         <button className={`cal-tog${vistas ? " on" : ""}`} aria-pressed={vistas} title="Vistas y escuchadas" aria-label="Vistas y escuchadas" onClick={() => alternarQue("vistas")}><Eye /></button>
         <button className={`cal-tog${proximos ? " on" : ""}`} aria-pressed={proximos} title="Próximos estrenos" aria-label="Próximos estrenos" onClick={() => alternarQue("proximos")}><IcoCal /></button>
       </div>
@@ -88,7 +89,7 @@ export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: Cla
           <button key={c} className={`cal-filtro glass${clases.has(c) ? " on" : ""}`} aria-pressed={clases.has(c)} onClick={() => alternar(c)}>{ICONO[c]}{NOMBRE[c]}</button>
         ))}
       </div>
-      <div className="cal-cuerpo">
+      <div className="cal-cuerpo" onTouchStart={(e) => { toqueX.current = e.touches[0].clientX; }} onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - toqueX.current; if (Math.abs(dx) > 70) mover(dx < 0 ? 1 : -1); }}>
         <div className="cal-mes">
           <div className="cal-cab">
             <button className="glass-btn glass" onClick={() => mover(-1)} aria-label="Mes anterior"><Back /></button>
@@ -105,7 +106,7 @@ export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: Cla
               return (
                 <button key={d} className={`cal-dia${es ? " con" : ""}${k === dia ? " sel" : ""}${k === hoy ? " hoy" : ""}`} onClick={() => setDia(k)} aria-label={`${d}${es ? `, ${es.length} cosas` : ""}`}>
                   <span>{d}</span>
-                  {es && <span className="cal-puntos">{colores.map((c) => <i key={c} className={`cal-p c-${c}`} />)}</span>}
+                  {es && <span className="cal-puntos">{[...new Map(es.map((x) => [x.clase, x])).values()].slice(0, 3).map((x) => <i key={x.clase} className={`cal-ti c-${x.color}`} aria-hidden="true">{ICONO[x.clase]}</i>)}</span>}
                 </button>
               );
             })}
