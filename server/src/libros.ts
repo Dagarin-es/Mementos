@@ -1,6 +1,9 @@
 // Libros (0.22): búsqueda en castellano (Google Books, con Open Library de apoyo) e importación desde Calibre-Web por OPDS.
 // La contraseña de Calibre-Web se guarda cifrada igual que la de música y nunca sale del servidor.
-import { db } from "./db.js";
+import { createHash } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { DATA_DIR, db } from "./db.js";
 import { cifrar, descifrar } from "./musica.js";
 import * as diario from "./diario.js";
 
@@ -84,7 +87,8 @@ export function parseOpds(xml: string, base: string): { libros: Omit<LibroCalibr
     const titulo = etiqueta(e, "title"); if (!titulo) continue;
     const id = etiqueta(e, "id");
     const autor = etiqueta(etiqueta(e, "author") ? e.match(/<author[\s\S]*?<\/author>/i)![0] : "", "name");
-    const img = [...e.matchAll(/<link\b[^>]*>/gi)].map((l) => l[0]).find((l) => /rel="http:\/\/opds-spec\.org\/image"/i.test(l)) ?? "";
+    const enlaces = [...e.matchAll(/<link\b[^>]*>/gi)].map((l) => l[0]);
+    const img = enlaces.find((l) => /rel="http:\/\/opds-spec\.org\/image"/i.test(l)) ?? enlaces.find((l) => /rel="http:\/\/opds-spec\.org\/image\/thumbnail"/i.test(l)) ?? "";
     const href = img.match(/href="([^"]+)"/i)?.[1];
     const fecha = etiqueta(e, "published") || etiqueta(e, "dcterms:issued") || etiqueta(e, "updated");
     libros.push({ extId: `calibre:${id || titulo}`, titulo, autor, anio: fecha && !fecha.startsWith("0101") ? anioDe(fecha) : 0, poster: href ? abs(href) : null,
@@ -136,12 +140,34 @@ export async function leerCalibre(base: string, usuario: string, clave: string):
   return { libros: todos.map((l) => ({ ...l, leido: leidos.has(l.extId) })), avisos };
 }
 
+/** Las carátulas de Calibre-Web piden usuario y contraseña (y a veces solo se ven desde casa): se bajan aquí y se guardan en DATA_DIR/portadas. */
+export const CARPETA_PORTADAS = join(DATA_DIR, "portadas");
+export async function guardarPortada(url: string, usuario: string, clave: string): Promise<string | null> {
+  try {
+    const headers: Record<string, string> = {};
+    if (usuario) headers.Authorization = "Basic " + Buffer.from(`${usuario}:${clave}`).toString("base64");
+    const r = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
+    const tipo = r.headers.get("content-type") ?? "";
+    if (!r.ok || !tipo.startsWith("image/")) return null;
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length < 200 || buf.length > 8_000_000) return null;
+    const nombre = createHash("sha1").update(url).digest("hex").slice(0, 20) + (tipo.includes("png") ? ".png" : ".jpg");
+    mkdirSync(CARPETA_PORTADAS, { recursive: true });
+    writeFileSync(join(CARPETA_PORTADAS, nombre), buf);
+    return `/api/portadas/${nombre}`;
+  } catch { return null; }
+}
+
 /** Añade al diario lo que falte; lo que ya está no se toca (notas, fechas, comentarios). */
 export function volcarCalibre(libros: LibroCalibre[]): { nuevos: number; existentes: number } {
   let nuevos = 0, existentes = 0;
   for (const l of libros) {
-    const antes = db.prepare("SELECT id FROM media_items WHERE tipo = 'book' AND (ext_id = ? OR (lower(titulo) = lower(?) AND lower(autor) = lower(?)))").get(l.extId, l.titulo, l.autor);
-    if (antes) { existentes++; continue; }
+    const antes = db.prepare("SELECT id, poster FROM media_items WHERE tipo = 'book' AND (ext_id = ? OR (lower(titulo) = lower(?) AND lower(autor) = lower(?)))").get(l.extId, l.titulo, l.autor) as { id: number; poster: string | null } | undefined;
+    if (antes) {
+      // Solo se rellena el hueco de la carátula (la de Calibre-Web que no se veía); nada más se toca
+      if (l.poster?.startsWith("/api/portadas/") && (!antes.poster || /^https?:/.test(antes.poster))) db.prepare("UPDATE media_items SET poster = ? WHERE id = ?").run(l.poster, antes.id);
+      existentes++; continue;
+    }
     diario.crear({ tipo: "book", titulo: l.titulo, autor: l.autor, anio: l.anio, poster: l.poster, sinopsis: l.sinopsis, ext_id: l.extId,
       estado: l.leido ? "visto" : "pendiente", visto_en: 0 });
     nuevos++;
@@ -159,6 +185,16 @@ export async function importarCalibre(origen: "casa" | "fuera" | "auto" = "auto"
   for (const b of intentos) {
     try {
       const { libros, avisos } = await leerCalibre(b, a.usuario, clave);
+      // Carátulas: solo las que faltan (libros nuevos o sin carátula visible), de 4 en 4
+      const faltan = libros.filter((l) => {
+        if (!l.poster) return false;
+        const f = db.prepare("SELECT poster FROM media_items WHERE tipo = 'book' AND (ext_id = ? OR (lower(titulo) = lower(?) AND lower(autor) = lower(?)))").get(l.extId, l.titulo, l.autor) as { poster: string | null } | undefined;
+        return !f || !f.poster || /^https?:/.test(f.poster);
+      });
+      let k = 0, sinPortada = 0;
+      await Promise.all(Array.from({ length: 4 }, async () => { while (k < faltan.length) { const l = faltan[k++]; const g = await guardarPortada(l.poster!, a.usuario, clave); if (!g) sinPortada++; l.poster = g; } }));
+      if (sinPortada) avisos.push(`${sinPortada} carátulas no se han podido bajar de Calibre-Web.`);
+      for (const l of libros) if (l.poster && !l.poster.startsWith("/api/portadas/")) l.poster = null;
       const r = volcarCalibre(libros);
       const detalle = `${libros.length} libros en Calibre-Web: ${r.nuevos} nuevos, ${r.existentes} ya estaban.${avisos.length ? " " + avisos.join(" ") : ""}`;
       escribir("calibre_ultima", String(Date.now())); escribir("calibre_detalle", detalle);

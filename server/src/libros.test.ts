@@ -5,7 +5,7 @@ import path from "node:path";
 import fs from "node:fs";
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "mementos-libros-"));
-const { parseOpds, resultadosGoogle, resultadosOpenLibrary, volcarCalibre } = await import("./libros.js");
+const { parseOpds, resultadosGoogle, resultadosOpenLibrary, volcarCalibre, guardarPortada } = await import("./libros.js");
 const diario = await import("./diario.js");
 
 const OPDS = `<?xml version="1.0" encoding="UTF-8"?>
@@ -64,4 +64,23 @@ test("Importar de Calibre: leídos sin fecha, sin duplicar ni pisar lo que ya ha
   assert.deepEqual(volcarCalibre(libros), { nuevos: 0, existentes: 2 });
   const despues = diario.uno(a.id)!;
   assert.equal(despues.nota, 9); assert.equal(despues.comentario, "Genial");
+});
+
+test("OPDS: si solo hay miniatura, se usa", () => {
+  const r = parseOpds(`<feed><entry><title>X</title><id>u:1</id><link rel="http://opds-spec.org/image/thumbnail" href="/opds/cover/9"/><link rel="http://opds-spec.org/acquisition" href="/d"/></entry></feed>`, "http://c:8083/opds/x");
+  assert.equal(r.libros[0].poster, "http://c:8083/opds/cover/9");
+});
+
+test("Carátula: se baja con usuario y contraseña y se guarda en el servidor", async () => {
+  const { createServer } = await import("node:http");
+  const png = Buffer.alloc(400, 1);
+  const srv = createServer((req, res) => {
+    if (req.headers.authorization !== "Basic " + Buffer.from("ana:clave").toString("base64")) { res.statusCode = 401; return res.end(); }
+    res.setHeader("Content-Type", "image/jpeg"); res.end(png);
+  }).listen(0);
+  const port = (srv.address() as { port: number }).port;
+  try {
+    assert.equal(await guardarPortada(`http://127.0.0.1:${port}/c/1`, "", ""), null); // sin credenciales no hay portada
+    assert.match((await guardarPortada(`http://127.0.0.1:${port}/c/1`, "ana", "clave"))!, /^\/api\/portadas\/[a-f0-9]{20}\.jpg$/);
+  } finally { srv.close(); }
 });

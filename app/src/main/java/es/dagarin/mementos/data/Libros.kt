@@ -27,7 +27,7 @@ data class ResultadoImportacion(val total: Int, val nuevos: Int, val existentes:
  * Libros (0.22): búsqueda en castellano (Google Books con Open Library de apoyo) e importación desde Calibre-Web por OPDS.
  * Todo directo desde el móvil, sin servidor. La contraseña de Calibre-Web va cifrada y fuera de la copia de seguridad.
  */
-class LibrosApi(private val ajustes: Ajustes, private val dao: MementosDao) {
+class LibrosApi(private val appCtx: Context, private val ajustes: Ajustes, private val dao: MementosDao) {
     private val cli = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     val calibreConfigurado get() = ajustes.calibreUrlCasa.isNotBlank() || ajustes.calibreUrlFuera.isNotBlank()
 
@@ -94,6 +94,22 @@ class LibrosApi(private val ajustes: Ajustes, private val dao: MementosDao) {
         return todos.map { it.copy(leido = it.extId in leidos) } to avisos
     }
 
+    /** Las carátulas de Calibre-Web piden usuario y contraseña: se bajan aquí (reducidas) a `filesDir/portadas` y el libro usa el archivo. */
+    private fun guardarPortada(url: String): String? = runCatching {
+        val req = Request.Builder().url(url).apply { if (ajustes.calibreUsuario.isNotBlank()) header("Authorization", Credentials.basic(ajustes.calibreUsuario, ajustes.calibreClave)) }.build()
+        val bytes = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build().newCall(req).execute().use { r ->
+            if (!r.isSuccessful || r.header("Content-Type").orEmpty().startsWith("image/").not()) return@runCatching null
+            r.body?.bytes()
+        } ?: return@runCatching null
+        val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
+        val ancho = 420
+        val fin = if (bmp.width > ancho) android.graphics.Bitmap.createScaledBitmap(bmp, ancho, (bmp.height * ancho.toFloat() / bmp.width).toInt().coerceAtLeast(1), true) else bmp
+        val dir = java.io.File(appCtx.filesDir, "portadas").apply { mkdirs() }
+        val f = java.io.File(dir, java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }.take(20) + ".jpg")
+        f.outputStream().use { fin.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        f.toURI().toString()
+    }.getOrNull()
+
     /** Añade lo que falte; lo que ya está (notas, fechas, comentarios) no se toca. Los leídos entran sin fecha. */
     suspend fun importarCalibre(): ResultadoImportacion = withContext(Dispatchers.IO) {
         val bases = listOf(ajustes.calibreUrlCasa, ajustes.calibreUrlFuera).filter { it.isNotBlank() }
@@ -102,13 +118,18 @@ class LibrosApi(private val ajustes: Ajustes, private val dao: MementosDao) {
         for (b in bases) {
             try {
                 val (libros, avisos) = leerCalibre(b)
-                var nuevos = 0; var ya = 0
+                var nuevos = 0; var ya = 0; var sinPortada = 0
+                fun remota(p: String?) = p.isNullOrBlank() || p.startsWith("http")
                 for (l in libros) {
-                    if (dao.diarioLibro(l.extId, l.titulo, l.autor) != null) { ya++; continue }
-                    Diario.crear(dao, MediaItemDiario(tipo = "book", titulo = l.titulo, autor = l.autor, anio = l.anio, poster = l.poster, sinopsis = l.sinopsis, extId = l.extId,
+                    val antes = dao.diarioLibro(l.extId, l.titulo, l.autor)
+                    // Carátula: solo si el libro es nuevo o no tiene una visible; las notas, fechas y comentarios no se tocan
+                    val portada = if (l.poster != null && (antes == null || remota(antes.poster))) (guardarPortada(l.poster) ?: run { sinPortada++; null }) else null
+                    if (antes != null) { if (portada != null) dao.diarioUpdate(antes.copy(poster = portada)); ya++; continue }
+                    Diario.crear(dao, MediaItemDiario(tipo = "book", titulo = l.titulo, autor = l.autor, anio = l.anio, poster = portada, sinopsis = l.sinopsis, extId = l.extId,
                         estado = if (l.leido) "visto" else "pendiente", vistoEn = if (l.leido) -1L else 0L))
                     nuevos++
                 }
+                if (sinPortada > 0) (avisos as? MutableList<String>)?.add("$sinPortada carátulas no se han podido bajar de Calibre-Web.")
                 ajustes.calibreUltima = System.currentTimeMillis()
                 ajustes.calibreDetalle = "${libros.size} libros en Calibre-Web: $nuevos nuevos, $ya ya estaban." + if (avisos.isNotEmpty()) " " + avisos.joinToString(" ") else ""
                 return@withContext ResultadoImportacion(libros.size, nuevos, ya, avisos)
@@ -170,7 +191,7 @@ class LibrosApi(private val ajustes: Ajustes, private val dao: MementosDao) {
                         "summary", "content" -> if (enEntry && resumen.isEmpty()) resumen = p.nextText().replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
                         "link" -> {
                             val rel = p.getAttributeValue(null, "rel").orEmpty(); val href = p.getAttributeValue(null, "href").orEmpty()
-                            if (enEntry) { if (rel == "http://opds-spec.org/image") img = abs(href); if (rel.startsWith("http://opds-spec.org/acquisition")) descarga = true }
+                            if (enEntry) { if (rel == "http://opds-spec.org/image" || (img == null && rel == "http://opds-spec.org/image/thumbnail")) img = abs(href); if (rel.startsWith("http://opds-spec.org/acquisition")) descarga = true }
                             else if (rel == "next") sig = abs(href)
                         }
                     }

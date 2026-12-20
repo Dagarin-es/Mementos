@@ -2,7 +2,8 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
 import fstatic from "@fastify/static";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { db } from "./db.js";
 import { APP_VERSION } from "./net.js";
@@ -231,6 +232,13 @@ app.get("/api/episodios/:id/transcripcion", async (req) => {
   } catch {
     return [];
   }
+});
+app.get("/api/portadas/:f", async (req, reply) => {
+  const f = String((req.params as { f: string }).f);
+  if (!/^[a-f0-9]{20}\.(jpg|png)$/.test(f)) throw new HttpError(404, "No existe");
+  const ruta = join(libros.CARPETA_PORTADAS, f);
+  if (!existsSync(ruta)) throw new HttpError(404, "No existe");
+  return reply.header("Cache-Control", "private, max-age=604800").type(f.endsWith(".png") ? "image/png" : "image/jpeg").send(readFileSync(ruta));
 });
 app.get("/api/copia", async (_req, reply) => {
   reply.header("Content-Disposition", `attachment; filename="mementos-copia-${new Date().toISOString().slice(0, 10)}.json"`);

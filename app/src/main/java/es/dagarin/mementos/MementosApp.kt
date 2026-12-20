@@ -54,7 +54,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
             db.dao().news().collect { l -> player.sincronizarNovedades(l.map { it.episode.id }) }
         }
         tmdb = es.dagarin.mementos.data.TmdbApi(ajustes)
-        libros = es.dagarin.mementos.data.LibrosApi(ajustes, db.dao())
+        libros = es.dagarin.mementos.data.LibrosApi(this, ajustes, db.dao())
         trakt = es.dagarin.mementos.data.TraktApi(ajustes, tmdb, db.dao())
         trakt.iniciarAuto(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
 
