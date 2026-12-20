@@ -68,6 +68,8 @@ class TmdbApi(private val ajustes: Ajustes) {
     }
 
     private val cacheInfo = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, InfoSerie>>()
+    /** Olvida lo guardado de una serie (al añadirla) para que el calendario la lea de TMDB al momento. */
+    fun olvidarInfo(id: Long) { cacheInfo.remove(id) }
     suspend fun infoSerie(id: Long): InfoSerie? {
         cacheInfo[id]?.let { (t, v) -> if (System.currentTimeMillis() - t < 12 * 3600_000L) return v }
         val j = runCatching { pedir("/tv/$id") }.getOrNull() ?: return null
@@ -81,6 +83,16 @@ class TmdbApi(private val ajustes: Ajustes) {
         if (fecha.isBlank() && sn > 0) {
             val d = runCatching { pedir("/tv/$id/season/$sn") }.getOrNull()?.optString("air_date").orEmpty()
             if (d.isNotBlank() && d != "null") { fecha = d; prevista = true }
+        }
+        // Serie nueva sin «próximo capítulo» en TMDB (caso de una serie que estrena en enero): se usa el estreno de su primera temporada futura o el de la serie
+        if (fecha.isBlank() && sn == 0) {
+            val hoyS = java.time.LocalDate.now().toString()
+            val temp = (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }
+                .filter { it.optInt("season_number") > 0 && it.optString("air_date").let { d -> d.isNotBlank() && d != "null" && d >= hoyS } }
+                .minByOrNull { it.optString("air_date") }
+            val fa = j.optString("first_air_date").takeIf { it.isNotBlank() && it != "null" && it >= hoyS }.orEmpty()
+            if (temp != null) { fecha = temp.optString("air_date"); sn2 = temp.optInt("season_number"); en2 = 1; prevista = true }
+            else if (fa.isNotBlank()) { fecha = fa; sn2 = 1; en2 = 1 }
         }
         // Ni el capítulo ni la temporada traen día: se mira en Trakt (si está conectado). TMDB manda siempre.
         if (fecha.isBlank()) runCatching { fechaDeReserva?.invoke(id) }.getOrNull()?.let { (f, t, e) -> fecha = f; sn2 = t; en2 = e; prevista = true; deTrakt = true }

@@ -37,6 +37,15 @@ object MusicaDescargas {
         )
     }
 
+    /** ¿Hay ahora una red sin límite de datos (wifi)? Con ella la descarga empieza al momento. */
+    fun hayWifi(ctx: Context): Boolean {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val c = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) && c.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+    /** Texto del aviso al pedir una descarga: «Descargando» con wifi, o que esperará a tenerla. */
+    fun textoAviso(ctx: Context) = if (hayWifi(ctx)) "Descargando…" else "Sin wifi: se descargará cuando te conectes"
+
     fun ids(g: MusicDlGroup): List<String> = JSONArray(g.songIdsJson).let { a -> (0 until a.length()).map { a.getString(it) } }
 
     /** Quita el grupo y borra los archivos de sus canciones que no estén en otro grupo. */

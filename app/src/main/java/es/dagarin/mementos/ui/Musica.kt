@@ -166,7 +166,7 @@ private fun MenuCola(
                 }) else DropdownMenuItem(text = { Text("Descargar al móvil") }, leadingIcon = { Icon(Icons.Default.Download, null) }, onClick = {
                     abierto = false
                     val cs = canciones()
-                    scope.launch { MusicaDescargas.pedir(ctx, g.id, g.nombre, g.caratula, cs); aviso(ctx, "Se descargará con wifi") }
+                    scope.launch { MusicaDescargas.pedir(ctx, g.id, g.nombre, g.caratula, cs); aviso(ctx, MusicaDescargas.textoAviso(ctx)) }
                 })
             }
             extras.forEach { x ->
@@ -599,7 +599,7 @@ private fun BarraSeleccion(elegidas: List<Cancion>, nombre: String, onFin: () ->
         BotonCristal(if (todas) "Borrar descarga" else "Descargar", icono = if (todas) Icons.Default.DownloadDone else Icons.Default.Download, enabled = elegidas.isNotEmpty()) {
             scope.launch {
                 if (todas) MusicaDescargas.borrarCanciones(ctx, elegidas.map { it.id })
-                else { MusicaDescargas.pedir(ctx, "sel:${System.currentTimeMillis()}", "Selección de $nombre", elegidas.firstOrNull()?.caratula, elegidas); aviso(ctx, "Se descargará con wifi") }
+                else { MusicaDescargas.pedir(ctx, "sel:${System.currentTimeMillis()}", "Selección de $nombre", elegidas.firstOrNull()?.caratula, elegidas); aviso(ctx, MusicaDescargas.textoAviso(ctx)) }
                 onFin()
             }
         }
@@ -758,13 +758,13 @@ fun DescargasScreen(onBack: () -> Unit, onSettings: () -> Unit) {
                         Text(songsN(bajadas.size), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current)
                         Text("${tamano(bytes)} en el móvil · ${if (grupos.size == 1) "1 descarga" else "${grupos.size} descargas"}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (faltan) BotonCristal("Reintentar", icono = Icons.Default.Refresh) { grupos.forEach { MusicaDescargas.empezar(ctx, it.id) }; aviso(ctx, "Reintentando lo que falta (con wifi)") }
+                    if (faltan) BotonCristal("Reintentar", icono = Icons.Default.Refresh) { grupos.forEach { MusicaDescargas.empezar(ctx, it.id) }; aviso(ctx, if (MusicaDescargas.hayWifi(ctx)) "Descargando lo que falta…" else "Sin wifi: se reintentará cuando te conectes") }
                 }
             }
             if (marcados.isNotEmpty()) item {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BotonCristal("${marcados.size} marcadas", icono = Icons.Default.Close) { marcados = emptySet() }
-                    BotonCristal("Reintentar", icono = Icons.Default.Refresh) { marcados.forEach { MusicaDescargas.empezar(ctx, it) }; aviso(ctx, "Reintentando (con wifi)"); marcados = emptySet() }
+                    BotonCristal("Reintentar", icono = Icons.Default.Refresh) { marcados.forEach { MusicaDescargas.empezar(ctx, it) }; aviso(ctx, if (MusicaDescargas.hayWifi(ctx)) "Descargando…" else "Sin wifi: se reintentará cuando te conectes"); marcados = emptySet() }
                     BotonCristal("Borrar", icono = Icons.Default.Delete) { aBorrar = grupos.filter { it.id in marcados } }
                 }
             }

@@ -93,7 +93,8 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
         for (m in items.filter { it.tmdbId > 0 }.take(150)) {
             val sigue = m.estado == "pendiente"
             if (m.tipo == "tv" && (m.estado == "viendo" || m.estado == "visto" || sigue)) {
-                val inf = app.tmdb.infoSerie(m.tmdbId) ?: continue
+                val inf = app.tmdb.infoSerie(m.tmdbId)
+                if (inf == null) { if (sigue && m.estreno.isNotBlank() && m.estreno >= hoy) out += Estreno(m.tmdbId, m.tipo, m.titulo, m.poster, m.estreno.take(10), "Pendiente · estreno", true); continue }
                 val det = (if (inf.proximaT > 0) "T${inf.proximaT}·E${inf.proximaE}" else "Próximo capítulo") + if (inf.fuenteTrakt) " · prevista (Trakt)" else if (inf.prevista) " · prevista" else ""
                 if (inf.proxima.isNotBlank() && inf.proxima >= hoy) out += Estreno(m.tmdbId, "tv", m.titulo, m.poster, inf.proxima, det, sigue)
                 else if (inf.proxima.isBlank() && inf.proximaT > 0) out += Estreno(m.tmdbId, "tv", m.titulo, m.poster, "", det, sigue)
@@ -252,6 +253,7 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
     seguirTipo?.let { t ->
         AnadirDialog(t, { seguirTipo = null }, { seguirTipo = null }, "Seguir (pendiente, con aviso)") { nuevo ->
             seguirTipo = null
+            if (nuevo.tmdbId > 0) app.tmdb.olvidarInfo(nuevo.tmdbId)
             if (nuevo.tmdbId > 0) app.ajustes.setAviso("${nuevo.tipo}:${nuevo.tmdbId}", true)
             if (!app.ajustes.avisosOn.value) aviso(ctx, "Apuntada. Para recibir el aviso, activa «Avisos de estreno» en Ajustes → Series y películas.")
         }

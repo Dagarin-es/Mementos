@@ -86,6 +86,8 @@ export interface InfoSerie { temporadas: number; proxima: string; proximaT: numb
 export let fechaDeReserva: ((tmdbId: number) => Promise<{ fecha: string; t: number; e: number } | null>) | null = null;
 export const registrarFechaDeReserva = (f: typeof fechaDeReserva) => { fechaDeReserva = f; };
 const cacheInfo = new Map<number, { t: number; v: InfoSerie }>();
+/** Olvida la información guardada de una serie (al añadirla) para que se lea de TMDB al momento. */
+export function olvidarInfo(id: number) { cacheInfo.delete(id); }
 export async function infoSeries(ids: number[]): Promise<Record<number, InfoSerie>> {
   const out: Record<number, InfoSerie> = {};
   const faltan: number[] = [];
@@ -102,13 +104,21 @@ export async function infoSeries(ids: number[]): Promise<Record<number, InfoSeri
         if (!proxima && Number(n?.season_number ?? 0) > 0) {
           try { const t = await tmdb(`/tv/${id}/season/${n.season_number}`); if (t?.air_date) { proxima = String(t.air_date); prevista = true; } } catch { /* sin fecha de temporada */ }
         }
+        // Serie nueva sin «próximo capítulo» en TMDB: estreno de su primera temporada futura o el de la serie
+        let tFecha = 0;
+        if (!proxima && !n) {
+          const hoyS = new Date().toISOString().slice(0, 10);
+          const fut = ((j.seasons ?? []) as any[]).filter((x) => x.season_number > 0 && x.air_date && String(x.air_date) >= hoyS).sort((x, y) => String(x.air_date).localeCompare(String(y.air_date)))[0];
+          if (fut) { proxima = String(fut.air_date); prevista = true; tFecha = Number(fut.season_number); }
+          else if (j.first_air_date && String(j.first_air_date) >= hoyS) { proxima = String(j.first_air_date); tFecha = 1; }
+        }
         let detalleTrakt: { t: number; e: number } | null = null;
         if (!proxima && fechaDeReserva) {
           try { const x = await fechaDeReserva(id); if (x) { proxima = x.fecha; prevista = true; detalleTrakt = { t: x.t, e: x.e }; } } catch { /* sin Trakt */ }
         }
         const v: InfoSerie = {
           temporadas: ((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0 && (s.episode_count > 0 || s.air_date)).length,
-          proxima, prevista, proximaT: Number(n?.season_number ?? detalleTrakt?.t ?? 0), proximaE: Number(n?.episode_number ?? detalleTrakt?.e ?? 0), fuenteTrakt: detalleTrakt !== null,
+          proxima, prevista, proximaT: Number(n?.season_number ?? detalleTrakt?.t ?? tFecha), proximaE: Number(n?.episode_number ?? detalleTrakt?.e ?? (tFecha ? 1 : 0)), fuenteTrakt: detalleTrakt !== null,
           posters: Object.fromEntries(((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0 && s.poster_path).map((s) => [String(s.season_number), `https://image.tmdb.org/t/p/w342${s.poster_path}`])),
           enEmision: j.in_production === true && j.status !== "Ended" && j.status !== "Canceled",
           capsPorTemporada: Object.fromEntries(((j.seasons ?? []) as any[]).filter((s) => s.season_number > 0).map((s) => [String(s.season_number), Number(s.episode_count ?? 0)])),
@@ -210,6 +220,7 @@ export function crear(b: Record<string, unknown>): Item {
   const titulo = String(b.titulo ?? "").trim();
   if (!titulo) throw new Error("Falta el título");
   const tmdbId = Number.isInteger(b.tmdb_id) ? (b.tmdb_id as number) : 0;
+  if (tmdbId > 0) olvidarInfo(tmdbId);
   if (tmdbId > 0) {
     const ya = db.prepare("SELECT id FROM media_items WHERE tipo = ? AND tmdb_id = ?").get(tipo, tmdbId) as { id: number } | undefined;
     if (ya) return uno(ya.id)!;

@@ -289,6 +289,7 @@ fun AnadirDialog(tipo: String, onAjustes: () -> Unit, onDismiss: () -> Unit, tex
     var previa by remember { mutableStateOf<ResultadoTmdb?>(null) }
     fun elegir(r: ResultadoTmdb) { busy = true; scope.launch {
         val total = if (tipo == "tv") runCatching { app.tmdb.detalleSerie(r.tmdbId).totalEps }.getOrDefault(0) else 0
+        app.tmdb.olvidarInfo(r.tmdbId)
         onHecho(Diario.crear(app.repo.dao, MediaItemDiario(tipo = tipo, tmdbId = r.tmdbId, titulo = r.titulo, anio = r.anio, poster = r.poster, sinopsis = r.sinopsis, estreno = r.estreno, totalEps = total)))
     } }
 

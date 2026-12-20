@@ -80,7 +80,8 @@ fun GestoFila(
     val fondo = if (vx < 0) acento else cs.error
     val listo = abs(vx) > ancho * .32f
     Box(modifier.fillMaxWidth().then(if (vx != 0f) Modifier.clip(forma) else Modifier)) {
-        if (accion != null) Box(
+        // matchParentSize: la fila puede estar en una lista (altura sin tope), donde fillMaxHeight se quedaba en la altura del texto
+        if (accion != null) Box(Modifier.matchParentSize()) { Box(
             Modifier.align(if (vx < 0) Alignment.CenterEnd else Alignment.CenterStart).fillMaxHeight()
                 .width(with(dens) { abs(vx).toDp() }).clipToBounds()
                 .background(fondo.copy(alpha = if (listo) .55f else .28f)),
@@ -95,7 +96,7 @@ fun GestoFila(
                 Spacer(Modifier.width(8.dp))
                 Text(accion.texto, color = cs.onSurface, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
             }
-        }
+        } }
         Box(
             Modifier.fillMaxWidth().graphicsLayer { translationX = x.value }
                 .onSizeChanged { ancho = it.width.toFloat().coerceAtLeast(1f) }
