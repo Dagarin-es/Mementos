@@ -88,6 +88,20 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
     var abierto by remember { mutableStateOf<Long?>(abrirId.takeIf { it > 0 }) }
     val ctx0 = LocalContext.current
     val scope0 = rememberCoroutineScope()
+    // Libro marcado como leído deslizando la fila: se pregunta la fecha (como en la ficha) en vez de poner hoy
+    var fechaLibro by remember { mutableStateOf<MediaItemDiario?>(null) }
+    fechaLibro?.let { l ->
+        PedirFecha("¿Cuándo lo terminaste?", null, { e ->
+            fechaLibro = null
+            val ms = if (e == -2L) -1L else e
+            scope0.launch {
+                val g = Diario.guardar(app.repo.dao, l, l.copy(estado = "visto", vistoEn = ms))
+                aviso(ctx0, "«${l.titulo}»: leído")
+                kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.trakt.empujar(l, g) }
+                es.dagarin.mementos.ui.Deshacer.avisar("Marcado como leído") { Diario.guardar(app.repo.dao, g, l) }
+            }
+        }, { fechaLibro = null }, sinFecha = true)
+    }
     var orden by remember { mutableIntStateOf(ctx0.getSharedPreferences("diario", 0).getInt("orden-$tipo", 0)) }
     var lista by remember { mutableStateOf(app.ajustes.diarioEnLista) }
     val ctx = LocalContext.current
@@ -184,7 +198,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
                 } }
                 GestoFila(
                     "diario",
-                    if (pendiente) AccionGesto(Icons.Default.Done, if (tipo == "book") "Leído hoy" else "Vista hoy") { poner("visto") }
+                    if (pendiente) AccionGesto(Icons.Default.Done, if (tipo == "book") "Leído" else "Vista hoy") { if (tipo == "book") fechaLibro = m else poner("visto") }
                     else if (m.estado == "visto") AccionGesto(Icons.Default.Refresh, "La he vuelto a ver") { scope0.launch {
                         val g = Diario.guardar(app.repo.dao, m, m.copy(revistas = (m.volverAVer + hoyMs()).sorted().joinToString(",")))
                         aviso(ctx, "«${m.titulo}»: vuelta a ver hoy")
