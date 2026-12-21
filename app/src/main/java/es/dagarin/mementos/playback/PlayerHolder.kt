@@ -363,7 +363,18 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         if (cur + 1 < c.mediaItemCount) c.removeMediaItems(cur + 1, c.mediaItemCount)
     }
     /** Salta ahora a ese punto de la cola. */
-    fun playQueueIndex(index: Int) = withController { if (index in 0 until it.mediaItemCount) { it.seekTo(index, C.TIME_UNSET); it.play() } }
+    fun playQueueIndex(index: Int) = withController { c ->
+        if (index !in 0 until c.mediaItemCount) return@withController
+        val cur = c.currentMediaItemIndex
+        if (c.mediaItemCount > 1 && cur in 0 until c.mediaItemCount && index != cur) {
+            // Lo que sonaba no desaparece: queda el primero de lo que viene, en el punto donde iba, para seguir cuando termine el nuevo
+            retomar[c.getMediaItemAt(cur).mediaId] = c.currentPosition
+            c.seekTo(index, C.TIME_UNSET)
+            val nuevo = c.currentMediaItemIndex
+            c.moveMediaItem(cur, if (cur < nuevo) nuevo else nuevo + 1)
+        } else c.seekTo(index, C.TIME_UNSET)
+        c.play()
+    }
 
     fun position(): Long = controller?.currentPosition ?: 0L
     fun togglePlay() = withController { if (it.isPlaying) it.pause() else it.play() }

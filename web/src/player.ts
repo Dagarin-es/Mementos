@@ -218,7 +218,12 @@ export function playQueueAt(i: number) {
   const k = state.index + 1 + i;
   if (k <= state.index || k >= state.queue.length) return;
   save(true);
-  load(state.queue, k, state.podcastTitle, state.podcastImage, true);
+  const ep = state.queue[k], cur = state.episode;
+  if (!cur || cur.id === ep.id) return void load(state.queue, k, state.podcastTitle, state.podcastImage, true);
+  // Lo que sonaba no desaparece: queda el primero de lo que viene, en el punto donde iba
+  const anterior = { ...cur, position_ms: Math.round(audio.currentTime * 1000) };
+  const resto = state.queue.slice(state.index + 1).filter((x) => x.id !== ep.id && x.id !== cur.id);
+  load([ep, anterior, ...resto], 0, ep.podcast_title ?? state.podcastTitle, ep.podcast_image ?? state.podcastImage, true);
 }
 
 // ── Música: una canción se trata como un «episodio» con número negativo (no se guarda posición ni corazón) ──
