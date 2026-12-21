@@ -234,3 +234,7 @@ Dos entregas por versión, con el mismo número:
 - Búsqueda de libros: Google Books en castellano **y** sin filtro de idioma, Open Library de apoyo; sin duplicados por título|autor.
 - Android Auto: raíz con música = Podcasts, Música, En cola (`QUEUE_ID`); iconos `res/raw/carpeta_*.png` y `tab_*.png` (cristal; las pestañas son siluetas blancas). Título del coche = `tituloCoche`, línea = `lineaPodcast`; carátula compuesta (`playback/CaratulaCoche.kt`) solo para el elemento que suena. Widget: `restaurarUltimo` al arrancar el servicio.
 - Dependencias: Vite 8.4.5; Android congelado (Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1: lo nuevo pide AGP 9.1).
+
+## Hecho en la 0.25.1 (decisiones)
+- Jellyfin: la clave de API va por `Authorization: MediaBrowser Client=…, Token="…"` **y** `X-Emby-Token` (Jellyfin reciente retira la segunda), con reintento `?api_key=` si da 401/403. El error nombra el host y el código.
+

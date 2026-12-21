@@ -53,3 +53,6 @@ Primera prueba de Android Auto en un coche real: pestañas Podcasts | Música co
 ## 0.25.0 (21-dic-2026)
 Jellyfin (solo lectura: visto con fecha, pendientes y «vuelto a ver»), deshacer tras los gestos, fecha al marcar un libro como leído deslizando, hora de los avisos de estreno, En cola que conserva lo que sonaba, búsqueda de libros sin filtro de idioma, y lo de Android Auto y el widget que se hizo tras la 0.24.1 (En cola, iconos cristal, título y carátula del coche). Detalle en CLAUDE.md y CHANGELOG.md.
 
+## 0.25.1 (21-dic-2026)
+Arreglo de Jellyfin: la clave de API se rechazaba con las últimas versiones; ahora se manda por la cabecera oficial y la antigua. Detalle en CLAUDE.md y CHANGELOG.md.
+

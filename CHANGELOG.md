@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.25.1 — 21 dic 2026
+**Jellyfin**
+- Arreglo: con las últimas versiones de Jellyfin la clave de API se rechazaba («no acepta la clave»). Ahora se envía por la cabecera oficial (`Authorization: MediaBrowser`) además de la antigua, con un reintento por parámetro de la dirección.
+- El error dice qué dirección respondió y con qué código, para distinguir Jellyfin de un proxy con acceso delante.
+
 ## 0.25.0 — 21 dic 2026
 **Jellyfin** (nuevo)
 - Ajustes → Series y películas → **Jellyfin**: direcciones en casa y fuera, clave de API, usuario y bibliotecas a sincronizar. Solo lee: nunca escribe en Jellyfin. App y web (en la web lo hace el servidor).
