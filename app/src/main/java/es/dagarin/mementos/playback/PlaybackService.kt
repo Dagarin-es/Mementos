@@ -351,10 +351,10 @@ class PlaybackService : MediaLibraryService() {
         val podcast = ex?.getString(EX_PODCAST) ?: item.mediaMetadata.albumTitle?.toString().orEmpty()
         val ch = chapters.getOrNull(idx)
         val meta = item.mediaMetadata.buildUpon()
-            .setTitle(ch?.title ?: epTitle)
-            // Línea bajo el título (la única que caben las vistas pequeñas del coche): «Capítulo 3/12 · podcast»
-            .setArtist(if (ch != null) "Capítulo ${idx + 1}/${chapters.size} · $podcast" else podcast)
-            .setSubtitle(if (ch != null) epTitle else null)
+            .setTitle(ch?.title ?: tituloCoche(epTitle, podcast))
+            // Línea bajo el título (la única que caben las vistas pequeñas del coche): «Capítulo 3/12 · podcast» o «podcast · 3 nov»
+            .setArtist(if (ch != null) "Capítulo ${idx + 1}/${chapters.size} · $podcast" else lineaPodcast(podcast, ex?.getString(EX_FECHA)))
+            .setSubtitle(if (ch != null) tituloCoche(epTitle, podcast) else null)
             .setArtworkUri((ch?.imageUrl ?: epArt)?.let(android.net.Uri::parse))
             .build()
         if (meta == item.mediaMetadata) return

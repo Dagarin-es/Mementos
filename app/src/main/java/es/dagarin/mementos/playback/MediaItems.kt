@@ -22,6 +22,7 @@ const val HEARTS_ID = "hearts"
 const val EX_TITLE = "mementos.epTitle"
 const val EX_ART = "mementos.epArt"
 const val EX_PODCAST = "mementos.podcast"
+const val EX_FECHA = "mementos.fecha"
 const val PODCASTS_ID = "podcasts"
 const val MUSIC_ID = "music"
 const val QUEUE_ID = "queue"
@@ -39,6 +40,26 @@ fun String.isMusic() = startsWith("song:") || startsWith("music") || startsWith(
 fun listMediaId(id: Long) = "list:$id"
 fun String.listIdOrNull(): Long? = if (startsWith("list:")) removePrefix("list:").toLongOrNull() else null
 
+/** Título para el coche: sin el nombre del podcast delante («Nadie Sabe Nada | 14x16 | …» → «14x16 | …»). La app y el widget usan el título entero. */
+fun tituloCoche(titulo: String, podcast: String): String {
+    val p = podcast.trim()
+    if (p.isEmpty()) return titulo
+    val m = Regex("^\\s*" + Regex.escape(p) + "\\s*[|:\\-–—·•/]+\\s*", RegexOption.IGNORE_CASE).find(titulo) ?: return titulo
+    return titulo.substring(m.range.last + 1).trim().ifEmpty { titulo }
+}
+
+/** Fecha corta para la línea bajo el título: «3 nov» (con el año si no es el actual). */
+fun fechaCorta(ms: Long): String {
+    if (ms <= 0) return ""
+    val actual = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    val c = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+    val patron = if (c.get(java.util.Calendar.YEAR) == actual) "d MMM" else "d MMM yyyy"
+    return java.text.SimpleDateFormat(patron, java.util.Locale("es", "ES")).format(java.util.Date(ms)).replace(".", "")
+}
+
+/** «Podcast · 3 nov»: la línea bajo el título cuando no hay capítulos. */
+fun lineaPodcast(podcast: String, fecha: String?) = if (fecha.isNullOrBlank()) podcast else "$podcast · $fecha"
+
 fun Episode.toMediaItem(p: Podcast): MediaItem = toMediaItem(p.title, p.imageUrl)
 
 /** Un episodio como elemento reproducible; usa el archivo descargado si existe. */
@@ -47,8 +68,8 @@ fun Episode.toMediaItem(podcastTitle: String, podcastImage: String?): MediaItem 
     val uri = if (local != null) Uri.fromFile(local) else Uri.parse(audioUrl)
     val art = (imageUrl ?: podcastImage)?.let(Uri::parse)
     val meta = MediaMetadata.Builder()
-        .setTitle(title)
-        .setArtist(podcastTitle)
+        .setTitle(tituloCoche(title, podcastTitle))
+        .setArtist(lineaPodcast(podcastTitle, fechaCorta(pubDate)))
         .setAlbumTitle(podcastTitle)
         .setArtworkUri(art)
         .setIsPlayable(true)
@@ -60,6 +81,7 @@ fun Episode.toMediaItem(podcastTitle: String, podcastImage: String?): MediaItem 
     extras.putString(EX_TITLE, title)
     extras.putString(EX_ART, (imageUrl ?: podcastImage))
     extras.putString(EX_PODCAST, podcastTitle)
+    extras.putString(EX_FECHA, fechaCorta(pubDate))
     // Android Auto: marca de escuchado / a medias
     extras.putInt(
         MediaConstants.EXTRAS_KEY_COMPLETION_STATUS,
