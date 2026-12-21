@@ -94,13 +94,18 @@ fun PanelDialog(title: String, onDismiss: () -> Unit, actions: @Composable RowSc
     val cs = MaterialTheme.colorScheme
     val c = LocalCristal.current
     val shape = RoundedCornerShape(28.dp)
-    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = !ancha)) {
+    // Ventana a pantalla completa que respeta teclado y barras: el panel se encoge en vez de salirse por arriba.
+    Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(vertical = 12.dp)
+            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onDismiss() },
+            contentAlignment = Alignment.Center) {
         Column(
-            Modifier.fillMaxWidth().then(if (ancha) Modifier.padding(horizontal = 8.dp) else Modifier).heightIn(max = if (ancha) 780.dp else 640.dp)
+            Modifier.fillMaxWidth().padding(horizontal = if (ancha) 8.dp else 24.dp).widthIn(max = if (ancha) 720.dp else 560.dp).heightIn(max = if (ancha) 780.dp else 640.dp)
                 .shadow(24.dp, shape, ambientColor = c.sombra, spotColor = c.sombra)
                 .clip(shape).background(cs.surfaceContainer)
                 .background(Brush.verticalGradient(listOf(cs.primary.copy(alpha = if (c.oscuro) .10f else .07f), Color.Transparent)))
                 .border(1.dp, Brush.linearGradient(listOf(c.canto, c.canto.copy(alpha = c.canto.alpha * .3f), c.canto)), shape)
+                .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { }
                 .padding(top = 18.dp, bottom = 12.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = if (ancha) 14.dp else 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -110,6 +115,7 @@ fun PanelDialog(title: String, onDismiss: () -> Unit, actions: @Composable RowSc
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Cerrar") }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = if (ancha) 14.dp else 20.dp, vertical = 6.dp), content = content)
+        }
         }
     }
 }

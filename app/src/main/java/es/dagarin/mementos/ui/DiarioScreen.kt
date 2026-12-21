@@ -494,9 +494,15 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
                 Estrellas(m.nota, tam = 27.dp) { cambiar(m.copy(nota = it)) }
             }
             if (m.estado == "visto" || m.estado == "dejada") {
-                OutlinedTextField(comentario, { comentario = it }, label = { Text("Tu comentario") }, minLines = 2, modifier = Modifier.fillMaxWidth().onFocusChanged {
-                    if (!it.isFocused && comentario != m.comentario) cambiar(m.copy(comentario = comentario))
-                })
+                val foco = androidx.compose.ui.platform.LocalFocusManager.current
+                fun guardarComentario() { if (comentario != m.comentario) cambiar(m.copy(comentario = comentario)); foco.clearFocus() }
+                OutlinedTextField(comentario, { comentario = it }, label = { Text("Tu comentario") }, minLines = 2,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { guardarComentario() }),
+                    modifier = Modifier.fillMaxWidth().onFocusChanged {
+                        if (!it.isFocused && comentario != m.comentario) cambiar(m.copy(comentario = comentario))
+                    })
+                if (comentario != m.comentario) Button(onClick = { guardarComentario() }, Modifier.align(Alignment.End)) { Text("Guardar comentario") }
             }
             if (m.tipo == "tv") ProgresoSerie(m) { cambiar(it) }
             Spacer(Modifier.height(4.dp))
