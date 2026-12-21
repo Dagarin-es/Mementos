@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.24.1 — 21 dic 2026
+**Android Auto** (primera prueba en un coche real)
+- **Pestañas Podcasts | Música**: salían como un cuadrado blanco porque el coche tiñe el icono; ahora llevan solo la silueta (micrófono y nota). Las pestañas funcionan.
+- **Música en el coche**: Playlists, Álbumes y Artistas salían con un triángulo de error por no tener icono; cada una lleva ya el suyo (lista, disco y persona).
+- Pendiente de ver en el coche: que carguen las carátulas de álbumes y playlists, y qué botones propios deja ver el coche.
+
 ## 0.24.0 — 20 dic 2026
 **Reproductor**
 - **No se pierde el punto de un episodio a medias**: al entrar por la cola arranca donde lo dejaste (antes empezaba en 0 y lo pisaba), no se pisa un punto guardado con una posición recién cargada, y al cambiar de episodio se apunta el punto exacto del que dejas.

@@ -46,3 +46,6 @@ Carátulas de Calibre-Web bajadas con credenciales; calendario rehecho; fichas d
 
 ## 0.24.0 (20-dic-2026)
 Punto de episodios a medias protegido; En cola con lo que suena primero; un solo widget (En cola); calendario sin dejar fuera series nuevas; filtros de Libros. Detalle en CLAUDE.md y CHANGELOG.md.
+
+## 0.24.1 (21-dic-2026)
+Primera prueba de Android Auto en un coche real: pestañas Podcasts | Música con icono de silueta y carpetas de música (Playlists, Álbumes, Artistas) con su icono. Detalle en CLAUDE.md y CHANGELOG.md.

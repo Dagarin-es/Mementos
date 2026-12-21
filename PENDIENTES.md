@@ -1,13 +1,13 @@
-# Pendientes (al 20-dic-2026, tras la 0.24.0)
+# Pendientes (al 21-dic-2026, tras la 0.24.1)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.24.0 generada (zip + PDF). Daniel debe revisarla en el móvil (PDF de comprobaciones). **Android Auto no lo ha revisado**; no insistir.
+- 0.24.1 generada (zip + PDF de Android Auto). Daniel debe revisar la 0.24.0 en el móvil. **Android Auto: primera prueba hecha el 21-dic** (pestañas y carpetas de música); falta ver el resto.
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] **Android Auto, primera prueba en coche (21-dic-2026)**: las pestañas Podcasts | Música funcionan, pero salían con un cuadrado blanco (el coche tiñe el icono: hacen falta siluetas blancas sobre transparente) y Playlists/Álbumes/Artistas con un triángulo de error (sin icono). **Hecho en main, sin versión**: `res/raw/tab_podcasts.png`, `tab_musica.png` (siluetas) y `carpeta_playlists/albumes/artistas.png`. Por comprobar en el coche en la próxima versión; ver también si las carátulas de álbumes y playlists cargan.
+- [ ] **Android Auto, tras la 0.24.1**: comprobar en el coche los iconos nuevos de las pestañas (siluetas) y de Playlists/Álbumes/Artistas; que carguen las carátulas de álbumes y playlists; y el resto del PDF de Android Auto (Novedades, Corazones, reproducción, capítulos, botones propios), que aún no se ha visto.
 - [ ] **Revisar la 0.21.0 a la 0.24.0 en el móvil** (gestos, avisos de estreno, copia automática, descargas, calendario; y de la 0.22: Libros, Calibre-Web, vista previa, Capítulos, Novedades→En cola, búsqueda Fuera, widget de cola).
 - [ ] **«Deshacer»** tras un gesto (hoy el mismo gesto lo revierte). Bajar en el reproductor = cerrar: no hecho.
 - [ ] **Avisos de estreno**: elegir la **hora** del aviso (hoy se comprueba cada 6 h); sin avisos en la web.

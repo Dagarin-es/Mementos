@@ -220,3 +220,7 @@ Dos entregas por versión, con el mismo número:
 - Calendario: los estrenos se calculan priorizando pendientes > viendo > vistos (hasta 400; antes `take(150)` por id dejaba fuera lo último añadido). Respaldo de fecha (temporada, serie, `m.estreno`) siempre que falte el día.
 - Libros: filtros «Quiero» / «Dejados». Mosaico: la celda ya no recorta el texto.
 
+## Hecho en la 0.24.1 (decisiones)
+- **Android Auto, primera prueba en coche (21-dic-2026)**: las pestañas Podcasts | Música funcionan. El coche **tiñe de blanco** los iconos de las pestañas: deben ser siluetas blancas sobre transparente (`res/raw/tab_podcasts.png`, `tab_musica.png`), no cuadrados de color. Las carpetas sin icono salen con un triángulo de error: Playlists, Álbumes y Artistas llevan el suyo (`carpeta_playlists/albumes/artistas.png`). Toda carpeta nueva de Android Auto debe llevar icono propio.
+- Sin confirmar en el coche: carátulas de álbumes y playlists, botones propios, reanudar música.
+
