@@ -20,8 +20,8 @@ android {
         applicationId = "es.dagarin.mementos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 36
-        versionName = "0.24.1"
+        versionCode = 37
+        versionName = "0.25.0"
     }
 
     signingConfigs {

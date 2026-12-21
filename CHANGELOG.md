@@ -1,5 +1,26 @@
 # Cambios
 
+## 0.25.0 — 21 dic 2026
+**Jellyfin** (nuevo)
+- Ajustes → Series y películas → **Jellyfin**: direcciones en casa y fuera, clave de API, usuario y bibliotecas a sincronizar. Solo lee: nunca escribe en Jellyfin. App y web (en la web lo hace el servidor).
+- **Lo visto** entra con su fecha solo si aquí no lo tenías (nunca pisa fechas; series con sus capítulos). **Lo que hay sin ver** en las bibliotecas elegidas entra como «Pendiente». Se cruza por el id de TMDB; los que no lo tienen se saltan con aviso.
+- **Volver a ver**: la primera sincronización solo recuerda la última fecha de cada título; después, si Jellyfin da una fecha más reciente (de otro día) en algo ya visto, se anota «La he vuelto a ver».
+- Se sincroniza solo cada 6 horas (se puede apagar) y con «Sincronizar ahora».
+**Gestos y listas**
+- **Deshacer** tras deslizar: escuchado/no escuchado, corazón, quitar de Novedades, pasar a continuación y quitar de la cola, y «Vista/Leído», «Dejar» y «La he vuelto a ver» en el diario (con Trakt conectado, «Vista» y «La he vuelto a ver» no se pueden deshacer).
+- **Libros**: deslizar a «Leído» pregunta la fecha (Hoy, otra o «No me acuerdo») en vez de poner hoy.
+- **En cola**: al tocar otro episodio, el que sonaba no desaparece: queda el primero de lo que viene, en su punto.
+**Avisos de estreno**
+- Ahora se comprueban una vez al día a la **hora que elijas** (por defecto 09:00), en vez de cada 6 horas.
+**Libros**
+- La búsqueda también mira Google Books sin filtro de idioma: «Palacios en el aire» no salía por estar sin idioma catalogado.
+**Android Auto y widget**
+- Nueva pestaña/carpeta **«En cola»**: lo que suena y lo que viene; al tocar uno salta a él.
+- Iconos de carpetas y pestañas con estilo cristal.
+- Título del episodio sin el nombre del podcast delante y, debajo, «Podcast · fecha». Carátula compuesta (portada entera sobre un fondo difuminado) para que el coche no recorte los lados.
+- Widget En cola: al arrancar rearma la última cola en pausa, así que ya no se queda con lo último sin responder; se redibuja al salir de la app y al actualizar feeds.
+**Dependencias**: Vite 8.4.5.
+
 ## 0.24.1 — 21 dic 2026
 **Android Auto** (primera prueba en un coche real)
 - **Pestañas Podcasts | Música**: salían como un cuadrado blanco porque el coche tiñe el icono; ahora llevan solo la silueta (micrófono y nota). Las pestañas funcionan.
