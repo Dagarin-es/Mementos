@@ -176,6 +176,11 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
                     val g = Diario.guardar(app.repo.dao, antes, antes.copy(estado = estado, vistoEn = if (estado == "visto") hoyMs() else antes.vistoEn))
                     aviso(ctx, if (estado == "visto") "«${m.titulo}»: ${if (tipo == "book") "leído" else "vista"} hoy" else "«${m.titulo}»: ${if (tipo == "book") "abandonado" else "dejada"}")
                     kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.trakt.empujar(antes, g) }
+                    // Con Trakt conectado, «visto» ya se ha mandado y Trakt no lo devuelve: ahí no se ofrece deshacer
+                    if (estado != "visto" || !app.trakt.conectado) es.dagarin.mementos.ui.Deshacer.avisar(if (estado == "visto") "Marcada como vista" else "Dejada") {
+                        val r = Diario.guardar(app.repo.dao, g, antes)
+                        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.trakt.empujar(g, r) }
+                    }
                 } }
                 GestoFila(
                     "diario",
@@ -184,6 +189,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
                         val g = Diario.guardar(app.repo.dao, m, m.copy(revistas = (m.volverAVer + hoyMs()).sorted().joinToString(",")))
                         aviso(ctx, "«${m.titulo}»: vuelta a ver hoy")
                         kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.trakt.empujar(m, g) }
+                        if (!app.trakt.conectado) es.dagarin.mementos.ui.Deshacer.avisar("Anotada otra vez vista") { Diario.guardar(app.repo.dao, g, m) }
                     } } else null,
                     if (pendiente) AccionGesto(Icons.Default.Close, "Dejar") { poner("dejada") } else null,
                     forma = RoundedCornerShape(12.dp),

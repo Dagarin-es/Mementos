@@ -350,6 +350,10 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     }
 
     fun removeFromQueue(index: Int) = withController { if (index in 0 until it.mediaItemCount && index != it.currentMediaItemIndex) it.removeMediaItem(index) }
+    /** El elemento de la cola en esa posición (para poder devolverlo con «Deshacer»). */
+    fun mediaItemAt(index: Int): MediaItem? = controller?.takeIf { index in 0 until it.mediaItemCount }?.getMediaItemAt(index)
+    fun currentQueueIndex(): Int = controller?.currentMediaItemIndex ?: -1
+    fun insertInQueue(index: Int, item: MediaItem) = withController { it.addMediaItem(index.coerceIn(0, it.mediaItemCount), item) }
     fun moveInQueue(from: Int, to: Int) = withController {
         if (from in 0 until it.mediaItemCount && to in 0 until it.mediaItemCount && from != it.currentMediaItemIndex) it.moveMediaItem(from, to)
     }

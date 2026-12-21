@@ -3,6 +3,7 @@ package es.dagarin.mementos.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -158,13 +159,26 @@ fun AvisosCard() {
     val ajustes = ctx.app.ajustes
     val on by ajustes.avisosOn.collectAsStateWithLifecycle()
     val claves by ajustes.avisosClaves.collectAsStateWithLifecycle()
+    val hora by ajustes.avisosHora.collectAsStateWithLifecycle()
+    var horaAbierta by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Avisos de estreno", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text("Te aviso cuando llega el día de un estreno y cuando TMDB le pone fecha o se la cambia. Solo avisa de lo que tenga la campana puesta " +
-            "(Calendario → Próximos). Comprueba cada 6 horas, solo en este móvil y sin servidor. Hace falta la clave de TMDB.",
+            "(Calendario → Próximos). Comprueba una vez al día, a la hora que elijas, solo en este móvil y sin servidor. Hace falta la clave de TMDB.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SwitchRow("Avisar de los estrenos", if (claves.isEmpty()) "Ninguna campana puesta todavía" else "${claves.size} con campana", on) { v ->
-            ajustes.setAvisosOn(v); es.dagarin.mementos.data.Avisos.programar(ctx)
+            ajustes.setAvisosOn(v); es.dagarin.mementos.data.Avisos.programar(ctx, true)
+        }
+        if (on) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Hora del aviso", Modifier.weight(1f))
+            Box {
+                OutlinedButton(onClick = { horaAbierta = true }) { Text("%02d:00".format(hora)) }
+                DropdownMenu(expanded = horaAbierta, onDismissRequest = { horaAbierta = false }) {
+                    (0..23).forEach { h -> DropdownMenuItem(text = { Text("%02d:00".format(h)) }, onClick = {
+                        horaAbierta = false; ajustes.setAvisosHora(h); es.dagarin.mementos.data.Avisos.programar(ctx, true)
+                    }) }
+                }
+            }
         }
     }
 }

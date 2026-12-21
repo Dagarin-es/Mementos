@@ -168,6 +168,10 @@ class Ajustes(context: Context) {
     private val _avisosOn = MutableStateFlow(prefs.getBoolean("avisos_on", false))
     val avisosOn: StateFlow<Boolean> = _avisosOn
     fun setAvisosOn(on: Boolean) { prefs.edit().putBoolean("avisos_on", on).apply(); _avisosOn.value = on }
+    /** Hora del día (0–23) a la que se comprueban los estrenos y se avisa. */
+    private val _avisosHora = MutableStateFlow(prefs.getInt("avisos_hora", 9))
+    val avisosHora: StateFlow<Int> = _avisosHora
+    fun setAvisosHora(h: Int) { prefs.edit().putInt("avisos_hora", h.coerceIn(0, 23)).apply(); _avisosHora.value = h.coerceIn(0, 23) }
     private val _avisosClaves = MutableStateFlow(prefs.getString("avisos_claves", "")?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet())
     val avisosClaves: StateFlow<Set<String>> = _avisosClaves
     fun setAviso(clave: String, on: Boolean) {

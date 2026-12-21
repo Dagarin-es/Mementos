@@ -404,7 +404,8 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
     LaunchedEffect(capsOpen) { if (capsOpen && caps == null) caps = app.repo.chapters(ep) }
     GestoFila(
         "episodios",
-        AccionGesto(if (ep.played) Icons.Default.Undo else Icons.Default.Done, if (ep.played) "No escuchado" else "Escuchado") { scope.launch { app.repo.setPlayed(ep.id, !ep.played) } },
+        AccionGesto(if (ep.played) Icons.Default.Undo else Icons.Default.Done, if (ep.played) "No escuchado" else "Escuchado") { scope.launch { app.repo.setPlayed(ep.id, !ep.played) } }
+            .conDeshacer(if (ep.played) "Marcado como no escuchado" else "Marcado como escuchado", ep.restaurar(app.repo)),
         if (ep.downloadProgress == 100) AccionGesto(Icons.Default.Delete, "Borrar descarga") { scope.launch { app.repo.deleteDownload(ep) } } else null,
         forma = RoundedCornerShape(12.dp),
     ) {

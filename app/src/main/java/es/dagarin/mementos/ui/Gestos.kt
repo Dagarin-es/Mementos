@@ -50,7 +50,16 @@ object Gestos {
     )
 }
 
-class AccionGesto(val icono: ImageVector, val texto: String, val ejecutar: () -> Unit)
+class AccionGesto(val icono: ImageVector, val texto: String, val ejecutar: () -> Unit) {
+    /** Si la acción se puede revertir, aquí va cómo; tras el gesto sale el aviso «Deshacer». */
+    var deshacer: (suspend () -> Unit)? = null
+    /** Texto del aviso tras el gesto (por defecto, el de la acción). */
+    var aviso: String? = null
+}
+/** Devuelve el episodio a como estaba (escuchado, corazón, nuevo, posición, nota); no recupera una descarga ya borrada. */
+fun es.dagarin.mementos.data.Episode.restaurar(repo: es.dagarin.mementos.data.Repository): suspend () -> Unit =
+    { repo.dao.restoreState(id, positionMs, played, liked, isNew, listenedAt, rating) }
+fun AccionGesto.conDeshacer(aviso: String? = null, f: suspend () -> Unit): AccionGesto { deshacer = f; this.aviso = aviso; return this }
 
 /**
  * Fila con gestos: arrastrar hacia la izquierda ejecuta [izq] y hacia la derecha [der], si están y el gesto está activo.
@@ -105,7 +114,7 @@ fun GestoFila(
                         onDragEnd = {
                             val a = if (x.value < 0) iAct else dAct
                             val hecho = abs(x.value) > ancho * .32f && a != null
-                            scope.launch { x.animateTo(0f); if (hecho) a?.ejecutar?.invoke() }
+                            scope.launch { x.animateTo(0f); if (hecho) { a?.ejecutar?.invoke(); a?.deshacer?.let { u -> Deshacer.avisar(a.aviso ?: a.texto, u) } } }
                         },
                         onDragCancel = { scope.launch { x.animateTo(0f) } },
                     ) { change, dx ->

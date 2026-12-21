@@ -14,19 +14,30 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Avisos de estreno (0.21): con la campana puesta en una serie o película, y el interruptor general activo en Ajustes → Series y películas,
- * la app mira TMDB cada 6 horas y avisa (1) cuando llega el día del estreno y (2) cuando aparece o cambia su fecha.
+ * la app mira TMDB una vez al día, a la hora elegida en Ajustes, y avisa (1) cuando llega el día del estreno y (2) cuando aparece o cambia su fecha.
  * Solo en el móvil y sin servidor; en la web no hay avisos.
  */
 object Avisos {
     const val CANAL = "avisos-estreno"
-    private const val TRABAJO = "avisos-estreno"
+    private const val TRABAJO = "avisos-estreno-dia"
+    private const val TRABAJO_ANTIGUO = "avisos-estreno"
 
-    fun programar(ctx: Context) {
+    /** Cuánto falta para la próxima comprobación: a la hora elegida (si ya pasó hoy, mañana). */
+    fun milisHastaLaProxima(hora: Int, ahora: java.time.ZonedDateTime = java.time.ZonedDateTime.now()): Long {
+        var t = ahora.withHour(hora.coerceIn(0, 23)).withMinute(0).withSecond(0).withNano(0)
+        if (!t.isAfter(ahora)) t = t.plusDays(1)
+        return java.time.Duration.between(ahora, t).toMillis()
+    }
+
+    /** Pone la próxima comprobación a la hora elegida; al hacerla, el trabajador programa la del día siguiente. */
+    fun programar(ctx: Context, reemplazar: Boolean = false) {
         val wm = WorkManager.getInstance(ctx)
+        wm.cancelUniqueWork(TRABAJO_ANTIGUO) // hasta la 0.24.1 era un trabajo periódico cada 6 h
         if (!ctx.app.ajustes.avisosOn.value) { wm.cancelUniqueWork(TRABAJO); return }
         ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CANAL, "Estrenos", NotificationManager.IMPORTANCE_DEFAULT))
-        wm.enqueueUniquePeriodicWork(TRABAJO, ExistingPeriodicWorkPolicy.UPDATE,
-            PeriodicWorkRequestBuilder<AvisosWorker>(6, TimeUnit.HOURS).setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
+        wm.enqueueUniqueWork(TRABAJO, if (reemplazar) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<AvisosWorker>().setInitialDelay(milisHastaLaProxima(ctx.app.ajustes.avisosHora.value), TimeUnit.MILLISECONDS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
     }
 
     private fun avisar(ctx: Context, clave: String, titulo: String, texto: String) {
@@ -63,5 +74,9 @@ object Avisos {
 }
 
 class AvisosWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
-    override suspend fun doWork(): Result = runCatching { Avisos.revisar(applicationContext) }.fold({ Result.success() }, { Result.retry() })
+    override suspend fun doWork(): Result {
+        runCatching { Avisos.revisar(applicationContext) }
+        Avisos.programar(applicationContext, true)
+        return Result.success()
+    }
 }

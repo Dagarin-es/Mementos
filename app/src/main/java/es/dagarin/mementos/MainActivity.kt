@@ -35,6 +35,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import es.dagarin.mementos.playback.toMediaItem
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import es.dagarin.mementos.ui.Ambiente
 import es.dagarin.mementos.ui.AlbumScreen
@@ -127,6 +128,15 @@ private fun Root() {
     val deslizar = Modifier
     CompositionLocalProvider(LocalNotasMusica provides mapaMusica, LocalNotasPodcast provides mapaPodcast, es.dagarin.mementos.ui.LocalDescargadas provides idsBajadas) {
     Ambiente {
+        val deshacerHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+        val deshacerScope = androidx.compose.runtime.rememberCoroutineScope()
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            es.dagarin.mementos.ui.Deshacer.flujo.collectLatest { p ->
+                val r = deshacerHost.showSnackbar(p.texto, actionLabel = "Deshacer", duration = androidx.compose.material3.SnackbarDuration.Short)
+                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) deshacerScope.launch { runCatching { p.deshacer() } }
+            }
+        }
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().navigationBarsPadding().then(deslizar)) {
             androidx.compose.runtime.CompositionLocalProvider(es.dagarin.mementos.ui.LocalAbrirVista provides { id, cola, nov ->
                 es.dagarin.mementos.ui.PeticionPreview.cola = cola; es.dagarin.mementos.ui.PeticionPreview.deNovedades = nov; nav.navigate("preview/$id")
@@ -194,6 +204,8 @@ private fun Root() {
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
                 )
             }
+        }
+        androidx.compose.material3.SnackbarHost(deshacerHost, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 150.dp))
         }
     }
     }

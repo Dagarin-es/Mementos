@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,13 +77,19 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu�
         items(shown, key = { it.mediaId + "#" + it.index }) { q ->
             val k = q.mediaId + "#" + q.index
             val arrastrando = r.arrastrando == k
+            val item = remember(k) { player.mediaItemAt(q.index) }
             GestoFila(
                 "cola",
                 AccionGesto(Icons.Default.QueuePlayNext, "A continuación") {
                     val cur = queue.firstOrNull { it.mediaId == st.mediaId }?.index ?: -1
                     if (q.index != cur) player.moveInQueue(q.index, if (q.index > cur) cur + 1 else cur)
+                }.conDeshacer("Pasado a continuación") {
+                    // Tras mover, el elemento está justo detrás del que suena; se devuelve a donde estaba
+                    val cur = player.currentQueueIndex()
+                    player.moveInQueue(if (q.index > cur) cur + 1 else cur, q.index)
                 },
-                AccionGesto(Icons.Default.Close, "Quitar") { player.removeFromQueue(q.index) },
+                AccionGesto(Icons.Default.Close, "Quitar") { player.removeFromQueue(q.index) }
+                    .conDeshacer("Quitado de la cola") { item?.let { player.insertInQueue(q.index, it) } },
                 Modifier.then(if (arrastrando) Modifier.zIndex(1f).graphicsLayer { translationY = r.offset; scaleX = 1.02f; scaleY = 1.02f } else Modifier),
                 RoundedCornerShape(20.dp),
             ) {

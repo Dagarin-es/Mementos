@@ -452,9 +452,12 @@ private fun NewsList(
             val ctxG = LocalContext.current
             GestoFila(
                 if (corazones) "corazones" else "novedades",
-                AccionGesto(if (ep.played) Icons.Default.Undo else Icons.Default.Done, if (ep.played) "No escuchado" else "Escuchado") { scope.launch { app.repo.setPlayed(ep.id, !ep.played) } },
+                AccionGesto(if (ep.played) Icons.Default.Undo else Icons.Default.Done, if (ep.played) "No escuchado" else "Escuchado") { scope.launch { app.repo.setPlayed(ep.id, !ep.played) } }
+                    .conDeshacer(if (ep.played) "Marcado como no escuchado" else "Marcado como escuchado", ep.restaurar(app.repo)),
                 if (corazones) AccionGesto(Icons.Default.FavoriteBorder, "Quitar corazón") { scope.launch { app.repo.toggleLike(ep.id) } }
-                else AccionGesto(Icons.Default.Close, "Quitar") { scope.launch { app.repo.dismissNew(ep.id) } },
+                    .conDeshacer("Corazón quitado", ep.restaurar(app.repo))
+                else AccionGesto(Icons.Default.Close, "Quitar") { scope.launch { app.repo.dismissNew(ep.id) } }
+                    .conDeshacer("Quitado de Novedades", ep.restaurar(app.repo)),
                 Modifier.then(if (arrastrando) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset; scaleX = 1.02f; scaleY = 1.02f } else Modifier.animateItem())
                     .padding(vertical = 4.dp),
             ) {
