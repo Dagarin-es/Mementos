@@ -51,13 +51,17 @@ export async function buscar(q: string): Promise<LibroResultado[]> {
   const texto = q.trim();
   if (!texto) return [];
   const out: LibroResultado[] = [];
-  try {
-    const u = new URL("https://www.googleapis.com/books/v1/volumes");
-    u.searchParams.set("q", texto); u.searchParams.set("langRestrict", "es"); u.searchParams.set("maxResults", "20"); u.searchParams.set("printType", "books");
-    const k = claveGoogle(); if (k) u.searchParams.set("key", k);
-    const r = await fetch(u, { signal: AbortSignal.timeout(15_000) });
-    if (r.ok) out.push(...resultadosGoogle(await r.json()));
-  } catch { /* se sigue con Open Library */ }
+  // Primero Google Books en castellano; después sin filtro de idioma: los libros recién salidos o mal catalogados no traen el idioma y el filtro los esconde
+  for (const soloEs of [true, false]) {
+    try {
+      const u = new URL("https://www.googleapis.com/books/v1/volumes");
+      u.searchParams.set("q", texto); u.searchParams.set("maxResults", "20"); u.searchParams.set("printType", "books");
+      if (soloEs) u.searchParams.set("langRestrict", "es");
+      const k = claveGoogle(); if (k) u.searchParams.set("key", k);
+      const r = await fetch(u, { signal: AbortSignal.timeout(15_000) });
+      if (r.ok) out.push(...resultadosGoogle(await r.json()));
+    } catch { /* se sigue con lo demás */ }
+  }
   if (out.length < 8) {
     try {
       const u = new URL("https://openlibrary.org/search.json");

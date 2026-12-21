@@ -45,9 +45,11 @@ class LibrosApi(private val appCtx: Context, private val ajustes: Ajustes, priva
     suspend fun buscar(q: String): List<ResultadoLibro> = withContext(Dispatchers.IO) {
         val texto = q.trim(); if (texto.isEmpty()) return@withContext emptyList()
         val out = mutableListOf<ResultadoLibro>()
-        runCatching {
-            val b = "https://www.googleapis.com/books/v1/volumes".toHttpUrl().newBuilder().addQueryParameter("q", texto).addQueryParameter("langRestrict", "es")
+        // Primero Google Books en castellano; después sin filtro de idioma: los libros recién salidos o mal catalogados no traen el idioma y el filtro los esconde
+        for (soloEs in listOf(true, false)) runCatching {
+            val b = "https://www.googleapis.com/books/v1/volumes".toHttpUrl().newBuilder().addQueryParameter("q", texto)
                 .addQueryParameter("maxResults", "20").addQueryParameter("printType", "books")
+            if (soloEs) b.addQueryParameter("langRestrict", "es")
             ajustes.gbooksClave.takeIf { it.isNotBlank() }?.let { b.addQueryParameter("key", it) }
             out += resultadosGoogle(JSONObject(get(b.build().toString())))
         }
