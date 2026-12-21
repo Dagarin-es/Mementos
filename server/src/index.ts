@@ -16,6 +16,7 @@ import * as letras from "./letras.js";
 import * as diario from "./diario.js";
 import * as copiaauto from "./copiaauto.js";
 import * as trakt from "./trakt.js";
+import * as jellyfin from "./jellyfin.js";
 import * as libros from "./libros.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -346,6 +347,15 @@ app.delete("/api/trakt/sesion", async () => { await trakt.desconectar(); return 
 app.post("/api/trakt/traer", async () => trakt.traer());
 app.get("/api/trakt/comprobar", async (req) => envolver(() => trakt.comprobarTitulo(String(((req.query ?? {}) as Record<string, unknown>).q ?? ""))));
 app.get("/api/trakt/progreso", async () => trakt.verProgreso());
+
+// Jellyfin (0.25): solo lectura. Direcciones, clave de API (cifrada), usuario, bibliotecas y sincronización.
+app.get("/api/jellyfin", async () => jellyfin.estado());
+app.put("/api/jellyfin", async (req) => jellyfin.guardar((req.body ?? {}) as Record<string, never>));
+app.delete("/api/jellyfin/clave", async () => jellyfin.quitarClave());
+app.get("/api/jellyfin/usuarios", async () => envolver(() => jellyfin.usuarios()));
+app.get("/api/jellyfin/bibliotecas", async () => envolver(() => jellyfin.bibliotecas()));
+app.post("/api/jellyfin/traer", async () => jellyfin.traer());
+app.get("/api/jellyfin/progreso", async () => jellyfin.verProgreso());
 app.delete("/api/diario/:id", async (req) => { diario.borrar(Number((req.params as Record<string, string>).id)); return { ok: true }; });
 
 app.get("/api/musica", async () => ({ ...musica.config(), tienePassword: musica.tienePassword() }));
@@ -498,6 +508,7 @@ process.on("SIGINT", close);
 
 await app.listen({ port: PORT, host: "0.0.0.0" });
 trakt.iniciarAuto();
+jellyfin.iniciarAuto();
 libros.iniciarAuto();
 copiaauto.iniciarAuto();
 app.log.info(`Mementos ${APP_VERSION} escuchando en el puerto ${PORT}`);

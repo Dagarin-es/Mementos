@@ -1,0 +1,216 @@
+package es.dagarin.mementos.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+class JellyfinError(mensaje: String) : Exception(mensaje)
+data class BibliotecaJf(val id: String, val nombre: String, val tipo: String) // tipo: "movie" | "tv"
+data class UsuarioJf(val id: String, val nombre: String)
+
+/** Lo que dice Jellyfin de un título (cruzado por el id de TMDB). */
+class PlanJf(val tipo: String, val tmdbId: Long, val titulo: String, val anio: Int) {
+    var visto = false; var ultima = 0L
+    /** Jellyfin dice que la serie está entera vista. */
+    var completa = false
+    val eps = mutableSetOf<String>(); val fechas = mutableMapOf<String, Long>()
+}
+
+/**
+ * Jellyfin (0.25): trae lo visto y lo que hay en las bibliotecas elegidas. Directo desde el móvil, sin servidor.
+ * Lo visto entra solo si aquí no estaba (nunca pisa fechas); lo que hay sin ver entra como «Pendiente»;
+ * si Jellyfin da una fecha de visionado más reciente que la que ya conocía de un título visto, se anota «La he vuelto a ver».
+ * La clave de API va cifrada y fuera de la copia de seguridad. Nunca se escribe nada en Jellyfin.
+ */
+class JellyfinApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private val dao: MementosDao) {
+    private val cli = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+    private val rapido = cli.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS).build()
+    private val _progreso = MutableStateFlow(ProgresoTrakt())
+    val progreso: StateFlow<ProgresoTrakt> = _progreso
+
+    val configurado get() = (ajustes.jfUrlCasa.isNotBlank() || ajustes.jfUrlFuera.isNotBlank()) && ajustes.jfClave.isNotBlank()
+    val listo get() = configurado && ajustes.jfUsuarioId.isNotBlank() && ajustes.jfBibliotecas.isNotEmpty()
+
+    /** La dirección que responde: primero la de casa (3 s), después la de fuera. */
+    private suspend fun base(): String = withContext(Dispatchers.IO) {
+        for ((i, b) in listOf(ajustes.jfUrlCasa, ajustes.jfUrlFuera).filter { it.isNotBlank() }.withIndex()) {
+            val c = if (i == 0 && ajustes.jfUrlFuera.isNotBlank()) rapido else cli
+            val ok = runCatching { c.newCall(Request.Builder().url("$b/System/Info/Public").build()).execute().use { it.isSuccessful } }.getOrDefault(false)
+            if (ok) return@withContext b
+        }
+        throw JellyfinError("No llego a Jellyfin (ni en casa ni fuera). Revisa las direcciones")
+    }
+
+    private suspend fun get(base: String, ruta: String): JSONObject = withContext(Dispatchers.IO) {
+        val r = Request.Builder().url(base + ruta).header("X-Emby-Token", ajustes.jfClave).header("Accept", "application/json").build()
+        try { cli.newCall(r).execute().use { x ->
+            if (x.code == 401 || x.code == 403) throw JellyfinError("Jellyfin no acepta la clave de API")
+            if (!x.isSuccessful) throw JellyfinError("Jellyfin respondió ${x.code} en ${ruta.substringBefore('?')}")
+            val t = x.body?.string().orEmpty(); if (t.startsWith("[")) JSONObject().put("Items", JSONArray(t)) else JSONObject(t)
+        } } catch (e: java.io.IOException) { throw JellyfinError("No se pudo conectar con Jellyfin") }
+    }
+    private fun lista(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }
+
+    // ── Conexión ──
+    suspend fun usuarios(): List<UsuarioJf> { val b = base(); return lista(get(b, "/Users").optJSONArray("Items")).map { UsuarioJf(it.getString("Id"), it.optString("Name")) } }
+    suspend fun bibliotecas(): List<BibliotecaJf> {
+        val b = base()
+        return lista(get(b, "/Users/${ajustes.jfUsuarioId}/Views").optJSONArray("Items")).mapNotNull {
+            val t = when (it.optString("CollectionType")) { "movies" -> "movie"; "tvshows" -> "tv"; else -> null } ?: return@mapNotNull null
+            BibliotecaJf(it.getString("Id"), it.optString("Name"), t)
+        }
+    }
+
+    // ── Leer ──
+    private fun ms(s: String?) = if (s.isNullOrBlank() || s == "null") 0L else runCatching { Instant.parse(s).toEpochMilli() }.getOrDefault(0L)
+    private fun tmdbDe(o: JSONObject) = o.optJSONObject("ProviderIds")?.let { p -> p.optString("Tmdb").ifBlank { p.optString("tmdb") } }?.toLongOrNull() ?: 0L
+
+    /** Pide todas las páginas de una consulta de elementos. */
+    private suspend fun todos(base: String, params: String): List<JSONObject> {
+        val out = mutableListOf<JSONObject>(); var inicio = 0
+        while (true) {
+            val j = get(base, "/Users/${ajustes.jfUsuarioId}/Items?$params&StartIndex=$inicio&Limit=500")
+            val l = lista(j.optJSONArray("Items")); out += l
+            inicio += l.size
+            if (l.isEmpty() || inicio >= j.optInt("TotalRecordCount", inicio)) break
+        }
+        return out
+    }
+
+    /** Une lo de las bibliotecas elegidas en una entrada por título con id de TMDB; los demás se cuentan aparte. */
+    suspend fun leer(): Pair<List<PlanJf>, Int> {
+        val b = base()
+        val elegidas = bibliotecas().filter { it.id in ajustes.jfBibliotecas }
+        if (elegidas.isEmpty()) throw JellyfinError("No hay bibliotecas elegidas")
+        val mapa = linkedMapOf<String, PlanJf>(); var sinId = 0
+        for (bib in elegidas) {
+            if (bib.tipo == "movie") {
+                for (m in todos(b, "ParentId=${bib.id}&Recursive=true&IncludeItemTypes=Movie&Fields=ProviderIds&EnableUserData=true")) {
+                    val id = tmdbDe(m); if (id <= 0) { sinId++; continue }
+                    val ud = m.optJSONObject("UserData")
+                    mapa.getOrPut("movie:$id") { PlanJf("movie", id, m.optString("Name"), m.optInt("ProductionYear")) }.apply {
+                        visto = ud?.optBoolean("Played") == true; ultima = maxOf(ultima, ms(ud?.optString("LastPlayedDate")))
+                    }
+                }
+            } else {
+                val porSerie = mutableMapOf<String, PlanJf>()
+                for (s in todos(b, "ParentId=${bib.id}&Recursive=true&IncludeItemTypes=Series&Fields=ProviderIds&EnableUserData=true")) {
+                    val id = tmdbDe(s); if (id <= 0) { sinId++; continue }
+                    val p = mapa.getOrPut("tv:$id") { PlanJf("tv", id, s.optString("Name"), s.optInt("ProductionYear")) }
+                    p.completa = p.completa || s.optJSONObject("UserData")?.optBoolean("Played") == true
+                    porSerie[s.getString("Id")] = p
+                }
+                for (e in todos(b, "ParentId=${bib.id}&Recursive=true&IncludeItemTypes=Episode&IsPlayed=true&Fields=SeriesId&EnableUserData=true")) {
+                    val p = porSerie[e.optString("SeriesId")] ?: continue
+                    val t = e.optInt("ParentIndexNumber", -1); val n = e.optInt("IndexNumber", -1)
+                    if (t <= 0 || n <= 0) continue // los especiales no cuentan
+                    val k = "${t}x$n"; p.eps += k
+                    val f = ms(e.optJSONObject("UserData")?.optString("LastPlayedDate")); if (f > 0) { p.fechas[k] = f; p.ultima = maxOf(p.ultima, f) }
+                }
+                porSerie.values.forEach { it.visto = it.eps.isNotEmpty() || it.completa }
+            }
+        }
+        return mapa.values.toList() to sinId
+    }
+
+    // ── Aplicar ──
+    private fun cargarVistas(): MutableMap<String, Long> =
+        runCatching { JSONObject(ajustes.jfVistas).let { j -> j.keys().asSequence().associateWith { j.getLong(it) }.toMutableMap() } }.getOrDefault(mutableMapOf())
+    private fun dia(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+
+    /**
+     * "nuevo", "actualizado" o "igual". [previa] = última fecha que dio Jellyfin la vez anterior (0 = primera vez que se ve este título):
+     * solo así se nota una repetición, y la primera sincronización nunca inventa «vuelto a ver».
+     */
+    suspend fun aplicar(p: PlanJf, previa: Long): String {
+        val ya = dao.diarioPorTmdb(p.tipo, p.tmdbId)
+        if (ya == null) {
+            val (meta, det) = runCatching { tmdb.ficha(p.tipo, p.tmdbId) }.getOrNull() ?: (ResultadoTmdb(p.tmdbId, p.tipo, p.titulo, p.anio, null, "") to null)
+            val total = det?.totalEps ?: 0
+            var estado = "pendiente"; var visto = 0L
+            if (p.tipo == "movie") { if (p.visto) { estado = "visto"; visto = p.ultima } }
+            else if (p.eps.isNotEmpty() || p.completa) {
+                if (p.completa || (total > 0 && p.eps.size >= total)) { estado = "visto"; visto = p.fechas.values.maxOrNull() ?: p.ultima }
+                else estado = "viendo"
+            }
+            Diario.crear(dao, MediaItemDiario(tipo = p.tipo, tmdbId = p.tmdbId, titulo = meta.titulo.ifBlank { p.titulo }, anio = if (meta.anio > 0) meta.anio else p.anio,
+                poster = meta.poster, sinopsis = meta.sinopsis, estreno = meta.estreno, estado = estado,
+                vistoEn = if (estado == "visto") (if (visto > 0) visto else System.currentTimeMillis()) else 0L,
+                eps = p.eps.joinToString(","), epsFechas = fechasATexto(p.fechas), totalEps = total))
+            return "nuevo"
+        }
+        var n = ya
+        if (p.tipo == "movie") {
+            if (n.estado == "pendiente" && p.visto) n = n.copy(estado = "visto", vistoEn = if (p.ultima > 0) p.ultima else System.currentTimeMillis())
+        } else if (p.eps.isNotEmpty()) {
+            val eps = (n.capitulos + p.eps).toList()
+            if (eps.size != n.capitulos.size) {
+                n = n.copy(eps = eps.joinToString(","), epsFechas = fechasATexto(p.fechas + n.fechas))
+                if (n.estado == "pendiente") n = n.copy(estado = "viendo")
+            }
+        }
+        // Serie entera vista según Jellyfin (o por el total de TMDB) y aquí sigue en «viendo»: pasa a «vista» con la fecha del último capítulo
+        if (p.tipo == "tv" && n.estado == "viendo" && (p.completa || (n.totalEps > 0 && n.capitulos.size >= n.totalEps)))
+            n = n.copy(estado = "visto", vistoEn = n.fechas.values.maxOrNull() ?: p.ultima.takeIf { it > 0 } ?: System.currentTimeMillis())
+        // Repetición: ya estaba vista aquí y Jellyfin da una fecha más reciente que la de la vez anterior (y de otro día distinto)
+        if (ya.estado == "visto" && previa > 0 && p.ultima > previa) {
+            val d = dia(p.ultima)
+            val conocidos = (n.volverAVer + n.vistoEn + n.fechas.values).filter { it > 0 }.map { dia(it) }
+            if (d !in conocidos) n = n.copy(revistas = (n.volverAVer + p.ultima).sorted().joinToString(","))
+        }
+        if (n == ya) return "igual"
+        dao.diarioUpdate(n.copy(updatedAt = System.currentTimeMillis())) // sin las reglas de Diario.guardar: aquí manda lo que dice Jellyfin solo para rellenar
+        return "actualizado"
+    }
+
+    /** Trae todo de Jellyfin; el avance se ve en [progreso] aunque salgas de la pantalla. */
+    suspend fun traer() {
+        if (_progreso.value.estado == "corriendo") return
+        if (!listo) { _progreso.value = ProgresoTrakt("error", mensaje = "Falta conectar Jellyfin y elegir bibliotecas"); return }
+        _progreso.value = ProgresoTrakt("corriendo", mensaje = "Leyendo Jellyfin…")
+        try {
+            val (plan, sinId) = leer()
+            val vistas = cargarVistas()
+            val resumen = "Jellyfin: ${plan.count { it.tipo == "movie" }} películas y ${plan.count { it.tipo == "tv" }} series con id de TMDB; ${plan.count { it.visto }} con algo visto."
+            _progreso.value = _progreso.value.copy(total = plan.size, sinId = sinId, mensaje = "Añadiendo al diario…", detalle = resumen)
+            var errores = 0; var primero = ""
+            val i = AtomicInteger(0); val nuevasVistas = java.util.Collections.synchronizedMap(vistas.toMutableMap())
+            coroutineScope {
+                repeat(4) { launch(Dispatchers.IO) {
+                    while (true) {
+                        val k = i.getAndIncrement(); if (k >= plan.size) break
+                        val p = plan[k]; val clave = "${p.tipo}:${p.tmdbId}"
+                        val r = runCatching { aplicar(p, vistas[clave] ?: 0L) }.getOrElse { e -> synchronized(this) { errores++; if (primero.isEmpty()) primero = "${p.titulo}: ${e.message}" }; "igual" }
+                        if (p.ultima > 0) nuevasVistas[clave] = p.ultima
+                        _progreso.value = _progreso.value.let { it.copy(hechos = it.hechos + 1, nuevos = it.nuevos + if (r == "nuevo") 1 else 0, actualizados = it.actualizados + if (r == "actualizado") 1 else 0) }
+                    }
+                } }
+            }
+            ajustes.jfVistas = JSONObject(nuevasVistas.toMap()).toString()
+            ajustes.jfUltima = System.currentTimeMillis()
+            _progreso.value = _progreso.value.copy(estado = "listo", mensaje = "", detalle = resumen + if (errores > 0) " Con error: $errores (primero: $primero)." else "")
+        } catch (e: Exception) { _progreso.value = _progreso.value.copy(estado = "error", mensaje = e.message ?: "Error") }
+    }
+
+    /** Sincronización automática: al abrir la app y cada 30 min se mira si pasaron 6 horas desde la última. */
+    fun iniciarAuto(scope: kotlinx.coroutines.CoroutineScope) {
+        scope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(40_000)
+            while (true) {
+                if (ajustes.jfAuto && listo && System.currentTimeMillis() - ajustes.jfUltima > 6 * 3600_000L - 60_000L) runCatching { traer() }
+                kotlinx.coroutines.delay(30 * 60_000L)
+            }
+        }
+    }
+}

@@ -123,6 +123,23 @@ class Ajustes(context: Context) {
         get() = prefs.getBoolean("diarioEnLista", false)
         set(v) { prefs.edit().putBoolean("diarioEnLista", v).apply() }
 
+    /** Jellyfin (0.25): direcciones en casa / fuera, clave de API cifrada, usuario cuyo visto se lee y bibliotecas elegidas. Sin sincronizar ni en la copia. */
+    var jfUrlCasa: String get() = prefs.getString("jf.urlCasa", "") ?: ""; set(v) { prefs.edit().putString("jf.urlCasa", v.trim().trimEnd('/')).apply() }
+    var jfUrlFuera: String get() = prefs.getString("jf.urlFuera", "") ?: ""; set(v) { prefs.edit().putString("jf.urlFuera", v.trim().trimEnd('/')).apply() }
+    var jfClave: String
+        get() = prefs.getString("jf.clave", null)?.let { Secretos.descifrar(it) } ?: ""
+        set(v) { prefs.edit().apply { if (v.isBlank()) remove("jf.clave") else putString("jf.clave", Secretos.cifrar(v.trim())) }.apply() }
+    var jfUsuarioId: String get() = prefs.getString("jf.usuarioId", "") ?: ""; set(v) { prefs.edit().putString("jf.usuarioId", v).apply() }
+    var jfUsuarioNombre: String get() = prefs.getString("jf.usuarioNombre", "") ?: ""; set(v) { prefs.edit().putString("jf.usuarioNombre", v).apply() }
+    /** Ids de las bibliotecas que se sincronizan, separados por comas. */
+    var jfBibliotecas: Set<String>
+        get() = (prefs.getString("jf.bibliotecas", "") ?: "").split(",").filter { it.isNotBlank() }.toSet()
+        set(v) { prefs.edit().putString("jf.bibliotecas", v.joinToString(",")).apply() }
+    var jfUltima: Long get() = prefs.getLong("jf.ultima", 0L); set(v) { prefs.edit().putLong("jf.ultima", v).apply() }
+    var jfAuto: Boolean get() = prefs.getBoolean("jf.auto", true); set(v) { prefs.edit().putBoolean("jf.auto", v).apply() }
+    /** Última fecha de visionado que dio Jellyfin por título («tv:123» → ms), para notar cuándo has vuelto a ver algo. */
+    var jfVistas: String get() = prefs.getString("jf.vistas", "") ?: ""; set(v) { prefs.edit().putString("jf.vistas", v).apply() }
+
     /** Trakt: datos de la aplicación de Daniel y sesión, cifrados. Cada sitio guarda lo suyo; no van a la copia de seguridad. */
     var traktId: String
         get() = prefs.getString("trakt.id", "") ?: ""

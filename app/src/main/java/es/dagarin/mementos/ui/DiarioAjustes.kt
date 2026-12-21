@@ -152,6 +152,94 @@ fun TraktCard() {
     }
 }
 
+/** Ajustes → Series y películas: Jellyfin. Direcciones, clave de API, usuario y bibliotecas a sincronizar. Solo en este móvil. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun JellyfinCard() {
+    val ctx = LocalContext.current
+    val app = ctx.app
+    val a = app.ajustes
+    val jf = app.jellyfin
+    val scope = rememberCoroutineScope()
+    var casa by remember { mutableStateOf(a.jfUrlCasa) }
+    var fuera by remember { mutableStateOf(a.jfUrlFuera) }
+    var clave by remember { mutableStateOf("") }
+    var tieneClave by remember { mutableStateOf(a.jfClave.isNotBlank()) }
+    var usuarios by remember { mutableStateOf<List<es.dagarin.mementos.data.UsuarioJf>>(emptyList()) }
+    var usuarioNombre by remember { mutableStateOf(a.jfUsuarioNombre) }
+    var bibliotecas by remember { mutableStateOf<List<es.dagarin.mementos.data.BibliotecaJf>>(emptyList()) }
+    var elegidas by remember { mutableStateOf(a.jfBibliotecas) }
+    var auto by remember { mutableStateOf(a.jfAuto) }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+    var menuUsuarios by remember { mutableStateOf(false) }
+    val prog by jf.progreso.collectAsStateWithLifecycle()
+    val gris = MaterialTheme.colorScheme.onSurfaceVariant
+    fun guardar() { a.jfUrlCasa = casa; a.jfUrlFuera = fuera; if (clave.isNotBlank()) { a.jfClave = clave; clave = ""; tieneClave = true } }
+    fun cargarBibliotecas() { scope.launch { busy = true; msg = ""
+        runCatching { jf.bibliotecas() }.onSuccess { bibliotecas = it; if (it.isEmpty()) msg = "Este usuario no tiene bibliotecas de series ni de películas." }.onFailure { msg = it.message ?: "Error" }
+        busy = false } }
+    LaunchedEffect(Unit) { if (jf.configurado && a.jfUsuarioId.isNotBlank()) cargarBibliotecas() }
+
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Jellyfin", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Trae lo que has visto en Jellyfin (con su fecha, solo si aquí no lo tenías) y lo que hay en las bibliotecas que elijas sin ver, que entra como «Pendiente». " +
+            "Si vuelves a ver algo, se anota como «La he vuelto a ver». Nunca escribe nada en Jellyfin. Se cruza por el id de TMDB, así que hace falta la clave de TMDB.",
+            style = MaterialTheme.typography.bodySmall, color = gris)
+        OutlinedTextField(casa, { casa = it }, label = { Text("Dirección en casa") }, placeholder = { Text("http://192.168.1.10:8096") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(fuera, { fuera = it }, label = { Text("Dirección fuera de casa") }, placeholder = { Text("https://jellyfin.tudominio.es") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(clave, { clave = it }, label = { Text(if (tieneClave) "Clave de API (guardada; escribe otra para cambiarla)" else "Clave de API (Panel → Claves de API)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(enabled = !busy && (casa.isNotBlank() || fuera.isNotBlank()) && (tieneClave || clave.isNotBlank()), onClick = { guardar(); scope.launch { busy = true; msg = ""
+                runCatching { jf.usuarios() }.onSuccess { l ->
+                    usuarios = l
+                    if (l.size == 1) { a.jfUsuarioId = l[0].id; a.jfUsuarioNombre = l[0].nombre; usuarioNombre = l[0].nombre; cargarBibliotecas() }
+                    else if (l.isEmpty()) msg = "Jellyfin no tiene usuarios."
+                    else { msg = "Elige el usuario cuyo «visto» se va a leer."; menuUsuarios = true }
+                }.onFailure { msg = it.message ?: "Error" }
+                busy = false } }) { Text(if (a.jfUsuarioId.isBlank()) "Conectar" else "Volver a conectar") }
+            if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+        }
+        if (usuarios.size > 1 || a.jfUsuarioId.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Usuario", Modifier.weight(1f))
+            Box {
+                OutlinedButton(enabled = usuarios.size > 1, onClick = { menuUsuarios = true }) { Text(usuarioNombre.ifBlank { "Elegir" }) }
+                DropdownMenu(menuUsuarios, { menuUsuarios = false }) {
+                    usuarios.forEach { u -> DropdownMenuItem(text = { Text(u.nombre) }, onClick = {
+                        menuUsuarios = false; a.jfUsuarioId = u.id; a.jfUsuarioNombre = u.nombre; usuarioNombre = u.nombre; elegidas = emptySet(); a.jfBibliotecas = emptySet(); cargarBibliotecas()
+                    }) }
+                }
+            }
+        }
+        if (bibliotecas.isNotEmpty()) {
+            Text("Bibliotecas a sincronizar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            bibliotecas.forEach { b ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(b.id in elegidas, { on -> elegidas = if (on) elegidas + b.id else elegidas - b.id; a.jfBibliotecas = elegidas })
+                    Column { Text(b.nombre); Text(if (b.tipo == "tv") "Series" else "Películas", style = MaterialTheme.typography.bodySmall, color = gris) }
+                }
+            }
+            SwitchRow("Sincronizar solo cada 6 horas", "Si no, solo al pulsar el botón", auto) { auto = it; a.jfAuto = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = prog.estado != "corriendo" && elegidas.isNotEmpty(), onClick = { scope.launch { jf.traer() } }) { Text("Sincronizar ahora") }
+            }
+            if (elegidas.isEmpty()) Text("Marca al menos una biblioteca.", style = MaterialTheme.typography.bodySmall, color = gris)
+            if (a.jfUltima > 0) Text("Última vez: " + java.time.Instant.ofEpochMilli(a.jfUltima).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)), style = MaterialTheme.typography.bodySmall, color = gris)
+        }
+        when (prog.estado) {
+            "corriendo" -> {
+                if (prog.total > 0) LinearProgressIndicator(progress = { prog.hechos / prog.total.toFloat() }, modifier = Modifier.fillMaxWidth()) else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Text("${prog.mensaje} ${prog.hechos}/${prog.total}", style = MaterialTheme.typography.bodySmall)
+            }
+            "listo" -> Text("Listo: ${prog.nuevos} nuevos, ${prog.actualizados} actualizados" + (if (prog.sinId > 0) ", ${prog.sinId} sin id de TMDB (se saltan)" else "") + ".", style = MaterialTheme.typography.bodySmall)
+            "error" -> Text(prog.mensaje, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        if (prog.detalle.isNotBlank()) Text(prog.detalle, style = MaterialTheme.typography.bodySmall, color = gris)
+        if (msg.isNotBlank()) Text(msg, style = MaterialTheme.typography.bodySmall, color = gris)
+        if (a.tmdbClave.isBlank()) Text("Falta la clave de TMDB: sin ella los títulos vendrán de Jellyfin, sin traducir ni portada.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
 /** Ajustes → Series y películas: interruptor general de los avisos de estreno (la campana se pone en el calendario). Solo en este móvil. */
 @Composable
 fun AvisosCard() {

@@ -59,6 +59,8 @@ export interface AjustesCalibre { url: string; urlFuera: string; usuario: string
 export interface ResultadoTmdb { tmdbId: number; tipo: TipoMedia; titulo: string; anio: number; poster: string | null; sinopsis: string; estreno: string }
 export interface EstadoTrakt { tieneApp: boolean; conectado: boolean; usuario: string; ultima?: number }
 export interface CodigoTrakt { device_code: string; user_code: string; verification_url: string; interval: number; expires_in: number }
+export interface EstadoJellyfin { urlCasa: string; urlFuera: string; tieneClave: boolean; usuarioId: string; usuarioNombre: string; bibliotecas: string[]; auto: boolean; ultima: number }
+export interface BibliotecaJellyfin { id: string; nombre: string; tipo: "movie" | "tv" }
 export interface ProgresoTrakt { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; nuevos: number; actualizados: number; sinId: number; mensaje: string; detalle?: string }
 export interface DetalleTmdb extends ResultadoTmdb { temporadas: { n: number; capitulos: number; nombre: string; poster?: string | null }[]; totalEps: number }
 export interface CapituloTmdb { n: number; titulo: string; fecha: string }
@@ -180,6 +182,12 @@ export const api = {
   traktTraer: () => call<ProgresoTrakt>("POST", "/api/trakt/traer"),
   traktComprobar: (q: string) => call<string[]>("GET", `/api/trakt/comprobar?q=${encodeURIComponent(q)}`),
   traktProgreso: () => call<ProgresoTrakt>("GET", "/api/trakt/progreso"),
+  jellyfin: () => call<EstadoJellyfin>("GET", "/api/jellyfin"),
+  jellyfinGuardar: (b: Partial<{ urlCasa: string; urlFuera: string; clave: string; usuarioId: string; usuarioNombre: string; bibliotecas: string[]; auto: boolean }>) => call<EstadoJellyfin>("PUT", "/api/jellyfin", b),
+  jellyfinUsuarios: () => call<{ id: string; nombre: string }[]>("GET", "/api/jellyfin/usuarios"),
+  jellyfinBibliotecas: () => call<BibliotecaJellyfin[]>("GET", "/api/jellyfin/bibliotecas"),
+  jellyfinTraer: () => call<ProgresoTrakt>("POST", "/api/jellyfin/traer"),
+  jellyfinProgreso: () => call<ProgresoTrakt>("GET", "/api/jellyfin/progreso"),
   diarioBorrar: (id: number) => call<{ ok: boolean }>("DELETE", `/api/diario/${id}`),
   notasMusica: (min = 1) => call<NotaMusica[]>("GET", `/api/musica/notas?min=${min}`),
   notaCancion: (c: { id: string; nota: number; titulo?: string; artista?: string; album?: string; albumId?: string | null; caratula?: string | null; segundos?: number }) =>

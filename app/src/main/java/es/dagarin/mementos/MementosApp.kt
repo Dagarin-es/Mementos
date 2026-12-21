@@ -31,6 +31,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
     lateinit var tmdb: es.dagarin.mementos.data.TmdbApi
     lateinit var libros: es.dagarin.mementos.data.LibrosApi
     lateinit var trakt: es.dagarin.mementos.data.TraktApi
+    lateinit var jellyfin: es.dagarin.mementos.data.JellyfinApi
         private set
 
     override fun onCreate() {
@@ -57,6 +58,8 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
         libros = es.dagarin.mementos.data.LibrosApi(this, ajustes, db.dao())
         trakt = es.dagarin.mementos.data.TraktApi(ajustes, tmdb, db.dao())
         trakt.iniciarAuto(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
+        jellyfin = es.dagarin.mementos.data.JellyfinApi(ajustes, tmdb, db.dao())
+        jellyfin.iniciarAuto(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
 
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(

@@ -836,6 +836,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
             if (pestana == 3) item { TmdbCard() }
             if (pestana == 3) item { AvisosCard() }
             if (pestana == 3) item { TraktCard() }
+            if (pestana == 3) item { JellyfinCard() }
             if (pestana == 1) item {
                 Column(Modifier.fillMaxWidth().tarjeta().padding(vertical = 8.dp)) {
                     Text("Novedades y descargas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,

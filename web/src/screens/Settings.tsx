@@ -1,6 +1,6 @@
 import { abrirCambios } from "../Cambios";
 import { useEffect, useRef, useState } from "react";
-import { api, type AjustesCopia, type CodigoTrakt, type Estadisticas, type EstadoTrakt, type ProgresoTrakt, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
+import { api, type AjustesCopia, type CodigoTrakt, type Estadisticas, type EstadoTrakt, type EstadoJellyfin, type BibliotecaJellyfin, type ProgresoTrakt, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
 import { notify } from "../App";
 import { confirmar } from "../ui";
 import { TODAS, ponerPestanas, usePestanas, type IdPestana } from "../tabs";
@@ -80,7 +80,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
       </section>
       </>)}
       {pestana === "musica" && <MusicaCard />}
-      {pestana === "series" && (<><TmdbCard /><TraktCard /></>)}
+      {pestana === "series" && (<><TmdbCard /><TraktCard /><JellyfinCard /></>)}
       {pestana === "libros" && <LibrosCard />}
       {pestana === "mementos" && <section className="card"><h2>Mementos</h2><p className="muted small">Aquí irán los ajustes de esta sección cuando exista.</p></section>}
       {pestana === "podcasts" && (
@@ -248,6 +248,82 @@ function TmdbCard() {
       </div>
       {aviso && <p className="muted small">{aviso}</p>}
       <p className="muted small">Cada sitio guarda la suya: esta es la del servidor; la app de Android tiene la suya en su propio Ajustes. La clave no va en las copias de seguridad.</p>
+    </section>
+  );
+}
+
+/** Ajustes → Series y películas: Jellyfin (solo lectura). Direcciones, clave de API, usuario y bibliotecas a sincronizar. Todo desde el servidor. */
+function JellyfinCard() {
+  const [st, setSt] = useState<EstadoJellyfin | null>(null);
+  const [casa, setCasa] = useState("");
+  const [fuera, setFuera] = useState("");
+  const [clave, setClave] = useState("");
+  const [usuarios, setUsuarios] = useState<{ id: string; nombre: string }[]>([]);
+  const [bibs, setBibs] = useState<BibliotecaJellyfin[]>([]);
+  const [prog, setProg] = useState<ProgresoTrakt | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const cargarBibs = () => api.jellyfinBibliotecas().then(setBibs, (e) => setAviso((e as Error).message));
+  useEffect(() => {
+    api.jellyfin().then((e) => { setSt(e); setCasa(e.urlCasa); setFuera(e.urlFuera); if (e.usuarioId && e.tieneClave) cargarBibs(); }, () => setSt(null));
+    api.jellyfinProgreso().then((p) => p.estado === "corriendo" && setProg(p), () => {});
+  }, []);
+  useEffect(() => {
+    if (prog?.estado !== "corriendo") { if (prog?.estado === "listo") api.jellyfin().then(setSt, () => {}); return; }
+    const t = setInterval(() => api.jellyfinProgreso().then(setProg, () => {}), 1500);
+    return () => clearInterval(t);
+  }, [prog?.estado]);
+  const conectar = async () => {
+    setOcupado(true); setAviso(null);
+    try {
+      setSt(await api.jellyfinGuardar({ urlCasa: casa, urlFuera: fuera, clave })); setClave("");
+      const us = await api.jellyfinUsuarios(); setUsuarios(us);
+      if (us.length === 1) { setSt(await api.jellyfinGuardar({ usuarioId: us[0].id, usuarioNombre: us[0].nombre })); await cargarBibs(); }
+      else setAviso(us.length ? "Elige el usuario cuyo «visto» se va a leer." : "Jellyfin no tiene usuarios.");
+    } catch (e) { setAviso((e as Error).message); }
+    setOcupado(false);
+  };
+  const elegirUsuario = async (id: string) => {
+    const u = usuarios.find((x) => x.id === id); if (!u) return;
+    setSt(await api.jellyfinGuardar({ usuarioId: u.id, usuarioNombre: u.nombre })); setBibs([]); await cargarBibs();
+  };
+  const marcar = async (id: string, on: boolean) => {
+    const ahora = new Set(st?.bibliotecas ?? []); if (on) ahora.add(id); else ahora.delete(id);
+    setSt(await api.jellyfinGuardar({ bibliotecas: [...ahora] }));
+  };
+  const traer = async () => { try { setAviso(null); setProg(await api.jellyfinTraer()); } catch (e) { setAviso((e as Error).message); } };
+  return (
+    <section className="card">
+      <h2>Jellyfin</h2>
+      <p className="muted small">Trae lo que has visto en Jellyfin (con su fecha, solo si aquí no lo tenías) y lo que hay en las bibliotecas que elijas sin ver, que entra como «Pendiente». Si vuelves a ver algo, se anota «La he vuelto a ver». Nunca escribe nada en Jellyfin. Se cruza por el id de TMDB.</p>
+      <label>Dirección en casa<input value={casa} onChange={(e) => setCasa(e.target.value)} placeholder="http://192.168.1.10:8096" autoComplete="off" /></label>
+      <label>Dirección fuera de casa<input value={fuera} onChange={(e) => setFuera(e.target.value)} placeholder="https://jellyfin.tudominio.es" autoComplete="off" /></label>
+      <label>Clave de API {st?.tieneClave ? "(guardada; escribe otra para cambiarla)" : "(Panel → Claves de API)"}<input type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="off" /></label>
+      <div className="row"><button className="primary pill-strong" disabled={ocupado || (!casa.trim() && !fuera.trim()) || (!st?.tieneClave && !clave.trim())} onClick={conectar}>{st?.usuarioId ? "Volver a conectar" : "Conectar"}</button></div>
+      {(usuarios.length > 1 || st?.usuarioId) && (
+        <label>Usuario
+          <select value={st?.usuarioId ?? ""} disabled={usuarios.length < 2} onChange={(e) => elegirUsuario(e.target.value)}>
+            {!st?.usuarioId && <option value="">Elegir…</option>}
+            {usuarios.length ? usuarios.map((u) => <option key={u.id} value={u.id}>{u.nombre}</option>) : <option value={st?.usuarioId}>{st?.usuarioNombre}</option>}
+          </select>
+        </label>
+      )}
+      {bibs.length > 0 && (
+        <>
+          <h3>Bibliotecas a sincronizar</h3>
+          {bibs.map((b) => (
+            <label key={b.id} className="check"><input type="checkbox" checked={!!st?.bibliotecas.includes(b.id)} onChange={(e) => marcar(b.id, e.target.checked)} /> {b.nombre} <span className="muted small">· {b.tipo === "tv" ? "Series" : "Películas"}</span></label>
+          ))}
+          <label className="check"><input type="checkbox" checked={st?.auto ?? true} onChange={async (e) => setSt(await api.jellyfinGuardar({ auto: e.target.checked }))} /> Sincronizar solo cada 6 horas</label>
+          <div className="row"><button className="primary pill-strong" disabled={prog?.estado === "corriendo" || !st?.bibliotecas.length} onClick={traer}>Sincronizar ahora</button></div>
+          {!!st?.ultima && <p className="muted small">Última vez: {new Date(st.ultima).toLocaleString("es-ES")}</p>}
+        </>
+      )}
+      {prog?.estado === "corriendo" && <p className="small">{prog.mensaje} {prog.hechos}/{prog.total}</p>}
+      {prog?.estado === "listo" && <p className="small">Listo: {prog.nuevos} nuevos, {prog.actualizados} actualizados{prog.sinId ? `, ${prog.sinId} sin id de TMDB (se saltan)` : ""}.</p>}
+      {prog?.estado === "error" && <p className="small error">{prog.mensaje}</p>}
+      {prog?.detalle && <p className="muted small">{prog.detalle}</p>}
+      {aviso && <p className="small">{aviso}</p>}
     </section>
   );
 }
