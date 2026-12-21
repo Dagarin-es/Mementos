@@ -102,6 +102,40 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    private val cocheArte = object : LinkedHashMap<String, ByteArray>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?) = size > 6
+    }
+    private var cocheJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Carátula compuesta para el coche (portada entera sobre fondo difuminado) en el elemento que suena. Solo la lleva el actual:
+     * a los demás se les quita para no cargar la cola con imágenes. Si algo falla, queda la carátula normal.
+     */
+    private fun ponerCaratulaCoche() {
+        val p = basePlayer
+        // Fuera la imagen compuesta de lo que ya no suena
+        for (i in 0 until p.mediaItemCount) {
+            if (i == p.currentMediaItemIndex) continue
+            val m = p.getMediaItemAt(i)
+            if (m.mediaMetadata.artworkData != null) {
+                val ex = Bundle(m.mediaMetadata.extras ?: Bundle()).apply { remove(EX_ARTCOCHE) }
+                p.replaceMediaItem(i, m.buildUpon().setMediaMetadata(m.mediaMetadata.buildUpon().setArtworkData(null, null).setExtras(ex).build()).build())
+            }
+        }
+        val item = p.currentMediaItem ?: return
+        val url = item.mediaMetadata.artworkUri?.toString() ?: return
+        if (item.mediaMetadata.extras?.getString(EX_ARTCOCHE) == url && item.mediaMetadata.artworkData != null) return
+        cocheJob?.cancel()
+        cocheJob = scope.launch {
+            val bytes = cocheArte[url] ?: withContext(Dispatchers.IO) { CaratulaCoche.desde(applicationContext, url) }?.also { cocheArte[url] = it } ?: return@launch
+            val actual = p.currentMediaItem ?: return@launch
+            if (actual.mediaId != item.mediaId || actual.mediaMetadata.artworkUri?.toString() != url) return@launch
+            val ex = Bundle(actual.mediaMetadata.extras ?: Bundle()).apply { putString(EX_ARTCOCHE, url) }
+            val meta = actual.mediaMetadata.buildUpon().setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER).setExtras(ex).build()
+            p.replaceMediaItem(p.currentMediaItemIndex, actual.buildUpon().setMediaMetadata(meta).build())
+        }
+    }
+
     /** La cola del reproductor en el orden en que sonará: (índice, elemento), empezando por el actual. */
     private fun colaDelReproductor(): List<Pair<Int, MediaItem>> {
         val p = session?.player ?: return emptyList()
@@ -227,6 +261,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                ponerCaratulaCoche()
                 // Cambiar la carátula/título del capítulo sustituye el elemento: no es un episodio nuevo
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
                     mediaItem?.mediaId?.episodeIdOrNull() == currentId && currentId != null) return
@@ -356,6 +391,7 @@ class PlaybackService : MediaLibraryService() {
             .setArtist(if (ch != null) "Capítulo ${idx + 1}/${chapters.size} · $podcast" else lineaPodcast(podcast, ex?.getString(EX_FECHA)))
             .setSubtitle(if (ch != null) tituloCoche(epTitle, podcast) else null)
             .setArtworkUri((ch?.imageUrl ?: epArt)?.let(android.net.Uri::parse))
+            .setArtworkData(null, null) // la compuesta del capítulo anterior ya no vale; se rehace
             .build()
         if (meta == item.mediaMetadata) return
         // Solo cambian los metadatos: ExoPlayer no reinicia la reproducción

@@ -23,6 +23,8 @@ const val EX_TITLE = "mementos.epTitle"
 const val EX_ART = "mementos.epArt"
 const val EX_PODCAST = "mementos.podcast"
 const val EX_FECHA = "mementos.fecha"
+/** Dirección de la carátula a la que corresponde la imagen compuesta para el coche (si coincide con la actual, no se rehace). */
+const val EX_ARTCOCHE = "mementos.artCoche"
 const val PODCASTS_ID = "podcasts"
 const val MUSIC_ID = "music"
 const val QUEUE_ID = "queue"
