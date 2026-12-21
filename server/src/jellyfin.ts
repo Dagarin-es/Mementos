@@ -45,11 +45,20 @@ async function base(): Promise<string> {
   throw new Error("No llego a Jellyfin (ni en casa ni fuera). Revisa las direcciones");
 }
 
+/** Cabeceras de la clave: la oficial (`Authorization: MediaBrowser`) y la antigua (`X-Emby-Token`), por si el servidor solo entiende una. */
+export const cabecerasJf = (k: string): Record<string, string> => ({
+  Authorization: `MediaBrowser Client="Mementos", Device="Mementos", DeviceId="mementos", Version="0.25", Token="${k.replace(/"/g, "")}"`,
+  "X-Emby-Token": k, Accept: "application/json",
+});
+
 async function get(b: string, ruta: string): Promise<any> {
-  let r: Response;
-  try { r = await fetch(b + ruta, { headers: { "X-Emby-Token": clave(), Accept: "application/json" }, signal: AbortSignal.timeout(60_000) }); }
-  catch { throw new Error("No se pudo conectar con Jellyfin"); }
-  if (r.status === 401 || r.status === 403) throw new Error("Jellyfin no acepta la clave de API");
+  const pedir = async (url: string, headers: Record<string, string>) => {
+    try { return await fetch(url, { headers, signal: AbortSignal.timeout(60_000) }); } catch { throw new Error(`No se pudo conectar con Jellyfin (${new URL(b).host})`); }
+  };
+  let r = await pedir(b + ruta, cabecerasJf(clave()));
+  // Último recurso: la clave como parámetro de la dirección
+  if (r.status === 401 || r.status === 403) { const r2 = await pedir(b + ruta + (ruta.includes("?") ? "&" : "?") + "api_key=" + encodeURIComponent(clave()), { Accept: "application/json" }); if (r2.ok) r = r2; }
+  if (r.status === 401 || r.status === 403) throw new Error(`${new URL(b).host} respondió ${r.status}: no acepta la clave de API. Si es Jellyfin, revisa que sea una clave de Panel → Claves de API; si hay un proxy con acceso (Authelia…) delante, es él quien la rechaza`);
   if (!r.ok) throw new Error(`Jellyfin respondió ${r.status} en ${ruta.split("?")[0]}`);
   const j = await r.json();
   return Array.isArray(j) ? { Items: j } : j;

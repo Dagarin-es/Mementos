@@ -7,6 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **Jellyfin: «no acepta la clave de API» (21-dic-2026)**. **Hecho en main, sin versión**: la clave se manda por `Authorization: MediaBrowser Token="…"` además de `X-Emby-Token`, con un reintento por `api_key=`; el error dice qué dirección respondió y con qué código (para distinguir Jellyfin de un proxy). Falta que Daniel lo pruebe.
 - [ ] **Probar la 0.25.0 en el móvil**: Jellyfin (conectar, elegir usuario y bibliotecas, sincronizar; ver que lo visto entra con fecha, lo no visto como pendiente y que una segunda sincronización no inventa repeticiones), deshacer tras gestos, fecha al deslizar un libro a leído, hora de los avisos, En cola al tocar otro episodio, búsqueda de «Palacios en el aire», widget y Android Auto (En cola, iconos, título y carátula del coche). **Jellyfin sin probar contra un servidor real.**
 - [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer). Android Auto «En cola» salta sin reordenar (la app y la web sí dejan lo anterior el primero).
 - [ ] **Android Auto, tras la 0.24.1**: comprobar en el coche los iconos nuevos de las pestañas (siluetas) y de Playlists/Álbumes/Artistas; que carguen las carátulas de álbumes y playlists; y el resto del PDF de Android Auto (Novedades, Corazones, reproducción, capítulos, botones propios), que aún no se ha visto.

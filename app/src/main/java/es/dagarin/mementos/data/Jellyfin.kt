@@ -53,12 +53,24 @@ class JellyfinApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, priva
     }
 
     private suspend fun get(base: String, ruta: String): JSONObject = withContext(Dispatchers.IO) {
-        val r = Request.Builder().url(base + ruta).header("X-Emby-Token", ajustes.jfClave).header("Accept", "application/json").build()
-        try { cli.newCall(r).execute().use { x ->
-            if (x.code == 401 || x.code == 403) throw JellyfinError("Jellyfin no acepta la clave de API")
-            if (!x.isSuccessful) throw JellyfinError("Jellyfin respondió ${x.code} en ${ruta.substringBefore('?')}")
-            val t = x.body?.string().orEmpty(); if (t.startsWith("[")) JSONObject().put("Items", JSONArray(t)) else JSONObject(t)
-        } } catch (e: java.io.IOException) { throw JellyfinError("No se pudo conectar con Jellyfin") }
+        val host = base.toHttpUrl().host
+        val k = ajustes.jfClave
+        fun pedir(url: String, conCabeceras: Boolean): Pair<Int, String> {
+            val rb = Request.Builder().url(url).header("Accept", "application/json")
+            // La cabecera oficial y la antigua (X-Emby-Token), por si el servidor solo entiende una
+            if (conCabeceras) rb.header("Authorization", "MediaBrowser Client=\"Mementos\", Device=\"Mementos\", DeviceId=\"mementos\", Version=\"0.25\", Token=\"${k.replace("\"", "")}\"").header("X-Emby-Token", k)
+            return cli.newCall(rb.build()).execute().use { it.code to it.body?.string().orEmpty() }
+        }
+        try {
+            var (c, t) = pedir(base + ruta, true)
+            if (c == 401 || c == 403) { // último recurso: la clave como parámetro de la dirección
+                val (c2, t2) = pedir(base + ruta + (if (ruta.contains("?")) "&" else "?") + "api_key=" + java.net.URLEncoder.encode(k, "UTF-8"), false)
+                if (c2 in 200..299) { c = c2; t = t2 }
+            }
+            if (c == 401 || c == 403) throw JellyfinError("$host respondió $c: no acepta la clave de API. Si es Jellyfin, revisa que sea una clave de Panel → Claves de API; si hay un proxy con acceso (Authelia…) delante, es él quien la rechaza")
+            if (c !in 200..299) throw JellyfinError("Jellyfin respondió $c en ${ruta.substringBefore('?')}")
+            if (t.startsWith("[")) JSONObject().put("Items", JSONArray(t)) else JSONObject(t)
+        } catch (e: java.io.IOException) { throw JellyfinError("No se pudo conectar con Jellyfin ($host)") }
     }
     private fun lista(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }
 

@@ -81,3 +81,9 @@ test("series: rellena capítulos sin pisar fechas y pasa a vista si Jellyfin dic
   assert.equal(await j.aplicar(serie(["1x1", "1x2"], true), 0), "actualizado");
   assert.equal(d.uno(row.id)!.estado, "visto");
 });
+
+test("la clave va por la cabecera oficial y por la antigua, sin comillas que la rompan", () => {
+  const h = j.cabecerasJf('ab"c');
+  assert.equal(h["X-Emby-Token"], 'ab"c');
+  assert.match(h.Authorization, /^MediaBrowser .*Token="abc"$/);
+});
