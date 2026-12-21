@@ -24,6 +24,7 @@ const val EX_ART = "mementos.epArt"
 const val EX_PODCAST = "mementos.podcast"
 const val PODCASTS_ID = "podcasts"
 const val MUSIC_ID = "music"
+const val QUEUE_ID = "queue"
 const val MUSIC_PLAYLISTS = "music:pl"
 const val MUSIC_ALBUMS = "music:al"
 const val MUSIC_ARTISTS = "music:ar"
@@ -168,6 +169,8 @@ fun podcastsFolder(art: ByteArray?) = carpeta(PODCASTS_ID, "Podcasts", "Novedade
 
 /** Carpeta «Música» de la raíz de Android Auto. */
 fun musicFolder(art: ByteArray?) = carpeta(MUSIC_ID, "Música", "Tu servidor de música", art)
+/** «En cola»: lo que suena y lo que viene detrás (la cola del reproductor), como pestaña o carpeta de la raíz. */
+fun colaFolder(count: Int, art: ByteArray?) = carpeta(QUEUE_ID, "En cola", if (count > 0) (if (count == 1) "1 elemento" else "$count elementos") else "Vacía", art)
 fun musicSection(id: String, titulo: String, art: ByteArray?) = carpeta(id, titulo, null, art)
 fun AlbumM.toBrowsableItem(api: MusicaApi) = MediaItem.Builder().setMediaId("mal:$id").setMediaMetadata(
     MediaMetadata.Builder().setTitle(nombre).setArtist(artista).setSubtitle(artista)

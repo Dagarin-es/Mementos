@@ -124,6 +124,8 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
             for (e in dao.newNotDownloaded()) startDownload(e.id, auto = true)
         }
         cleanDownloads()
+        // Las Novedades han cambiado: que el widget lo enseñe
+        es.dagarin.mementos.widget.Widgets.actualizar(context)
     }
 
     /**

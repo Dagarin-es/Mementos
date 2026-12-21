@@ -52,6 +52,12 @@ import es.dagarin.mementos.ui.PodcastScreen
 import es.dagarin.mementos.ui.SettingsScreen
 
 class MainActivity : ComponentActivity() {
+    override fun onStop() {
+        super.onStop()
+        // Al salir de la app, el widget se redibuja con lo último (cola, Novedades, progreso)
+        es.dagarin.mementos.widget.Widgets.actualizar(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.player.connect()
