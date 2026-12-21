@@ -7,6 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **Widget En cola (21-dic-2026, «sigue sin funcionar»)**: causa probable = tras cerrarse la app o reiniciar el móvil el widget enseñaba lo último pero el reproductor estaba vacío y los toques no hacían nada. **Hecho en main, sin versión**: `restaurarUltimo` rearma la última cola (música o podcast, en su punto) al pulsar play o un elemento, y al arrancar el servicio el widget deja de decir «sonando». Falta saber qué hacía exactamente en el móvil de Daniel (no responde, no se actualiza, enseña otra cosa); sin confirmar.
 - [ ] **Android Auto, tras la 0.24.1**: comprobar en el coche los iconos nuevos de las pestañas (siluetas) y de Playlists/Álbumes/Artistas; que carguen las carátulas de álbumes y playlists; y el resto del PDF de Android Auto (Novedades, Corazones, reproducción, capítulos, botones propios), que aún no se ha visto.
 - [ ] **Revisar la 0.21.0 a la 0.24.0 en el móvil** (gestos, avisos de estreno, copia automática, descargas, calendario; y de la 0.22: Libros, Calibre-Web, vista previa, Capítulos, Novedades→En cola, búsqueda Fuera, widget de cola).
 - [ ] **«Deshacer»** tras un gesto (hoy el mismo gesto lo revierte). Bajar en el reproductor = cerrar: no hecho.

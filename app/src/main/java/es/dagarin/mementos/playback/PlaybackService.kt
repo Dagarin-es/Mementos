@@ -102,6 +102,35 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** Rearma la última cola (música o podcast) en el reproductor vacío, en pausa y en su punto. Devuelve si había algo. */
+    private suspend fun restaurarUltimo(p: Player): Boolean {
+        if (prefs.getString("ultimoTipo", null) == "musica") {
+            val ids = prefs.getString("musicaIds", null)?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+            if (ids.isNotEmpty()) {
+                val idx = prefs.getInt("musicaIdx", 0).coerceIn(0, ids.lastIndex)
+                val guardadas = runCatching { repo.dao.musicSongs(ids) }.getOrDefault(emptyList()).associateBy { it.id }
+                val items = ArrayList<MediaItem>(ids.size)
+                var start = 0
+                for ((i, id) in ids.withIndex()) {
+                    val c = guardadas[id]?.toCancion() ?: if (i == idx) runCatching { musica.cancionPorId(id) }.getOrNull() else null
+                    if (c == null) continue
+                    if (i == idx) start = items.size
+                    items.add(c.toMediaItem(musica))
+                }
+                if (items.isNotEmpty()) {
+                    val pos = if (items[start].mediaId.removePrefix("song:") == ids[idx]) prefs.getLong("musicaPos", 0) else 0L
+                    p.setMediaItems(items, start, pos); p.prepare()
+                    return true
+                }
+            }
+        }
+        val last = prefs.getLong("last", -1)
+        val saved = prefs.getString("queueIds", null)?.split(",")?.mapNotNull { it.toLongOrNull() }.orEmpty()
+        val q = (if (last in saved) queueFromIds(saved, last, C.TIME_UNSET) else null) ?: queueFor(last, C.TIME_UNSET) ?: return false
+        p.setMediaItems(q.mediaItems, q.startIndex, q.startPositionMs); p.prepare()
+        return true
+    }
+
     /**
      * Pedido desde un widget: poner o pausar un episodio sin abrir la app. Si ya es el que está cargado, alterna play/pausa;
      * si es otro, se arma su cola (la de Novedades que se le pasa, o la del podcast) y suena.
@@ -112,7 +141,8 @@ class PlaybackService : MediaLibraryService() {
             val indice = intent.getIntExtra("indice", -1)
             scope.launch {
                 val p = session?.player ?: return@launch
-                if (p.mediaItemCount == 0) return@launch
+                // Con el móvil o la app recién arrancados el reproductor está vacío aunque el widget enseñe lo último: se vuelve a armar
+                if (p.mediaItemCount == 0 && !restaurarUltimo(p)) return@launch
                 if (indice < 0 || indice == p.currentMediaItemIndex) { if (p.isPlaying) p.pause() else p.play() }
                 else if (indice < p.mediaItemCount) { p.seekTo(indice, C.TIME_UNSET); p.prepare(); p.play() }
             }
@@ -149,6 +179,8 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
         basePlayer = player
+        // Si el servicio arranca de cero, el widget no puede seguir enseñando «sonando»
+        es.dagarin.mementos.widget.WidgetEstado.ahora(applicationContext)?.takeIf { it.suena }?.let { es.dagarin.mementos.widget.WidgetEstado.guardarAhora(applicationContext, it.copy(suena = false)) }
         player.addListener(object : Player.Listener {
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 updateChapter()
