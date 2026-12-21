@@ -168,7 +168,7 @@ fun podcastsFolder(art: ByteArray?) = carpeta(PODCASTS_ID, "Podcasts", "Novedade
 
 /** Carpeta «Música» de la raíz de Android Auto. */
 fun musicFolder(art: ByteArray?) = carpeta(MUSIC_ID, "Música", "Tu servidor de música", art)
-fun musicSection(id: String, titulo: String) = carpeta(id, titulo, null, null)
+fun musicSection(id: String, titulo: String, art: ByteArray?) = carpeta(id, titulo, null, art)
 fun AlbumM.toBrowsableItem(api: MusicaApi) = MediaItem.Builder().setMediaId("mal:$id").setMediaMetadata(
     MediaMetadata.Builder().setTitle(nombre).setArtist(artista).setSubtitle(artista)
         .setArtworkUri(api.caratula(caratula, 400)?.let(Uri::parse)).setIsBrowsable(true).setIsPlayable(false)

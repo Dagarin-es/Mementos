@@ -434,7 +434,7 @@ class PlaybackService : MediaLibraryService() {
 
     private suspend fun navegarMusica(id: String): List<MediaItem> = runCatching {
         when {
-            id == MUSIC_ID -> listOf(musicSection(MUSIC_PLAYLISTS, "Playlists"), musicSection(MUSIC_ALBUMS, "Álbumes"), musicSection(MUSIC_ARTISTS, "Artistas"))
+            id == MUSIC_ID -> listOf(musicSection(MUSIC_PLAYLISTS, "Playlists", art(R.raw.carpeta_playlists)), musicSection(MUSIC_ALBUMS, "Álbumes", art(R.raw.carpeta_albumes)), musicSection(MUSIC_ARTISTS, "Artistas", art(R.raw.carpeta_artistas)))
             id == MUSIC_PLAYLISTS -> musica.listas().map { it.toBrowsableItem(musica) }
             id == MUSIC_ALBUMS -> musica.albumes().take(500).map { it.toBrowsableItem(musica) }
             id == MUSIC_ARTISTS -> musica.artistas().map { it.toBrowsableItem(musica) }
@@ -519,7 +519,7 @@ class PlaybackService : MediaLibraryService() {
                 // Primero Novedades, luego tus listas (como carpetas) y después todos los podcasts, con su contador de nuevos
                 // Con música configurada, la raíz son dos pestañas: Podcasts | Música. Sin música, todo seguido como siempre.
                 parentId == ROOT_ID && musicaOk() ->
-                    listOf(podcastsFolder(art(R.raw.carpeta_podcasts)), musicFolder(art(R.raw.carpeta_musica)))
+                    listOf(podcastsFolder(art(R.raw.tab_podcasts)), musicFolder(art(R.raw.tab_musica)))
                 parentId == ROOT_ID || parentId == PODCASTS_ID -> {
                     val byPod = repo.dao.newCountsByPodcastNow().associate { it.id to it.n }
                     val byList = repo.dao.newCountsByListNow().associate { it.id to it.n }
@@ -567,8 +567,8 @@ class PlaybackService : MediaLibraryService() {
             val podId = mediaId.podcastIdOrNull()
             val listId = mediaId.listIdOrNull()
             when {
-                mediaId == MUSIC_ID -> LibraryResult.ofItem(musicFolder(art(R.raw.carpeta_musica)), null)
-                mediaId == PODCASTS_ID -> LibraryResult.ofItem(podcastsFolder(art(R.raw.carpeta_podcasts)), null)
+                mediaId == MUSIC_ID -> LibraryResult.ofItem(musicFolder(art(R.raw.tab_musica)), null)
+                mediaId == PODCASTS_ID -> LibraryResult.ofItem(podcastsFolder(art(R.raw.tab_podcasts)), null)
                 mediaId.songIdOrNull() != null -> runCatching { LibraryResult.ofItem(musica.cancionPorId(mediaId.songIdOrNull()!!).toMediaItem(musica), null) }
                     .getOrElse { LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE) }
                 mediaId == NEWS_ID -> LibraryResult.ofItem(newsFolder(repo.dao.newsNow().size, art(R.raw.carpeta_novedades)), null)
