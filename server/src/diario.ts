@@ -40,7 +40,7 @@ export function peticion(ruta: string, params: Record<string, string>, k: string
   return { url: u.toString(), headers };
 }
 
-async function tmdb(ruta: string, params: Record<string, string> = {}): Promise<any> {
+export async function tmdb(ruta: string, params: Record<string, string> = {}): Promise<any> {
   const k = clave();
   if (!k) throw new Error("Falta la clave de TMDB (Ajustes → General)");
   const { url, headers } = peticion(ruta, params, k);

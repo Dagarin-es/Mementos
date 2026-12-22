@@ -19,6 +19,14 @@
         android:theme="@style/Theme.Mementos"
         android:usesCleartextTraffic="true">
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.compartir"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/compartir" />
+        </provider>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

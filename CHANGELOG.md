@@ -1,5 +1,21 @@
 # Cambios
 
+## 0.26.0 — 22 dic 2026
+**Mementos** (nueva pantalla, app y web)
+- Eliges qué recordar (series, películas, podcasts, música, libros) y de cuándo (semana, mes, año o fechas a medida; por defecto el mes anterior y, en diciembre, el año).
+- 18 plantillas tipo polaroid que se encadenan 4–5 cada vez, con botón «Otra versión» y **Compartir como imagen**.
+- Lo marcado con la fecha de estreno (una serie vista de golpe) no cuenta como visto ese día. Los podcasts solo cuentan desde el 17 de diciembre de 2026.
+
+**Sincronización app ↔ servidor** (nueva, opcional)
+- Ajustes → General → Sincronización: dirección, usuario y contraseña de tu servidor Mementos. La primera vez manda la app; después gana el cambio más reciente. Contraseñas y ajustes no se sincronizan.
+- Sincroniza al abrir y cerrar la app, al pausar y con «Sincronizar ahora».
+
+**Música: certificado propio**
+- Ya no se acepta cualquier certificado: «Probar conexión» enseña su huella, la confirmas y solo se admite ese. **Si usabas «certificado propio», hay que aceptarlo de nuevo.**
+
+**Otros**
+- Media3 1.9.5.
+
 ## 0.25.2 — 22 dic 2026
 **En cola (Novedades)**
 - **La cola ya no quita nada sola** (app y web). Antes borraba lo que salía de Novedades (quitar, «Vaciar» o escuchar) y «Vaciar» podía dejar la cola vacía. Ahora Novedades solo añade: lo nuevo va al final de la cola, o la empieza si está vacía, en el orden de Novedades.

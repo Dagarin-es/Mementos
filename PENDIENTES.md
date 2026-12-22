@@ -3,17 +3,16 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.25.2 generada (cola que no quita nada, carátula del coche, teclado; zip). 0.25.1 (arreglo de Jellyfin; zip). 0.25.0 generada (zip + PDF). La 0.24.2 no existió: lo acumulado entró en la 0.25.0 junto con Jellyfin. Antes: 0.24.1 (zip + PDF de Android Auto). Daniel debe revisar la 0.24.0 en el móvil. **Android Auto: primera prueba hecha el 21-dic** (pestañas y carpetas de música); falta ver el resto.
+- 0.26.0 generada: pantalla Mementos, sincronización app ↔ servidor, certificado propio por huella (zip + PDF). Antes: 0.25.2 (cola, carátula del coche), 0.25.1 (Jellyfin). Daniel debe revisar la 0.24.0 en el móvil. **Android Auto: primera prueba hecha el 21-dic**; falta ver el resto.
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **Probar la 0.26.0**: sincronización con el servidor real, pantalla Mementos en app y web (compartir incluido), volver a aceptar el certificado de música.
+- [ ] Mementos, lo que quedó fuera: anécdotas de Wikipedia, historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
 - [ ] **Probar la 0.25.2 en el móvil**: cola (Novedades solo añade; nada se borra; ver Ajustes → General → Diagnóstico si falla), carátula estrecha del coche, ventana de la ficha con teclado y «Guardar comentario»; y de la 0.25.1: Jellyfin (conectar, elegir usuario y bibliotecas, sincronizar; ver que lo visto entra con fecha, lo no visto como pendiente y que una segunda sincronización no inventa repeticiones), deshacer tras gestos, fecha al deslizar un libro a leído, hora de los avisos, En cola al tocar otro episodio, búsqueda de «Palacios en el aire», widget y Android Auto (En cola, iconos, título y carátula del coche). **Jellyfin sin probar contra un servidor real.**
 - [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer). Android Auto «En cola» salta sin reordenar (la app y la web sí dejan lo anterior el primero).
 - [ ] **Android Auto, tras la 0.24.1**: comprobar en el coche los iconos nuevos de las pestañas (siluetas) y de Playlists/Álbumes/Artistas; que carguen las carátulas de álbumes y playlists; y el resto del PDF de Android Auto (Novedades, Corazones, reproducción, capítulos, botones propios), que aún no se ha visto.
 - [ ] **Revisar la 0.21.0 a la 0.24.0 en el móvil** (gestos, avisos de estreno, copia automática, descargas, calendario; y de la 0.22: Libros, Calibre-Web, vista previa, Capítulos, Novedades→En cola, búsqueda Fuera, widget de cola).
-- [ ] **Sincronización app ↔ servidor** (va ANTES de la pantalla Mementos, para que app y web den las mismas cifras; Daniel: «ya mismo», 22-dic-2026). Reglas en CLAUDE.md: la primera vez manda la app, después gana el cambio más reciente. Las escuchas de música se suman sin duplicar.
-- [ ] **Pantalla «Mementos»** (app y web; diseño decidido el 22-dic-2026, no generar hasta que Daniel diga «genera»). Todo en `diseno/mementos/README.md`: 14 maquetas guardadas, 4–5 encadenadas cada vez, compartir como imagen, y cómo resolver cada dato que falta.
-- [ ] «Tu año en Mementos»: queda dentro de la pantalla Mementos (periodo = año).
 
 ## Sin confirmar contra servicios reales
 - 0.23.0/0.24.0: carátulas de Calibre-Web (bajadas con credenciales) sin probar contra su instancia.
@@ -27,11 +26,10 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)
 - **Libros**: ver el apartado de Calibre-Web arriba; llevará corazón (`liked`) y vista de corazones como Series y Películas.
 - **Diario unido (fase 3)**: línea de tiempo con podcasts, música, series, películas y libros usando las fechas de visionado/escucha; no perderlas ni sobrescribirlas.
-- **Sincronización app ↔ servidor** (decidido, sin hacer): ajustes de servidor en la app; la primera vez manda la app, después gana el cambio más reciente; suscripciones, listas, posiciones y escuchados; datos por usuario en el servidor.
 - App de Windows (la web empaquetada o PWA instalable).
-- Estadísticas unidas con el origen de cada escucha (depende de la sincronización).
+- Estadísticas unidas con el origen de cada escucha.
 - Minirreproductor web como ventana propia con el audio (aparcado).
-- Subir Media3 y Compose (piden AGP 9.1: versión propia); hoy Media3 1.9.4, BOM 2026.06.01, Glance 1.1.1.
+- Subir Media3 y Compose (piden AGP 9.1: versión propia); hoy Media3 1.9.5, BOM 2026.06.01, Glance 1.1.1.
 
 - **Tu año en Mementos** (resumen anual): de podcasts, música, series, películas…, **por separado y todo junto**. Se calcula con las fechas del diario (por eso conviene guardar cada escucha de música con su fecha cuanto antes).
 
@@ -42,7 +40,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Contacto de la landing: `mementos@dagarin.com`.
 
 ## Antes de publicar en Google Play (Daniel quiere publicarla; revisado el 22-dic-2026)
-- [ ] **«Certificado propio»** (`data/Subsonic.kt`): acepta cualquier certificado y Google rechaza eso. Cambiar por: mostrar la huella la primera vez, guardarla y aceptar solo esa. La sincronización no debe copiar el código actual.
+- [x] «Certificado propio» por huella (0.26.0).
 - [ ] `targetSdk`/`compileSdk` 36 (ahora 35); probablemente haya que subir AGP.
 - [ ] Generar `.aab` además de la APK.
 - [ ] Política de privacidad en una web pública y formulario de «Seguridad de los datos».

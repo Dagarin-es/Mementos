@@ -20,8 +20,8 @@ android {
         applicationId = "es.dagarin.mementos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 39
-        versionName = "0.25.2"
+        versionCode = 40
+        versionName = "0.26.0"
     }
 
     signingConfigs {
@@ -67,9 +67,9 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    implementation("androidx.media3:media3-exoplayer:1.9.4")
-    implementation("androidx.media3:media3-session:1.9.4")
-    implementation("androidx.media3:media3-datasource-okhttp:1.9.4")
+    implementation("androidx.media3:media3-exoplayer:1.9.5")
+    implementation("androidx.media3:media3-session:1.9.5")
+    implementation("androidx.media3:media3-datasource-okhttp:1.9.5")
 
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

@@ -12,6 +12,7 @@ import { Settings, type PestanaAjustes } from "./screens/Settings";
 import { NewsPage } from "./screens/News";
 import { HeartsPage } from "./screens/Hearts";
 import { ColaPage } from "./screens/Cola";
+import { Mementos } from "./screens/Mementos";
 import { Soon } from "./screens/Soon";
 import { Diario } from "./screens/Diario";
 import { usePestanas } from "./tabs";
@@ -106,6 +107,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   else if (seccion === "series") page = <Diario tipo="tv" />;
   else if (seccion === "libros") page = <Diario tipo="book" />;
   else if (seccion === "peliculas") page = <Diario tipo="movie" />;
+  else if (seccion === "mementos") page = <Mementos />;
   else if (seccion !== "podcasts") page = <Soon seccion={SECCIONES.find((s) => s.id === seccion)!.nombre} musicaConfigurada={musicaOk} />;
   else page = <Home />;
 

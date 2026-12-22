@@ -82,6 +82,8 @@ const MIGRATIONS: string[] = [
    ALTER TABLE media_items ADD COLUMN ext_id TEXT NOT NULL DEFAULT '';`,
   // 0.26: sincronización con la app: cómo quedaron los datos la última vez con cada dispositivo.
   `CREATE TABLE sync_bases (device TEXT NOT NULL, rev INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (device, rev));`,
+  // 0.26: lo que se pide una vez a TMDB y al servidor de música para la pantalla Mementos.
+  `CREATE TABLE extra (clave TEXT PRIMARY KEY, json TEXT NOT NULL, at INTEGER NOT NULL);`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

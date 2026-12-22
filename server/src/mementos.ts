@@ -1,0 +1,101 @@
+// Los datos de la pantalla Mementos. Las cifras se calculan en el navegador (web/src/mementos/calculo.ts, el mismo código que usa la app).
+// Aquí se juntan y se completan con TMDB (géneros, duración, reparto) y con el servidor de música (duración, género, carátula), una sola vez.
+import { db } from "./db.js";
+import * as diario from "./diario.js";
+import * as musica from "./musica.js";
+import * as store from "./store.js";
+
+const DIA = 86_400_000;
+
+async function guardado<T>(clave: string, caduca: number, pedir: () => Promise<T>): Promise<T | undefined> {
+  const f = db.prepare("SELECT json, at FROM extra WHERE clave = ?").get(clave) as { json: string; at: number } | undefined;
+  if (f && Date.now() - f.at < caduca) return JSON.parse(f.json) as T;
+  try {
+    const v = await pedir();
+    db.prepare("INSERT INTO extra (clave, json, at) VALUES (?,?,?) ON CONFLICT(clave) DO UPDATE SET json = excluded.json, at = excluded.at").run(clave, JSON.stringify(v), Date.now());
+    return v;
+  } catch {
+    return f ? (JSON.parse(f.json) as T) : undefined;
+  }
+}
+
+export interface ExtraFicha { generos: string[]; duracion: number; reparto: string[]; presupuesto: number; recaudacion: number; tituloOriginal: string }
+export function extraDeTmdb(j: any, tipo: "tv" | "movie"): ExtraFicha {
+  const cast = (tipo === "tv" ? j.aggregate_credits?.cast : j.credits?.cast) ?? [];
+  return {
+    generos: (j.genres ?? []).map((g: any) => String(g.name)).filter(Boolean),
+    duracion: Number(tipo === "movie" ? j.runtime : j.episode_run_time?.[0] ?? j.last_episode_to_air?.runtime) || 0,
+    reparto: (cast as any[]).slice(0, 8).map((c) => String(c.name)),
+    presupuesto: Number(j.budget) || 0, recaudacion: Number(j.revenue) || 0,
+    tituloOriginal: String((tipo === "tv" ? j.original_name : j.original_title) ?? ""),
+  };
+}
+const temporada = (id: number, n: number) => guardado(`temp:${id}:${n}`, 7 * DIA, async () =>
+  (((await diario.tmdb(`/tv/${id}/season/${n}`)).episodes ?? []) as any[]).map((e) => ({ n: Number(e.episode_number), fecha: String(e.air_date ?? ""), min: Number(e.runtime) || 0 })));
+
+interface Cancion { segundos: number; genero: string; album: string; caratula: string }
+async function cancion(id: string): Promise<Cancion | undefined> {
+  return guardado(`cancion:${id}`, 90 * DIA, async () => {
+    const r = await musica.biblioteca("getSong", { id }, undefined, true);
+    let t = "";
+    for await (const c of r.stream) t += c;
+    const s = JSON.parse(t)["subsonic-response"]?.song;
+    if (!s) throw new Error("sin datos");
+    return { segundos: Number(s.duration) || 0, genero: String(s.genre ?? ""), album: String(s.album ?? ""), caratula: String(s.coverArt ?? "") };
+  });
+}
+
+export async function datos(desde: number, hasta: number) {
+  const en = (t: number) => t >= desde && t < hasta;
+  const podcasts = db.prepare("SELECT feed_url AS feed, title AS titulo, image_url AS imagen FROM podcasts").all();
+  const terminados = db.prepare(`SELECT p.feed_url AS feed, e.title AS titulo, c.at, e.pub_date AS publicado, e.image_url AS imagen
+      FROM completions c JOIN episodes e ON e.id = c.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all();
+  const escucha = db.prepare(`SELECT p.feed_url AS feed, t.day AS dia, t.ms FROM listen_time t JOIN episodes e ON e.id = t.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all();
+
+  // Series, películas y libros
+  const filas = [...diario.lista("tv"), ...diario.lista("movie"), ...diario.lista("book")];
+  const conActividad = filas.filter((x) => x.tipo !== "book" && x.tmdb_id > 0 && diario.tieneClave()
+    && (en(x.visto_en) || x.revistas.some(en) || Object.values(x.eps_fechas).some(en))).slice(0, 200);
+  const extra = new Map<number, Record<string, unknown>>();
+  await store.pool(conActividad, 4, async (x) => {
+    const tipo = x.tipo as "tv" | "movie";
+    const e: Record<string, any> = { ...(await guardado(`ficha:${tipo}:${x.tmdb_id}`, 30 * DIA, async () =>
+      extraDeTmdb(await diario.tmdb(`/${tipo}/${x.tmdb_id}`, { append_to_response: tipo === "tv" ? "aggregate_credits" : "credits" }), tipo)) ?? {}) };
+    if (tipo === "tv") {
+      const emision: Record<string, string> = {};
+      const min: number[] = [];
+      const temps = new Set(Object.entries(x.eps_fechas).filter(([, at]) => en(at)).map(([k]) => Number(k.split("x")[0])));
+      for (const n of temps) for (const c of (await temporada(x.tmdb_id, n)) ?? []) { emision[`${n}x${c.n}`] = c.fecha; if (c.min) min.push(c.min); }
+      e.emision = emision;
+      if (min.length) e.duracion = Math.round(min.reduce((a, b) => a + b, 0) / min.length);
+    }
+    extra.set(x.id, e);
+  });
+  const fichas = filas.map((x) => ({
+    tipo: x.tipo, titulo: x.titulo, anio: x.anio, poster: x.poster, estado: x.estado, nota: x.nota, vistoEn: x.visto_en, epsFechas: x.eps_fechas,
+    revistas: x.revistas, autor: x.autor, estreno: x.estreno, updatedAt: x.updated_at, ...(extra.get(x.id) ?? {}),
+  }));
+
+  // Música
+  const escuchas = db.prepare("SELECT song_id AS id, title, artist, album, at FROM music_listens ORDER BY at").all() as { id: string; title: string; artist: string; album: string; at: number }[];
+  const cfg = musica.config();
+  const hayMusica = !!cfg.usuario && !!(cfg.urlLocal || cfg.urlExterna) && musica.tienePassword();
+  const ids = [...new Set(escuchas.filter((m) => en(m.at)).map((m) => m.id))].slice(0, 500);
+  const canciones = new Map<string, Cancion>();
+  if (hayMusica) {
+    let fallos = 0;
+    await store.pool(ids, 4, async (id) => {
+      if (fallos >= 8 && canciones.size === 0) return; // el servidor de música no responde: no insistir
+      const c = await cancion(id);
+      if (c) canciones.set(id, c); else fallos++;
+    });
+  }
+  const musicaLista = escuchas.map((m) => {
+    const c = canciones.get(m.id);
+    return {
+      titulo: m.title, artista: m.artist, album: m.album || c?.album || "", genero: c?.genero ?? "", at: m.at, segundos: c?.segundos ?? 0,
+      caratula: c?.caratula ? `/api/musica/rest/getCoverArt?id=${encodeURIComponent(c.caratula)}&size=400` : null,
+    };
+  });
+  return { podcasts, terminados, escucha, musica: musicaLista, fichas };
+}

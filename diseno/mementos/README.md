@@ -1,6 +1,7 @@
-# Pantalla «Mementos»: diseño (decidido el 22-dic-2026, sin programar)
+# Pantalla «Mementos»: diseño (decidido el 22-dic-2026, programada en la 0.26.0)
 
-Resumen tipo «Wrapped» de lo visto, escuchado y leído. En **la app y la web**, con las mismas cifras (necesita la sincronización antes).
+Resumen tipo «Wrapped» de lo visto, escuchado y leído. En **la app y la web**, con las mismas cifras (con la sincronización activada). Código: `web/src/mementos/`.
+Sin hacer todavía: Wikipedia, historial de Navidrome, páginas de libros y categoría de podcasts.
 Maquetas (datos de ejemplo): https://claude.ai/artifact/EhVrqrE96e4npLpBP1TnWc · copia de los fuentes en esta carpeta (`*.dc.html`).
 
 ## Elegir
@@ -12,11 +13,11 @@ Una plantilla por bloque, en este orden, sin repetir la de la vez anterior. Toda
 
 | Bloque | Plantillas |
 |---|---|
-| Portada | Mesa, Revista |
-| Cifras | Cifras, Mosaico (solo año), Estanteria |
-| Fechas | Cuerda, Entradas, Cielo |
-| Curiosidad | Vuelta, Periodico, Adivina |
-| Cierre | Cajon, Ticket |
+| Portada | Mesa, Revista, Fotomaton |
+| Cifras | Cifras, Mosaico (solo año), Estanteria, Podio |
+| Fechas | Cuerda, Entradas, Cielo, Metro |
+| Curiosidad | Vuelta, Periodico, Adivina, Fichero |
+| Cierre | Cajon, Ticket, Casete |
 
 - Periodo corto (semana): 3 pantallas (portada, cifras, cierre).
 - Si un bloque no tiene datos suficientes, se salta.

@@ -1,4 +1,5 @@
 // Llamadas al servidor. Todas llevan la cabecera X-Mementos (el servidor rechaza las que no la traen).
+import type { Datos } from "./mementos/calculo";
 export interface Podcast {
   id: number; feed_url: string; title: string; author: string | null; image_url: string | null;
   last_error: string | null; nuevos: number; in_news: number; latest: number | null;
@@ -136,6 +137,7 @@ export const api = {
   progreso: (id: number, posicion_ms: number, escuchado?: boolean, keepalive = false, extra: { escuchado_ms?: number; terminado?: boolean } = {}) =>
     call("PUT", `/api/episodios/${id}/progreso`, { posicion_ms, escuchado, ...extra }, { keepalive }),
   estadisticas: () => call<Estadisticas>("GET", "/api/estadisticas"),
+  mementos: (desde: number, hasta: number) => call<Datos>("GET", `/api/mementos/datos?desde=${desde}&hasta=${hasta}`),
   musica: () => call<MusicaCfg & { tienePassword: boolean }>("GET", "/api/musica"),
   guardarMusica: (c: MusicaCfg & { password?: string }) => call<MusicaCfg & { tienePassword: boolean }>("PUT", "/api/musica", c),
   /** Lectura de la biblioteca de música: el servidor de Mementos pregunta al servidor de música. */

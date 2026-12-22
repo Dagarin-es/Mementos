@@ -1,7 +1,7 @@
 # Mementos web
 
 Servidor + web de Mementos para escuchar tus podcasts en el ordenador. Va en un contenedor Docker.
-La app de Android funciona sola: este servidor es opcional (la sincronización llegará en una versión próxima).
+La app de Android funciona sola: este servidor es opcional Si lo usas, se sincroniza con él desde Ajustes → General → Sincronización (dirección, usuario y contraseña; la primera vez manda la app, después gana el cambio más reciente). La pantalla **Mementos** está también en la web.
 
 ## Instalar (la primera vez)
 En la máquina de Proxmox donde tienes Docker (la misma que Agendario), como **root**:

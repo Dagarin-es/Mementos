@@ -172,6 +172,7 @@ private fun Root() {
                     )
                     else if (s == Seccion.SERIES || s == Seccion.PELICULAS || s == Seccion.LIBROS) es.dagarin.mementos.ui.DiarioScreen(s, abrirAjustes, { nav.navigate(if (s == Seccion.LIBROS) "settings?tab=4" else "settings?tab=3") },
                         onBuscar = { nav.navigate("buscar?ambito=" + when (s) { Seccion.SERIES -> "tv"; Seccion.LIBROS -> "book"; else -> "movie" }) }, abrirId = es.dagarin.mementos.ui.PeticionDiario.id.also { es.dagarin.mementos.ui.PeticionDiario.id = 0L })
+                    else if (s == Seccion.MEMENTOS) es.dagarin.mementos.ui.MementosScreen(abrirAjustes)
                     else SoonScreen(s, onSettings = abrirAjustes, onConfigurarMusica = { nav.navigate("settings?tab=2") })
                 }
                 composable("buscar?ambito={ambito}", arguments = listOf(navArgument("ambito") { type = NavType.StringType; defaultValue = "todo" })) { e ->

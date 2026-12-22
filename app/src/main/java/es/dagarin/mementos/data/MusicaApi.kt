@@ -190,6 +190,9 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         }
     }
 
+    /** La canción tal cual la da el servidor (género, duración, carátula): para la pantalla Mementos. */
+    suspend fun cancionCruda(id: String): JSONObject = llamar("getSong", mapOf("id" to id)).getJSONObject("song")
+
     suspend fun cancionPorId(id: String): Cancion = cancion(llamar("getSong", mapOf("id" to id)).getJSONObject("song"))
 
     suspend fun buscar(q: String): ResultadoBusqueda {

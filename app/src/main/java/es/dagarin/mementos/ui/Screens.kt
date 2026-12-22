@@ -830,7 +830,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
             if (pestana == 5) item {
                 Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp)) {
                     Text("Mementos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text("Aquí irán los ajustes de esta sección cuando exista.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Qué quieres recordar y de cuándo se elige en la propia pantalla Mementos. Los colores salen del icono elegido en General.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (pestana == 3) item { TmdbCard() }

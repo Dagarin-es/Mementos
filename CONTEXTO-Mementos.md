@@ -61,3 +61,6 @@ La cola ya no quita nada sola (Novedades solo añade); arreglo de las novedades 
 
 ## Pantalla Mementos, diseño (22-dic-2026)
 14 maquetas tipo «Wrapped» con polaroids, guardadas en `diseno/mementos/`. Antes de programarla va la sincronización app ↔ servidor.
+
+## 0.26.0 (22-dic-2026)
+Pantalla Mementos (app y web, 18 plantillas, compartir como imagen), sincronización app ↔ servidor y certificado propio de música fijado por huella (requisito para Google Play). Detalle en CLAUDE.md y CHANGELOG.md.

@@ -82,7 +82,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
       {pestana === "musica" && <MusicaCard />}
       {pestana === "series" && (<><TmdbCard /><TraktCard /><JellyfinCard /></>)}
       {pestana === "libros" && <LibrosCard />}
-      {pestana === "mementos" && <section className="card"><h2>Mementos</h2><p className="muted small">Aquí irán los ajustes de esta sección cuando exista.</p></section>}
+      {pestana === "mementos" && <section className="card"><h2>Mementos</h2><p className="muted small">Qué quieres recordar y de cuándo se elige en la propia pantalla Mementos. Los colores salen del icono elegido en General.</p></section>}
       {pestana === "podcasts" && (
         <section className="card">
           <h2>Podcasts</h2>

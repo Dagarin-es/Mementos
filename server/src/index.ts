@@ -18,6 +18,7 @@ import * as copiaauto from "./copiaauto.js";
 import * as trakt from "./trakt.js";
 import * as jellyfin from "./jellyfin.js";
 import * as libros from "./libros.js";
+import * as mementos from "./mementos.js";
 import * as sync from "./sync.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -259,6 +260,10 @@ app.post("/api/sync", { bodyLimit: 40 * 1024 * 1024 }, async (req) => {
   } catch (e) {
     throw new HttpError(400, (e as Error).message);
   }
+});
+app.get("/api/mementos/datos", async (req) => {
+  const q = req.query as Record<string, string>;
+  return mementos.datos(Number(q.desde) || 0, Number(q.hasta) || Date.now() + 86_400_000);
 });
 app.get("/api/estadisticas", async () => store.stats());
 

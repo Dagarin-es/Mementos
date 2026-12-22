@@ -244,8 +244,14 @@ Dos entregas por versión, con el mismo número:
 - `PanelDialog`: ventana a pantalla completa (`decorFitsSystemWindows=false`, `systemBarsPadding` + `imePadding`); tocar fuera cierra. Comentario de la ficha: tecla Hecho + «Guardar comentario».
 - `playback/Diag.kt` + tarjeta **Diagnóstico** en Ajustes → General (cola automática y carátula del coche).
 
-## Pantalla Mementos (decisiones, 22-dic-2026; sin programar)
+## Pantalla Mementos (decisiones, 22-dic-2026)
 - Resumen tipo «Wrapped» en **app y web**, detrás de la sincronización app ↔ servidor. Diseño y datos: `diseno/mementos/README.md`.
-- Se guardan las 14 plantillas; cada vez se encadenan 4–5, una por bloque, variando. «Compartir como imagen» en la primera versión.
+- Se guardan las 18 plantillas; cada vez se encadenan 4–5, una por bloque, variando. «Compartir como imagen» en la primera versión.
 - Los capítulos con fecha de estreno (serie marcada entera) no cuentan como fecha de visionado en el resumen. Curiosidades sin IA.
 
+## Hecho en la 0.26.0 (decisiones)
+- **Sincronización app ↔ servidor** (`server/src/sync.ts`, `POST /api/sync`, tabla `sync_bases`; app `data/Sincro.kt`, `Episode.changedAt`, Room v13; tarjeta `ui/SincroAjustes.kt`). Primera vez manda la app; después gana el cambio más reciente. Ajustes y contraseñas nunca se sincronizan.
+- **Certificado propio de música (app)**: se fija la huella SHA-256 que Daniel acepta (`musica.huellas`); no volver a aceptar cualquier certificado. El servidor sigue con `rejectUnauthorized:false` (no afecta a Google Play).
+- **Pantalla Mementos**: escrita una sola vez en `web/src/mementos/` (React). La web la importa; la app carga `app/src/main/assets/mementos.html` en un WebView (`ui/MementosScreen.kt`). **Si se toca `web/src/mementos/`, ejecutar `npm run build:app -w web` y subir el HTML.** Datos con la misma forma en `data/MementosDatos.kt` y `server/src/mementos.ts` (`GET /api/mementos/datos`).
+- 18 plantillas; una por bloque, sin repetir la anterior; 10 días o menos = 3 pantallas.
+- **Sin hacer**: anécdotas de Wikipedia, importar historial antiguo de Navidrome (`GET /api/scrobble`), páginas de libros, categoría de los podcasts.

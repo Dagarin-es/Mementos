@@ -51,6 +51,9 @@ class TmdbApi(private val ajustes: Ajustes) {
         } catch (e: java.io.IOException) { throw TmdbError("No se pudo conectar con TMDB") }
     }
 
+    /** Respuesta tal cual de TMDB (para la pantalla Mementos). */
+    suspend fun crudo(ruta: String, params: Map<String, String> = emptyMap()): JSONObject = pedir(ruta, params)
+
     private fun anio(f: String?) = f?.take(4)?.toIntOrNull() ?: 0
     private fun poster(p: String?) = p?.takeIf { it.isNotBlank() && it != "null" }?.let { "https://image.tmdb.org/t/p/w342$it" }
 
