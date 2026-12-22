@@ -11,8 +11,15 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer). Android Auto «En cola» salta sin reordenar (la app y la web sí dejan lo anterior el primero).
 - [ ] **Android Auto, tras la 0.24.1**: comprobar en el coche los iconos nuevos de las pestañas (siluetas) y de Playlists/Álbumes/Artistas; que carguen las carátulas de álbumes y playlists; y el resto del PDF de Android Auto (Novedades, Corazones, reproducción, capítulos, botones propios), que aún no se ha visto.
 - [ ] **Revisar la 0.21.0 a la 0.24.0 en el móvil** (gestos, avisos de estreno, copia automática, descargas, calendario; y de la 0.22: Libros, Calibre-Web, vista previa, Capítulos, Novedades→En cola, búsqueda Fuera, widget de cola).
-- [ ] **Pantalla «Mementos»** (diario unido de la fase 3: línea de tiempo con todo lo visto y escuchado). Hoy solo icono + «próximamente»; Daniel aún no ha definido qué lleva.
-- [ ] «Tu año en Mementos»: solo idea futura.
+- [ ] **Pantalla «Mementos»** (en diseño, 22-dic-2026; no generar hasta que Daniel diga «genera»). Maquetas (7, datos de ejemplo): https://claude.ai/artifact/EhVrqrE96e4npLpBP1TnWc
+  - Resumen tipo «Wrapped»: casillas para elegir Series, Películas, Podcasts, Música, Libros.
+  - Periodo: semana, mes, año o fechas a medida. Por defecto el mes anterior; en diciembre, el año en curso.
+  - Cifras (cuántos y minutos), lo más escuchado, género favorito, libros leídos, curiosidades de lo visto/escuchado.
+  - Fechas destacadas, pendientes y «hace tiempo que no escuchas…». Scroll con animaciones.
+  - Estilo: polaroids, tonos variados a partir del color elegido, plantillas distintas.
+  - Falta elegir estilo. Propuestas: 1 selector, 2 mesa, 3 cuerda, 4 cifras, 5 dale la vuelta, 6 mosaico, 7 cajón + compartir.
+  - A resolver antes de programar: no se guardan géneros ni duraciones de series/pelis; escuchas de música con fecha solo desde la 0.19.0; una serie marcada entera usa la fecha de estreno de cada capítulo (no es cuando se vio); libros de Calibre-Web sin fecha de lectura.
+- [ ] «Tu año en Mementos»: queda dentro de la pantalla Mementos (periodo = año).
 
 ## Sin confirmar contra servicios reales
 - 0.23.0/0.24.0: carátulas de Calibre-Web (bajadas con credenciales) sin probar contra su instancia.
