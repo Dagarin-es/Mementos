@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>1. Elige tus mementos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#F5C563}a:hover{color:#fff}
+@keyframes cae{from{transform:translateY(-40px) rotate(0deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div style="--a:{{accent}};width:390px;height:844px;overflow-y:auto;box-sizing:border-box;padding:24px 20px 32px;background:radial-gradient(120% 60% at 0% 0%,color-mix(in oklab,var(--a) 28%,#0B1020),#0B1020 70%);color:#F1F5F9;font-family:Roboto,sans-serif">
+<div style="display:flex;justify-content:center;height:112px;align-items:center">
+<sc-for list="{{minis}}" as="m" hint-placeholder-count="5">
+<div style="{{m.marco}}"><div style="{{m.foto}}"></div></div>
+</sc-for>
+</div>
+<h1 style="margin:8px 0 2px;font-size:30px;font-weight:900;letter-spacing:-.02em;text-align:center">Tus mementos</h1>
+<div style="text-align:center;font-family:Caveat,cursive;font-size:22px;color:#CBD5E1">¿qué quieres recordar?</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px">
+<sc-for list="{{tipos}}" as="t" hint-placeholder-count="5">
+<button type="button" onClick="{{t.toca}}" aria-pressed="{{t.on}}" style="{{t.estilo}}"><span style="{{t.punto}}">{{t.marca}}</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:2px"><span style="font-size:15px;font-weight:700">{{t.nombre}}</span><span style="font-size:12px;color:#B6C2D4">{{t.cuenta}}</span></span></button>
+</sc-for>
+</div>
+
+<div style="margin-top:22px;font-size:12px;font-weight:700;letter-spacing:.08em;color:#B6C2D4">¿DE CUÁNDO?</div>
+<div style="display:flex;gap:4px;margin-top:8px;padding:4px;border-radius:999px;background:#05081380">
+<sc-for list="{{periodos}}" as="p" hint-placeholder-count="4">
+<button type="button" onClick="{{p.toca}}" style="{{p.estilo}}">{{p.nombre}}</button>
+</sc-for>
+</div>
+<div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-radius:18px;background:#151B2E">
+<button type="button" onClick="{{antes}}" aria-label="Anterior" style="width:44px;height:44px;border:0;border-radius:50%;background:#1E2640;color:#F1F5F9;font-size:20px;cursor:pointer">‹</button>
+<div style="text-align:center"><div style="font-size:19px;font-weight:700">{{rango}}</div><div style="font-size:12px;color:#B6C2D4">{{sub}}</div></div>
+<button type="button" onClick="{{despues}}" aria-label="Siguiente" style="width:44px;height:44px;border:0;border-radius:50%;background:#1E2640;color:#F1F5F9;font-size:20px;cursor:pointer">›</button>
+</div>
+
+<button type="button" style="margin-top:20px;width:100%;height:56px;border:0;border-radius:999px;background:var(--a);color:{{tinta}};font:700 17px Roboto,sans-serif;box-shadow:0 10px 30px color-mix(in oklab,var(--a) 45%,transparent);cursor:pointer">Revelar mis mementos</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#F0B33C","options":["#F0B33C","#1F5F5B","#7A3E5C","#4338CA"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p){super(p);this.state={sel:{series:true,pelis:true,podcast:true,musica:true,libros:false},per:'ano',paso:0};}
+renderVals(){
+const accent=this.props.accent??'#F0B33C', s=this.state;
+const tinta=accent==='#F0B33C'?'#1D1B16':'#FFFFFF';
+const minis=[[-12,18],[-6,60],[2,120],[8,200],[13,300]].map((x,i)=>({marco:'width:62px;padding:5px 5px 16px;margin:0 -7px;background:#FBF8F1;border-radius:3px;box-shadow:0 8px 18px #0008;transform:rotate('+x[0]+'deg);animation:cae .6s '+(i*.1)+'s backwards cubic-bezier(.2,.9,.3,1.2)',foto:'height:56px;background:linear-gradient(150deg,oklch(from var(--a) .78 .11 calc(h + '+x[1]+')),oklch(from var(--a) .42 .10 calc(h + '+(x[1]+50)+')))'}));
+const tipos=[['series','Series','86 capítulos'],['pelis','Películas','14 vistas'],['podcast','Podcasts','212 episodios'],['musica','Música','1.480 canciones'],['libros','Libros','9 leídos']].map(([id,nombre,cuenta])=>{const on=s.sel[id];return{nombre,cuenta,on,marca:on?'✓':'',toca:()=>this.setState({sel:{...s.sel,[id]:!on}}),estilo:'display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 12px;border-radius:18px;cursor:pointer;color:#F1F5F9;font-family:Roboto,sans-serif;border:1.5px solid '+(on?'var(--a)':'#263049')+';background:'+(on?'color-mix(in oklab,var(--a) 20%,#151B2E)':'#151B2E'),punto:'flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-weight:900;color:'+tinta+';background:'+(on?'var(--a)':'#05081380')}});
+const periodos=[['semana','Semana'],['mes','Mes'],['ano','Año'],['rango','A medida']].map(([id,nombre])=>({nombre,toca:()=>this.setState({per:id,paso:0}),estilo:'flex:1;height:44px;border:0;border-radius:999px;cursor:pointer;font:700 13px Roboto,sans-serif;'+(s.per===id?'background:var(--a);color:'+tinta:'background:transparent;color:#B6C2D4')}));
+const n=s.paso;
+const meses=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+let rango,sub;
+if(s.per==='ano'){rango=String(2026+n);sub=n===0?'1 ene – 22 dic · propuesto en diciembre':'año completo';}
+else if(s.per==='mes'){const i=11+n,m=((i%12)+12)%12;rango=meses[m]+' '+(2026+Math.floor(i/12));sub='mes natural';}
+else if(s.per==='semana'){const d=new Date(Date.UTC(2026,11,14+7*n)),f=new Date(d.getTime()+6*864e5),c=x=>x.getUTCDate()+' '+meses[x.getUTCMonth()].slice(0,3).toLowerCase();rango=c(d)+' – '+c(f);sub='lunes a domingo';}
+else{rango='1 jul – 31 ago';sub='toca para elegir las dos fechas';}
+return{accent,tinta,minis,tipos,periodos,rango,sub,antes:()=>this.setState({paso:n-1}),despues:()=>this.setState({paso:Math.min(0,n+1)})};
+}
+}
+</script>
+</body>
+</html>

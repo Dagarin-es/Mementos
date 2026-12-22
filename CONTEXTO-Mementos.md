@@ -59,3 +59,5 @@ Arreglo de Jellyfin: la clave de API se rechazaba con las últimas versiones; ah
 ## 0.25.2 (22-dic-2026)
 La cola ya no quita nada sola (Novedades solo añade); arreglo de las novedades «en espera»; carátula del coche solo compuesta; ventanas que respetan el teclado y botón Guardar comentario; tarjeta Diagnóstico en Ajustes. Detalle en CLAUDE.md y CHANGELOG.md.
 
+## Pantalla Mementos, diseño (22-dic-2026)
+14 maquetas tipo «Wrapped» con polaroids, guardadas en `diseno/mementos/`. Antes de programarla va la sincronización app ↔ servidor.

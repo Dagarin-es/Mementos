@@ -244,3 +244,8 @@ Dos entregas por versión, con el mismo número:
 - `PanelDialog`: ventana a pantalla completa (`decorFitsSystemWindows=false`, `systemBarsPadding` + `imePadding`); tocar fuera cierra. Comentario de la ficha: tecla Hecho + «Guardar comentario».
 - `playback/Diag.kt` + tarjeta **Diagnóstico** en Ajustes → General (cola automática y carátula del coche).
 
+## Pantalla Mementos (decisiones, 22-dic-2026; sin programar)
+- Resumen tipo «Wrapped» en **app y web**, detrás de la sincronización app ↔ servidor. Diseño y datos: `diseno/mementos/README.md`.
+- Se guardan las 14 plantillas; cada vez se encadenan 4–5, una por bloque, variando. «Compartir como imagen» en la primera versión.
+- Los capítulos con fecha de estreno (serie marcada entera) no cuentan como fecha de visionado en el resumen. Curiosidades sin IA.
+
