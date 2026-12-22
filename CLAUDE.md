@@ -238,3 +238,9 @@ Dos entregas por versión, con el mismo número:
 ## Hecho en la 0.25.1 (decisiones)
 - Jellyfin: la clave de API va por `Authorization: MediaBrowser Client=…, Token="…"` **y** `X-Emby-Token` (Jellyfin reciente retira la segunda), con reintento `?api_key=` si da 401/403. El error nombra el host y el código.
 
+## Hecho en la 0.25.2 (decisiones)
+- **La cola nunca se vacía sola** (Daniel, 22-dic-2026): Novedades → En cola **solo añade** (al final; si está vacía, la empieza, en el orden de Novedades). Sustituye a la decisión de la 0.22.0 («al salir de Novedades se quita lo que entró solo»), que borraba cosas con quitar, «Vaciar» o escuchar. Lo «en espera» entra al conectar el reproductor o a los 4 s (`volcarPendientes`). Igual en la web (`sincronizarNovedades` en `player.ts`).
+- Carátula del coche (`ponerCaratulaCoche`): el elemento que suena lleva solo `artworkData` compuesta y `artworkUri = null` (la dirección original va en `EX_ARTCOCHE`); al dejar de sonar recupera su `artworkUri`. **Sin confirmar en el coche.**
+- `PanelDialog`: ventana a pantalla completa (`decorFitsSystemWindows=false`, `systemBarsPadding` + `imePadding`); tocar fuera cierra. Comentario de la ficha: tecla Hecho + «Guardar comentario».
+- `playback/Diag.kt` + tarjeta **Diagnóstico** en Ajustes → General (cola automática y carátula del coche).
+

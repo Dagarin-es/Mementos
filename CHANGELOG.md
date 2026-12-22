@@ -1,5 +1,19 @@
 # Cambios
 
+## 0.25.2 — 22 dic 2026
+**En cola (Novedades)**
+- **La cola ya no quita nada sola** (app y web). Antes borraba lo que salía de Novedades (quitar, «Vaciar» o escuchar) y «Vaciar» podía dejar la cola vacía. Ahora Novedades solo añade: lo nuevo va al final de la cola, o la empieza si está vacía, en el orden de Novedades.
+- Arreglo: lo que quedaba «en espera» (llegado con la app cerrada o con la cola aún sin cargar) no entraba nunca. Ahora entra al abrir la app o a los 4 s si no hay nada cargado.
+
+**Android Auto**
+- La carátula del episodio que suena lleva solo la imagen compuesta (portada entera sobre fondo difuminado), sin la dirección de la original, para que el coche no use la cuadrada. Los demás elementos recuperan la suya.
+
+**Ventanas y diario**
+- Las ventanas de la app ya no se descuadran con el teclado: respetan barras y teclado y el panel se encoge.
+- Ficha del diario: el comentario tiene tecla «Hecho» y botón «Guardar comentario».
+
+**Ajustes → General → Diagnóstico** (nuevo): lo último que decidió la cola automática y la carátula del coche, para saber por qué algo no ocurre.
+
 ## 0.25.1 — 21 dic 2026
 **Jellyfin**
 - Arreglo: con las últimas versiones de Jellyfin la clave de API se rechazaba («no acepta la clave»). Ahora se envía por la cabecera oficial (`Authorization: MediaBrowser`) además de la antigua, con un reintento por parámetro de la dirección.

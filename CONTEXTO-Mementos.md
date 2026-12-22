@@ -56,3 +56,6 @@ Jellyfin (solo lectura: visto con fecha, pendientes y «vuelto a ver»), deshace
 ## 0.25.1 (21-dic-2026)
 Arreglo de Jellyfin: la clave de API se rechazaba con las últimas versiones; ahora se manda por la cabecera oficial y la antigua. Detalle en CLAUDE.md y CHANGELOG.md.
 
+## 0.25.2 (22-dic-2026)
+La cola ya no quita nada sola (Novedades solo añade); arreglo de las novedades «en espera»; carátula del coche solo compuesta; ventanas que respetan el teclado y botón Guardar comentario; tarjeta Diagnóstico en Ajustes. Detalle en CLAUDE.md y CHANGELOG.md.
+
