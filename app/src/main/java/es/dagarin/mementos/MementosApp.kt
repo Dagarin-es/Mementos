@@ -33,11 +33,16 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
     lateinit var trakt: es.dagarin.mementos.data.TraktApi
     lateinit var jellyfin: es.dagarin.mementos.data.JellyfinApi
         private set
+    lateinit var sincro: es.dagarin.mementos.data.SincroApi
+        private set
+
+    /** Para lo que tiene que seguir aunque se cierre la pantalla. */
+    val ambito = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
         val db = Room.databaseBuilder(this, MementosDb::class.java, "mementos.db")
-            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7, MementosDb.MIGRATION_7_8, MementosDb.MIGRATION_8_9, MementosDb.MIGRATION_9_10, MementosDb.MIGRATION_10_11, MementosDb.MIGRATION_11_12)
+            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7, MementosDb.MIGRATION_7_8, MementosDb.MIGRATION_8_9, MementosDb.MIGRATION_9_10, MementosDb.MIGRATION_10_11, MementosDb.MIGRATION_11_12, MementosDb.MIGRATION_12_13)
             .build()
         val http = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
@@ -60,6 +65,9 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
         trakt.iniciarAuto(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
         jellyfin = es.dagarin.mementos.data.JellyfinApi(ajustes, tmdb, db.dao())
         jellyfin.iniciarAuto(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO))
+
+        sincro = es.dagarin.mementos.data.SincroApi(ajustes, repo)
+        sincro.iniciarAuto(ambito)
 
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(

@@ -57,6 +57,12 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Al salir de la app, el widget se redibuja con lo último (cola, Novedades, progreso)
         es.dagarin.mementos.widget.Widgets.actualizar(this)
+        app.ambito.launch { app.sincro.sincronizar(30_000) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.ambito.launch { app.sincro.sincronizar(5 * 60_000L) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

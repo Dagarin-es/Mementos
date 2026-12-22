@@ -84,6 +84,7 @@ class Ajustes(context: Context) {
             urlExterna = prefs.getString("musica.urlExterna", "") ?: "",
             usuario = prefs.getString("musica.usuario", "") ?: "",
             certPropio = prefs.getBoolean("musica.certPropio", false),
+            huellas = prefs.getStringSet("musica.huellas", emptySet())!!.toSet(),
             timeoutSeg = prefs.getInt("musica.timeoutSeg", 15),
             scrobble = prefs.getBoolean("musica.scrobble", true),
             formatoWifi = FormatoAudio.de(prefs.getString("musica.formatoWifi", null)),
@@ -93,7 +94,7 @@ class Ajustes(context: Context) {
         )
         set(c) { prefs.edit()
             .putString("musica.urlLocal", c.urlLocal).putString("musica.urlExterna", c.urlExterna).putString("musica.usuario", c.usuario)
-            .putBoolean("musica.certPropio", c.certPropio).putInt("musica.timeoutSeg", c.timeoutSeg).putBoolean("musica.scrobble", c.scrobble)
+            .putBoolean("musica.certPropio", c.certPropio).putStringSet("musica.huellas", c.huellas).putInt("musica.timeoutSeg", c.timeoutSeg).putBoolean("musica.scrobble", c.scrobble)
             .putString("musica.formatoWifi", c.formatoWifi.name).putInt("musica.kbpsWifi", c.kbpsWifi)
             .putString("musica.formatoDatos", c.formatoDatos.name).putInt("musica.kbpsDatos", c.kbpsDatos).apply() }
 
@@ -124,6 +125,20 @@ class Ajustes(context: Context) {
         set(v) { prefs.edit().putBoolean("diarioEnLista", v).apply() }
 
     /** Jellyfin (0.25): direcciones en casa / fuera, clave de API cifrada, usuario cuyo visto se lee y bibliotecas elegidas. Sin sincronizar ni en la copia. */
+    // Sincronización con el servidor de Mementos (0.26). La sesión va cifrada y fuera de la copia; la contraseña no se guarda.
+    var sincroUrlCasa: String get() = prefs.getString("sincro.casa", "") ?: ""; set(v) { prefs.edit().putString("sincro.casa", v).apply() }
+    var sincroUrlFuera: String get() = prefs.getString("sincro.fuera", "") ?: ""; set(v) { prefs.edit().putString("sincro.fuera", v).apply() }
+    var sincroUsuario: String get() = prefs.getString("sincro.usuario", "") ?: ""; set(v) { prefs.edit().putString("sincro.usuario", v).apply() }
+    var sincroToken: String
+        get() = prefs.getString("sincro.token", null)?.let { Secretos.descifrar(it) } ?: ""
+        set(v) { prefs.edit().apply { if (v.isBlank()) remove("sincro.token") else putString("sincro.token", Secretos.cifrar(v)) }.apply() }
+    var sincroRev: Long get() = prefs.getLong("sincro.rev", 0); set(v) { prefs.edit().putLong("sincro.rev", v).apply() }
+    var sincroUltima: Long get() = prefs.getLong("sincro.ultima", 0); set(v) { prefs.edit().putLong("sincro.ultima", v).apply() }
+    var sincroTexto: String get() = prefs.getString("sincro.texto", "") ?: ""; set(v) { prefs.edit().putString("sincro.texto", v).apply() }
+    var sincroDesconocidos: String get() = prefs.getString("sincro.desconocidos", "") ?: ""; set(v) { prefs.edit().putString("sincro.desconocidos", v).apply() }
+    val sincroDispositivo: String
+        get() = prefs.getString("sincro.dispositivo", null) ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("sincro.dispositivo", it).apply() }
+
     var jfUrlCasa: String get() = prefs.getString("jf.urlCasa", "") ?: ""; set(v) { prefs.edit().putString("jf.urlCasa", v.trim().trimEnd('/')).apply() }
     var jfUrlFuera: String get() = prefs.getString("jf.urlFuera", "") ?: ""; set(v) { prefs.edit().putString("jf.urlFuera", v.trim().trimEnd('/')).apply() }
     var jfClave: String

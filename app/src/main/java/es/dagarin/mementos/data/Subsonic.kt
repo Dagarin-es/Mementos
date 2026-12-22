@@ -31,6 +31,8 @@ data class MusicaConfig(
     val usuario: String = "",
     /** Aceptar el certificado propio (autofirmado) de estos servidores. */
     val certPropio: Boolean = false,
+    /** Huellas SHA-256 de los certificados propios que has aceptado. */
+    val huellas: Set<String> = emptySet(),
     val timeoutSeg: Int = 15,
     /** Avisar al servidor de lo que escuchas (scrobble). */
     val scrobble: Boolean = true,
@@ -48,6 +50,8 @@ data class ResultadoPing(
     val etiqueta: String, val url: String, val ok: Boolean,
     val servidor: String? = null, val versionApi: String? = null, val versionServidor: String? = null,
     val openSubsonic: Boolean = false, val error: String? = null, val ms: Long = 0,
+    /** Huella de un certificado propio que aún no has aceptado. */
+    val huella: String? = null,
 ) {
     /** Una línea para enseñar al usuario. */
     fun resumen(): String =
@@ -108,19 +112,35 @@ object Subsonic {
         }
     }.getOrElse { ResultadoPing(etiqueta, url, false, error = "la dirección responde, pero no parece un servidor Subsonic", ms = ms) }
 
+    class CertificadoDesconocido(val huella: String) : java.security.cert.CertificateException("Certificado sin aceptar")
+
+    fun huella(c: X509Certificate): String = java.security.MessageDigest.getInstance("SHA-256").digest(c.encoded).joinToString(":") { "%02X".format(it) }
+
     /** Cliente HTTP con el tiempo de espera elegido y, si se pide, aceptando el certificado propio de estos servidores. */
     fun cliente(cfg: MusicaConfig, limiteSeg: Int = cfg.timeoutSeg): OkHttpClient {
         val b = OkHttpClient.Builder()
             .connectTimeout(limiteSeg.toLong(), TimeUnit.SECONDS).readTimeout(limiteSeg.toLong(), TimeUnit.SECONDS).callTimeout((limiteSeg * 2L), TimeUnit.SECONDS)
         if (cfg.certPropio) {
             val hosts = listOf(cfg.urlLocal, cfg.urlExterna).mapNotNull { normalizar(it)?.toHttpUrlOrNull()?.host }.toSet()
+            val normal = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm())
+                .apply { init(null as java.security.KeyStore?) }.trustManagers.filterIsInstance<X509TrustManager>().first()
+            val pines = cfg.huellas
+            // Vale lo que vale para Android y, además, solo el certificado cuya huella hayas aceptado. Cualquier otro se rechaza.
             val confiar = object : X509TrustManager {
-                override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) {}
-                override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?) {}
-                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+                override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) = normal.checkClientTrusted(chain, authType)
+                override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?) {
+                    try { normal.checkServerTrusted(chain, authType) } catch (e: java.security.cert.CertificateException) {
+                        val h = chain?.firstOrNull()?.let { huella(it) } ?: throw e
+                        if (h !in pines) throw CertificadoDesconocido(h)
+                    }
+                }
+                override fun getAcceptedIssuers(): Array<X509Certificate> = normal.acceptedIssuers
             }
             val ssl = SSLContext.getInstance("TLS").apply { init(null, arrayOf<TrustManager>(confiar), SecureRandom()) }
-            b.sslSocketFactory(ssl.socketFactory, confiar).hostnameVerifier { host, _ -> host in hosts }
+            val nombres = javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier()
+            b.sslSocketFactory(ssl.socketFactory, confiar).hostnameVerifier { host, sesion ->
+                nombres.verify(host, sesion) || (host in hosts && (sesion.peerCertificates.firstOrNull() as? X509Certificate)?.let { huella(it) in pines } == true)
+            }
         }
         return b.build()
     }
@@ -135,8 +155,9 @@ object Subsonic {
                 else leerPing(etiqueta, base, r.body?.string().orEmpty(), ms)
             }
         }.getOrElse { e ->
-            ResultadoPing(etiqueta, base, false, error = when (e) {
-                is javax.net.ssl.SSLException -> "el certificado no es de confianza (activa «Certificado propio» si es el tuyo)"
+            val nueva = generateSequence(e) { it.cause }.filterIsInstance<CertificadoDesconocido>().firstOrNull()?.huella
+            ResultadoPing(etiqueta, base, false, huella = nueva, error = when (e) {
+                is javax.net.ssl.SSLException -> if (nueva != null) "certificado propio sin aceptar (mira la huella abajo)" else "el certificado no es de confianza (activa «Certificado propio» si es el tuyo)"
                 is java.net.UnknownHostException -> "no se encuentra el servidor"
                 is java.net.SocketTimeoutException -> "no responde a tiempo"
                 is java.net.ConnectException -> "no se puede conectar"

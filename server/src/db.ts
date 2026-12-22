@@ -80,6 +80,8 @@ const MIGRATIONS: string[] = [
   // 0.22: libros en el diario (tipo 'book'): autor y un id externo (ISBN o id de Google Books / Calibre) para no duplicar.
   `ALTER TABLE media_items ADD COLUMN autor TEXT NOT NULL DEFAULT '';
    ALTER TABLE media_items ADD COLUMN ext_id TEXT NOT NULL DEFAULT '';`,
+  // 0.26: sincronización con la app: cómo quedaron los datos la última vez con cada dispositivo.
+  `CREATE TABLE sync_bases (device TEXT NOT NULL, rev INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (device, rev));`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

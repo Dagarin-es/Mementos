@@ -118,7 +118,7 @@ export function getEpisode(id: number) {
 
 /** Pone o quita el corazón de un episodio. */
 export function setLiked(id: number, liked: boolean): void {
-  db.prepare("UPDATE episodes SET liked = ? WHERE id = ?").run(liked ? 1 : 0, id);
+  db.prepare("UPDATE episodes SET liked = ?, updated_at = ? WHERE id = ?").run(liked ? 1 : 0, Date.now(), id);
 }
 
 /** Valida una nota: 0 (quitarla) o un entero de 1 a 10. */
@@ -133,7 +133,7 @@ export function notaMedia(podcastId: number): { nota_media: number | null; valor
 }
 /** Pone (o quita, con 0) la nota de un episodio. */
 export function setRating(id: number, nota: number): void {
-  db.prepare("UPDATE episodes SET rating = ? WHERE id = ?").run(notaValida(nota), id);
+  db.prepare("UPDATE episodes SET rating = ?, updated_at = ? WHERE id = ?").run(notaValida(nota), Date.now(), id);
 }
 
 /** Episodios con corazón, los más nuevos primero. */

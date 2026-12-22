@@ -118,7 +118,9 @@ object Backup {
         for (i in 0 until st.length()) {
             val o = st.getJSONObject(i)
             val e = ep(o) ?: continue
-            dao.putListenTime(ListenTime(o.optLong("day"), e.id, e.podcastId, o.optLong("ms")))
+            // El móvil escribe el día como número y el servidor como AAAA-MM-DD
+            val dia = runCatching { java.time.LocalDate.parse(o.optString("day")).toEpochDay() }.getOrDefault(o.optLong("day"))
+            dao.putListenTime(ListenTime(dia, e.id, e.podcastId, o.optLong("ms")))
         }
         val cs = root.optJSONArray("terminados") ?: JSONArray()
         for (i in 0 until cs.length()) {

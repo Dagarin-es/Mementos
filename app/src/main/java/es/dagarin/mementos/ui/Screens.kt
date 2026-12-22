@@ -853,6 +853,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                 }
             }
             if (pestana == 2) item { MusicaCard() }
+            if (pestana == 0) item { SincroCard() }
             if (pestana == 0) item { CopiaAutoCard() }
             if (pestana == 1) item { OpmlCard() }
             if (pestana == 0) item { EstadisticasCard() }

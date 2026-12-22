@@ -84,7 +84,7 @@ fun MusicaCard() {
         }
 
         Text("Avanzado", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        Interruptor("Certificado propio (autofirmado)", "Acepta el certificado de tu servidor aunque no lo firme una entidad reconocida. Solo para tus direcciones.", cfg.certPropio) { cfg = cfg.copy(certPropio = it); resultados = null }
+        Interruptor("Certificado propio (autofirmado)", "Para un certificado que no firme una entidad reconocida. Al probar la conexión te enseña su huella y solo se acepta ese.", cfg.certPropio) { cfg = cfg.copy(certPropio = it); resultados = null }
         Interruptor("Registrar lo que escuchas (scrobble)", "Avisa al servidor de cada canción escuchada, para sus estadísticas.", cfg.scrobble) { cfg = cfg.copy(scrobble = it) }
         val delServidor by ajustes.musicaCaratulaServidor.collectAsStateWithLifecycle()
         Interruptor("Carátulas de playlist del servidor", "Apagado: Mementos dibuja el montón de polaroids con las portadas de sus discos. Encendido: se usa la que da el servidor (la propia, si la has subido).", delServidor) { ajustes.setMusicaCaratulaServidor(it) }
@@ -106,6 +106,16 @@ fun MusicaCard() {
         resultados?.forEach { r ->
             Text(r.resumen(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
                 color = if (r.ok) LocalAcentoTexto.current else MaterialTheme.colorScheme.error)
+        }
+        // Certificado propio: se enseña la huella una vez y a partir de ahí solo vale ese certificado
+        resultados?.mapNotNull { it.huella }?.distinct()?.forEach { h ->
+            Text("Huella SHA-256 del certificado de tu servidor:\n$h", style = MaterialTheme.typography.bodySmall)
+            Button(onClick = {
+                cfg = cfg.copy(huellas = cfg.huellas + h)
+                val c = guardar()
+                probando = true
+                scope.launch { resultados = Subsonic.probar(c, pass); probando = false }
+            }) { Text("Es el mío: aceptar este certificado") }
         }
         MusicaEstadisticas()
     }

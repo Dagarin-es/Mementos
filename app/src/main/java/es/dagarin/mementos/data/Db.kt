@@ -53,6 +53,8 @@ data class Episode(
     val transcriptPath: String? = null,
     /** Tu nota de 1 a 10 estrellas; 0 = sin nota. */
     @ColumnInfo(defaultValue = "0") val rating: Int = 0,
+    /** Cuándo cambió por última vez algo tuyo (posición, escuchado, corazón, nota): para sincronizar. */
+    @ColumnInfo(defaultValue = "0") val changedAt: Long = 0,
 )
 
 /** Tiempo escuchado de verdad (reproduciendo), por día y episodio. `day` = días desde 1970 en hora local. */
@@ -197,11 +199,11 @@ interface MementosDao {
     @Query("SELECT liked FROM episodes WHERE id = :id")
     fun likedFlow(id: Long): Flow<Boolean?>
 
-    @Query("UPDATE episodes SET liked = :liked WHERE id = :id")
+    @Query("UPDATE episodes SET liked = :liked, changedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = :id")
     suspend fun setLiked(id: Long, liked: Boolean)
 
     // ── Valoración ──
-    @Query("UPDATE episodes SET rating = :rating WHERE id = :id")
+    @Query("UPDATE episodes SET rating = :rating, changedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = :id")
     suspend fun setEpisodeRating(id: Long, rating: Int)
 
     @Query("SELECT rating FROM episodes WHERE id = :id")
@@ -286,10 +288,10 @@ interface MementosDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertEpisodes(list: List<Episode>): List<Long>
 
-    @Query("UPDATE episodes SET positionMs = :pos, played = (played OR :played), isNew = CASE WHEN :played THEN 0 ELSE isNew END WHERE id = :id")
+    @Query("UPDATE episodes SET positionMs = :pos, played = (played OR :played), isNew = CASE WHEN :played THEN 0 ELSE isNew END, changedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = :id")
     suspend fun savePosition(id: Long, pos: Long, played: Boolean)
 
-    @Query("UPDATE episodes SET played = :played, positionMs = 0, isNew = 0, listenedAt = CASE WHEN :played THEN listenedAt ELSE 0 END WHERE id = :id")
+    @Query("UPDATE episodes SET played = :played, positionMs = 0, isNew = 0, listenedAt = CASE WHEN :played THEN listenedAt ELSE 0 END, changedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = :id")
     suspend fun setPlayed(id: Long, played: Boolean)
 
     @Query("UPDATE episodes SET listenedAt = :at WHERE id = :id")
@@ -327,6 +329,9 @@ interface MementosDao {
     @Query("UPDATE episodes SET positionMs = :pos, played = :played, liked = :liked, isNew = :isNew, listenedAt = :at, rating = :rating WHERE id = :id")
     suspend fun restoreState(id: Long, pos: Long, played: Boolean, liked: Boolean, isNew: Boolean, at: Long, rating: Int)
 
+    @Query("UPDATE episodes SET positionMs = :pos, played = :played, liked = :liked, isNew = :isNew, listenedAt = :at, rating = :rating, changedAt = :changed WHERE id = :id")
+    suspend fun sincroEpisodio(id: Long, pos: Long, played: Boolean, liked: Boolean, isNew: Boolean, at: Long, rating: Int, changed: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putListenTime(t: ListenTime)
 
@@ -359,7 +364,7 @@ interface MementosDao {
     @Query("SELECT l.listId AS id, COUNT(*) AS n FROM episodes e JOIN list_podcasts l ON l.podcastId = e.podcastId WHERE e.isNew = 1 AND e.played = 0 GROUP BY l.listId")
     suspend fun newCountsByListNow(): List<IdCount>
 
-    @Query("UPDATE episodes SET isNew = 0 WHERE id = :id")
+    @Query("UPDATE episodes SET isNew = 0, changedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = :id")
     suspend fun dismissNew(id: Long)
 
     @Query("UPDATE episodes SET isNew = 0 WHERE isNew = 1")
@@ -507,7 +512,7 @@ interface MementosDao {
     suspend fun deleteMusicGroup(id: String)
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class, MusicListen::class], version = 12, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class, MusicListen::class], version = 13, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -555,6 +560,13 @@ abstract class MementosDb : RoomDatabase() {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE media_items ADD COLUMN autor TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE media_items ADD COLUMN extId TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** 0.25 → 0.26: cuándo cambió cada episodio (sincronización). */
+        val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `episodes` ADD COLUMN `changedAt` INTEGER NOT NULL DEFAULT 0")
             }
         }
 

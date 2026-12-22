@@ -18,6 +18,7 @@ import * as copiaauto from "./copiaauto.js";
 import * as trakt from "./trakt.js";
 import * as jellyfin from "./jellyfin.js";
 import * as libros from "./libros.js";
+import * as sync from "./sync.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const COOKIE = "mementos_sesion";
@@ -248,6 +249,13 @@ app.get("/api/copia", async (_req, reply) => {
 app.post("/api/copia", async (req) => {
   try {
     return await store.importBackup(body<Record<string, unknown>>(req));
+  } catch (e) {
+    throw new HttpError(400, (e as Error).message);
+  }
+});
+app.post("/api/sync", { bodyLimit: 40 * 1024 * 1024 }, async (req) => {
+  try {
+    return await sync.sincronizar(body<sync.Peticion>(req));
   } catch (e) {
     throw new HttpError(400, (e as Error).message);
   }

@@ -264,7 +264,7 @@ class PlaybackService : MediaLibraryService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 apuntarWidget(player)
                 if (isPlaying) { if (playingSince == null) playingSince = android.os.SystemClock.elapsedRealtime() }
-                else { flushListening(currentId, false); saveNow(player) }
+                else { flushListening(currentId, false); saveNow(player); app.ambito.launch { kotlinx.coroutines.delay(3_000); app.sincro.sincronizar(120_000) } }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
