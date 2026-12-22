@@ -248,7 +248,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     }
 
     // ── Novedades → En cola ──
-    /** Episodios que llegan a Novedades se añaden solos al final de En cola; los que salen (quitados o escuchados) se quitan. Lo añadido a mano no se toca. */
+    /** Episodios que llegan a Novedades se añaden solos al final de En cola (o la empiezan si está vacía). Nada se quita solo de la cola. */
     fun sincronizarNovedades(ids: List<Long>) = withController { c ->
         val enNov = ids.toSet()
         val inicial = !colaPrefs.contains("vistos")
@@ -256,11 +256,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         val nuevos = if (inicial) emptyList() else ids.filter { it !in vistos }
         val antes = c.mediaItemCount
         if (c.mediaItemCount > 0) {
-            for (i in c.mediaItemCount - 1 downTo 0) {
-                if (i == c.currentMediaItemIndex) continue
-                val e = c.getMediaItemAt(i).mediaId.episodeIdOrNull() ?: continue
-                if (e in auto && e !in enNov) c.removeMediaItem(i)
-            }
+            // Nunca se quita nada de la cola por salir de Novedades (quitar, «Vaciar» o escuchar): solo se añade lo que llega
             val enCola = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaId.episodeIdOrNull() }.toSet()
             for (n in nuevos) if (n !in enCola) c.addMediaItem(idItem(n))
             auto = (auto + nuevos).filter { it in enNov }.toSet()

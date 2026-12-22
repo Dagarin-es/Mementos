@@ -120,7 +120,7 @@ export function playKeeping(ep: Episode, lista: Episode[] = [], desde?: number) 
   load([ep, anterior, ...resto], 0, ep.podcast_title ?? "", ep.podcast_image ?? null, true, desde);
 }
 
-// ── Novedades → En cola: lo que llega a Novedades se añade solo al final de la cola; lo que sale, se quita. Lo añadido a mano no se toca. ──
+// ── Novedades → En cola: lo que llega a Novedades se añade solo al final de la cola. Nada se quita solo. ──
 const leerIds = (k: string): number[] => { try { return JSON.parse(localStorage.getItem(k) ?? "[]"); } catch { return []; } };
 const guardarIds = (k: string, v: number[]) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 /** `eps` = las Novedades completas (todas las listas). Si no hay nada cargado, lo nuevo espera y entra en cuanto empiece algo. */
@@ -131,9 +131,8 @@ export function sincronizarNovedades(eps: Episode[]) {
   let auto = leerIds("mementos-nov-auto"); let pend = leerIds("mementos-nov-pend");
   const nuevos = inicial ? [] : eps.filter((e) => !vistos.has(e.id));
   if (state.episode) {
-    // Se quitan de la cola los que entraron solos y ya no están en Novedades (menos el que suena)
-    const quitar = new Set(auto.filter((id) => !enNov.has(id) && id !== state.episode!.id));
-    let queue = state.queue.filter((e) => !quitar.has(e.id));
+    // Nada se quita solo de la cola: solo se añade lo que llega
+    let queue = state.queue;
     const dentro = new Set(queue.map((e) => e.id));
     const poner = [...pend.map((id) => eps.find((e) => e.id === id)).filter((e): e is Episode => !!e), ...nuevos].filter((e) => !dentro.has(e.id));
     queue = [...queue, ...poner];
