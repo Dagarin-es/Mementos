@@ -41,3 +41,12 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Descartados: nivelar volumen, saltar silencios, velocidad por podcast, capítulos incrustados en MP3, escribir etiquetas en archivos de música / carpeta de música / MusicBrainz (no volver a proponerlo).
 - Contacto de la landing: `mementos@dagarin.com`.
 
+## Antes de publicar en Google Play (Daniel quiere publicarla; revisado el 22-dic-2026)
+- [ ] **«Certificado propio»** (`data/Subsonic.kt`): acepta cualquier certificado y Google rechaza eso. Cambiar por: mostrar la huella la primera vez, guardarla y aceptar solo esa. La sincronización no debe copiar el código actual.
+- [ ] `targetSdk`/`compileSdk` 36 (ahora 35); probablemente haya que subir AGP.
+- [ ] Generar `.aab` además de la APK.
+- [ ] Política de privacidad en una web pública y formulario de «Seguridad de los datos».
+- [ ] Atribución de TMDB en la app (logo y aviso); app gratis y sin anuncios (si no, acuerdo comercial con TMDB).
+- [ ] Cuenta de desarrollador: si es personal y nueva, prueba cerrada con 12 personas durante 14 días antes de publicar.
+- Sincronización: sin registro de cuentas en la app (así no se exige borrado de cuenta); recomendar HTTPS.
+
