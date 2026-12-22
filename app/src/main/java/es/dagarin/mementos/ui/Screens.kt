@@ -856,6 +856,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
             if (pestana == 0) item { CopiaAutoCard() }
             if (pestana == 1) item { OpmlCard() }
             if (pestana == 0) item { EstadisticasCard() }
+            if (pestana == 0) item { DiagnosticoCard() }
             if (pestana == 1) item { EspacioCard() }
             if (pestana == 0) item {
                 val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
@@ -864,6 +865,21 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
             }
         }
         }
+    }
+}
+
+/** Lo último que decidió la app con la cola automática de Novedades y con la carátula del coche. Sirve para saber por qué algo no ocurre. */
+@Composable
+private fun DiagnosticoCard() {
+    val ctx = LocalContext.current
+    var v by remember { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Diagnóstico", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        key(v) {
+            Text("Cola automática: " + es.dagarin.mementos.playback.Diag.leer(ctx, "cola"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Carátula del coche: " + es.dagarin.mementos.playback.Diag.leer(ctx, "coche"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(onClick = { v++ }) { Text("Actualizar") }
     }
 }
 

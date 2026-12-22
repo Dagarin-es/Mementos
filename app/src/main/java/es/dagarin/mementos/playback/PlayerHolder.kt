@@ -76,6 +76,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
                 c.addListener(listener)
                 refresh(c)
                 restaurarMusica(c)
+                if (c.mediaItemCount > 0) volcarPendientes(c)
             }
         }, ContextCompat.getMainExecutor(context))
     }
@@ -253,6 +254,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         val inicial = !colaPrefs.contains("vistos")
         val vistos = leerIds("vistos"); var auto = leerIds("auto"); var pend = leerIds("pend")
         val nuevos = if (inicial) emptyList() else ids.filter { it !in vistos }
+        val antes = c.mediaItemCount
         if (c.mediaItemCount > 0) {
             for (i in c.mediaItemCount - 1 downTo 0) {
                 if (i == c.currentMediaItemIndex) continue
@@ -264,9 +266,13 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
             auto = (auto + nuevos).filter { it in enNov }.toSet()
         } else { pend = (pend + nuevos).filter { it in enNov }.toSet(); auto = auto.filter { it in enNov }.toSet() }
         guardarIds("vistos", enNov); guardarIds("auto", auto); guardarIds("pend", pend)
+        Diag.apuntar(context, "cola", "Novedades ${ids.size}, nuevas ${nuevos.size}${if (inicial) " (primera vez: solo se anotan)" else ""}, en la cola había $antes, en espera ${pend.size}")
+        // Lo que quedó en espera (p. ej. llegó con la app cerrada) entra ya si hay algo cargado; si no, tras unos segundos entra igualmente
+        if (c.mediaItemCount > 0) volcarPendientes(c)
+        else if (pend.isNotEmpty()) scope.launch { delay(4_000); withController { cc -> volcarPendientes(cc) } }
     }
 
-    /** Si había novedades esperando porque no había nada cargado, entran ahora al final de la cola. */
+    /** Si había novedades esperando, entran ahora al final de la cola (o, si está vacía, la empiezan, tal como llegaron). */
     private fun volcarPendientes(c: Player) {
         val pend = leerIds("pend"); if (pend.isEmpty()) return
         val enCola = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaId.episodeIdOrNull() }.toSet()
@@ -275,6 +281,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         if (poner.isEmpty()) return
         guardarIds("auto", leerIds("auto") + poner)
         poner.forEach { c.addMediaItem(idItem(it)) }
+        Diag.apuntar(context, "cola", "Entran ${poner.size} que estaban en espera")
     }
 
     // ── Música: canciones sueltas, álbumes o playlists ──

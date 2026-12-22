@@ -8,6 +8,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 ## Hecho en main, sin versión (entra en la próxima «genera»)
 - Ventanas de la app (`PanelDialog`): ya no se descuadran con el teclado (ocupan la pantalla, respetan barras y teclado y el panel se encoge). Ficha del diario: el comentario lleva tecla «Hecho» y botón «Guardar comentario» cuando hay cambios. **Por probar en el móvil.**
+- Novedades → En cola: lo que quedaba «en espera» (llegado con la app cerrada o con la cola aún sin cargar) ahora entra al abrir/conectar y, si no hay nada cargado, a los 4 s. Carátula del coche: el elemento que suena lleva solo la imagen compuesta (sin `artworkUri`), y los demás recuperan la suya. Ajustes → General → **Diagnóstico** enseña lo último que decidió cada cosa. **Por probar; si falla, mirar esa tarjeta.**
 
 ## Abierto
 - [ ] **Probar la 0.25.1 en el móvil**: Jellyfin (conectar, elegir usuario y bibliotecas, sincronizar; ver que lo visto entra con fecha, lo no visto como pendiente y que una segunda sincronización no inventa repeticiones), deshacer tras gestos, fecha al deslizar un libro a leído, hora de los avisos, En cola al tocar otro episodio, búsqueda de «Palacios en el aire», widget y Android Auto (En cola, iconos, título y carátula del coche). **Jellyfin sin probar contra un servidor real.**
