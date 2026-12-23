@@ -121,7 +121,7 @@ class MementosDatos(private val ctx: Context) {
             val c = canciones[m.songId]
             val l = locales[m.songId]
             val arte = c?.optString("caratula")?.ifBlank { null } ?: l?.caratula
-            JSONObject().put("titulo", m.titulo).put("artista", m.artista).put("album", l?.album?.ifBlank { null } ?: c?.optString("album").orEmpty())
+            JSONObject().put("id", m.songId).put("titulo", m.titulo).put("artista", m.artista).put("album", l?.album?.ifBlank { null } ?: c?.optString("album").orEmpty())
                 .put("genero", c?.optString("genero").orEmpty()).put("at", m.at).put("segundos", c?.optInt("segundos")?.takeIf { it > 0 } ?: l?.segundos ?: 0)
                 .put("caratula", (if (m.songId in canciones) app.musica.caratula(arte, 400) else null) ?: JSONObject.NULL)
         })

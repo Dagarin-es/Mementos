@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.28.0 — 24 dic 2026
+**Mementos**
+- Animaciones al ir bajando por las fichas.
+- Arriba a la derecha, dos botones: **foto** (imagen larga) y **vídeo**. Sustituyen al botón del final.
+- **Vídeo vertical** (9:16) con las fichas, hecho en el propio dispositivo: **Compartir en Instagram** o **Guardar vídeo** (en la web, compartir o descargar).
+- Música opcional, solo la de tu biblioteca: salen las más escuchadas del periodo o puedes buscar otra. Las fichas cambian al ritmo. Antes de crearlo avisa de los derechos de autor. También sin sonido.
+- La ficha «Dale la vuelta» ya no sale del revés en la imagen.
+
+**Cola**
+- Al pulsar otro de la cola no se pierde ninguno: suena el pulsado y el que sonaba pasa al final. Lo mismo con «siguiente» en un episodio sin terminar.
+- **X en «Suena ahora»** para quitar lo que está cargado.
+- **La cola de podcasts se sincroniza** entre móvil y web, con su orden y lo que sonaba. La de música, todavía no.
+
 ## 0.27.0 — 23 dic 2026
 **Mementos**
 - 22 fichas nuevas: ahora hay **40**.

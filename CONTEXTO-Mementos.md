@@ -67,3 +67,6 @@ Pantalla Mementos (app y web, 18 plantillas, compartir como imagen), sincronizac
 
 ## 0.27.0 (23-dic-2026)
 Arreglos de sincronización (punto de escucha, portadas, claves de consulta), cola que no borra nada, episodio entero al reproducirlo, y Mementos con 40 fichas, anécdotas de la Wikipedia, encabezado con nombre e imagen larga para compartir. Daniel dio por probado todo lo anterior a la 0.26.0.
+
+## 0.28.0 (24-dic-2026)
+Cola: nada se pierde al saltar, X para quitar lo cargado y cola de podcasts compartida entre móvil y web. Mementos: animaciones al bajar, botones de foto y vídeo, y vídeo vertical con música de la biblioteca para Instagram o la galería. Detalle en CLAUDE.md y CHANGELOG.md.

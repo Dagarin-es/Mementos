@@ -348,10 +348,9 @@ function Fichero({ r }: { r: Resumen }) {
 }
 
 // ---------- Cierres ----------
-export const Compartir = ({ alCompartir }: { alCompartir: () => void }) => <button type="button" className="m-boton m-compartir" onClick={alCompartir}>Compartir como imagen</button>;
 export const resumenLinea = (r: Resumen) => cifras(r).map((c) => `${c.n} ${c.texto}`).join(" · ");
-export type Cierre = { r: Resumen; alCompartir: () => void };
-function Cajon({ r, alCompartir }: Cierre) {
+export type Cierre = { r: Resumen };
+function Cajon({ r }: Cierre) {
   const p = r.pendientes;
   const gris: CSSProperties = { filter: "saturate(.25) sepia(.35)" };
   const d = destacados(r);
@@ -371,12 +370,11 @@ function Cajon({ r, alCompartir }: Cierre) {
           <div className="m-minis">{d.slice(0, 6).map((y, i) => <div key={y.que} style={{ rotate: `${[-4, 3, -2, 4, 2][i % 5]}deg` }}><Foto {...y.x} alto={58} /></div>)}</div>
           <div style={{ fontWeight: 700, lineHeight: 1.5 }}>{resumenLinea(r)}</div>
         </div>
-        <Compartir alCompartir={alCompartir} />
       </div>
     </section>
   );
 }
-function Ticket({ r, alCompartir }: Cierre) {
+function Ticket({ r }: Cierre) {
   const d = destacados(r)[0]?.x;
   return (
     <section className="m-hoja" style={{ background: "linear-gradient(180deg,color-mix(in oklab,var(--a) 40%,#171210),#0d0b0a)", color: "#F8F1E4", padding: "26px 26px 30px" }}>
@@ -391,11 +389,10 @@ function Ticket({ r, alCompartir }: Cierre) {
         {d && <div style={{ width: 150, margin: "0 auto" }}><Pol de={d} alto={100} titulo="gracias por volver" giro={-3} /></div>}
         <div className="m-codigo" aria-hidden="true" />
       </div>
-      <Compartir alCompartir={alCompartir} />
     </section>
   );
 }
-function Casete({ r, alCompartir }: Cierre) {
+function Casete({ r }: Cierre) {
   const d = destacados(r);
   const cara = (letra: string, l: { x: Top }[]) => l.length > 0 && (
     <div className="m-cinta-cara m-sube"><div style={{ fontSize: 13, fontWeight: 900, letterSpacing: ".14em" }}>CARA {letra}</div>
@@ -411,7 +408,6 @@ function Casete({ r, alCompartir }: Cierre) {
           <div className="m-ventana"><span /><i /><span /></div>
         </div>
         {cara("A", d.slice(0, 3))}{cara("B", d.slice(3, 5))}
-        <Compartir alCompartir={alCompartir} />
       </div>
     </section>
   );

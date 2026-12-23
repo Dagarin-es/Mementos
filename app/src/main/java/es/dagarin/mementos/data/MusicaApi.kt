@@ -89,6 +89,16 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
     fun streamUrl(id: String): String? =
         url("stream", urlBase(), mapOf("id" to id) + Subsonic.parametrosCalidad(ajustes.musica, enWifi()))?.toString()
 
+    /** El audio de una canción, ya abierto (con la misma conexión y certificado que el resto). Quien lo pide lo cierra. */
+    suspend fun abrirAudio(id: String): java.io.InputStream = withContext(Dispatchers.IO) {
+        val u = url("stream", resolverBase(), mapOf("id" to id) + Subsonic.parametrosCalidad(ajustes.musica, enWifi())) ?: error("Falta configurar el servidor de música")
+        val r = Subsonic.cliente(ajustes.musica).newCall(Request.Builder().url(u).build()).execute()
+        val tipo = r.header("Content-Type").orEmpty()
+        // Un error de Subsonic llega con 200 y en texto
+        if (!r.isSuccessful || tipo.startsWith("application/json") || tipo.startsWith("text/")) { r.close(); error("El servidor no da la canción") }
+        r.body!!.byteStream()
+    }
+
     // ── Lectura ──
     private fun JSONObject.i(k: String) = optInt(k, 0)
     private fun JSONObject.s(k: String) = optString(k, "")

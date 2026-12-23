@@ -37,7 +37,7 @@ app.addHook("onSend", async (_req, reply) => {
   reply.header("X-Frame-Options", "DENY");
   reply.header(
     "Content-Security-Policy",
-    "default-src 'self'; img-src * data: blob:; media-src * blob:; style-src 'self' 'unsafe-inline'; " +
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src * data: blob:; media-src * blob:; style-src 'self' 'unsafe-inline'; " +
       "connect-src 'self' data: https://es.wikipedia.org; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   );
 });

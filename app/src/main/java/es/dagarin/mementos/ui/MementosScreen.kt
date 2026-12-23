@@ -1,8 +1,13 @@
 package es.dagarin.mementos.ui
 
 import android.annotation.SuppressLint
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.provider.MediaStore
+import android.webkit.WebResourceResponse
+import androidx.annotation.RequiresApi
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -21,6 +26,7 @@ import es.dagarin.mementos.data.MementosDatos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -65,6 +71,66 @@ private class Puente(private val ctx: Context, private val web: WebView, private
         }
     }
 
+    // ── Vídeo ──
+    @JavascriptInterface fun hayMusica(): Boolean = ctx.app.musica.configurado
+
+    @JavascriptInterface fun buscar(id: Int, q: String) {
+        scope.launch(Dispatchers.IO) {
+            val lista = runCatching {
+                JSONArray(ctx.app.musica.buscar(q).canciones.take(24).map { c ->
+                    JSONObject().put("id", c.id).put("titulo", c.titulo).put("artista", c.artista).put("caratula", ctx.app.musica.caratula(c.caratula, 300) ?: JSONObject.NULL)
+                }).toString()
+            }.getOrDefault("null")
+            web.post { web.evaluateJavascript("window.mementosBusqueda($id, $lista)", null) }
+        }
+    }
+
+    private fun archivoVideo() = File(File(ctx.cacheDir, "compartir").apply { mkdirs() }, "mementos.mp4")
+    @JavascriptInterface fun videoInicio() { archivoVideo().delete() }
+    @JavascriptInterface fun videoTrozo(b64: String): Boolean = runCatching { archivoVideo().appendBytes(Base64.decode(b64, Base64.DEFAULT)) }.isSuccess
+
+    /** «instagram»: abre Instagram con el vídeo (allí se elige historia o reel). «guardar»: a la galería. Devuelve qué decir. */
+    @JavascriptInterface fun videoFin(accion: String): String = runCatching {
+        val f = archivoVideo()
+        if (accion == "guardar") {
+            if (Build.VERSION.SDK_INT >= 29) {
+                guardarEnGaleria(f)
+                return "Guardado en la galería, en Movies/Mementos."
+            }
+            enviar(f, null) // Android antiguo: sin permisos de almacenamiento, se guarda desde el menú de compartir
+        } else enviar(f, "com.instagram.android")
+        ""
+    }.getOrElse { "No se ha podido: ${it.message}" }
+
+    @RequiresApi(29)
+    private fun guardarEnGaleria(f: File) {
+        val datos = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, "mementos-${java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())}.mp4")
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Mementos")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+        val uri = ctx.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, datos) ?: error("la galería no lo admite")
+        try {
+            ctx.contentResolver.openOutputStream(uri)!!.use { sal -> f.inputStream().use { it.copyTo(sal) } }
+            ctx.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+        } catch (e: Exception) {
+            ctx.contentResolver.delete(uri, null, null)
+            throw e
+        }
+    }
+
+    private fun enviar(f: File, paquete: String?) {
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.compartir", f)
+        val envio = Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        envio.clipData = android.content.ClipData.newRawUri("", uri)
+        web.post {
+            val menu = { ctx.startActivity(Intent.createChooser(Intent(envio).setPackage(null), "Compartir tus mementos")) }
+            // Sin Instagram instalado, el menú de compartir de siempre
+            if (paquete == null) menu() else try { ctx.startActivity(Intent(envio).setPackage(paquete)) } catch (e: android.content.ActivityNotFoundException) { menu() }
+        }
+    }
+
     @JavascriptInterface fun compartir(png: String) {
         scope.launch(Dispatchers.IO) {
             runCatching {
@@ -77,6 +143,19 @@ private class Puente(private val ctx: Context, private val web: WebView, private
             }
         }
     }
+}
+
+/**
+ * La canción elegida para el vídeo, servida a la página en una dirección que no sale a internet: la descargada si la hay;
+ * si no, del servidor de música con la calidad de Ajustes.
+ */
+private fun cancionParaVideo(ctx: Context, id: String): WebResourceResponse {
+    val cors = mapOf("Access-Control-Allow-Origin" to "*")
+    return runCatching {
+        val local = kotlinx.coroutines.runBlocking { ctx.app.repo.dao.musicSongs(listOf(id)) }.firstOrNull()?.localPath?.let(::File)?.takeIf { it.exists() }
+        val datos = local?.inputStream() ?: kotlinx.coroutines.runBlocking { ctx.app.musica.abrirAudio(id) }
+        WebResourceResponse("audio/mpeg", null, 200, "OK", cors, datos)
+    }.getOrElse { WebResourceResponse("text/plain", "utf-8", 502, "Sin cancion", cors, java.io.ByteArrayInputStream(ByteArray(0))) }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -97,6 +176,10 @@ fun MementosScreen(onSettings: () -> Unit) {
                         settings.allowFileAccess = true // carátulas de libros guardadas en el móvil
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true // no se navega a ningún sitio
+                            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                                val u = request.url
+                                return if (u.host == "cancion.mementos") cancionParaVideo(c, u.lastPathSegment.orEmpty()) else null
+                            }
                         }
                         addJavascriptInterface(Puente(c, this, scope, oscuro), "Mementos")
                         loadUrl("file:///android_asset/mementos.html")

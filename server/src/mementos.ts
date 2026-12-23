@@ -93,7 +93,7 @@ export async function datos(desde: number, hasta: number) {
   const musicaLista = escuchas.map((m) => {
     const c = canciones.get(m.id);
     return {
-      titulo: m.title, artista: m.artist, album: m.album || c?.album || "", genero: c?.genero ?? "", at: m.at, segundos: c?.segundos ?? 0,
+      id: m.id, titulo: m.title, artista: m.artist, album: m.album || c?.album || "", genero: c?.genero ?? "", at: m.at, segundos: c?.segundos ?? 0,
       caratula: c?.caratula ? `/api/musica/rest/getCoverArt?id=${encodeURIComponent(c.caratula)}&size=400` : null,
     };
   });

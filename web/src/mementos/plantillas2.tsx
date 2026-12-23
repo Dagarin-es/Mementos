@@ -1,7 +1,7 @@
 // Las otras 22 plantillas (de la 19 a la 40). Mismos datos que las primeras.
 import type { CSSProperties, ReactNode } from "react";
 import { cifras, fechaCorta, horas, nombrePeriodo, numero, type Evento, type Resumen, type Top } from "./calculo";
-import { Cabeza, Compartir, Foto, Pol, destacados, frasePantalla, mesDe, repartir, resumenLinea, t, type Cierre } from "./plantillas";
+import { Cabeza, Foto, Pol, destacados, frasePantalla, mesDe, repartir, resumenLinea, t, type Cierre } from "./plantillas";
 
 type P = { r: Resumen };
 const Hoja = ({ fondo, color, children, estilo }: { fondo: string; color: string; children: ReactNode; estilo?: CSSProperties }) =>
@@ -274,7 +274,7 @@ function Duelo({ r }: P) {
 }
 
 // ---------- Cierres ----------
-function Carta({ r, alCompartir }: Cierre) {
+function Carta({ r }: Cierre) {
   const d = destacados(r);
   return (
     <Hoja fondo="linear-gradient(180deg,#5b4330,#2a1f17)" color={tinta} estilo={{ padding: "26px 18px" }}>
@@ -285,11 +285,10 @@ function Carta({ r, alCompartir }: Cierre) {
         {r.pendientes.masViejo && <p>Acuérdate de «{r.pendientes.masViejo.nombre}», que sigue esperando.</p>}
         <p style={{ textAlign: "right" }}>Un abrazo, tú.</p>
       </div>
-      <Compartir alCompartir={alCompartir} />
     </Hoja>
   );
 }
-function Diploma({ r, alCompartir }: Cierre) {
+function Diploma({ r }: Cierre) {
   const titulo = r.minPodcast >= Math.max(r.minMusica, r.minSeries + r.minPelis) && r.minPodcast > 0 ? "Oyente de podcasts" : r.minMusica > r.minSeries + r.minPelis ? "Melómano de guardia" : r.minSeries > r.minPelis ? "Maratonista de series" : r.minPelis > 0 ? "Cinéfilo de sofá" : "Devorador de libros";
   return (
     <Hoja fondo={t(0, 0.3, 0.06)} color={tinta} estilo={{ padding: "26px 18px" }}>
@@ -300,11 +299,10 @@ function Diploma({ r, alCompartir }: Cierre) {
         <div style={{ width: 84, height: 84, margin: "18px auto 0", borderRadius: "50%", background: "radial-gradient(circle,#e6c25a,#a9802a)", border: "4px dashed #FBF6E8", display: "grid", placeItems: "center", fontWeight: 900, fontSize: 28 }}>★</div>
         <div className="m-mano" style={{ fontSize: 24 }}>Mementos</div>
       </div>
-      <Compartir alCompartir={alCompartir} />
     </Hoja>
   );
 }
-function Pasaporte({ r, alCompartir }: Cierre) {
+function Pasaporte({ r }: Cierre) {
   return (
     <Hoja fondo="#4a1220" color={tinta} estilo={{ padding: "26px 16px" }}>
       <div className="m-sube" style={{ background: "#F2E9D8", borderRadius: 14, padding: "20px 14px 26px" }}>
@@ -314,7 +312,6 @@ function Pasaporte({ r, alCompartir }: Cierre) {
         </div>
         <div className="m-mano" style={{ textAlign: "center", fontSize: 24, marginTop: 18 }}>sellado en todas las fronteras</div>
       </div>
-      <Compartir alCompartir={alCompartir} />
     </Hoja>
   );
 }

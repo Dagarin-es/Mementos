@@ -1,4 +1,6 @@
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
+import type { PuertoVideo } from "../mementos/VideoPanel";
 import { PantallaMementos, acentoDeIcono } from "../mementos/Pantalla";
 import { useTema } from "../theme";
 
@@ -25,7 +27,39 @@ async function traer(url: string): Promise<string | false> {
   return new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(String(l.result)); l.onerror = () => ok(false); l.readAsDataURL(blob); });
 }
 
+async function entregarVideo(video: Blob, accion: string): Promise<string | void> {
+  const fichero = new File([video], "mementos.mp4", { type: "video/mp4" });
+  if (accion === "compartir") {
+    try { await navigator.share({ files: [fichero] }); return; }
+    catch (e) { if ((e as Error).name === "AbortError") return; return "Este navegador no deja compartirlo: usa «Descargar»."; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(video); a.download = fichero.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  return "Descargado.";
+}
+
 export function Mementos({ user }: { user: string }) {
   const tema = useTema();
-  return <PantallaMementos fuente={api.mementos} acento={acentoDeIcono(tema.icono)} compartir={compartir} nombre={user} traer={traer} />;
+  const [hayMusica, setHayMusica] = useState(false);
+  useEffect(() => { api.musica().then((c) => setHayMusica(!!c.usuario && !!(c.urlLocal || c.urlExterna) && c.tienePassword), () => setHayMusica(false)); }, []);
+  const video = useMemo<PuertoVideo>(() => ({
+    hayMusica,
+    buscar: async (q) => {
+      const r = await api.sub("search3", { query: q, songCount: 24, albumCount: 0, artistCount: 0 });
+      return ((r as any).searchResult3?.song ?? []).map((c: any) => ({ id: String(c.id), titulo: String(c.title ?? ""), artista: String(c.artist ?? ""),
+        caratula: c.coverArt ? `/api/musica/rest/getCoverArt?id=${encodeURIComponent(c.coverArt)}&size=300` : null }));
+    },
+    audio: async (id) => {
+      const r = await fetch(`/api/musica/rest/stream?id=${encodeURIComponent(id)}`);
+      if (!r.ok) throw new Error("sin canción");
+      return r.arrayBuffer();
+    },
+    acciones: [
+      ...(typeof navigator.canShare === "function" && navigator.canShare({ files: [new File([], "m.mp4", { type: "video/mp4" })] }) ? [{ id: "compartir", nombre: "Compartir" }] : []),
+      { id: "descargar", nombre: "Descargar" },
+    ],
+    entregar: entregarVideo,
+  }), [hayMusica]);
+  return <PantallaMementos fuente={api.mementos} acento={acentoDeIcono(tema.icono)} compartir={compartir} nombre={user} traer={traer} video={video} />;
 }

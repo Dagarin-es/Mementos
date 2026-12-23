@@ -19,7 +19,7 @@ export interface Datos {
   podcasts: { feed: string; titulo: string; imagen: string | null }[];
   terminados: { feed: string; titulo: string; at: number; publicado: number; imagen: string | null }[];
   escucha: { feed: string; dia: string; ms: number }[];
-  musica: { titulo: string; artista: string; album: string; genero: string; caratula: string | null; at: number; segundos: number }[];
+  musica: { id?: string; titulo: string; artista: string; album: string; genero: string; caratula: string | null; at: number; segundos: number }[];
   fichas: Ficha[];
 }
 
@@ -31,6 +31,7 @@ export interface Resumen {
   periodo: Periodo;
   episodios: number; minPodcast: number; canciones: number; minMusica: number; capitulos: number; minSeries: number;
   pelis: number; minPelis: number; libros: number; librosSinFecha: number; minutos: number; dias: number;
+  topCanciones: { id: string; titulo: string; artista: string; caratula: string | null; veces: number }[];
   topArtistas: Top[]; topDiscos: Top[]; topPodcasts: Top[]; topSeries: Top[]; pelisVistas: Top[]; librosLeidos: Top[];
   generos: { nombre: string; pct: number }[]; generoMusica: string;
   notaMedia: number; mejor: Top | null;
@@ -113,6 +114,8 @@ export function calcular(datos: Datos, p: Periodo, quiero: Que[], ahora = Date.n
   const minMusica = musica.reduce((a, m) => a + (m.segundos || 210), 0) / 60;
   for (const m of musica) min.push({ at: m.at, min: (m.segundos || 210) / 60 });
   const topArtistas = agrupa(musica, (m) => m.artista).map(([n, l]) => top(n, l.length, l.length === 1 ? "canción" : "canciones", l.find((x) => x.caratula)?.caratula ?? null, "disco")).sort(porValor);
+  const topCanciones = agrupa(musica, (m) => m.id ?? "").map(([id, l]) => ({ id, titulo: l[0].titulo, artista: l[0].artista, caratula: l.find((x) => x.caratula)?.caratula ?? null, veces: l.length }))
+    .sort((a, b) => b.veces - a.veces || a.titulo.localeCompare(b.titulo)).slice(0, 12);
   const topDiscos = agrupa(musica, (m) => m.album).map(([n, l]) => top(n, l.length, "veces", l.find((x) => x.caratula)?.caratula ?? null, "disco")).sort(porValor);
   const generoMusica = agrupa(musica, (m) => m.genero).sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? "";
 
@@ -220,7 +223,7 @@ export function calcular(datos: Datos, p: Periodo, quiero: Que[], ahora = Date.n
   return {
     periodo: p, episodios: terminados.length, minPodcast, canciones: musica.length, minMusica, capitulos: caps.length, minSeries,
     pelis: pelis.length, minPelis, libros: libros.length, librosSinFecha, minutos: minPodcast + minMusica + minSeries + minPelis, dias: activos.size,
-    topArtistas, topDiscos, topPodcasts, topSeries, pelisVistas, librosLeidos, generos, generoMusica, notaMedia, mejor,
+    topCanciones, topArtistas, topDiscos, topPodcasts, topSeries, pelisVistas, librosLeidos, generos, generoMusica, notaMedia, mejor,
     eventos, curiosidades, diaSemana, meses, diaRecord, racha, pendientes, olvidado, porQue,
   };
 }
