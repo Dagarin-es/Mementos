@@ -554,7 +554,7 @@ export function AnadirLibro({ onClose, onHecho }: { onClose: () => void; onHecho
   const buscar = async () => {
     if (!q.trim()) return;
     setBusy(true); setError(null);
-    try { setRes(await api.librosBuscar(q)); } catch (e) { setError(errorTxt(e)); }
+    try { const r = await api.librosBuscar(q); setRes(r.resultados); if (r.aviso) setError(r.aviso); } catch (e) { setError(errorTxt(e)); }
     setBusy(false);
   };
   const elegir = async (r: ResultadoLibro) => {

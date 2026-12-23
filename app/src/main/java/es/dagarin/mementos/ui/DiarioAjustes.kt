@@ -312,9 +312,15 @@ fun LibrosCard() {
     }
     Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Buscar libros (Google Books)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("La búsqueda de libros (en castellano) funciona sin configurar nada, con Google Books y Open Library de apoyo. Si Google limitara las búsquedas, puedes pegar aquí una clave gratuita de la API de Google Books.",
-            style = MaterialTheme.typography.bodySmall, color = gris)
-        Text(if (tieneGb) "✓ Hay una clave guardada." else "Sin clave (opcional).", style = MaterialTheme.typography.bodySmall)
+        Text("Para buscar libros conviene poner una clave gratuita de Google Books: sin ella Google suele rechazar las búsquedas (error 429) y solo salen los resultados de Open Library.", style = MaterialTheme.typography.bodySmall, color = gris)
+        Text("Cómo conseguirla:", style = MaterialTheme.typography.titleSmall)
+        Text("1. Entra en console.cloud.google.com con tu cuenta de Google y crea un proyecto.", style = MaterialTheme.typography.bodySmall)
+        Text("2. Busca «Books API» y pulsa «Habilitar».", style = MaterialTheme.typography.bodySmall)
+        Text("3. Ve a «Credenciales» → «Crear credenciales» → «Clave de API».", style = MaterialTheme.typography.bodySmall)
+        Text("4. En «Restricciones de API» marca «Restringir clave» y elige solo «Books API». Si no sale en la lista, falta el paso 2.", style = MaterialTheme.typography.bodySmall)
+        Text("5. En «Restricciones de aplicaciones» deja «Ninguna»: si eliges Android o direcciones IP, la búsqueda deja de funcionar.", style = MaterialTheme.typography.bodySmall)
+        Text("6. Copia la clave y pégala aquí. Puede tardar unos minutos en empezar a valer. Con la sincronización, basta ponerla en un sitio.", style = MaterialTheme.typography.bodySmall)
+        Text(if (tieneGb) "✓ Hay una clave guardada." else "Sin clave.", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(gb, { gb = it }, label = { Text("Clave de Google Books") }, singleLine = true, modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = gb.isNotBlank(), onClick = { a.gbooksClave = gb; gb = ""; tieneGb = true }) { Text("Guardar clave") }

@@ -693,7 +693,7 @@ fun AnadirLibroDialog(onAjustes: () -> Unit, onDismiss: () -> Unit, onHecho: (Me
     var autor by remember { mutableStateOf("") }
     var anio by remember { mutableStateOf("") }
     fun buscar() { if (q.isBlank()) return; busy = true; scope.launch {
-        res = runCatching { app.libros.buscar(q) }.onFailure { aviso(ctx, it.message ?: "No se pudo buscar") }.getOrNull(); busy = false } }
+        res = runCatching { app.libros.buscar(q) }.onSuccess { if (app.libros.ultimoAviso.isNotEmpty()) aviso(ctx, app.libros.ultimoAviso) }.onFailure { aviso(ctx, it.message ?: "No se pudo buscar") }.getOrNull(); busy = false } }
     fun anadir(r: ResultadoLibro) { busy = true; scope.launch {
         onHecho(Diario.crear(app.repo.dao, MediaItemDiario(tipo = "book", titulo = r.titulo, autor = r.autor, anio = r.anio, poster = r.poster, sinopsis = r.sinopsis, extId = r.extId))) } }
 

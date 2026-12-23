@@ -229,7 +229,7 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit, onSettings
                     modifier = Modifier.fillMaxWidth().tarjeta().padding(20.dp))
             }
             items(shown, key = { it.id }) { ep ->
-                EpisodeTile(ep, podcast?.imageUrl, onPlay = { app.player.reproducirDesdeVista(ep.id); onPlayer() }, onOpen = { abrirVista(ep.id, emptyList(), false) })
+                EpisodeTile(ep, podcast?.imageUrl, onPlay = { val solo = app.player.soloSeAnadira(ep.id); app.player.reproducirDesdeVista(ep.id); if (!solo) onPlayer() }, onOpen = { abrirVista(ep.id, emptyList(), false) })
             }
         } else LazyColumn(Modifier.padding(pad), state = rememberRestoredListState("podcast-$id-lista", listo), contentPadding = PaddingValues(bottom = 16.dp)) {
             item { header() }
@@ -245,8 +245,8 @@ fun PodcastScreen(id: Long, onBack: () -> Unit, onPlayer: () -> Unit, onSettings
                 ) {
                     if (i > 0) HorizontalDivider(Modifier.padding(start = 82.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     EpisodeRow(ep, podcastImage = podcast?.imageUrl, onPlay = {
-                        app.player.reproducirDesdeVista(ep.id); onPlayer()
-                    }, onPlayFrom = { ms -> app.player.reproducirDesdeVista(ep.id, ms); onPlayer() }, onOpen = { abrirVista(ep.id, emptyList(), false) })
+                        val solo = app.player.soloSeAnadira(ep.id); app.player.reproducirDesdeVista(ep.id); if (!solo) onPlayer()
+                    }, onPlayFrom = { ms -> val solo = app.player.soloSeAnadira(ep.id); app.player.reproducirDesdeVista(ep.id, ms); if (!solo) onPlayer() }, onOpen = { abrirVista(ep.id, emptyList(), false) })
                 }
             }
         }
@@ -346,7 +346,7 @@ private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit, 
                     .background(Color.Black.copy(alpha = .35f), RoundedCornerShape(50)).padding(2.dp),
             )
             Box(Modifier.align(Alignment.BottomEnd).padding(10.dp)) {
-                PlayButton(playingThis && s.isPlaying, onClick = { if (playingThis) app.player.togglePlay() else onPlay() }, size = 36.dp, loading = playingThis && s.buffering)
+                PlayButton(playingThis && s.isPlaying, onClick = { if (playingThis) app.player.togglePlay() else onPlay() }, size = 36.dp, loading = playingThis && s.buffering, soloAnillo = s.yaSono)
             }
             DropdownMenu(expanded = more, onDismissRequest = { more = false }, shape = RoundedCornerShape(18.dp)) {
                 DropdownMenuItem(text = { Text("Reproducir a continuación") }, leadingIcon = { Icon(Icons.Default.QueuePlayNext, null) },
@@ -452,7 +452,7 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
                 }
             }
         }
-        PlayButton(playingThis && s.isPlaying, onClick = { if (playingThis) app.player.togglePlay() else onPlay() }, size = 38.dp, loading = playingThis && s.buffering)
+        PlayButton(playingThis && s.isPlaying, onClick = { if (playingThis) app.player.togglePlay() else onPlay() }, size = 38.dp, loading = playingThis && s.buffering, soloAnillo = s.yaSono)
         when {
             ep.downloadProgress in 0..99 -> Box(contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(progress = { ep.downloadProgress / 100f }, modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
@@ -528,7 +528,7 @@ fun MiniPlayer(onOpen: () -> Unit) {
                 Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                 Text(s.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 44.dp, loading = s.buffering)
+            PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 44.dp, loading = s.buffering, soloAnillo = s.yaSono)
         }
     }
 }
@@ -656,7 +656,7 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
                         IconButton(enabled = hayCaps || s.hasPrevious, onClick = { if (hayCaps) player.chapterPrevious() else player.previous() }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Default.SkipPrevious, if (hayCaps) "Capítulo anterior" else "Episodio anterior", Modifier.size(26.dp))
                         }
-                        PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 48.dp, loading = s.buffering)
+                        PlayButton(s.isPlaying, onClick = { player.togglePlay() }, size = 48.dp, loading = s.buffering, soloAnillo = s.yaSono)
                         IconButton(enabled = hayCaps || s.hasNext, onClick = { if (hayCaps) player.chapterNext() else player.next() }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Default.SkipNext, if (hayCaps) "Capítulo siguiente" else "Episodio siguiente", Modifier.size(26.dp))
                         }
@@ -1192,7 +1192,7 @@ fun VistaPreviaScreen(episodeId: Long, onBack: () -> Unit, onSettings: () -> Uni
             actions = { Box(Modifier.padding(end = 12.dp)) { MenuAjustes(onSettings) } }) },
     ) { pad ->
         if (e == null) { Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Scaffold }
-        fun reproducir(ms: Long? = null) { player.reproducirDesdeVista(e.id, ms, PeticionPreview.cola, PeticionPreview.deNovedades); onPlayer() }
+        fun reproducir(ms: Long? = null) { val solo = player.soloSeAnadira(e.id); player.reproducirDesdeVista(e.id, ms, PeticionPreview.cola, PeticionPreview.deNovedades); if (!solo) onPlayer() }
         BoxWithConstraints(Modifier.padding(pad)) {
             val lado = minOf(maxWidth - 48.dp, 260.dp)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {

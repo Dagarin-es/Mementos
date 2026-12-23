@@ -29,6 +29,8 @@ data class PlayerUi(
     val artwork: String? = null,
     val isPlaying: Boolean = false,
     val buffering: Boolean = false,
+    /** Lo cargado ya ha llegado a sonar: si ahora espera es por un salto, no porque se esté bajando. */
+    val yaSono: Boolean = false,
     val durationMs: Long = 0,
     val speed: Float = 1f,
     val hasNext: Boolean = false,
@@ -50,6 +52,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var chaptersFor: String? = null
+    private var listoId: String? = null
     private var likedJob: Job? = null
     private var ratingJob: Job? = null
 
@@ -153,6 +156,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         val item = c.currentMediaItem
         val id = item?.mediaId
         val ex = item?.mediaMetadata?.extras
+        if (c.playbackState == Player.STATE_READY) listoId = id
         _state.value = PlayerUi(
             mediaId = id,
             title = ex?.getString(EX_TITLE) ?: item?.mediaMetadata?.title?.toString().orEmpty(),
@@ -160,6 +164,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
             artwork = ex?.getString(EX_ART) ?: item?.mediaMetadata?.artworkUri?.toString(),
             isPlaying = c.isPlaying,
             buffering = c.playbackState == Player.STATE_BUFFERING,
+            yaSono = id != null && listoId == id,
             durationMs = c.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0,
             speed = c.playbackParameters.speed,
             hasNext = c.hasNextMediaItem(),
@@ -197,6 +202,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
             it.play()
             return@withController
         }
+        if (it.mediaItemCount > 0) { conCola(it, id, startMs); return@withController }
         val item = MediaItem.Builder().setMediaId(episodeMediaId(id)).build()
         it.shuffleModeEnabled = false
         if (startMs != null) it.setMediaItem(item, startMs) else it.setMediaItem(item)
@@ -215,6 +221,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
             it.play()
             return@withController
         }
+        if (it.mediaItemCount > 0) { conCola(it, id, null); return@withController }
         it.shuffleModeEnabled = false
         val list = if (id in ids) ids else listOf(id)
         val items = list.map { n -> MediaItem.Builder().setMediaId(episodeMediaId(n)).build() }
@@ -224,27 +231,37 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     }
 
     /**
-     * Botón «Reproducir» de la vista previa: si suena otra cosa, el nuevo suena ya y lo anterior queda justo detrás
-     * (en el punto donde iba) con su cola después; si no suena nada, empieza normal (con [cola] si viene de Novedades o Corazones).
+     * Tocar un episodio habiendo cola: nunca la sustituye. Si ya está, se salta a él; si no está y suena algo, se añade al final
+     * (lo actual sigue); si está en pausa, suena el tocado y lo anterior pasa al final de la cola.
      */
-    fun reproducirDesdeVista(id: Long, startMs: Long? = null, cola: List<Long> = emptyList(), deNovedades: Boolean = false) {
-        scope.launch(Dispatchers.IO) {
-            val guardada = repo.dao.episode(id)?.let { if (it.played) 0L else it.positionMs } ?: 0L
-            kotlinx.coroutines.withContext(Dispatchers.Main) { withController { c ->
-                val mid = episodeMediaId(id)
-                val cur = c.currentMediaItem
-                if (cur == null || c.mediaItemCount == 0 || cur.mediaId == mid || !c.isPlaying) {
-                    if (startMs == null && cola.size > 1) playQueue(cola, id, deNovedades) else playEpisode(id, startMs)
-                    return@withController
-                }
-                retomar[cur.mediaId] = c.currentPosition
-                for (i in c.mediaItemCount - 1 downTo 0) if (i != c.currentMediaItemIndex && c.getMediaItemAt(i).mediaId == mid) c.removeMediaItem(i)
-                val at = c.currentMediaItemIndex
-                c.addMediaItem(at, idItem(id))
-                c.seekTo(at, startMs ?: guardada)
-                c.play()
-            } }
+    private fun conCola(c: MediaController, id: Long, startMs: Long?) {
+        val mid = episodeMediaId(id)
+        val k = (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == mid }
+        if (k != null) {
+            playQueueIndex(k)
+            if (startMs != null) c.seekTo(startMs)
+            return
         }
+        if (c.isPlaying) {
+            c.addMediaItem(idItem(id))
+            avisarAnadido(context)
+            return
+        }
+        c.currentMediaItem?.let { cur -> retomar[cur.mediaId] = c.currentPosition }
+        ponerDelante(c, idItem(id), startMs ?: C.TIME_UNSET)
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        c.play()
+    }
+
+    /** Lo que pasará al tocar [id]: `true` = solo se añade a la cola (lo que suena sigue). */
+    fun soloSeAnadira(id: Long): Boolean {
+        val c = controller ?: return false
+        return c.isPlaying && (0 until c.mediaItemCount).none { c.getMediaItemAt(it).mediaId == episodeMediaId(id) }
+    }
+
+    /** Botón «Reproducir» de la vista previa y de las listas. Sin cola, empieza normal (con [cola] si viene de Novedades o Corazones). */
+    fun reproducirDesdeVista(id: Long, startMs: Long? = null, cola: List<Long> = emptyList(), deNovedades: Boolean = false) {
+        if (startMs == null && cola.size > 1) playQueue(cola, id, deNovedades) else playEpisode(id, startMs)
     }
 
     // ── Novedades → En cola ──

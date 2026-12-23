@@ -20,7 +20,9 @@ import java.io.ByteArrayOutputStream
  */
 object CaratulaCoche {
     private const val LADO = 512
-    private const val PORTADA = 0.76f
+    private const val PORTADA = 0.58f
+    /** El título y los botones del coche tapan la parte de abajo: la portada va arriba. */
+    private const val ARRIBA = 0.07f
 
     /** Baja la imagen y la compone. Devuelve JPEG, o null si no se pudo bajar. */
     suspend fun desde(ctx: Context, url: String): ByteArray? {
@@ -43,7 +45,8 @@ object CaratulaCoche {
         val escala = minOf(max / src.width, max / src.height)
         val w = src.width * escala
         val h = src.height * escala
-        val caja = RectF((LADO - w) / 2f, (LADO - h) / 2f, (LADO + w) / 2f, (LADO + h) / 2f)
+        val arriba = LADO * ARRIBA
+        val caja = RectF((LADO - w) / 2f, arriba, (LADO + w) / 2f, arriba + h)
         val radio = LADO * 0.045f
         val sombra = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; setShadowLayer(LADO * 0.03f, 0f, LADO * 0.012f, Color.argb(110, 0, 0, 0)) }
         c.drawRoundRect(caja, radio, radio, sombra)

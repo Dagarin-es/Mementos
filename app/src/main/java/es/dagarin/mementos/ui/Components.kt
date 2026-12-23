@@ -93,7 +93,7 @@ fun CountBadge(n: Int, modifier: Modifier = Modifier, inverted: Boolean = false)
  * se llene el búfer) dentro del botón gira un anillo y una flecha de descarga baja y sube.
  */
 @androidx.compose.runtime.Composable
-fun PlayButton(playing: Boolean, onClick: () -> Unit, size: Dp = 40.dp, loading: Boolean = false) {
+fun PlayButton(playing: Boolean, onClick: () -> Unit, size: Dp = 40.dp, loading: Boolean = false, soloAnillo: Boolean = false) {
     val p = MaterialTheme.colorScheme.primary
     androidx.compose.material3.FilledIconButton(
         onClick = onClick,
@@ -105,7 +105,9 @@ fun PlayButton(playing: Boolean, onClick: () -> Unit, size: Dp = 40.dp, loading:
             containerColor = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onPrimary,
         ),
     ) {
-        if (loading) DescargandoIcono(size)
+        // La flecha de descarga solo al empezar; si ya sonó (p. ej. al saltar), un anillo
+        if (loading && soloAnillo) androidx.compose.material3.CircularProgressIndicator(Modifier.size(size * .6f), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.5.dp)
+        else if (loading) DescargandoIcono(size)
         else androidx.compose.material3.Icon(
             if (playing) androidx.compose.material.icons.Icons.Default.Pause else androidx.compose.material.icons.Icons.Default.PlayArrow,
             if (playing) "Pausa" else "Reproducir",

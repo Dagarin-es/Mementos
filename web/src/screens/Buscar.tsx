@@ -111,7 +111,7 @@ function Fuera({ q, ambito }: { q: string; ambito: Ambito }) {
       const [t1, t2, l, d] = await Promise.all([
         quiere("series") ? api.tmdbBuscar(q, "tv").catch(() => []) : [],
         quiere("peliculas") ? api.tmdbBuscar(q, "movie").catch(() => []) : [],
-        quiere("libros") ? api.librosBuscar(q).catch(() => []) : [],
+        quiere("libros") ? api.librosBuscar(q).then((r) => r.resultados, () => []) : [],
         quiere("musica") ? api.discosFuera(q).catch(() => []) : [],
       ]);
       if (vivo) { setTmdb([...t1, ...t2]); setLibros(l); setDiscos(d); setCargando(false); }

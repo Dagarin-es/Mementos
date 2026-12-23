@@ -10,6 +10,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
@@ -216,8 +218,19 @@ class PlaybackService : MediaLibraryService() {
             val cola = intent.getLongArrayExtra("cola")?.toList().orEmpty()
             if (id > 0) scope.launch {
                 val p = session?.player ?: return@launch
-                if (currentId == id && p.mediaItemCount > 0) {
+                if (p.mediaItemCount == 0) restaurarUltimo(p)
+                if (p.mediaItemCount > 0 && p.currentMediaItem?.mediaId == episodeMediaId(id)) {
                     if (p.isPlaying) p.pause() else p.play()
+                } else if (p.mediaItemCount > 0) {
+                    // Con cola, nunca se sustituye: se salta a él si ya está; si no, se añade (sonando) o entra delante (en pausa)
+                    val k = (0 until p.mediaItemCount).firstOrNull { p.getMediaItemAt(it).mediaId == episodeMediaId(id) }
+                    if (k != null) { p.seekTo(k, C.TIME_UNSET); p.prepare(); p.play() }
+                    else {
+                        val q = queueFor(id, C.TIME_UNSET) ?: return@launch
+                        val nuevo = q.mediaItems.getOrNull(q.startIndex) ?: return@launch
+                        if (p.isPlaying) { p.addMediaItem(nuevo); avisarAnadido(applicationContext) }
+                        else { ponerDelante(p, nuevo, q.startPositionMs); p.prepare(); p.play() }
+                    }
                 } else {
                     val q = (if (id in cola) queueFromIds(cola, id, C.TIME_UNSET) else null) ?: queueFor(id, C.TIME_UNSET) ?: return@launch
                     p.setMediaItems(q.mediaItems, q.startIndex, q.startPositionMs)
@@ -230,8 +243,14 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        // Si el episodio que se está escuchando termina de bajarse, lo que falte se lee del archivo (saltar es inmediato y vale sin red)
+        val origen = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, HostDataSourceFactory(applicationContext.app.ajustes))) { spec ->
+            repo.archivoBajado(spec.uri.toString())?.let { spec.withUri(android.net.Uri.fromFile(it)) } ?: spec
+        }
         val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, HostDataSourceFactory(applicationContext.app.ajustes))))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(origen))
+            // Lo ya escuchado se guarda un rato en memoria: volver atrás no vuelve a pedirlo
+            .setLoadControl(DefaultLoadControl.Builder().setBackBuffer(120_000, true).build())
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
                 true,
@@ -263,8 +282,12 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 apuntarWidget(player)
-                if (isPlaying) { if (playingSince == null) playingSince = android.os.SystemClock.elapsedRealtime() }
-                else { flushListening(currentId, false); saveNow(player); app.ambito.launch { kotlinx.coroutines.delay(3_000); app.sincro.sincronizar(120_000) } }
+                if (isPlaying) {
+                    if (playingSince == null) playingSince = android.os.SystemClock.elapsedRealtime()
+                    if (repo.sonandoDesde == 0L) repo.sonandoDesde = android.os.SystemClock.elapsedRealtime()
+                    descargarLoQueSuena()
+                } else { flushListening(currentId, false); saveNow(player) }
+                sincronizarAlCambiar(player)
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -293,6 +316,7 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
                 loadChaptersAndLike(currentId)
+                if (player.playWhenReady) descargarLoQueSuena()
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -309,6 +333,12 @@ class PlaybackService : MediaLibraryService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         session = MediaLibrarySession.Builder(this, ChapterPlayer(player), LibraryCallback()).setSessionActivity(activity).build()
+        // La sincronización trae otro punto para el episodio que está cargado (p. ej. seguiste en la web): se salta ahí
+        repo.alCambiarPosicion = { id, pos ->
+            scope.launch {
+                if (currentId == id && kotlin.math.abs(player.currentPosition - pos) > 3_000) player.seekTo(pos)
+            }
+        }
         // Cola preparada y en pausa desde el principio: así el widget y el coche enseñan lo real aunque aún no suene nada
         scope.launch { if (player.mediaItemCount == 0) runCatching { restaurarUltimo(player) } }
 
@@ -327,6 +357,25 @@ class PlaybackService : MediaLibraryService() {
                 if (player.isPlaying) { flushListening(currentId, true); saveNow(player) }
             }
         }
+    }
+
+    private var sincroJob: kotlinx.coroutines.Job? = null
+
+    /** Al pausar y al volver a sonar se sincroniza enseguida, para que el punto sea el mismo en el móvil y en la web. */
+    private fun sincronizarAlCambiar(player: Player) {
+        sincroJob?.cancel()
+        sincroJob = app.ambito.launch {
+            kotlinx.coroutines.delay(1_500)
+            val sonando = withContext(Dispatchers.Main) { player.isPlaying }
+            if (!sonando) repo.sonandoDesde = 0
+            app.sincro.sincronizar(if (sonando) 30_000 else 0)
+        }
+    }
+
+    /** El episodio que se escucha se baja entero a la vez (también con datos); se borra al terminarlo. */
+    private fun descargarLoQueSuena() {
+        val id = currentId ?: return
+        scope.launch(Dispatchers.IO) { repo.descargarAlEscuchar(id) }
     }
 
     /** Lo que suena, para los widgets de la pantalla de inicio. */
@@ -427,6 +476,17 @@ class PlaybackService : MediaLibraryService() {
 
         override fun isCommandAvailable(command: Int): Boolean =
             command == Player.COMMAND_SEEK_TO_NEXT || command == Player.COMMAND_SEEK_TO_PREVIOUS || super.isCommandAvailable(command)
+
+        /** Si lo único que cambia es que se añade algo al final de lo que suena, se añade sin cortar el audio. */
+        override fun setMediaItems(mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long) {
+            val n = mediaItemCount
+            if (isPlaying && mediaItems.size == n + 1 && startIndex == currentMediaItemIndex &&
+                (0 until n).all { getMediaItemAt(it).mediaId == mediaItems[it].mediaId }) {
+                addMediaItem(mediaItems.last())
+                return
+            }
+            super.setMediaItems(mediaItems, startIndex, startPositionMs)
+        }
 
         override fun seekToNext() {
             val pos = currentPosition
@@ -745,6 +805,28 @@ class PlaybackService : MediaLibraryService() {
             val ids = mediaItems.map { it.mediaId.episodeIdOrNull() }
             val single = ids.singleOrNull()
             val fromOtherApp = controller.packageName != packageName
+            // Android Auto, con cola: tocar un episodio no la sustituye. Si ya está, se salta a él; si no, se añade al final
+            // cuando hay algo sonando (lo actual sigue) o entra delante cuando está en pausa (lo anterior pasa al final)
+            if (single != null && fromOtherApp && pl != null && pl.mediaItemCount > 0) {
+                val todos = (0 until pl.mediaItemCount).map { pl.getMediaItemAt(it) }.toMutableList()
+                val k = todos.indexOfFirst { it.mediaId == episodeMediaId(single) }
+                if (k >= 0) {
+                    val ep = repo.dao.episode(single)
+                    return@future MediaSession.MediaItemsWithStartPosition(todos, k, if (ep != null && !ep.played) ep.positionMs else 0L)
+                }
+                val q = queueFor(single, C.TIME_UNSET)
+                val nuevo = q?.mediaItems?.getOrNull(q.startIndex)
+                if (nuevo != null) {
+                    val at = pl.currentMediaItemIndex
+                    if (pl.isPlaying) {
+                        avisarAnadido(applicationContext)
+                        return@future MediaSession.MediaItemsWithStartPosition(todos + nuevo, at, pl.currentPosition)
+                    }
+                    val viejo = todos.removeAt(at)
+                    todos.add(at, nuevo); todos.add(viejo)
+                    return@future MediaSession.MediaItemsWithStartPosition(todos, at, q.startPositionMs)
+                }
+            }
             val q = when {
                 // Varios episodios (la app con una cola de Novedades): se respeta ese orden
                 ids.size > 1 && ids.all { it != null } ->
@@ -779,3 +861,16 @@ private val CMD_NEXT_EPISODE = SessionCommand("mementos.nextEpisode", Bundle.EMP
 /** Acción interna del widget de cola: «indice» -1 = reproducir/pausar lo que suena; otro = saltar a ese elemento de la cola. */
 const val ACCION_WIDGET_COLA = "es.dagarin.mementos.WIDGET_COLA"
 const val ACCION_WIDGET_EPISODIO = "es.dagarin.mementos.WIDGET_EPISODIO"
+
+/** Pone [nuevo] como lo que va a sonar y manda lo que estaba al final de la cola (no se pierde nada). */
+fun ponerDelante(p: Player, nuevo: MediaItem, posMs: Long = C.TIME_UNSET) {
+    val at = p.currentMediaItemIndex
+    p.addMediaItem(at, nuevo)
+    p.seekTo(at, posMs)
+    // Lo terminado del todo ya no vuelve
+    if (p.playbackState == Player.STATE_ENDED) p.removeMediaItem(at + 1) else p.moveMediaItem(at + 1, p.mediaItemCount - 1)
+}
+
+fun avisarAnadido(context: android.content.Context) {
+    android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(context, "Añadido a la cola", android.widget.Toast.LENGTH_SHORT).show() }
+}

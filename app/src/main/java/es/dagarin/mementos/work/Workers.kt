@@ -50,7 +50,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val id = inputData.getLong("id", -1)
         val ep = dao.episode(id) ?: return Result.failure()
         // Si mientras esperaba (p. ej. al wifi) lo escuchaste o salió de Novedades, ya no hace falta
-        if (ep.localPath == null && (ep.played || (ep.autoDl && !ep.isNew))) {
+        if (ep.localPath == null && !repo.esPorEscucha(id) && (ep.played || (ep.autoDl && !ep.isNew))) {
             dao.setDownload(id, -1, null)
             return Result.success()
         }
@@ -95,6 +95,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             out.delete()
             tmp.renameTo(out)
             dao.setDownload(id, 100, out.absolutePath)
+            repo.apuntarBajado(ep.audioUrl, out)
             Result.success()
         } catch (e: CancellationException) {
             withContext(NonCancellable) {

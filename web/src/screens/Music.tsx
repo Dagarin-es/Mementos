@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { api, type AlbumM, type ArtistaM, type Cancion, type ListaM } from "../api";
+import { api, type AlbumM, type ArtistaM, type Cancion, type ListaM, duracion, duracionLarga } from "../api";
 import { Back, Calendar as IcoCal, Grid, Heart, QueueNext, Refresh, Rows, Search, Close, Subtitles } from "../icons";
 import { CabAcciones } from "../cabecera";
 import { Calendario } from "./Calendario";
@@ -488,6 +488,13 @@ function Canciones({ canciones, conPista, edicion, reordenar }: {
 }
 
 /** La cola de reproducción (pestaña «En cola» de Música y de Podcasts): lo que suena y lo que viene, con asa para reordenar. */
+/** Lo que dura y, si está empezado, lo que le queda. */
+function Tiempo({ sec, pos, cancion }: { sec: number; pos: number; cancion: boolean }) {
+  if (!sec) return null;
+  const txt = (s: number) => (cancion ? duracion(Math.round(s)) : duracionLarga(Math.max(60, Math.round(s))));
+  return <span className="cola-tiempo small">{txt(sec)}{!cancion && pos > 5 && sec - pos > 5 ? ` · quedan ${txt(sec - pos)}` : ""}</span>;
+}
+
 export function ColaVista({ musica }: { musica: boolean }) {
   const s = P.usePlayer();
   const ro = useReordenar((a, b) => P.moveQueueTo(a, b));
@@ -498,7 +505,7 @@ export function ColaVista({ musica }: { musica: boolean }) {
     <div className="cola-musica">
       <div className="cola-ahora glass">
         <Cover src={P.artwork(s)} alt="" size={72} />
-        <span className="musica-textos"><span className="cola-etq">{s.playing ? "Suena ahora" : "En pausa"}</span><strong>{s.episode.title}</strong><span className="muted small">{s.podcastTitle}</span></span>
+        <span className="musica-textos"><span className="cola-etq">{s.playing ? "Suena ahora" : "En pausa"}</span><strong>{s.episode.title}</strong><span className="muted small">{s.podcastTitle}</span><Tiempo sec={s.duration || s.episode.duration_sec} pos={s.time} cancion={musica} /></span>
       </div>
       {resto.length === 0 ? <p className="muted center-pad">No hay nada a continuación.</p> : (
         <>
@@ -514,7 +521,7 @@ export function ColaVista({ musica }: { musica: boolean }) {
                 <span className="asa" role="button" aria-label="Arrastrar para reordenar" title="Arrastra para reordenar" {...ro.asa(i)}>{ASA_ICONO}</span>
                 <button className="upnext-play" onClick={() => P.playQueueAt(i)} title="Reproducir ahora">
                   <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={36} />
-                  <span><strong>{e.title}</strong><span className="muted small">{e.podcast_title}</span></span>
+                  <span><strong>{e.title}</strong><span className="muted small">{e.podcast_title}</span><Tiempo sec={e.duration_sec} pos={e.played ? 0 : e.position_ms / 1000} cancion={musica} /></span>
                 </button>
                 <button className="icon" onClick={() => P.removeFromQueue(i)} title="Quitar de la cola" aria-label="Quitar de la cola"><Close /></button>
               </li>

@@ -499,7 +499,7 @@ private fun NewsList(
                 }
                 PlayButton(playingThis && s.isPlaying, onClick = {
                     if (playingThis) player.togglePlay() else player.reproducirDesdeVista(ep.id, null, shown.map { it.episode.id }, !corazones)
-                }, loading = playingThis && s.buffering)
+                }, loading = playingThis && s.buffering, soloAnillo = s.yaSono)
                 Box {
                     IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, "Más") }
                     DropdownMenu(expanded = more, onDismissRequest = { more = false }, shape = RoundedCornerShape(18.dp)) {

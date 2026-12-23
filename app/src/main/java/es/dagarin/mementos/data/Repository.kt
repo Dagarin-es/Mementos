@@ -25,6 +25,10 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
 
     /** El episodio que suena ahora (lo pone el servicio de reproducción): su descarga nunca se borra. */
     @Volatile var playingId: Long? = null
+    /** Desde cuándo suena sin pausa (reloj de arranque); 0 = parado o en pausa. Para saber si la sincronización puede moverlo. */
+    @Volatile var sonandoDesde = 0L
+    /** La sincronización trae otro punto para el episodio cargado: el servicio de reproducción salta ahí. */
+    @Volatile var alCambiarPosicion: ((Long, Long) -> Unit)? = null
 
     val podcasts = dao.podcasts()
     val podcastStats = dao.podcastStats()
@@ -139,6 +143,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
             if (e.localPath == null) cancelDownload(e.id)
             else if (ajustes.borrarEscuchados) deleteDownload(e)
         }
+        borrarYaEscuchados()
     }
 
     // ───────── Novedades ─────────
@@ -177,6 +182,11 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         dao.setPlayed(id, true)
         // La fecha de escucha solo cuenta si se escuchó; marcarlo a mano no la guarda
         if (natural) dao.setListenedAt(id, now)
+        // Terminado: lo que se bajó solo para escucharlo, fuera (aunque fuera la segunda vez que se oye)
+        if (natural && esPorEscucha(id)) {
+            porEscucha.edit().remove(id.toString()).apply()
+            dao.episode(id)?.let { if (it.localPath == null) cancelDownload(id) else deleteDownload(it) }
+        }
         deleteTranscript(id)
         cleanDownloads()
     }
@@ -317,6 +327,35 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         )
     }
 
+    // ── Lo que se escucha se baja entero y se borra al terminarlo ──
+    private val porEscucha by lazy { context.getSharedPreferences("porEscucha", Context.MODE_PRIVATE) }
+    private val bajados = java.util.concurrent.ConcurrentHashMap<String, File>()
+
+    /** El archivo ya completo de una dirección de audio (para que el reproductor siga leyendo de él). */
+    fun archivoBajado(url: String): File? = bajados[url]?.takeIf { it.exists() }
+    fun apuntarBajado(url: String, f: File) { bajados[url] = f }
+    fun esPorEscucha(id: Long) = porEscucha.contains(id.toString())
+
+    suspend fun descargarAlEscuchar(id: Long) = withContext(Dispatchers.IO) {
+        val ep = dao.episode(id) ?: return@withContext
+        val local = ep.localPath?.let(::File)?.takeIf { it.exists() }
+        if (local != null) { apuntarBajado(ep.audioUrl, local); return@withContext }
+        if (ep.downloadProgress > 0) return@withContext // ya está bajando
+        porEscucha.edit().putBoolean(id.toString(), ep.played).apply()
+        startDownload(id, auto = false)
+    }
+
+    /** Borra lo bajado solo para escucharlo en cuanto se ha terminado (o se marca como escuchado). */
+    private suspend fun borrarYaEscuchados() {
+        for ((k, v) in porEscucha.all) {
+            val id = k.toLongOrNull() ?: continue
+            if (id == playingId) continue
+            val ep = dao.episode(id)
+            if (ep == null) { porEscucha.edit().remove(k).apply(); continue }
+            if (ep.played && v != true) { porEscucha.edit().remove(k).apply(); if (ep.localPath == null) cancelDownload(id) else deleteDownload(ep) }
+        }
+    }
+
     suspend fun cancelDownload(id: Long) = withContext(Dispatchers.IO) {
         WorkManager.getInstance(context).cancelUniqueWork("dl-$id")
         File(File(context.filesDir, "episodes"), "$id.part").delete()
@@ -324,6 +363,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     }
 
     suspend fun deleteDownload(ep: Episode) = withContext(Dispatchers.IO) {
+        bajados.remove(ep.audioUrl)
         ep.localPath?.let { File(it).delete() }
         dao.setDownload(ep.id, -1, null)
         dao.setAutoDl(ep.id, false)

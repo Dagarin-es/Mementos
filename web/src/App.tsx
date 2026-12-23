@@ -17,7 +17,7 @@ import { Soon } from "./screens/Soon";
 import { Diario } from "./screens/Diario";
 import { usePestanas } from "./tabs";
 import { MusicaPage } from "./screens/Music";
-import { restaurarMusica, stop } from "./player";
+import { restaurarMusica, stop, alAvisar } from "./player";
 import { useCounters } from "./counters";
 import { useTema, iconoUrl } from "./theme";
 import { Book, Film, Gear, Heart, Memento, Mic, Music, QueueNext, Search, Tv } from "./icons";
@@ -42,6 +42,7 @@ export function App() {
 
   useEffect(() => {
     toastListener = setToast;
+    alAvisar((t) => notify(t));
     setUnauthorizedHandler(() => { stop(); setUser(null); });
     api.sesion().then((s) => setUser(s.usuario), () => setUser(null));
   }, []);

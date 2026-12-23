@@ -911,3 +911,6 @@ html.dark .cal-filtros.una-linea .cal-filtro.on { background: var(--accent); }
 html.dark .cal-pildora .cal-tog.on { background: var(--accent); }
 .cola-ahora { box-shadow: var(--g3d-shadow), 0 0 0 1.5px var(--accent); }
 .cola-etq { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+
+/* 0.27: duración en la cola */
+.cola-tiempo { display: block; color: var(--accent-text, var(--accent)); }

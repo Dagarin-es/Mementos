@@ -279,11 +279,15 @@ export function sincronizar(p: Peticion): Promise<{ rev: number; primera: boolea
     const disp = String(p.dispositivo ?? "").slice(0, 80);
     if (!disp) throw new Error("Falta el identificador del dispositivo");
     const app = limpio(p.estado);
+    for (const m of app.diario) if (m.poster?.startsWith("file:")) m.poster = null; // rutas del móvil: aquí no se ven
     const fila = p.rev ? db.prepare("SELECT json FROM sync_bases WHERE device = ? AND rev = ?").get(disp, p.rev) as { json: string } | undefined : undefined;
     let base = fila ? sinDesconocidos(JSON.parse(fila.json) as Estado, p.desconocidos ?? {}) : null;
     // Una app «vacía» que antes tenía cosas es un móvil recién instalado, no alguien que lo ha borrado todo
     if (base && base.podcasts.length > 3 && app.podcasts.length === 0 && app.diario.length === 0) base = null;
     const antes = leerEstado();
+    // Portadas guardadas con la ruta del móvil (0.26): se quitan para que entre la buena
+    for (const m of antes.diario) if (m.poster?.startsWith("file:")) m.poster = null;
+    if (base) for (const m of base.diario) if (m.poster?.startsWith("file:")) m.poster = null;
     const r = fusionar(base, app, antes);
     const sinAplicar = await aplicar(antes, r);
     const rev = Date.now();

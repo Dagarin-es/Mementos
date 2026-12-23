@@ -47,33 +47,49 @@ export function resultadosOpenLibrary(j: any): LibroResultado[] {
 
 const sinDup = (rs: LibroResultado[]) => { const v = new Set<string>(); return rs.filter((r) => { const k = `${r.titulo.toLowerCase()}|${r.autor.toLowerCase()}`; if (v.has(k)) return false; v.add(k); return true; }); };
 
-export async function buscar(q: string): Promise<LibroResultado[]> {
+/** Cómo se pregunta: un ISBN se busca como tal; lo demás, tal cual (en castellano y sin filtro de idioma) y además por el título. */
+export function consultasGoogle(texto: string): { q: string; soloEs: boolean }[] {
+  const isbn = texto.replace(/[\s-]/g, "");
+  if (/^(\d{13}|\d{9}[\dXx])$/.test(isbn)) return [{ q: `isbn:${isbn}`, soloEs: false }];
+  return [{ q: `intitle:${texto}`, soloEs: false }, { q: texto, soloEs: true }, { q: texto, soloEs: false }];
+}
+
+export interface Busqueda { resultados: LibroResultado[]; aviso: string }
+
+export async function buscar(q: string): Promise<Busqueda> {
   const texto = q.trim();
-  if (!texto) return [];
+  if (!texto) return { resultados: [], aviso: "" };
   const out: LibroResultado[] = [];
-  // Primero Google Books en castellano; después sin filtro de idioma: los libros recién salidos o mal catalogados no traen el idioma y el filtro los esconde
-  for (const soloEs of [true, false]) {
+  const fallos = new Map<string, string>();
+  for (const c of consultasGoogle(texto)) {
     try {
       const u = new URL("https://www.googleapis.com/books/v1/volumes");
-      u.searchParams.set("q", texto); u.searchParams.set("maxResults", "20"); u.searchParams.set("printType", "books");
-      if (soloEs) u.searchParams.set("langRestrict", "es");
+      u.searchParams.set("q", c.q); u.searchParams.set("maxResults", "20"); u.searchParams.set("printType", "books");
+      if (c.soloEs) u.searchParams.set("langRestrict", "es");
       const k = claveGoogle(); if (k) u.searchParams.set("key", k);
       const r = await fetch(u, { signal: AbortSignal.timeout(15_000) });
       if (r.ok) out.push(...resultadosGoogle(await r.json()));
-    } catch { /* se sigue con lo demás */ }
+      else fallos.set("Google Books", motivo(r.status));
+    } catch { fallos.set("Google Books", "no responde"); }
   }
   if (out.length < 8) {
     try {
       const u = new URL("https://openlibrary.org/search.json");
-      u.searchParams.set("q", texto); u.searchParams.set("language", "spa"); u.searchParams.set("limit", "20");
-      u.searchParams.set("fields", "key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median");
+      const isbn = texto.replace(/[\s-]/g, "");
+      if (/^(\d{13}|\d{9}[\dXx])$/.test(isbn)) u.searchParams.set("isbn", isbn); else { u.searchParams.set("q", texto); u.searchParams.set("language", "spa"); }
+      u.searchParams.set("limit", "20"); u.searchParams.set("fields", "key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median");
       const r = await fetch(u, { signal: AbortSignal.timeout(15_000) });
       if (r.ok) out.push(...resultadosOpenLibrary(await r.json()));
-    } catch { /* sin más fuentes */ }
+      else fallos.set("Open Library", motivo(r.status));
+    } catch { fallos.set("Open Library", "no responde"); }
   }
-  if (!out.length) throw new Error("No he podido buscar libros ahora mismo (Google Books y Open Library no responden)");
-  return sinDup(out);
+  const aviso = [...fallos].map(([f, m]) => `${f}: ${m}`).join(" · ");
+  if (!out.length && aviso) throw new Error(`No he podido buscar libros. ${aviso}`);
+  return { resultados: sinDup(out), aviso };
 }
+
+/** El porqué en cristiano de un error de una fuente de libros. */
+export const motivo = (codigo: number) => codigo === 429 ? "cupo agotado (error 429); pon tu clave en Ajustes → Libros" : codigo === 400 || codigo === 403 ? `no acepta la clave (error ${codigo})` : `error ${codigo}`;
 
 // ---------- Calibre-Web (OPDS) ----------
 export interface LibroCalibre { extId: string; titulo: string; autor: string; anio: number; poster: string | null; sinopsis: string; leido: boolean }

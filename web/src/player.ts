@@ -65,13 +65,32 @@ function tick(stillPlaying: boolean) {
 }
 
 let lastSaved = 0;
+/** En esta pestaña se ha escuchado o movido algo desde la última vez que se guardó. */
+let movido = false;
+/** El punto puede haber cambiado en el móvil: si aquí aún no se ha avanzado, se toma el del servidor. */
+async function refrescarPosicion() {
+  const ep = state.episode;
+  if (!ep || ep.id < 0) return;
+  const desde = audio.currentTime;
+  try {
+    const e = await api.episodio(ep.id);
+    if (state.episode?.id !== ep.id || Math.abs(audio.currentTime - desde) > 8) return;
+    const pos = (e.played ? 0 : e.position_ms) / 1000;
+    ep.position_ms = e.position_ms; ep.played = e.played;
+    if (pos > 0 && Math.abs(audio.currentTime - pos) > 5 && audio.readyState > 0) { audio.currentTime = pos; set({ time: pos }); }
+  } catch { /* sin conexión: se queda como está */ }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && audio.paused) void refrescarPosicion(); });
 /** `terminado`: escuchado hasta el final (cuenta en las estadísticas; marcar a mano no). */
 function save(force = false, played?: boolean, terminado = false) {
   const ep = state.episode;
   if (!ep || ep.id < 0) return; // las canciones no guardan posición
+  // Sin haber sonado ni movido nada aquí no se guarda: pisaría el punto que venga del móvil
+  if (!movido && !played) return;
   const now = Date.now();
   if (!force && now - lastSaved < 15_000) return;
   lastSaved = now;
+  movido = !audio.paused;
   tick(!audio.paused);
   const escuchado_ms = Math.round(listenedMs);
   listenedMs = 0;
@@ -85,7 +104,7 @@ function save(force = false, played?: boolean, terminado = false) {
 export async function play(ep: Episode, list: Episode[], podcastTitle: string, podcastImage: string | null, desde?: number) {
   // Si ya es el que está cargado, no se recarga: solo se sigue (o se salta al punto pedido)
   if (state.episode?.id === ep.id) { if (desde !== undefined) audio.currentTime = desde; void audio.play().catch(() => {}); return; }
-  if (state.episode) save(true);
+  if (conCola({ ...ep, podcast_title: ep.podcast_title ?? podcastTitle, podcast_image: ep.podcast_image ?? podcastImage }, desde)) return;
   const queue = [...list].filter((e) => e.pub_date >= ep.pub_date).sort((a, b) => a.pub_date - b.pub_date || a.id - b.id);
   let index = queue.findIndex((e) => e.id === ep.id);
   if (index < 0) { queue.unshift(ep); index = 0; }
@@ -99,7 +118,7 @@ export async function play(ep: Episode, list: Episode[], podcastTitle: string, p
 export function playQueue(ep: Episode, lista: Episode[], desde?: number) {
   // Si ya es el que está cargado, no se recarga: solo se sigue (o se salta al punto pedido)
   if (state.episode?.id === ep.id) { if (desde !== undefined) audio.currentTime = desde; void audio.play().catch(() => {}); return; }
-  if (state.episode) save(true);
+  if (conCola(ep, desde)) return;
   const queue = lista.some((e) => e.id === ep.id) ? [...lista] : [ep];
   load(queue, queue.findIndex((e) => e.id === ep.id), ep.podcast_title ?? "", ep.podcast_image ?? null, true, desde);
 }
@@ -109,15 +128,36 @@ export function playQueue(ep: Episode, lista: Episode[], desde?: number) {
  * si no suena nada, empieza normal (con `lista` como cola si viene de Novedades o Corazones).
  */
 export function playKeeping(ep: Episode, lista: Episode[] = [], desde?: number) {
+  if (conCola(ep, desde)) return;
+  return void playQueue(ep, lista.length > 1 ? lista : [ep], desde);
+}
+
+/** Lo que se avisa al usuario (lo pone la aplicación). */
+let avisar: (t: string) => void = () => {};
+export const alAvisar = (f: (t: string) => void) => { avisar = f; };
+
+/**
+ * Habiendo algo cargado, tocar un episodio nunca sustituye la cola: si ya está, se salta a él; si no y suena algo, se añade
+ * al final; si está en pausa, suena el tocado y lo anterior pasa al final. `false` = no había nada (o es el que está).
+ */
+function conCola(ep: Episode, desde?: number): boolean {
   const cur = state.episode;
-  if (!cur || audio.paused || cur.id === ep.id) {
-    if (lista.length > 1) return playQueue(ep, lista, desde);
-    return void playQueue(ep, [ep], desde);
+  if (!cur || cur.id === ep.id) return false;
+  const k = state.queue.findIndex((e, i) => i > state.index && e.id === ep.id);
+  if (k >= 0) { playQueueAt(k - state.index - 1); if (desde !== undefined) seek(desde); return true; }
+  if (!audio.paused) {
+    set({ queue: [...state.queue, ep] });
+    avisar("Añadido a la cola");
+    return true;
   }
   save(true);
   const anterior = { ...cur, position_ms: Math.round(audio.currentTime * 1000) };
-  const resto = state.queue.slice(state.index + 1).filter((x) => x.id !== ep.id && x.id !== cur.id);
-  load([ep, anterior, ...resto], 0, ep.podcast_title ?? "", ep.podcast_image ?? null, true, desde);
+  const q = state.queue.filter((e) => e.id !== ep.id);
+  const i = q.findIndex((e) => e.id === cur.id);
+  if (i < 0) q.splice(state.index, 0, ep);
+  else { q.splice(i, 1, ep); if (!anterior.played) q.push(anterior); }
+  load(q, q.indexOf(ep), ep.podcast_title ?? "", ep.podcast_image ?? null, true, desde);
+  return true;
 }
 
 // ── Novedades → En cola: lo que llega a Novedades se añade solo al final de la cola. Nada se quita solo. ──
@@ -163,6 +203,8 @@ function load(queue: Episode[], index: number, podcastTitle: string, podcastImag
     if (start > 0 && (!audio.duration || start < audio.duration - 5)) audio.currentTime = start;
   }, { once: true });
   audio.playbackRate = state.rate;
+  movido = false;
+  if (desde === undefined && ep.id > 0) { lastSaved = Date.now(); void refrescarPosicion(); }
   if (autoplay) audio.play().catch((e) => set({ error: `No se puede reproducir: ${e.message}`, loading: false }));
   if (ep.has_chapters) {
     api.capitulos(ep.id).then((c) => state.episode?.id === ep.id && set({ chapters: c }), () => {});
@@ -316,10 +358,16 @@ export function shuffleQueue() {
   set({ queue: [...antes, ...mezclar(state.queue.slice(state.index + 1))] });
 }
 
-export const toggle = () => (audio.paused ? audio.play().catch(() => {}) : audio.pause());
+export const toggle = () => {
+  if (!audio.paused) return audio.pause();
+  lastSaved = Date.now(); // que no se guarde antes de saber dónde iba
+  void refrescarPosicion();
+  return audio.play().catch(() => {});
+};
 export const seek = (sec: number) => {
   audio.currentTime = Math.max(0, Math.min(sec, audio.duration || sec));
   set({ time: audio.currentTime });
+  movido = true;
   save(true);
 };
 export const skip = (d: number) => seek(audio.currentTime + d);
@@ -427,7 +475,7 @@ export function stop() {
   set({ episode: null, queue: [], chapters: [], playing: false });
 }
 
-audio.addEventListener("play", () => { set({ playing: true }); if (playingSince === null) playingSince = performance.now(); });
+audio.addEventListener("play", () => { movido = true; set({ playing: true }); if (playingSince === null) playingSince = performance.now(); });
 audio.addEventListener("playing", () => set({ loading: false, playing: true }));
 audio.addEventListener("waiting", () => set({ loading: true }));
 audio.addEventListener("pause", () => { tick(false); set({ playing: false }); save(true); cFlush(); cUltimo = null; });

@@ -133,6 +133,7 @@ export const api = {
   transcripcion: (id: number) => call<LineaTranscripcion[]>("GET", `/api/episodios/${id}/transcripcion`),
   copia: () => call<Record<string, unknown>>("GET", "/api/copia"),
   importarCopia: (copia: unknown) => call<{ podcasts: number; episodios: number; fallidos: string[] }>("POST", "/api/copia", copia),
+  episodio: (id: number) => call<Episode>("GET", `/api/episodios/${id}`),
   capitulos: (id: number) => call<Chapter[]>("GET", `/api/episodios/${id}/capitulos`),
   progreso: (id: number, posicion_ms: number, escuchado?: boolean, keepalive = false, extra: { escuchado_ms?: number; terminado?: boolean } = {}) =>
     call("PUT", `/api/episodios/${id}/progreso`, { posicion_ms, escuchado, ...extra }, { keepalive }),
@@ -156,7 +157,7 @@ export const api = {
   tmdbDetalle: (tipo: TipoMedia, id: number) => call<DetalleTmdb>("GET", `/api/tmdb/${tipo}/${id}`),
   tmdbTemporadaInfo: (id: number, n: number) => call<{ nombre: string; sinopsis: string; fecha: string; poster: string | null; capitulos: number }>("GET", `/api/tmdb/tv/${id}/temporada/${n}/info`),
   tmdbTemporada: (id: number, n: number) => call<CapituloTmdb[]>("GET", `/api/tmdb/tv/${id}/temporada/${n}`),
-  librosBuscar: (q: string) => call<ResultadoLibro[]>("GET", `/api/libros/buscar?q=${encodeURIComponent(q)}`),
+  librosBuscar: (q: string) => call<{ resultados: ResultadoLibro[]; aviso: string }>("GET", `/api/libros/buscar?q=${encodeURIComponent(q)}`),
   discosFuera: (q: string) => call<ResultadoDisco[]>("GET", `/api/fuera/discos?q=${encodeURIComponent(q)}`),
   calibre: () => call<AjustesCalibre>("GET", "/api/libros/calibre"),
   calibreGuardar: (b: Partial<{ url: string; url_fuera: string; usuario: string; clave: string; auto: number }>) => call<AjustesCalibre>("PUT", "/api/libros/calibre", b),

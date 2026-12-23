@@ -2,7 +2,7 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
 import fstatic from "@fastify/static";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { db } from "./db.js";
@@ -243,6 +243,30 @@ app.get("/api/portadas/:f", async (req, reply) => {
   if (!existsSync(ruta)) throw new HttpError(404, "No existe");
   return reply.header("Cache-Control", "private, max-age=604800").type(f.endsWith(".png") ? "image/png" : "image/jpeg").send(readFileSync(ruta));
 });
+/** La app sube las portadas que ha bajado de Calibre-Web, con el mismo nombre que usaría el servidor. */
+const NOMBRE_PORTADA = /^[a-f0-9]{20}\.(jpg|png)$/;
+app.post("/api/portadas/faltan", async (req) => {
+  const l = (body<{ nombres?: unknown }>(req).nombres ?? []) as unknown[];
+  return { faltan: (Array.isArray(l) ? l : []).map(String).filter((n) => NOMBRE_PORTADA.test(n) && !existsSync(join(libros.CARPETA_PORTADAS, n))) };
+});
+app.put("/api/portadas/:f", async (req) => {
+  const f = String((req.params as { f: string }).f);
+  const datos = req.body as Buffer;
+  if (!NOMBRE_PORTADA.test(f) || !Buffer.isBuffer(datos) || datos.length < 100 || !(datos.subarray(0, 2).equals(Buffer.from([0xff, 0xd8])) || datos.subarray(1, 4).toString() === "PNG"))
+    throw new HttpError(400, "No es una imagen");
+  mkdirSync(libros.CARPETA_PORTADAS, { recursive: true });
+  writeFileSync(join(libros.CARPETA_PORTADAS, f), datos);
+  return { ok: true };
+});
+
+// Claves de consulta (TMDB y Google Books): viajan entre la app y la web. Las contraseñas, no. No van en la copia.
+app.get("/api/claves", async (_req, reply) => { reply.header("Cache-Control", "no-store"); return { tmdb: diario.clave(), gbooks: libros.claveGoogle() }; });
+app.put("/api/claves", async (req) => {
+  const b = body<{ tmdb?: unknown; gbooks?: unknown }>(req);
+  if (typeof b.tmdb === "string" && b.tmdb.trim()) diario.guardarClave(b.tmdb);
+  if (typeof b.gbooks === "string" && b.gbooks.trim()) libros.guardarClaveGoogle(b.gbooks);
+  return { ok: true };
+});
 app.get("/api/copia", async (_req, reply) => {
   reply.header("Content-Disposition", `attachment; filename="mementos-copia-${new Date().toISOString().slice(0, 10)}.json"`);
   return store.exportBackup();
@@ -407,6 +431,7 @@ app.post("/api/musica/escucha", async (req) => {
   } catch (e) { throw new HttpError(400, (e as Error).message); }
   return { ok: true };
 });
+app.addContentTypeParser("image/jpeg", { parseAs: "buffer", bodyLimit: 2_100_000 }, (_req, b, done) => done(null, b));
 app.addContentTypeParser("image/png", { parseAs: "buffer", bodyLimit: 2_100_000 }, (_req, b, done) => done(null, b));
 app.post("/api/musica/caratula/:id", async (req) => {
   try { return await musica.subirCaratulaLista((req.params as { id: string }).id, req.body as Buffer); }

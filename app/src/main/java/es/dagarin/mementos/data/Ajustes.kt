@@ -11,6 +11,7 @@ enum class Modo { SISTEMA, CLARO, OSCURO }
 /** Preferencias de la app (en el propio móvil). */
 class Ajustes(context: Context) {
     private val prefs = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
+    private val contexto = context.applicationContext
 
     private val _modo = MutableStateFlow(runCatching { Modo.valueOf(prefs.getString("modo", null) ?: "") }.getOrDefault(Modo.SISTEMA))
     val modo: StateFlow<Modo> = _modo
@@ -115,6 +116,14 @@ class Ajustes(context: Context) {
     var calibreUltima: Long get() = prefs.getLong("calibre.ultima", 0L); set(v) { prefs.edit().putLong("calibre.ultima", v).apply() }
     var calibreDetalle: String get() = prefs.getString("calibre.detalle", "") ?: ""; set(v) { prefs.edit().putString("calibre.detalle", v).apply() }
     /** Clave opcional de Google Books (sin ella se usa el cupo compartido). */
+    val carpetaApp: java.io.File get() = contexto.filesDir
+
+    /** La clave de consulta tal como quedó la última vez que se sincronizó (cifrada), para saber quién la ha cambiado. */
+    fun claveSincronizada(n: String): String = prefs.getString("sync.clave.$n", null)?.let { Secretos.descifrar(it) } ?: ""
+    fun guardarClaveSincronizada(n: String, v: String) {
+        prefs.edit().apply { if (v.isBlank()) remove("sync.clave.$n") else putString("sync.clave.$n", Secretos.cifrar(v)) }.apply()
+    }
+
     var gbooksClave: String
         get() = prefs.getString("gbooks.clave", null)?.let { Secretos.descifrar(it) } ?: ""
         set(v) { prefs.edit().apply { if (v.isBlank()) remove("gbooks.clave") else putString("gbooks.clave", Secretos.cifrar(v.trim())) }.apply() }

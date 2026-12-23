@@ -596,8 +596,17 @@ function LibrosCard() {
       </section>
       <section className="card">
         <h2>Buscar libros (Google Books)</h2>
-        <p className="muted small">La búsqueda de libros en castellano funciona sin configurar nada (Google Books con Open Library de apoyo). Si Google limitara las búsquedas, pega aquí una clave gratuita de la API de Google Books.</p>
-        <p className="small">{gb === null ? "" : gb ? "✓ Hay una clave guardada." : "Sin clave (opcional)."}</p>
+        <p className="muted small">Para buscar libros conviene poner una clave gratuita de Google Books: sin ella Google suele rechazar las búsquedas (error 429) y solo salen los resultados de Open Library.</p>
+        <p className="small"><strong>Cómo conseguirla:</strong></p>
+        <ol className="small">
+          <li>Entra en <a href="https://console.cloud.google.com" target="_blank" rel="noreferrer">console.cloud.google.com</a> con tu cuenta de Google y crea un proyecto.</li>
+          <li>Busca «Books API» y pulsa «Habilitar».</li>
+          <li>Ve a «Credenciales» → «Crear credenciales» → «Clave de API».</li>
+          <li>En «Restricciones de API» marca «Restringir clave» y elige solo «Books API». Si no sale en la lista, falta el paso 2.</li>
+          <li>En «Restricciones de aplicaciones» deja «Ninguna»: si eliges Android o direcciones IP, la búsqueda deja de funcionar.</li>
+          <li>Copia la clave y pégala aquí. Puede tardar unos minutos en empezar a valer. Con la sincronización, basta ponerla en un sitio.</li>
+        </ol>
+        <p className="small">{gb === null ? "" : gb ? "✓ Hay una clave guardada." : "Sin clave."}</p>
         <label>Clave de Google Books<input type="password" value={gbClave} onChange={(e) => setGbClave(e.target.value)} autoComplete="off" /></label>
         <div className="row">
           <button className="primary pill-strong" disabled={!gbClave.trim()} onClick={() => api.googleBooksClave(gbClave).then((r) => { setGb(r.tieneClave); setGbClave(""); })}>Guardar clave</button>

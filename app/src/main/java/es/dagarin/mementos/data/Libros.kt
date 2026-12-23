@@ -42,24 +42,44 @@ class LibrosApi(private val appCtx: Context, private val ajustes: Ajustes, priva
     }
 
     // ---------- Búsqueda ----------
+    /** Fuentes que han fallado en la última búsqueda (vacío = todo bien). */
+    var ultimoAviso = ""
+        private set
+
     suspend fun buscar(q: String): List<ResultadoLibro> = withContext(Dispatchers.IO) {
+        ultimoAviso = ""
         val texto = q.trim(); if (texto.isEmpty()) return@withContext emptyList()
         val out = mutableListOf<ResultadoLibro>()
-        // Primero Google Books en castellano; después sin filtro de idioma: los libros recién salidos o mal catalogados no traen el idioma y el filtro los esconde
-        for (soloEs in listOf(true, false)) runCatching {
-            val b = "https://www.googleapis.com/books/v1/volumes".toHttpUrl().newBuilder().addQueryParameter("q", texto)
+        val fallos = LinkedHashMap<String, String>()
+        val isbn = texto.replace(Regex("[\\s-]"), "")
+        val esIsbn = isbn.matches(Regex("\\d{13}|\\d{9}[\\dXx]"))
+        // Un ISBN se busca como tal; lo demás, por el título y tal cual (en castellano y sin filtro: los recién salidos no traen idioma)
+        val consultas = if (esIsbn) listOf("isbn:$isbn" to false) else listOf("intitle:$texto" to false, texto to true, texto to false)
+        for ((c, soloEs) in consultas) runCatching {
+            val b = "https://www.googleapis.com/books/v1/volumes".toHttpUrl().newBuilder().addQueryParameter("q", c)
                 .addQueryParameter("maxResults", "20").addQueryParameter("printType", "books")
             if (soloEs) b.addQueryParameter("langRestrict", "es")
             ajustes.gbooksClave.takeIf { it.isNotBlank() }?.let { b.addQueryParameter("key", it) }
             out += resultadosGoogle(JSONObject(get(b.build().toString())))
-        }
+        }.onFailure { fallos["Google Books"] = motivo(it) }
         if (out.size < 8) runCatching {
-            val b = "https://openlibrary.org/search.json".toHttpUrl().newBuilder().addQueryParameter("q", texto).addQueryParameter("language", "spa").addQueryParameter("limit", "20")
+            val b = "https://openlibrary.org/search.json".toHttpUrl().newBuilder().addQueryParameter("limit", "20")
                 .addQueryParameter("fields", "key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median")
+            if (esIsbn) b.addQueryParameter("isbn", isbn) else b.addQueryParameter("q", texto).addQueryParameter("language", "spa")
             out += resultadosOpenLibrary(JSONObject(get(b.build().toString())))
-        }
-        if (out.isEmpty()) throw Exception("No he podido buscar libros ahora mismo (Google Books y Open Library no responden)")
+        }.onFailure { fallos["Open Library"] = motivo(it) }
+        ultimoAviso = fallos.entries.joinToString(" · ") { "${it.key}: ${it.value}" }
+        if (out.isEmpty() && ultimoAviso.isNotEmpty()) throw Exception("No he podido buscar libros. $ultimoAviso")
         out.distinctBy { it.titulo.lowercase() + "|" + it.autor.lowercase() }
+    }
+
+    private fun motivo(e: Throwable): String {
+        val t = e.message.orEmpty()
+        return when {
+            "429" in t -> "cupo agotado (error 429); pon tu clave en Ajustes → Series y películas "
+            "400" in t || "403" in t -> "no acepta la clave ($t)"
+            else -> t.ifBlank { "no responde" }
+        }
     }
 
     /** MusicBrainz (solo consulta, para la búsqueda «Fuera»): discos y sencillos con su carátula de Cover Art Archive. */

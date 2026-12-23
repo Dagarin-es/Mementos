@@ -43,6 +43,8 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.dagarin.mementos.app
 import es.dagarin.mementos.playback.QueueEntry
+import es.dagarin.mementos.playback.episodeIdOrNull
+import androidx.compose.runtime.produceState
 
 /** Lo que viene después de lo que suena: tocar salta ahí, el asa reordena y la X quita. Sirve para el diálogo y para la pestaña Cola. */
 @Composable
@@ -69,6 +71,7 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu�
                         Text(if (st.isPlaying) "SUENA AHORA" else "EN PAUSA", color = acento, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                         Text(st.title, maxLines = 3, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                         Text(st.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TiempoCola(st.mediaId.orEmpty(), st.durationMs, if (st.isPlaying) 1 else 0, actual = true)
                     }
                 }
             } else Spacer(Modifier.size(0.dp))
@@ -108,6 +111,7 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu�
                     Column(Modifier.weight(1f)) {
                         Text(q.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                         Text(q.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TiempoCola(q.mediaId, item?.mediaMetadata?.durationMs ?: 0, queue.size)
                     }
                 }
                 IconButton(onClick = { player.removeFromQueue(q.index) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Default.Close, "Quitar de la cola") }
@@ -115,6 +119,32 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu�
             }
         }
     }
+}
+
+/** «1 h 5 min», «12 min», «3:45» si es una canción. */
+fun duracionCola(ms: Long, cancion: Boolean): String {
+    if (cancion) return "%d:%02d".format(ms / 60_000, (ms / 1000) % 60)
+    val min = ((ms + 30_000) / 60_000).coerceAtLeast(1)
+    return if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
+}
+
+/** Lo que dura y, si está empezado, lo que le queda. */
+@Composable
+private fun TiempoCola(mediaId: String, duracionMs: Long, clave: Int, actual: Boolean = false) {
+    val app = LocalContext.current.app
+    val texto by produceState("", mediaId, duracionMs, clave) {
+        val id = mediaId.episodeIdOrNull()
+        if (id == null) { value = if (duracionMs > 0) duracionCola(duracionMs, true) else ""; return@produceState }
+        val ep = app.repo.dao.episode(id) ?: return@produceState
+        val total = if (ep.durationSec > 0) ep.durationSec * 1000L else duracionMs
+        val pos = if (actual && app.player.position() > 0) app.player.position() else if (ep.played) 0L else ep.positionMs
+        value = when {
+            total <= 0 -> ""
+            pos > 5_000 && total - pos > 5_000 -> "${duracionCola(total, false)} · quedan ${duracionCola(total - pos, false)}"
+            else -> duracionCola(total, false)
+        }
+    }
+    if (texto.isNotEmpty()) Text(texto, style = MaterialTheme.typography.labelSmall, color = LocalAcentoTexto.current)
 }
 
 /** Botones de la cola (aleatorio en música, vaciar). */

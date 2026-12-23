@@ -101,6 +101,70 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
         }
     }
 
+    // ── Claves de consulta (TMDB y Google Books): viajan entre la app y el servidor. Las contraseñas, no ──
+    private fun peticion(url: String) = Request.Builder().url(url).header("Cookie", "mementos_sesion=${ajustes.sincroToken}").header("x-mementos", "1")
+
+    private fun sincronizarClaves(b: String) {
+        runCatching {
+            val j = cli.newCall(peticion("$b/api/claves").build()).execute().use { r -> if (!r.isSuccessful) return; JSONObject(r.body!!.string()) }
+            val subir = JSONObject()
+            fun una(nombre: String, local: String, poner: (String) -> Unit) {
+                val remota = j.optString(nombre)
+                val ultima = ajustes.claveSincronizada(nombre)
+                when {
+                    local == remota -> {}
+                    remota.isBlank() -> subir.put(nombre, local)
+                    // Sin clave aquí, o la de aquí es la de la última vez y en la web la han cambiado: se toma la de la web
+                    local.isBlank() || local == ultima -> poner(remota)
+                    else -> subir.put(nombre, local)
+                }
+                ajustes.guardarClaveSincronizada(nombre, subir.optString(nombre).ifBlank { remota.ifBlank { local } })
+            }
+            una("tmdb", ajustes.tmdbClave) { ajustes.tmdbClave = it }
+            una("gbooks", ajustes.gbooksClave) { ajustes.gbooksClave = it }
+            if (subir.length() > 0) cli.newCall(peticion("$b/api/claves").put(subir.toString().toRequestBody(tipoJson)).build()).execute().close()
+        }
+    }
+
+    // ── Portadas de libros bajadas de Calibre-Web: son archivos del móvil, así que se suben y se bajan ──
+    private val nombrePortada = Regex("[a-f0-9]{20}\\.(jpg|png)")
+    private fun carpetaPortadas() = java.io.File(ajustes.carpetaApp, "portadas")
+
+    /** `file:…/portadas/abc.jpg` viaja como `/api/portadas/abc.jpg`; las direcciones de internet, tal cual. */
+    private fun portadaParaServidor(p: String?): String? {
+        if (p == null || !p.startsWith("file:")) return p
+        val n = p.substringAfterLast('/')
+        return if (nombrePortada.matches(n)) "/api/portadas/$n" else null
+    }
+
+    private suspend fun subirPortadas(b: String) {
+        runCatching {
+            val archivos = dao.diarioTodo().mapNotNull { m -> m.poster?.takeIf { it.startsWith("file:") }?.substringAfterLast('/') }
+                .filter { nombrePortada.matches(it) }.map { java.io.File(carpetaPortadas(), it) }.filter { it.exists() }.associateBy { it.name }
+            if (archivos.isEmpty()) return
+            val cuerpo = JSONObject().put("nombres", JSONArray(archivos.keys.toList())).toString().toRequestBody(tipoJson)
+            val faltan = cli.newCall(peticion("$b/api/portadas/faltan").post(cuerpo).build()).execute().use { r ->
+                if (!r.isSuccessful) return
+                JSONObject(r.body!!.string()).getJSONArray("faltan")
+            }
+            for (i in 0 until faltan.length()) {
+                val f = archivos[faltan.getString(i)] ?: continue
+                val tipo = if (f.name.endsWith(".png")) "image/png" else "image/jpeg"
+                cli.newCall(peticion("$b/api/portadas/${f.name}").put(f.readBytes().toRequestBody(tipo.toMediaType())).build()).execute().close()
+            }
+        }
+    }
+
+    private fun bajarPortada(b: String, ruta: String): String? {
+        val n = ruta.substringAfterLast('/')
+        if (!ruta.startsWith("/api/portadas/") || !nombrePortada.matches(n)) return null
+        val f = java.io.File(carpetaPortadas().apply { mkdirs() }, n)
+        if (f.exists()) return f.toURI().toString()
+        return runCatching {
+            cli.newCall(peticion("$b$ruta").build()).execute().use { r -> if (!r.isSuccessful) null else { f.writeBytes(r.body!!.bytes()); f.toURI().toString() } }
+        }.getOrNull()
+    }
+
     // ── La foto de lo que hay en el móvil ──
     private class Foto(val json: JSONObject, val podcasts: Map<String, Podcast>, val episodios: Map<String, Episode>, val diario: Map<String, MediaItemDiario>,
         val listas: Map<String, PodcastList>, val notas: Map<String, Int>)
@@ -140,7 +204,7 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
                     .put("isNew", e.isNew).put("listenedAt", e.listenedAt).put("nota", e.rating).put("cambiado", e.changedAt)
             }))
             .put("diario", JSONArray(diario.map { m ->
-                JSONObject().put("tipo", m.tipo).put("tmdbId", m.tmdbId).put("titulo", m.titulo).put("anio", m.anio).put("poster", m.poster ?: JSONObject.NULL)
+                JSONObject().put("tipo", m.tipo).put("tmdbId", m.tmdbId).put("titulo", m.titulo).put("anio", m.anio).put("poster", portadaParaServidor(m.poster) ?: JSONObject.NULL)
                     .put("sinopsis", m.sinopsis).put("estado", m.estado).put("nota", m.nota).put("comentario", m.comentario).put("vistoEn", m.vistoEn)
                     .put("eps", JSONArray(m.capitulos.sorted())).put("totalEps", m.totalEps).put("liked", m.liked).put("estreno", m.estreno)
                     .put("epsFechas", JSONObject(m.fechas.mapValues { it.value })).put("revistas", JSONArray(m.volverAVer)).put("autor", m.autor).put("extId", m.extId)
@@ -157,6 +221,8 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
 
     private suspend fun hacer() {
         val b = base(ajustes.sincroUrlCasa, ajustes.sincroUrlFuera)
+        sincronizarClaves(b)
+        subirPortadas(b)
         val f = foto()
         val peticion = JSONObject().put("dispositivo", ajustes.sincroDispositivo).put("rev", ajustes.sincroRev).put("estado", f.json)
         if (ajustes.sincroDesconocidos.isNotBlank()) peticion.put("desconocidos", JSONObject(ajustes.sincroDesconocidos))
@@ -168,12 +234,12 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
             if (!r.isSuccessful) throw SincroError("El servidor respondió ${r.code}")
             JSONObject(r.body!!.string())
         }
-        val desconocidos = aplicar(f, res.getJSONObject("estado"))
+        val desconocidos = aplicar(b, f, res.getJSONObject("estado"))
         ajustes.sincroDesconocidos = desconocidos.toString()
         ajustes.sincroRev = res.getLong("rev")
     }
 
-    private suspend fun aplicar(f: Foto, r: JSONObject): JSONObject {
+    private suspend fun aplicar(base: String, f: Foto, r: JSONObject): JSONObject {
         val sinPodcasts = JSONArray()
         val sinEpisodios = JSONArray()
         // 1) Suscripciones
@@ -214,8 +280,14 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
             if (actual.positionMs == pos && actual.played == oido && actual.liked == gusta && actual.isNew == nuevo && actual.listenedAt == fecha && actual.rating == nota) continue
             val tocado = if (antes == null) actual.positionMs > 0 || actual.played || actual.liked || actual.rating > 0
             else actual.positionMs != antes.positionMs || actual.played != antes.played || actual.liked != antes.liked || actual.rating != antes.rating
-            if (tocado || actual.id == repo.playingId) continue
+            // Lo que no se aplica (porque suena o ha cambiado mientras tanto) se avisa: así la próxima vez no pisa lo del servidor
+            val enMarcha = actual.id == repo.playingId && repo.sonandoDesde > 0 && android.os.SystemClock.elapsedRealtime() - repo.sonandoDesde > 10_000
+            val cambiadoAqui = if (actual.id == repo.playingId && antes != null)
+                kotlin.math.abs(actual.positionMs - antes.positionMs) > 15_000 || actual.played != antes.played || actual.liked != antes.liked || actual.rating != antes.rating
+            else tocado
+            if (cambiadoAqui || enMarcha) { sinEpisodios.put(k); continue }
             dao.sincroEpisodio(actual.id, pos, oido, gusta, nuevo, fecha, nota, o?.optLong("cambiado") ?: System.currentTimeMillis())
+            if (actual.id == repo.playingId && pos != actual.positionMs) repo.alCambiarPosicion?.invoke(actual.id, if (oido) 0 else pos)
         }
 
         // 4) Diario
@@ -237,8 +309,9 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
                 revistas = o.optJSONArray("revistas")?.let { a -> (0 until a.length()).map { a.getLong(it) }.joinToString(",") }.orEmpty(),
                 autor = o.optString("autor"), extId = o.optString("extId"),
             )
-            // Las portadas guardadas en el servidor (/api/portadas/…) no se pueden ver desde aquí
-            val limpia = if (nueva.poster?.startsWith("/api/") == true) nueva.copy(poster = ya?.poster) else nueva
+            // Las portadas guardadas en el servidor (/api/portadas/…) se bajan al móvil, con el mismo nombre
+            val p = nueva.poster
+            val limpia = if (p != null && (p.startsWith("/api/") || p.startsWith("file:"))) nueva.copy(poster = bajarPortada(base, p) ?: ya?.poster) else nueva
             if (ya == null) dao.diarioInsert(limpia) else if (limpia != ya) dao.diarioUpdate(limpia)
         }
         for ((k, m) in f.diario) if (k !in fichas && ahora[k] == m) dao.diarioBorrar(m.id)
