@@ -73,6 +73,7 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu√
                         Text(st.podcast, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TiempoCola(st.mediaId.orEmpty(), st.durationMs, if (st.isPlaying) 1 else 0, actual = true)
                     }
+                    IconButton(onClick = { player.removeCurrent() }, modifier = Modifier.size(44.dp).align(Alignment.Top)) { Icon(Icons.Default.Close, "Quitar de la cola") }
                 }
             } else Spacer(Modifier.size(0.dp))
         }

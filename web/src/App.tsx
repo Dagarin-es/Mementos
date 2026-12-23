@@ -17,7 +17,7 @@ import { Soon } from "./screens/Soon";
 import { Diario } from "./screens/Diario";
 import { usePestanas } from "./tabs";
 import { MusicaPage } from "./screens/Music";
-import { restaurarMusica, stop, alAvisar } from "./player";
+import { restaurarMusica, stop, alAvisar, vigilarCola } from "./player";
 import { useCounters } from "./counters";
 import { useTema, iconoUrl } from "./theme";
 import { Book, Film, Gear, Heart, Memento, Mic, Music, QueueNext, Search, Tv } from "./icons";
@@ -74,7 +74,7 @@ const TITULOS: Record<string, { nombre: string; icono: React.ReactNode }> = {
 function Shell({ route, user, onLogout, toast, clearToast }: {
   route: string; user: string; onLogout: () => void; toast: string | null; clearToast: () => void;
 }) {
-  useEffect(() => { restaurarMusica(); }, []);
+  useEffect(() => { restaurarMusica(); return vigilarCola(); }, []);
   const counters = useCounters();
   const tema = useTema();
   const [, section, arg, arg2] = route.split("/");

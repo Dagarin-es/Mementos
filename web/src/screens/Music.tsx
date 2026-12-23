@@ -506,6 +506,7 @@ export function ColaVista({ musica }: { musica: boolean }) {
       <div className="cola-ahora glass">
         <Cover src={P.artwork(s)} alt="" size={72} />
         <span className="musica-textos"><span className="cola-etq">{s.playing ? "Suena ahora" : "En pausa"}</span><strong>{s.episode.title}</strong><span className="muted small">{s.podcastTitle}</span><Tiempo sec={s.duration || s.episode.duration_sec} pos={s.time} cancion={musica} /></span>
+        <button className="icon cola-quitar" onClick={P.removeCurrent} title="Quitar de la cola" aria-label="Quitar de la cola"><Close /></button>
       </div>
       {resto.length === 0 ? <p className="muted center-pad">No hay nada a continuación.</p> : (
         <>

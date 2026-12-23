@@ -237,11 +237,13 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     private fun conCola(c: MediaController, id: Long, startMs: Long?) {
         val mid = episodeMediaId(id)
         val k = (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == mid }
-        if (k != null) {
+        if (k != null && k > c.currentMediaItemIndex) {
             playQueueIndex(k)
             if (startMs != null) c.seekTo(startMs)
             return
         }
+        // Si había quedado por detrás (ya no se ve en la cola), se trata como uno nuevo
+        if (k != null && k != c.currentMediaItemIndex) c.removeMediaItem(k)
         if (c.isPlaying) {
             c.addMediaItem(idItem(id))
             avisarAnadido(context)
@@ -256,7 +258,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     /** Lo que pasará al tocar [id]: `true` = solo se añade a la cola (lo que suena sigue). */
     fun soloSeAnadira(id: Long): Boolean {
         val c = controller ?: return false
-        return c.isPlaying && (0 until c.mediaItemCount).none { c.getMediaItemAt(it).mediaId == episodeMediaId(id) }
+        return c.isPlaying && (c.currentMediaItemIndex + 1 until c.mediaItemCount).none { c.getMediaItemAt(it).mediaId == episodeMediaId(id) }
     }
 
     /** Botón «Reproducir» de la vista previa y de las listas. Sin cola, empieza normal (con [cola] si viene de Novedades o Corazones). */
@@ -382,19 +384,18 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         val cur = c.currentMediaItemIndex
         if (cur + 1 < c.mediaItemCount) c.removeMediaItems(cur + 1, c.mediaItemCount)
     }
-    /** Salta ahora a ese punto de la cola. */
+    /** Salta ahora a ese punto de la cola: lo demás conserva su orden y lo que sonaba pasa al final (lo hace el servicio). */
     fun playQueueIndex(index: Int) = withController { c ->
         if (index !in 0 until c.mediaItemCount) return@withController
         val cur = c.currentMediaItemIndex
-        if (c.mediaItemCount > 1 && cur in 0 until c.mediaItemCount && index != cur) {
-            // Lo que sonaba no desaparece: queda el primero de lo que viene, en el punto donde iba, para seguir cuando termine el nuevo
-            retomar[c.getMediaItemAt(cur).mediaId] = c.currentPosition
-            c.seekTo(index, C.TIME_UNSET)
-            val nuevo = c.currentMediaItemIndex
-            c.moveMediaItem(cur, if (cur < nuevo) nuevo else nuevo + 1)
-        } else c.seekTo(index, C.TIME_UNSET)
-        c.play()
+        if (index == cur) { c.play(); return@withController }
+        // Las canciones no guardan posición en la base de datos: se recuerda aquí para cuando vuelvan a sonar
+        c.currentMediaItem?.takeIf { it.mediaId.startsWith("song:") }?.let { retomar[it.mediaId] = c.currentPosition }
+        c.sendCustomCommand(CMD_SALTAR, android.os.Bundle().apply { putInt("indice", index) })
     }
+
+    /** La X de «Suena ahora»: quita lo cargado (lo hace el servicio). */
+    fun removeCurrent() = withController { it.sendCustomCommand(CMD_QUITAR_ACTUAL, android.os.Bundle.EMPTY) }
 
     fun position(): Long = controller?.currentPosition ?: 0L
     fun togglePlay() = withController { if (it.isPlaying) it.pause() else it.play() }

@@ -1,5 +1,6 @@
 package es.dagarin.mementos.data
 
+import es.dagarin.mementos.playback.ColaGuardada
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -237,6 +238,40 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
         val desconocidos = aplicar(b, f, res.getJSONObject("estado"))
         ajustes.sincroDesconocidos = desconocidos.toString()
         ajustes.sincroRev = res.getLong("rev")
+        sincronizarCola(b)
+    }
+
+    // ── La cola de podcasts: viaja aparte y gana el último cambio ──
+    private val colaPrefs get() = ajustes.prefsCola
+
+    /** Cuando cambia la cola (o empieza a sonar algo): solo se manda ella, sin esperar a la sincronización completa. */
+    suspend fun sincronizarSoloCola() {
+        if (!conectado) return
+        cerrojo.withLock { runCatching { withContext(Dispatchers.IO) { sincronizarCola(base(ajustes.sincroUrlCasa, ajustes.sincroUrlFuera)) } } }
+    }
+
+    private suspend fun sincronizarCola(b: String) {
+        runCatching {
+            val feeds = dao.podcastsNow().associate { it.id to it.feedUrl }
+            val at = ColaGuardada.at(colaPrefs)
+            val items = JSONArray()
+            for (id in ColaGuardada.visibles(colaPrefs)) {
+                val e = dao.episode(id) ?: continue
+                items.put(JSONObject().put("feed", feeds[e.podcastId] ?: continue).put("guid", e.guid))
+            }
+            val cuerpo = JSONObject().put("at", at).put("items", items).toString().toRequestBody(tipoJson)
+            val res = cli.newCall(peticion("$b/api/cola").post(cuerpo).build()).execute().use { r -> if (!r.isSuccessful) return; JSONObject(r.body!!.string()) }
+            val suya = res.optLong("at")
+            // Si mientras tanto ha cambiado aquí, se queda lo de aquí
+            if (suya <= at || ColaGuardada.at(colaPrefs) != at) return
+            val l = lista(res, "items")
+            val porFeed = dao.podcastsNow().associate { it.feedUrl to it.id }
+            val ids = l.mapNotNull { o -> porFeed[o.optString("feed")]?.let { dao.episodeByGuid(it, o.optString("guid"))?.id } }
+            // Si no conozco ninguno (aún no se han actualizado esos podcasts), se reintenta la próxima vez
+            if (ids.isEmpty() && l.isNotEmpty()) return
+            val cargar = repo.colaRemota
+            if (cargar == null) ColaGuardada.poner(colaPrefs, ids, suya) else cargar(ids, suya)
+        }
     }
 
     private suspend fun aplicar(base: String, f: Foto, r: JSONObject): JSONObject {

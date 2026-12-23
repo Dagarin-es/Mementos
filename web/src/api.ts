@@ -133,6 +133,7 @@ export const api = {
   transcripcion: (id: number) => call<LineaTranscripcion[]>("GET", `/api/episodios/${id}/transcripcion`),
   copia: () => call<Record<string, unknown>>("GET", "/api/copia"),
   importarCopia: (copia: unknown) => call<{ podcasts: number; episodios: number; fallidos: string[] }>("POST", "/api/copia", copia),
+  cola: (datos: { at: number; items: { id: number }[] }) => call<{ at: number; episodios: Episode[] }>("POST", "/api/cola", datos),
   episodio: (id: number) => call<Episode>("GET", `/api/episodios/${id}`),
   capitulos: (id: number) => call<Chapter[]>("GET", `/api/episodios/${id}/capitulos`),
   progreso: (id: number, posicion_ms: number, escuchado?: boolean, keepalive = false, extra: { escuchado_ms?: number; terminado?: boolean } = {}) =>

@@ -20,6 +20,7 @@ import * as jellyfin from "./jellyfin.js";
 import * as libros from "./libros.js";
 import * as mementos from "./mementos.js";
 import * as sync from "./sync.js";
+import * as cola from "./cola.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const COOKIE = "mementos_sesion";
@@ -292,6 +293,8 @@ app.post("/api/copia", async (req) => {
     throw new HttpError(400, (e as Error).message);
   }
 });
+// La cola de podcasts: manda la suya y recibe la que queda (la del último cambio).
+app.post("/api/cola", async (req, reply) => { reply.header("Cache-Control", "no-store"); return cola.poner(body<{ at?: number; items?: unknown }>(req)); });
 app.post("/api/sync", { bodyLimit: 40 * 1024 * 1024 }, async (req) => {
   try {
     return await sync.sincronizar(body<sync.Peticion>(req));

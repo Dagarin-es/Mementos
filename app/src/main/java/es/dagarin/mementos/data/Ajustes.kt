@@ -117,6 +117,8 @@ class Ajustes(context: Context) {
     var calibreDetalle: String get() = prefs.getString("calibre.detalle", "") ?: ""; set(v) { prefs.edit().putString("calibre.detalle", v).apply() }
     /** Clave opcional de Google Books (sin ella se usa el cupo compartido). */
     val carpetaApp: java.io.File get() = contexto.filesDir
+    /** Donde se guarda la cola de reproducción. */
+    val prefsCola get() = contexto.getSharedPreferences("playback", Context.MODE_PRIVATE)
 
     /** La clave de consulta tal como quedó la última vez que se sincronizó (cifrada), para saber quién la ha cambiado. */
     fun claveSincronizada(n: String): String = prefs.getString("sync.clave.$n", null)?.let { Secretos.descifrar(it) } ?: ""

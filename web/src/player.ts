@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { api, type Cancion, type Chapter, type Episode } from "./api";
 import { ponerNotaCancion } from "./notas";
+import { saltarA, sinActual } from "./cola";
 
 export interface PlayerState {
   episode: Episode | null;
@@ -145,18 +146,20 @@ function conCola(ep: Episode, desde?: number): boolean {
   if (!cur || cur.id === ep.id) return false;
   const k = state.queue.findIndex((e, i) => i > state.index && e.id === ep.id);
   if (k >= 0) { playQueueAt(k - state.index - 1); if (desde !== undefined) seek(desde); return true; }
+  // Si había quedado por detrás (ya no se ve en la cola), se trata como uno nuevo
+  const limpia = state.queue.filter((e) => e.id !== ep.id);
+  const i = limpia.findIndex((e) => e.id === cur.id);
   if (!audio.paused) {
-    set({ queue: [...state.queue, ep] });
+    set({ queue: [...limpia, ep], index: i });
     avisar("Añadido a la cola");
     return true;
   }
   save(true);
   const anterior = { ...cur, position_ms: Math.round(audio.currentTime * 1000) };
-  const q = state.queue.filter((e) => e.id !== ep.id);
-  const i = q.findIndex((e) => e.id === cur.id);
-  if (i < 0) q.splice(state.index, 0, ep);
-  else { q.splice(i, 1, ep); if (!anterior.played) q.push(anterior); }
-  load(q, q.indexOf(ep), ep.podcast_title ?? "", ep.podcast_image ?? null, true, desde);
+  const q = [...limpia];
+  q.splice(i, 1, ep);
+  if (!anterior.played) q.push(anterior);
+  load(q, i, ep.podcast_title ?? "", ep.podcast_image ?? null, true, desde);
   return true;
 }
 
@@ -254,17 +257,104 @@ export function moveQueueTo(desde: number, hasta: number) {
 export function clearQueue() {
   set({ queue: state.queue.slice(0, state.index + 1) });
 }
-/** Salta ahora a un punto de la cola (posición dentro de «a continuación»). */
+/** Salta ahora a un punto de la cola (posición dentro de «a continuación»): lo que sonaba pasa al final. */
 export function playQueueAt(i: number) {
   const k = state.index + 1 + i;
   if (k <= state.index || k >= state.queue.length) return;
   save(true);
-  const ep = state.queue[k], cur = state.episode;
-  if (!cur || cur.id === ep.id) return void load(state.queue, k, state.podcastTitle, state.podcastImage, true);
-  // Lo que sonaba no desaparece: queda el primero de lo que viene, en el punto donde iba
-  const anterior = { ...cur, position_ms: Math.round(audio.currentTime * 1000) };
-  const resto = state.queue.slice(state.index + 1).filter((x) => x.id !== ep.id && x.id !== cur.id);
-  load([ep, anterior, ...resto], 0, ep.podcast_title ?? state.podcastTitle, ep.podcast_image ?? state.podcastImage, true);
+  const cur = state.episode;
+  if (!cur || cur.id === state.queue[k].id) return void load(state.queue, k, state.podcastTitle, state.podcastImage, true);
+  const n = saltarA(state.queue, state.index, k, { ...cur, position_ms: Math.round(audio.currentTime * 1000) });
+  const ep = n.cola[n.index];
+  load(n.cola, n.index, ep.podcast_title ?? state.podcastTitle, ep.podcast_image ?? state.podcastImage, true);
+}
+
+/** La X de «Suena ahora»: guarda el punto y lo quita. Si hay más, queda cargado el siguiente en pausa; si no, nada. */
+export function removeCurrent() {
+  if (!state.episode) return;
+  const eraPodcast = state.episode.id > 0;
+  elegirSiguiente();
+  const n = sinActual(state.queue, state.index);
+  if (!n) {
+    stop();
+    if (eraPodcast) { marcarCola("", Date.now()); sincronizarCola(); }
+    return;
+  }
+  save(true);
+  audio.pause();
+  load(n.cola, n.index, state.podcastTitle, state.podcastImage, false);
+}
+
+// ── La cola de podcasts se comparte con el móvil: gana el último cambio ──
+const COLA_AT = "mementos-cola-at", COLA_FIRMA = "mementos-cola-firma";
+const leer = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+function marcarCola(firma: string, at: number) { try { localStorage.setItem(COLA_FIRMA, firma); localStorage.setItem(COLA_AT, String(at)); } catch { /* sin almacenamiento */ } }
+const colaAt = () => Number(leer(COLA_AT)) || 0;
+/** Lo que se ve de la cola: lo cargado y lo de detrás. `null` si ahora mismo no hay un podcast cargado. */
+const visibles = () => (state.episode && state.episode.id > 0 ? state.queue.slice(state.index).map((e) => e.id) : null);
+
+let colaEspera: ReturnType<typeof setTimeout> | null = null;
+let trayendo = false, aplicando = false;
+export function sincronizarCola(dentroDe = 800) {
+  if (colaEspera) clearTimeout(colaEspera);
+  colaEspera = setTimeout(() => void enviarCola(), dentroDe);
+}
+async function enviarCola() {
+  if (trayendo) return void sincronizarCola();
+  trayendo = true;
+  try {
+    const ids = visibles();
+    const antes = colaAt();
+    // Sin podcast cargado solo se manda algo si se vació a propósito
+    const vaciada = leer(COLA_FIRMA) === "";
+    const r = await api.cola({ at: ids || vaciada ? antes : 0, items: (ids ?? []).map((id) => ({ id })) });
+    if (colaAt() !== antes) return void sincronizarCola();
+    aplicarCola(r.at, r.episodios);
+  } catch { /* sin conexión: se reintenta con el siguiente cambio */ } finally {
+    trayendo = false;
+  }
+}
+/** Carga (en pausa) la cola que llega, si es más reciente o si aquí no hay nada puesto. Nunca corta lo que suena. */
+function aplicarCola(at: number, eps: Episode[]) {
+  if (!audio.paused) return;
+  const vacio = !state.episode;
+  const esMusica = !!state.episode && state.episode.id < 0;
+  if (esMusica && at <= musicaAt()) return;
+  if (!vacio && at <= colaAt()) return;
+  if (vacio && at < colaAt()) return;
+  if (!eps.length) {
+    if (!vacio && !esMusica) stop();
+    marcarCola("", at);
+    return;
+  }
+  const primero = eps[0];
+  aplicando = true;
+  try {
+    marcarCola(eps.map((e) => e.id).join(","), at);
+    if (state.episode?.id === primero.id) set({ queue: [...state.queue.slice(0, state.index), state.episode, ...eps.slice(1)] });
+    else load(eps, 0, primero.podcast_title ?? "", primero.podcast_image ?? null, false);
+  } finally {
+    aplicando = false;
+  }
+}
+listeners.add(() => {
+  if (aplicando) return;
+  const ids = visibles();
+  if (!ids) return;
+  const firma = ids.join(",");
+  const antes = leer(COLA_FIRMA);
+  if (firma === antes) return;
+  marcarCola(firma, antes === null ? 1 : Date.now());
+  sincronizarCola();
+});
+/** Al abrir la web, al volver a ella y cada medio minuto en reposo: lo que se haya cambiado en el móvil. */
+export function vigilarCola() {
+  const mirar = () => { if (!document.hidden) sincronizarCola(100); };
+  mirar();
+  document.addEventListener("visibilitychange", mirar);
+  window.addEventListener("focus", mirar);
+  const cada = setInterval(() => { if (audio.paused) mirar(); }, 30_000);
+  return () => { clearInterval(cada); document.removeEventListener("visibilitychange", mirar); window.removeEventListener("focus", mirar); };
 }
 
 // ── Música: una canción se trata como un «episodio» con número negativo (no se guarda posición ni corazón) ──
@@ -378,10 +468,15 @@ export function setRate(r: number) {
 }
 export function next() {
   elegirSiguiente();
-  if (state.index + 1 < state.queue.length) {
-    save(true);
-    load(state.queue, state.index + 1, state.podcastTitle, state.podcastImage, true);
-  }
+  if (state.index + 1 >= state.queue.length) return;
+  save(true);
+  const cur = state.episode;
+  const acabado = audio.duration > 0 && audio.currentTime > audio.duration - 20;
+  // Un podcast que se salta sin terminar pasa al final; las canciones siguen como en cualquier reproductor
+  if (cur && cur.id > 0 && !acabado) {
+    const n = saltarA(state.queue, state.index, state.index + 1, { ...cur, position_ms: Math.round(audio.currentTime * 1000) });
+    load(n.cola, n.index, state.podcastTitle, state.podcastImage, true);
+  } else load(state.queue, state.index + 1, state.podcastTitle, state.podcastImage, true);
 }
 export function prev() {
   if (audio.currentTime > 5 || state.index === 0) return seek(0);
@@ -475,10 +570,16 @@ export function stop() {
   set({ episode: null, queue: [], chapters: [], playing: false });
 }
 
-audio.addEventListener("play", () => { movido = true; set({ playing: true }); if (playingSince === null) playingSince = performance.now(); });
+audio.addEventListener("play", () => {
+  movido = true; set({ playing: true }); if (playingSince === null) playingSince = performance.now();
+  // Lo que suena es lo que manda
+  const ids = visibles();
+  if (ids) { marcarCola(ids.join(","), Date.now()); sincronizarCola(1500); }
+  else if (state.episode) guardarMusica(true);
+});
 audio.addEventListener("playing", () => set({ loading: false, playing: true }));
 audio.addEventListener("waiting", () => set({ loading: true }));
-audio.addEventListener("pause", () => { tick(false); set({ playing: false }); save(true); cFlush(); cUltimo = null; });
+audio.addEventListener("pause", () => { tick(false); set({ playing: false }); save(true); cFlush(); cUltimo = null; if (visibles()) sincronizarCola(1500); });
 audio.addEventListener("seeking", () => { cUltimo = null; });
 audio.addEventListener("durationchange", () => isFinite(audio.duration) && set({ duration: audio.duration }));
 let lastChapter: Chapter | null = null;
@@ -525,7 +626,10 @@ function guardarMusica(ya = false) {
     if (c && cola.length < 500) { if (i === state.index) indice = cola.length; cola.push(c); }
   });
   if (!cola.length) return;
-  try { localStorage.setItem(CLAVE_MUSICA, JSON.stringify({ cola, indice, t: Math.round(audio.readyState >= 1 ? audio.currentTime : state.time), shuffle: state.shuffle })); } catch { /* sin almacenamiento */ }
+  try { localStorage.setItem(CLAVE_MUSICA, JSON.stringify({ at: audio.paused ? musicaAt() : ahora, cola, indice, t: Math.round(audio.readyState >= 1 ? audio.currentTime : state.time), shuffle: state.shuffle })); } catch { /* sin almacenamiento */ }
+}
+function musicaAt(): number {
+  try { return Number((JSON.parse(localStorage.getItem(CLAVE_MUSICA) ?? "null") as { at?: number } | null)?.at) || 0; } catch { return 0; }
 }
 /** Al abrir la web: deja lista, sin arrancar, la última música que sonaba (si lo último fue música). */
 export function restaurarMusica() {
