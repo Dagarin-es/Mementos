@@ -108,7 +108,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   else if (seccion === "series") page = <Diario tipo="tv" />;
   else if (seccion === "libros") page = <Diario tipo="book" />;
   else if (seccion === "peliculas") page = <Diario tipo="movie" />;
-  else if (seccion === "mementos") page = <Mementos />;
+  else if (seccion === "mementos") page = <Mementos user={user} />;
   else if (seccion !== "podcasts") page = <Soon seccion={SECCIONES.find((s) => s.id === seccion)!.nombre} musicaConfigurada={musicaOk} />;
   else page = <Home />;
 

@@ -1,5 +1,28 @@
 # Cambios
 
+## 0.27.0 — 23 dic 2026
+**Mementos**
+- 22 fichas nuevas: ahora hay **40**.
+- **Anécdotas de la Wikipedia** sobre lo que has visto, leído o escuchado (sin red, salen solo las curiosidades propias).
+- Encabezado «Los Mementos de <tu usuario>» (sin servidor, «Mis Mementos»).
+- **Compartir como imagen** genera ahora una imagen larga con las fichas que estás viendo, tal como se ven.
+
+**Reproducción**
+- Al poner un episodio se **descarga entero**, también con datos móviles (app). Se borra al terminar de escucharlo; las descargas a mano se respetan.
+- Ya no vuelve el icono de descarga al moverte por la barra.
+- Pulsar algo que no está en la cola ya no borra lo que había: si está sonando, se añade al final; si está en pausa, suena y lo anterior pasa al final.
+- En cola: se ve la duración y, si está empezado, lo que queda.
+- Android Auto: carátula más arriba y pequeña, para que no la tapen el título y los botones.
+
+**Sincronización**
+- Arreglado el punto de escucha entre móvil y web.
+- Las portadas de los libros de Calibre-Web se ven en la web.
+- Las claves de TMDB y Google Books viajan entre app y web (contraseñas y sesiones, no).
+
+**Libros**
+- La búsqueda avisa si Google Books falla y busca también por título e ISBN.
+- Tutorial en Ajustes → Libros para sacar la clave de Google Books.
+
 ## 0.26.0 — 22 dic 2026
 **Mementos** (nueva pantalla, app y web)
 - Eliges qué recordar (series, películas, podcasts, música, libros) y de cuándo (semana, mes, año o fechas a medida; por defecto el mes anterior y, en diciembre, el año).

@@ -1,7 +1,7 @@
-# Pantalla «Mementos»: diseño (decidido el 22-dic-2026, programada en la 0.26.0)
+# Pantalla «Mementos»: diseño (decidido el 22-dic-2026, programada en la 0.26.0, ampliada en la 0.27.0)
 
 Resumen tipo «Wrapped» de lo visto, escuchado y leído. En **la app y la web**, con las mismas cifras (con la sincronización activada). Código: `web/src/mementos/`.
-Sin hacer todavía: Wikipedia, historial de Navidrome, páginas de libros y categoría de podcasts.
+Sin hacer todavía: historial de Navidrome, páginas de libros y categoría de podcasts.
 Maquetas (datos de ejemplo): https://claude.ai/artifact/EhVrqrE96e4npLpBP1TnWc · copia de los fuentes en esta carpeta (`*.dc.html`).
 
 ## Elegir
@@ -13,15 +13,16 @@ Una plantilla por bloque, en este orden, sin repetir la de la vez anterior. Toda
 
 | Bloque | Plantillas |
 |---|---|
-| Portada | Mesa, Revista, Fotomaton |
-| Cifras | Cifras, Mosaico (solo año), Estanteria, Podio |
-| Fechas | Cuerda, Entradas, Cielo, Metro |
-| Curiosidad | Vuelta, Periodico, Adivina, Fichero |
-| Cierre | Cajon, Ticket, Casete |
+| Portada | Mesa, Revista, Fotomaton, Cartel, Postal, Corcho, Marquesina |
+| Cifras | Cifras, Mosaico (solo año), Estanteria, Podio, Marcador, Anillos, Etiqueta, Carrera, Equivale, Cromos |
+| Fechas | Cuerda, Entradas, Cielo, Metro, Calendario, Cuaderno, Negativos, Chat, Extremos |
+| Curiosidad | Vuelta, Periodico, Adivina, Fichero, Enciclopedia, Postits, Titular, Duelo |
+| Cierre | Cajon, Ticket, Casete, Carta, Diploma, Pasaporte |
 
 - Periodo corto (semana): 3 pantallas (portada, cifras, cierre).
 - Si un bloque no tiene datos suficientes, se salta.
-- «Compartir como imagen» entra en la primera versión.
+- «Compartir como imagen»: imagen larga con las fichas que se están viendo y el encabezado «Los Mementos de <usuario>».
+- Anécdotas de la Wikipedia en castellano (sin IA).
 - Color: tonos derivados del acento elegido. Con el acento 2A (sin color) hará falta un tono de respaldo.
 
 ## Datos: cómo se resuelve cada hueco

@@ -16,7 +16,16 @@ async function compartir(png: string) {
   a.href = png; a.download = fichero.name; a.click();
 }
 
-export function Mementos() {
+/** Las carátulas de otros sitios se piden al servidor, que sí puede leerlas. */
+async function traer(url: string): Promise<string | false> {
+  if (url.startsWith("data:") || new URL(url, location.href).origin === location.origin) return false;
+  const r = await fetch("/api/imagen?u=" + encodeURIComponent(url));
+  if (!r.ok) return false;
+  const blob = await r.blob();
+  return new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(String(l.result)); l.onerror = () => ok(false); l.readAsDataURL(blob); });
+}
+
+export function Mementos({ user }: { user: string }) {
   const tema = useTema();
-  return <PantallaMementos fuente={api.mementos} acento={acentoDeIcono(tema.icono)} compartir={compartir} />;
+  return <PantallaMementos fuente={api.mementos} acento={acentoDeIcono(tema.icono)} compartir={compartir} nombre={user} traer={traer} />;
 }

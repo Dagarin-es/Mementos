@@ -114,3 +114,18 @@
 @keyframes m-gira { to { rotate: 1turn; } }
 @supports (animation-timeline: view()) { .m-sube { animation: m-sube both ease-out; animation-timeline: view(); animation-range: entry 0% entry 55%; } }
 @media (prefers-reduced-motion: reduce) { .mementos * { animation: none !important; transition: none !important; } }
+.m-titulo { text-align: center; padding: 14px 10px 8px; border-radius: 24px; background: var(--a); color: var(--tinta); }
+.mementos .m-titulo h1 { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 900; letter-spacing: -.02em; }
+.m-titulo span { font-size: 24px; }
+.m-elegir > .m-titulo { margin-bottom: 16px; }
+.m-solo-captura { display: none; }
+.m-captura .m-solo-captura { display: block; }
+.m-captura, .m-captura * { animation: none !important; transition: none !important; }
+.m-captura .m-titulo { border-radius: 0; }
+.m-chincheta { position: absolute; top: -8px; left: calc(50% - 9px); width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 3px 5px #0007, inset -3px -3px 5px #0005; }
+.m-bombillas { height: 22px; background: radial-gradient(circle, #FFE9A8 0 6px, #ffb63b55 7px, transparent 9px) 0 0 / 24px 22px repeat-x; }
+.m-digito { display: grid; place-items: center; width: 30px; height: 46px; border-radius: 5px; background: linear-gradient(#1d2b22 0 49%, #000 49% 51%, #16211a 51%); font: 900 30px ui-monospace, Menlo, monospace; }
+.m-punto { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; }
+.m-mini-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 6px; text-align: center; }
+.m-mini-cal span { border-radius: 50%; aspect-ratio: 1; display: grid; place-items: center; }
+.m-carrete { margin: 16px 22px 0; padding: 6px 26px; background: radial-gradient(#F4EEDF 0 4px, transparent 5px) left 6px top 0 / 12px 24px repeat-y, radial-gradient(#F4EEDF 0 4px, transparent 5px) right 6px top 0 / 12px 24px repeat-y, #241c17; }

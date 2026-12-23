@@ -1,6 +1,6 @@
 {
   "name": "@mementos/web",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,13 +10,14 @@
     "build:app": "vite build -c vite.app.config.ts"
   },
   "devDependencies": {
+    "@fontsource/caveat": "^5.2.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "modern-screenshot": "^4.7.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.5",
-    "@fontsource/caveat": "^5.2.8"
+    "vite": "^8.4.5"
   }
 }

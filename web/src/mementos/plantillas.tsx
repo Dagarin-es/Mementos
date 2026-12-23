@@ -1,5 +1,6 @@
-// Las 19 plantillas (maquetas en diseno/mementos/). Todas reciben el mismo resumen.
+// Las plantillas 1 a 18 (maquetas en diseno/mementos/); las otras, en plantillas2.tsx. Todas reciben el mismo resumen.
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { PLANTILLAS2 } from "./plantillas2";
 import { cifras, fechaCorta, horas, nombrePeriodo, numero, type Arte, type Curiosidad, type Plantilla, type Resumen, type Top } from "./calculo";
 
 export const t = (h = 0, L = 0.78, C = 0.12) => `oklch(from var(--a) ${L} ${C} calc(h + ${h}))`;
@@ -15,7 +16,7 @@ const DIBUJOS: Record<Arte, ReactNode> = {
 };
 
 /** La «foto»: la carátula de verdad si la hay; debajo, un dibujo por si no carga. */
-function Foto({ arte, tono, imagen, alto }: { arte: Arte; tono: number; imagen?: string | null; alto: number }) {
+export function Foto({ arte, tono, imagen, alto }: { arte: Arte; tono: number; imagen?: string | null; alto: number }) {
   return (
     <div className="m-foto" style={{ height: alto, background: `linear-gradient(160deg,${t(tono, 0.8, 0.11)},${t(tono + 55, 0.38, 0.1)})` }}>
       <svg viewBox="0 0 100 100" aria-hidden="true">{DIBUJOS[arte]}</svg>
@@ -24,7 +25,7 @@ function Foto({ arte, tono, imagen, alto }: { arte: Arte; tono: number; imagen?:
   );
 }
 type Cosa = { arte: Arte; tono: number; imagen?: string | null };
-function Pol({ de, alto, titulo, sub, giro = 0, cinta, estilo }: { de: Cosa; alto: number; titulo?: ReactNode; sub?: ReactNode; giro?: number; cinta?: boolean; estilo?: CSSProperties }) {
+export function Pol({ de, alto, titulo, sub, giro = 0, cinta, estilo }: { de: Cosa; alto: number; titulo?: ReactNode; sub?: ReactNode; giro?: number; cinta?: boolean; estilo?: CSSProperties }) {
   return (
     <div className="m-pol m-sube" style={{ rotate: `${giro}deg`, ...estilo }}>
       {cinta && <div className="m-cinta" />}
@@ -34,7 +35,7 @@ function Pol({ de, alto, titulo, sub, giro = 0, cinta, estilo }: { de: Cosa; alt
     </div>
   );
 }
-const Cabeza = ({ sobre, titulo }: { sobre: ReactNode; titulo: ReactNode }) => (
+export const Cabeza = ({ sobre, titulo }: { sobre: ReactNode; titulo: ReactNode }) => (
   <div className="m-cabeza"><div className="m-mano">{sobre}</div><h2>{titulo}</h2></div>
 );
 
@@ -42,14 +43,14 @@ const nombreDe = (r: Resumen) => (r.periodo.tipo === "anio" ? `Tu ${nombrePeriod
 const min = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
 
 /** Lo mejor de cada cosa, para portadas y cierres. */
-function destacados(r: Resumen): { x: Top; que: string }[] {
+export function destacados(r: Resumen): { x: Top; que: string }[] {
   const l: { x?: Top | null; que: string }[] = [
     { x: r.topArtistas[0], que: "lo que más sonó" }, { x: r.pelisVistas[0], que: "la peli" }, { x: r.topSeries[0], que: "la serie" },
     { x: r.topPodcasts[0], que: "el podcast" }, { x: r.librosLeidos[0], que: "el libro" },
   ];
   return l.filter((y): y is { x: Top; que: string } => !!y.x);
 }
-function frasePantalla(r: Resumen) {
+export function frasePantalla(r: Resumen) {
   const m = r.minSeries + r.minPelis;
   if (m >= 1440) return `Entre series y pelis has pasado ${numero(m / 1440)} ${m >= 2160 ? "días" : "día"} delante de la pantalla.`;
   if (r.minutos >= 120) return `En total, ${horas(r.minutos)} entre ver y escuchar.`;
@@ -201,8 +202,8 @@ function Podio({ r }: { r: Resumen }) {
 
 // ---------- Fechas ----------
 /** Como mucho `n` momentos, repartidos por todo el periodo. */
-const repartir = <T,>(l: T[], n: number): T[] => (l.length <= n ? l : Array.from({ length: n }, (_, i) => l[Math.round((i * (l.length - 1)) / (n - 1))]));
-const mesDe = (ms: number) => new Date(ms).toLocaleDateString("es-ES", { month: "long" }).toUpperCase();
+export const repartir = <T,>(l: T[], n: number): T[] => (l.length <= n ? l : Array.from({ length: n }, (_, i) => l[Math.round((i * (l.length - 1)) / (n - 1))]));
+export const mesDe = (ms: number) => new Date(ms).toLocaleDateString("es-ES", { month: "long" }).toUpperCase();
 function Cuerda({ r }: { r: Resumen }) {
   const l = repartir(r.eventos, 10);
   return (
@@ -293,7 +294,8 @@ function Vuelta({ r }: { r: Resumen }) {
           <div className="m-cara m-dorso" style={{ borderBottomColor: t(c.tono, 0.6, 0.13) }}><div className="m-mano" style={{ fontSize: 38, lineHeight: 1 }}>{c.titulo}</div><p>{c.texto}</p><small>{c.fuente}</small></div>
         </button>
       </div>
-      <div style={{ display: "flex", justifyContent: "center", padding: 30 }}><button type="button" className="m-boton m-hueco" style={{ width: "auto", padding: "0 28px" }} onClick={() => { setI((i + 1) % l.length); setVuelta(false); }}>Siguiente curiosidad · {(i % l.length) + 1} de {l.length}</button></div>
+      <div className="m-solo-captura" style={{ padding: "18px 30px 0", textAlign: "center" }}>{c.texto} <small>({c.fuente})</small></div>
+      <div className="m-compartir" style={{ display: "flex", justifyContent: "center", padding: 30 }}><button type="button" className="m-boton m-hueco" style={{ width: "auto", padding: "0 28px" }} onClick={() => { setI((i + 1) % l.length); setVuelta(false); }}>Siguiente curiosidad · {(i % l.length) + 1} de {l.length}</button></div>
     </section>
   );
 }
@@ -324,6 +326,7 @@ function Adivina({ r }: { r: Resumen }) {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "26px 24px" }}>
         {opciones.map((n) => <button key={n} type="button" className={`m-boton m-hueco${elegida && n === uno.nombre ? " m-bien" : ""}`} onClick={() => setElegida(n)}>{n}</button>)}
+        <div className="m-solo-captura m-mano" style={{ textAlign: "center", fontSize: 26 }}>Era {uno.nombre}.</div>
         <div aria-live="polite" className="m-mano" style={{ textAlign: "center", fontSize: 26, minHeight: 32 }}>{elegida && (elegida === uno.nombre ? "¡Te conoces bien!" : `Casi. Era ${uno.nombre}.`)}</div>
       </div>
     </section>
@@ -345,9 +348,9 @@ function Fichero({ r }: { r: Resumen }) {
 }
 
 // ---------- Cierres ----------
-const Compartir = ({ alCompartir }: { alCompartir: () => void }) => <button type="button" className="m-boton" onClick={alCompartir}>Compartir como imagen</button>;
-const resumenLinea = (r: Resumen) => cifras(r).map((c) => `${c.n} ${c.texto}`).join(" · ");
-type Cierre = { r: Resumen; alCompartir: () => void };
+export const Compartir = ({ alCompartir }: { alCompartir: () => void }) => <button type="button" className="m-boton m-compartir" onClick={alCompartir}>Compartir como imagen</button>;
+export const resumenLinea = (r: Resumen) => cifras(r).map((c) => `${c.n} ${c.texto}`).join(" · ");
+export type Cierre = { r: Resumen; alCompartir: () => void };
 function Cajon({ r, alCompartir }: Cierre) {
   const p = r.pendientes;
   const gris: CSSProperties = { filter: "saturate(.25) sepia(.35)" };
@@ -415,6 +418,7 @@ function Casete({ r, alCompartir }: Cierre) {
 }
 
 const PLANTILLAS: Record<Plantilla, (p: Cierre) => ReactNode> = {
+  ...PLANTILLAS2,
   mesa: Mesa, revista: Revista, fotomaton: Fotomaton, cifras: Cifras, mosaico: Mosaico, estanteria: Estanteria, podio: Podio,
   cuerda: Cuerda, entradas: Entradas, cielo: Cielo, metro: Metro, vuelta: Vuelta, periodico: Periodico, adivina: Adivina, fichero: Fichero,
   cajon: Cajon, ticket: Ticket, casete: Casete,

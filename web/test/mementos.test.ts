@@ -48,5 +48,5 @@ test("una pantalla por bloque, sin repetir la anterior; semana = tres", () => {
   const b = encadenar(r, a, () => 0);
   assert.ok(a[0] !== b[0] && a.at(-1) !== b.at(-1)); // portada y cierre cambian; un bloque con una sola opción se repite
   assert.equal(encadenar({ ...r, periodo: periodo("semana", 0, AHORA) }, []).length, 3);
-  assert.equal(Object.values(BLOQUES).flat().length, 18);
+  assert.equal(Object.values(BLOQUES).flat().length, 40);
 });

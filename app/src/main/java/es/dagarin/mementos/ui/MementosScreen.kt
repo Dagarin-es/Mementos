@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
+import es.dagarin.mementos.app
 import es.dagarin.mementos.data.MementosDatos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,29 @@ private class Puente(private val ctx: Context, private val web: WebView, private
 
     @JavascriptInterface fun icono(): String = when (AppIcons.current(ctx)) { "Icon1" -> "1"; "Icon2A" -> "2a"; "Icon2B" -> "2b"; "Icon2C" -> "2c"; else -> "2" }
     @JavascriptInterface fun oscuro(): Boolean = oscuroAhora
+    /** Para el encabezado «Los Mementos de …»: el usuario del servidor, si está conectado. */
+    @JavascriptInterface fun nombre(): String = ctx.app.ajustes.let { if (it.sincroToken.isNotBlank()) it.sincroUsuario else "" }
+
+    /** Una carátula como `data:`, para la imagen que se comparte (la página no puede pedirlas todas ella sola). */
+    @JavascriptInterface fun imagen(url: String): String = runCatching {
+        val bytes = if (url.startsWith("file:")) {
+            val f = File(java.net.URI(url.substringBefore('?'))).canonicalFile
+            if (!f.path.startsWith(ctx.filesDir.canonicalPath)) return ""
+            f.readBytes()
+        } else if (url.startsWith("http")) {
+            val c = java.net.URL(url).openConnection().apply { connectTimeout = 5_000; readTimeout = 8_000 }
+            c.getInputStream().use { it.readBytes() }
+        } else return ""
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        if (o.outWidth <= 0) return ""
+        var muestra = 1
+        while (o.outWidth / (muestra * 2) >= 600) muestra *= 2
+        val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = muestra })
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+        "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+    }.getOrDefault("")
 
     @JavascriptInterface fun pedir(id: Int, desde: String, hasta: String) {
         scope.launch(Dispatchers.IO) {

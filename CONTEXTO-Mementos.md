@@ -64,3 +64,6 @@ La cola ya no quita nada sola (Novedades solo añade); arreglo de las novedades 
 
 ## 0.26.0 (22-dic-2026)
 Pantalla Mementos (app y web, 18 plantillas, compartir como imagen), sincronización app ↔ servidor y certificado propio de música fijado por huella (requisito para Google Play). Detalle en CLAUDE.md y CHANGELOG.md.
+
+## 0.27.0 (23-dic-2026)
+Arreglos de sincronización (punto de escucha, portadas, claves de consulta), cola que no borra nada, episodio entero al reproducirlo, y Mementos con 40 fichas, anécdotas de la Wikipedia, encabezado con nombre e imagen larga para compartir. Daniel dio por probado todo lo anterior a la 0.26.0.

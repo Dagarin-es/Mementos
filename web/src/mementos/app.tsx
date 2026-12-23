@@ -6,7 +6,7 @@ import type { Datos } from "./calculo";
 
 declare global {
   interface Window {
-    Mementos: { pedir(id: number, desde: string, hasta: string): void; compartir(png: string): void; icono(): string; oscuro(): boolean };
+    Mementos: { pedir(id: number, desde: string, hasta: string): void; compartir(png: string): void; icono(): string; oscuro(): boolean; nombre(): string; imagen(url: string): string };
     mementosDatos(id: number, datos: Datos | null, error?: string): void;
   }
 }
@@ -26,5 +26,6 @@ const fuente = (desde: number, hasta: number) => new Promise<Datos>((ok, mal) =>
 
 document.documentElement.classList.toggle("dark", window.Mementos.oscuro());
 createRoot(document.getElementById("root")!).render(
-  <PantallaMementos fuente={fuente} acento={acentoDeIcono(window.Mementos.icono())} compartir={(png) => window.Mementos.compartir(png)} />,
+  <PantallaMementos fuente={fuente} acento={acentoDeIcono(window.Mementos.icono())} compartir={(png) => window.Mementos.compartir(png)}
+    nombre={window.Mementos.nombre()} traer={async (url) => window.Mementos.imagen(url) || false} />,
 );

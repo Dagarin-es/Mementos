@@ -255,3 +255,10 @@ Dos entregas por versión, con el mismo número:
 - **Pantalla Mementos**: escrita una sola vez en `web/src/mementos/` (React). La web la importa; la app carga `app/src/main/assets/mementos.html` en un WebView (`ui/MementosScreen.kt`). **Si se toca `web/src/mementos/`, ejecutar `npm run build:app -w web` y subir el HTML.** Datos con la misma forma en `data/MementosDatos.kt` y `server/src/mementos.ts` (`GET /api/mementos/datos`).
 - 18 plantillas; una por bloque, sin repetir la anterior; 10 días o menos = 3 pantallas.
 - **Sin hacer**: anécdotas de Wikipedia, importar historial antiguo de Navidrome (`GET /api/scrobble`), páginas de libros, categoría de los podcasts.
+
+## Hecho en la 0.27.0 (decisiones)
+- **Cola** (Daniel, 23-dic-2026): pulsar algo que no está en la cola nunca borra nada. Sonando algo: sigue y lo pulsado va al final («Añadido a la cola»); en pausa: suena lo pulsado y lo anterior pasa al final. En app, web, widget y Android Auto.
+- **Episodio entero al reproducir** (app), también con datos; se borra al escucharlo entero; las descargas a mano se respetan. La web usa el búfer del navegador.
+- **Claves de consulta** (TMDB y Google Books) sí se sincronizan (`/api/claves`; nunca se borran entre sí; fuera de la copia). Contraseñas y sesiones, no. Sustituye a «ajustes nunca se sincronizan» para estas dos.
+- Portadas de libros: la app las sube (`PUT /api/portadas/:f`); el servidor nunca guarda rutas `file:`.
+- **Mementos**: 40 plantillas (`plantillas.tsx` 1–18, `plantillas2.tsx` 19–40). Anécdotas en `wiki.ts` (es.wikipedia, sin IA, caché en localStorage). Encabezado «Los Mementos de <usuario del servidor>». Compartir = imagen larga de las fichas visibles (`compartir.ts`, `modern-screenshot`); `.m-compartir` no sale en la imagen y `.m-solo-captura` solo sale en ella. Las carátulas de fuera entran por `GET /api/imagen` (solo las ya apuntadas) en la web y por `Puente.imagen()` en la app. Al tocar `web/src/mementos/`: `npm run build:app -w web`.

@@ -25,6 +25,8 @@ const PORT = Number(process.env.PORT ?? 3000);
 const COOKIE = "mementos_sesion";
 const WEB_DIR = fileURLToPath(new URL("../../web/dist/", import.meta.url));
 
+const imagenApuntada = (u: string) => /^https?:\/\//.test(u) && !!db.prepare(
+  "SELECT 1 FROM podcasts WHERE image_url = ?1 UNION SELECT 1 FROM episodes WHERE image_url = ?1 UNION SELECT 1 FROM media_items WHERE poster = ?1 LIMIT 1").get(u);
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "info" }, trustProxy: true, bodyLimit: 10 * 1024 * 1024 });
 await app.register(cookie);
 
@@ -35,7 +37,7 @@ app.addHook("onSend", async (_req, reply) => {
   reply.header(
     "Content-Security-Policy",
     "default-src 'self'; img-src * data: blob:; media-src * blob:; style-src 'self' 'unsafe-inline'; " +
-      "connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+      "connect-src 'self' data: https://es.wikipedia.org; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   );
 });
 
@@ -97,7 +99,8 @@ app.addHook("preHandler", async (req: FastifyRequest, reply: FastifyReply) => {
   if (req.method !== "GET" && req.method !== "HEAD") {
     const ct = String(req.headers["content-type"] ?? "");
     if (req.headers["x-mementos"] !== "1") return reply.status(403).send({ error: "Petición no permitida" });
-    if (req.body !== undefined && !ct.startsWith("application/json")) return reply.status(415).send({ error: "Formato no admitido" });
+    const portada = req.method === "PUT" && /^\/api\/portadas\//.test(req.url) && /^image\/(jpeg|png)/.test(ct); // las sube la app
+    if (req.body !== undefined && !portada && !ct.startsWith("application/json")) return reply.status(415).send({ error: "Formato no admitido" });
   }
   req.user = user;
 });
@@ -242,6 +245,17 @@ app.get("/api/portadas/:f", async (req, reply) => {
   const ruta = join(libros.CARPETA_PORTADAS, f);
   if (!existsSync(ruta)) throw new HttpError(404, "No existe");
   return reply.header("Cache-Control", "private, max-age=604800").type(f.endsWith(".png") ? "image/png" : "image/jpeg").send(readFileSync(ruta));
+});
+/** Carátulas de fuera, servidas desde aquí para poder meterlas en la imagen que se comparte. Solo las que ya están apuntadas. */
+app.get("/api/imagen", async (req, reply) => {
+  const u = String((req.query as { u?: string }).u ?? "");
+  if (!imagenApuntada(u)) throw new HttpError(404, "No existe");
+  const r = await fetch(u, { signal: AbortSignal.timeout(10_000) });
+  const tipo = r.headers.get("content-type") ?? "";
+  if (!r.ok || !/^image\/(jpeg|png|webp|gif)/.test(tipo) || Number(r.headers.get("content-length") ?? 0) > 8_000_000) throw new HttpError(404, "No existe");
+  const datos = Buffer.from(await r.arrayBuffer());
+  if (datos.length > 8_000_000) throw new HttpError(404, "No existe");
+  return reply.header("Cache-Control", "private, max-age=604800").type(tipo).send(datos);
 });
 /** La app sube las portadas que ha bajado de Calibre-Web, con el mismo nombre que usaría el servidor. */
 const NOMBRE_PORTADA = /^[a-f0-9]{20}\.(jpg|png)$/;

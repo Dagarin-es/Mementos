@@ -239,11 +239,11 @@ export function cifras(r: Resumen): { n: string; texto: string; que: Que; detall
 
 // ---------- Qué pantallas se encadenan ----------
 export const BLOQUES = {
-  portada: ["mesa", "revista", "fotomaton"],
-  cifras: ["cifras", "mosaico", "estanteria", "podio"],
-  fechas: ["cuerda", "entradas", "cielo", "metro"],
-  curiosidad: ["vuelta", "periodico", "adivina", "fichero"],
-  cierre: ["cajon", "ticket", "casete"],
+  portada: ["mesa", "revista", "fotomaton", "cartel", "postal", "corcho", "marquesina"],
+  cifras: ["cifras", "mosaico", "estanteria", "podio", "marcador", "anillos", "etiqueta", "carrera", "equivale", "cromos"],
+  fechas: ["cuerda", "entradas", "cielo", "metro", "calendario", "cuaderno", "negativos", "chat", "extremos"],
+  curiosidad: ["vuelta", "periodico", "adivina", "fichero", "enciclopedia", "postits", "titular", "duelo"],
+  cierre: ["cajon", "ticket", "casete", "carta", "diploma", "pasaporte"],
 } as const;
 export type Plantilla = (typeof BLOQUES)[keyof typeof BLOQUES][number];
 
@@ -261,12 +261,12 @@ export function sirve(t: Plantilla, r: Resumen): boolean {
 }
 
 /** Una plantilla por bloque, evitando la de la vez anterior. Periodos cortos: portada, cifras y cierre. */
-export function encadenar(r: Resumen, anteriores: string[], azar: () => number = Math.random): Plantilla[] {
+export function encadenar(r: Resumen, anteriores: string[], azar: () => number = Math.random, mas: Partial<Record<string, (r: Resumen) => boolean>> = {}): Plantilla[] {
   const corto = r.periodo.hasta - r.periodo.desde <= 10 * 86_400_000;
   const bloques = corto ? (["portada", "cifras", "cierre"] as const) : (["portada", "cifras", "fechas", "curiosidad", "cierre"] as const);
   const sale: Plantilla[] = [];
   for (const b of bloques) {
-    const validas = (BLOQUES[b] as readonly Plantilla[]).filter((t) => sirve(t, r));
+    const validas = (BLOQUES[b] as readonly Plantilla[]).filter((t) => (mas[t] ? mas[t]!(r) : sirve(t, r)));
     const nuevas = validas.filter((t) => !anteriores.includes(t));
     const de = nuevas.length ? nuevas : validas;
     if (de.length) sale.push(de[Math.min(de.length - 1, Math.floor(azar() * de.length))]);

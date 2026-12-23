@@ -1,8 +1,10 @@
 // La pantalla Mementos: se elige qué y cuándo, y se encadenan las plantillas. La misma en la web y en la app (WebView).
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { QUES, calcular, cifras, encadenar, nombrePeriodo, periodo, periodoPorDefecto, type Datos, type Periodo, type Plantilla, type Que, type Resumen, type Tipo } from "./calculo";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { BLOQUES, QUES, calcular, cifras, encadenar, nombrePeriodo, periodo, periodoPorDefecto, type Datos, type Periodo, type Plantilla, type Que, type Resumen, type Tipo } from "./calculo";
 import { Hoja } from "./plantillas";
-import { imagenResumen } from "./compartir";
+import { imagenLarga } from "./compartir";
+import { anecdotas } from "./wiki";
+import { sirve2 } from "./plantillas2";
 import "@fontsource/caveat/latin-600.css";
 import "@fontsource/caveat/latin-700.css";
 import "./estilos.css";
@@ -19,7 +21,12 @@ const guardar = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.
 const isoDia = (ms: number) => { const f = new Date(ms); return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`; };
 const msDia = (s: string) => { const [a, m, d] = s.split("-").map(Number); return new Date(a, m - 1, d).getTime(); };
 
-export function PantallaMementos({ fuente, acento, compartir }: { fuente: Fuente; acento: string; compartir: (png: string) => void }) {
+export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer }: {
+  fuente: Fuente; acento: string; compartir: (png: string) => void; nombre?: string; traer?: (url: string) => Promise<string | false>;
+}) {
+  const titulo = nombre ? `Los Mementos de ${nombre.charAt(0).toUpperCase()}${nombre.slice(1)}` : "Mis Mementos";
+  const hojasRef = useRef<HTMLDivElement>(null);
+  const [haciendo, setHaciendo] = useState(false);
   const def = useMemo(() => periodoPorDefecto(), []);
   const [quiero, setQuiero] = useState<Que[]>(() => leer("mementos-que", QUES.map((q) => q.id)));
   const [tipo, setTipo] = useState<Tipo>(def.tipo);
@@ -35,7 +42,7 @@ export function PantallaMementos({ fuente, acento, compartir }: { fuente: Fuente
     : periodo(tipo, salto);
 
   const montar = (r: Resumen, n: number) => {
-    const hojas = encadenar(r, leer<string[]>("mementos-ultimas", []));
+    const hojas = encadenar(r, leer<string[]>("mementos-ultimas", []), Math.random, sirve2);
     guardar("mementos-ultimas", hojas);
     setVer({ r, hojas, n });
   };
@@ -44,14 +51,24 @@ export function PantallaMementos({ fuente, acento, compartir }: { fuente: Fuente
     try {
       const r = calcular(await fuente(p.desde, p.hasta), p, quiero);
       if (r.porQue.length === 0) setError(`No hay nada apuntado ${p.tipo === "anio" || p.tipo === "mes" ? `en ${nombrePeriodo(p)}` : "en esas fechas"} de lo que has marcado.`);
-      else montar(r, (ver?.n ?? 0) + 1);
+      else {
+        // Anécdotas de la Wikipedia: si no hay red (o tarda), se sigue sin ellas
+        const wiki = await Promise.race([anecdotas(r), new Promise<never[]>((ok) => setTimeout(() => ok([]), 9000))]).catch(() => []);
+        const propias = r.curiosidades;
+        r.curiosidades = Array.from({ length: Math.max(wiki.length, propias.length) }, (_, i) => [wiki[i], propias[i]]).flat().filter(Boolean);
+        montar(r, (ver?.n ?? 0) + 1);
+      }
     } catch (e) {
       setError((e as Error).message || "No se han podido leer los datos");
     } finally {
       setCargando(false);
     }
   };
-  const alCompartir = async () => { if (ver) compartir(await imagenResumen(ver.r, acento)); };
+  const alCompartir = async () => {
+    if (!hojasRef.current || haciendo) return;
+    setHaciendo(true);
+    try { compartir(await imagenLarga(hojasRef.current, traer)); } catch { setError("No se ha podido crear la imagen."); } finally { setHaciendo(false); }
+  };
 
   return (
     <div className="mementos" style={{ "--a": acento, "--tinta": CLAROS.includes(acento) ? "#1D1B16" : "#FFFFFF" } as CSSProperties}>
@@ -62,13 +79,19 @@ export function PantallaMementos({ fuente, acento, compartir }: { fuente: Fuente
             <span>{nombrePeriodo(ver.r.periodo)}</span>
             <button type="button" className="m-chip" onClick={() => montar(ver.r, ver.n + 1)}>Otra versión</button>
           </div>
-          <div className="m-hojas" key={ver.n}>{ver.hojas.map((h) => <Hoja key={h} cual={h} r={ver.r} alCompartir={alCompartir} />)}</div>
-          {!ver.hojas.some((h) => h === "cajon" || h === "ticket" || h === "casete") && <button type="button" className="m-boton" onClick={alCompartir}>Compartir como imagen</button>}
+          {haciendo && <p className="m-aviso" role="status">Preparando la imagen…</p>}
+          {error && <p className="m-aviso">{error}</p>}
+          <div className="m-hojas" key={ver.n} ref={hojasRef}>
+            <header className="m-titulo"><h1>{titulo}</h1><span className="m-mano">{nombrePeriodo(ver.r.periodo)}</span></header>
+            {ver.hojas.map((h) => <Hoja key={h} cual={h} r={ver.r} alCompartir={alCompartir} />)}
+          </div>
+          {!ver.hojas.some((h) => (BLOQUES.cierre as readonly string[]).includes(h)) && <button type="button" className="m-boton" onClick={alCompartir}>Compartir como imagen</button>}
           {ver.r.porQue.includes("podcasts") && ver.r.periodo.desde < msDia("2026-12-17") && <p className="m-aviso">Los podcasts solo cuentan desde el 17 de diciembre de 2026.</p>}
           <p className="m-aviso">{cifras(ver.r).length === 0 ? "" : "Las horas de series, pelis y música son aproximadas (duración de cada cosa)."}</p>
         </>
       ) : (
         <div className="m-elegir">
+          <header className="m-titulo"><h1>{titulo}</h1></header>
           <div className="m-mano" style={{ fontSize: 24 }}>¿qué quieres recordar?</div>
           <div className="m-casillas">
             {QUES.map((q) => <label key={q.id} className={quiero.includes(q.id) ? "is-on" : ""}><input type="checkbox" checked={quiero.includes(q.id)} onChange={(e) => setQuiero(e.target.checked ? [...quiero, q.id] : quiero.filter((x) => x !== q.id))} />{q.nombre}</label>)}
