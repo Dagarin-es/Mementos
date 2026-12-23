@@ -3,7 +3,7 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.27.0 generada (zip + PDF de comprobaciones), sin probar aún por Daniel. **23-dic: da por probado todo lo anterior a la 0.26.0.**
+- 0.27.0 **comprobada por Daniel (24-dic)**: todo correcto salvo «en pausa, pulsa otro: el anterior queda al final» (❌, ver la cola en Abierto; probar tanto si el pulsado ya estaba en la cola como si no). Sin marcar: la carátula en el coche. **23-dic: da por probado todo lo anterior a la 0.26.0.**
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
