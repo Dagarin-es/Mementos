@@ -7,6 +7,12 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **Mementos: animaciones y vídeo** (decidido 24-dic):
+  - La pantalla se genera como ahora, con **más animaciones al hacer scroll**.
+  - **Dos botones arriba a la derecha del Memento: foto y vídeo** (sustituyen al botón «Compartir como imagen» del final).
+  - Vídeo **opcional**, vertical 9:16, animado con las fichas; se hace en el propio dispositivo. Dos opciones: **Compartir en Instagram** (preseleccionado en la app, `ACTION_SEND` con `com.instagram.android`; sin registrarse en Meta) o **Guardar vídeo**. En la web, el menú de compartir del navegador o descarga.
+  - **Música: la elige Daniel** (no generarla); también sin sonido. Por confirmar de dónde: archivo del móvil y/o biblioteca de Navidrome.
+  - Descartado el botón directo a historia/reel (pide ID de app de Meta).
 - [ ] **Cola: al tocar uno que ya está en la cola desaparecen los de en medio** (24-dic, fallo de la app). Causa: `playQueueIndex` salta con `seekTo` y lo saltado queda por detrás del actual, donde la cola no lo enseña (sigue en el reproductor). **Daniel (24-dic): suena el tocado, ninguno se pierde y el que sonaba pasa al final** (sustituye a «queda el primero de lo que viene», 0.25.0). En app y web (`playQueueAt`), también desde las listas, widget y coche. Mismo criterio con «siguiente»: nada sin terminar queda escondido detrás. Con prueba del orden de la cola.
 - [ ] **No se puede quitar de la cola lo que está cargado** (24-dic, fallo): la tarjeta «Suena ahora» no tiene X y `removeFromQueue` rechaza el actual (app); en la web, igual. «Vaciar» solo quita lo de detrás. **Decidido (24-dic)**: X en la tarjeta (app y web) que guarda el punto y lo quita; si hay más, se carga el siguiente en pausa; si no, el reproductor y el widget quedan vacíos y no vuelve al reabrir la app (`restaurarUltimo`, `ultimo` de la web).
 - [ ] **Sincronizar la cola de podcasts** (pedido el 24-dic): viaja entre móvil y web con su orden y lo que está sonando; gana el último cambio. Al pausar en uno, se sigue en el otro donde estaba. La cola de música, más adelante.
