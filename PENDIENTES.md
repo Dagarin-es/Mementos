@@ -7,6 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **En cola: duración de cada episodio** (23-dic): mostrar cuánto dura y, si está empezado, lo que le queda. En app y web.
 - [ ] **Carátula del coche (visto en el coche el 23-dic)**: la compuesta funciona, pero el título y los botones tapan la parte de abajo. Subirla arriba y reducirla para que se vea entera (`CaratulaCoche.kt`: portada ≈ 58 % del lado, margen superior ≈ 7 %, en vez de 76 % centrada).
 - [ ] **Cola: pulsar un episodio que no está en la cola borra lo que había** (23-dic). Debe añadirse al final, sin borrar nada. Causa: en el coche y en el widget siempre se monta una cola nueva (`onSetMediaItems` → `queueFor`; `playEpisode`/`playQueue`), y en app y web también si lo que sonaba está en pausa (`reproducirDesdeVista` / `playKeeping`). **Decidido por Daniel (23-dic)**: si está sonando algo, sigue sonando y el pulsado solo se añade al final (en coche, app, web y widget; también con «Reproducir»), con un aviso «Añadido a la cola». Si lo que hay está en pausa: suena el pulsado y el anterior pasa al final (criterio de Claude). Los que ya están en la cola, como ahora.
 - [ ] **Probar la 0.26.0**: sincronización con el servidor real, pantalla Mementos en app y web (compartir incluido), volver a aceptar el certificado de música.
