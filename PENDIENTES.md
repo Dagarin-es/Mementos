@@ -7,7 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] **No se puede quitar de la cola lo que está cargado** (24-dic, fallo): la tarjeta «Suena ahora» no tiene X y `removeFromQueue` rechaza el actual (app); en la web, igual. «Vaciar» solo quita lo de detrás. Arreglo propuesto, a confirmar: X en la tarjeta (app y web) que guarda el punto y lo quita; si hay más, se carga el siguiente en pausa; si no, el reproductor y el widget quedan vacíos y no vuelve al reabrir la app (`restaurarUltimo`, `ultimo` de la web).
+- [ ] **No se puede quitar de la cola lo que está cargado** (24-dic, fallo): la tarjeta «Suena ahora» no tiene X y `removeFromQueue` rechaza el actual (app); en la web, igual. «Vaciar» solo quita lo de detrás. **Decidido (24-dic)**: X en la tarjeta (app y web) que guarda el punto y lo quita; si hay más, se carga el siguiente en pausa; si no, el reproductor y el widget quedan vacíos y no vuelve al reabrir la app (`restaurarUltimo`, `ultimo` de la web).
 - [ ] **Sincronizar la cola de podcasts** (pedido el 24-dic): viaja entre móvil y web con su orden y lo que está sonando; gana el último cambio. Al pausar en uno, se sigue en el otro donde estaba. La cola de música, más adelante.
 - [ ] Mementos, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
 - [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer). Android Auto «En cola» salta sin reordenar (la app y la web sí dejan lo anterior el primero).
