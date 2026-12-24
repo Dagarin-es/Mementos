@@ -11,6 +11,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 - [ ] Sincronizar la cola de música entre móvil y web (la de podcasts ya).
 - [ ] Rebobina, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
+- [ ] Spotify: traer las canciones escuchadas solo al generar Rebobina, recordando hasta dónde se ha traído para no pedirlo dos veces (también entre app y web). Sin reproductor (descartado). Daniel no tiene Premium: **vía por decidir** (Last.fm o importar el historial que se descarga de Spotify).
 - [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer).
 
 ## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)
