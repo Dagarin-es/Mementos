@@ -277,3 +277,6 @@ Dos entregas por versión, con el mismo número:
 - Botones elegir / otra versión / foto / vídeo, solo icono, arriba en la historia. **La foto es de la pantalla visible** (sustituye a la imagen larga). El vídeo usa las mismas pantallas.
 - Fraunces cursiva 600 solo en «¿qué quieres recordar?» y «¿de cuándo?».
 - **«Ordenar»**: solo icono, junto a las pestañas, a la derecha de la lupa, en todas las secciones (app `MenuOrdenar`; web `SortMenu`, en Podcasts vía `JuntoAPestanas`). Música: álbumes por título, artista, año o añadidos; artistas y playlists por nombre; cada dispositivo guarda el suyo.
+
+## Spotify (decidido el 24-dic-2026)
+- Solo se importa el historial antiguo que Spotify entrega al pedirlo, con tutorial en app y web. **Descartados**: reproductor de Spotify, conexión automática (Daniel no tiene Premium) y Last.fm (ya no escucha música en Spotify).
