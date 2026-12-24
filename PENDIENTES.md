@@ -1,4 +1,4 @@
-# Pendientes (al 24-dic-2026, tras la 0.31.0)
+# Pendientes (al 25-dic-2026, tras la 0.31.0)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
@@ -9,7 +9,6 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] **En curso (24-dic)**: fichas de Mementos de páginas de libros y categorías de podcasts; Exportar (abajo); Ajustes → General partido en pestañas **Apariencia / Sincronización / Varios** (app y web).
 - [ ] **Notas de los podcasts**: los enlaces que haya en las notas se tienen que poder pulsar (revisar todos los sitios donde salen, app y web).
 - [ ] **Vídeo de Mementos**: el cartel «Muy pronto podrás crear tus propios mementos. Visita dagarin.es/mementos» pasa a ser una tarjeta más **al final**, no un banner durante todo el vídeo.
 - [ ] **Reproductor (app)**, pedido el 24-dic tras la 0.31.0:
@@ -19,15 +18,10 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
   - Confirmado (24-dic): tocar el play **recupera la barra** (el resto del icono abre la sección); en pausa **también sale** el play.
 - [x] Panel del vídeo (app): no cortarse por abajo, los dos botones en la misma línea y arreglar la miniatura. Hecho en `main`, sin versión ni probar en el móvil.
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
-- [ ] **Exportar** (pedido por Daniel el 24-dic, «todo lo posible»): apartado «Exportar» en **Ajustes**, junto a la copia de seguridad, en app y web (la app, sin necesitar el servidor).
-  - Trakt: botón «Subir todo» (historial anterior con fechas, notas y pendientes a la watchlist), sin duplicar lo que ya está; revisar los límites de las cuentas gratuitas.
-  - Películas: CSV de Letterboxd (id de TMDB, fecha, nota de 10, revisionados).
-  - Libros: CSV con formato Goodreads (lo importa StoryGraph). Solo el fichero, sin conexión con Goodreads.
-  - Playlists de música: M3U.
-  - Podcasts: OPML con carpetas por lista.
-  - Todo: CSV para Excel o Sheets (series, películas, libros y escuchas).
-  - Comprobar el formato vigente de cada destino antes de hacerlo.
-- [ ] Mementos, lo que queda fuera: páginas de libros, categoría de podcasts.
+- [x] **Hecho en `main`, sin versión ni probar (25-dic)**. Para el checklist de la próxima:
+  - Ajustes → General partido en **Apariencia** (modo, icono, pestañas, gestos) / **Sincronización** (app: sincronizar con el servidor; web: datos para la app, sesión y contraseña) / **Varios** (copia, Exportar, estadísticas, diagnóstico, versión).
+  - **Exportar** (app y web): Letterboxd, Goodreads/StoryGraph, OPML con carpetas, playlists M3U, hojas CSV y «Subir todo a Trakt». Probar a importar los ficheros en el destino; «Subir todo» **sin probar contra Trakt real**.
+  - Mementos: fichas de **páginas de libros** y **temas de los podcasts** (salen si hay dato; la de temas necesita dos categorías distintas).
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
 
 ## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)

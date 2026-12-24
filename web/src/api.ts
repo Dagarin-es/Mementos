@@ -82,6 +82,8 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+export interface SubidaTrakt { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; mensaje: string }
+
 let onUnauthorized: () => void = () => {};
 export function setUnauthorizedHandler(fn: () => void) { onUnauthorized = fn; }
 
@@ -174,6 +176,8 @@ export const api = {
   capitulo: (id: number, t: number, e: number) => call<CapituloInfo>("GET", `/api/tmdb/tv/${id}/temporada/${t}/capitulo/${e}`),
   estrenos: () => call<Estreno[]>("GET", "/api/diario/estrenos"),
   escuchas: () => call<Escuchas>("GET", "/api/escuchas"),
+  traktSubirTodo: () => call<SubidaTrakt>("POST", "/api/exportar/trakt", {}),
+  traktSubida: () => call<SubidaTrakt>("GET", "/api/exportar/trakt/estado"),
   copiaAuto: () => call<AjustesCopia>("GET", "/api/copia/auto"),
   copiaAutoGuardar: (b: Partial<{ frecuencia: number; hora: number; dia: number; carpeta: string }>) => call<AjustesCopia>("PUT", "/api/copia/auto", b),
   copiaAutoAhora: () => call<AjustesCopia & { fichero: string }>("POST", "/api/copia/auto/ahora"),

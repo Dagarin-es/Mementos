@@ -51,16 +51,25 @@ object Opml {
         return null
     }
 
-    fun write(title: String, podcasts: List<Podcast>): String = buildString {
+    /** Con `carpetas` (tus listas) los podcasts van dentro de su carpeta; los que no están en ninguna, sueltos. */
+    fun write(title: String, podcasts: List<Podcast>, carpetas: List<Pair<String, List<Podcast>>> = emptyList()): String = buildString {
+        fun linea(p: Podcast, sangria: String) {
+            append(sangria).append("<outline type=\"rss\" text=\"").append(esc(p.title))
+                .append("\" title=\"").append(esc(p.title))
+                .append("\" xmlUrl=\"").append(esc(p.feedUrl)).append("\"/>\n")
+        }
+        val dentro = carpetas.flatMap { c -> c.second.map { it.feedUrl } }.toSet()
         append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         append("<opml version=\"2.0\">\n")
         append("  <head><title>").append(esc(title)).append("</title></head>\n")
         append("  <body>\n")
-        for (p in podcasts) {
-            append("    <outline type=\"rss\" text=\"").append(esc(p.title))
-                .append("\" title=\"").append(esc(p.title))
-                .append("\" xmlUrl=\"").append(esc(p.feedUrl)).append("\"/>\n")
+        for ((nombre, suyos) in carpetas) {
+            if (suyos.isEmpty()) continue
+            append("    <outline text=\"").append(esc(nombre)).append("\" title=\"").append(esc(nombre)).append("\">\n")
+            suyos.forEach { linea(it, "      ") }
+            append("    </outline>\n")
         }
+        podcasts.filter { it.feedUrl !in dentro }.forEach { linea(it, "    ") }
         append("  </body>\n</opml>\n")
     }
 

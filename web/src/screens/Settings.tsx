@@ -4,6 +4,7 @@ import { api, type AjustesCopia, type CodigoTrakt, type Estadisticas, type Estad
 import type { ResumenSpotify } from "../api";
 import { notify } from "../App";
 import { confirmar } from "../ui";
+import { ExportarCard } from "./Exportar";
 import { TODAS, ponerPestanas, usePestanas, type IdPestana } from "../tabs";
 import { ICONOS, iconoUrl, setIcono, setModo, useTema, type Modo } from "../theme";
 
@@ -15,6 +16,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
   const [repite, setRepite] = useState("");
   const [error, setError] = useState<string | null>(null);
   const tema = useTema();
+  const [general, setGeneral] = useState<"apariencia" | "sincro" | "varios">("apariencia");
   const [stats, setStats] = useState<Estadisticas | null>(null);
   useEffect(() => { api.estadisticas().then(setStats, () => {}); }, []);
 
@@ -42,7 +44,14 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
           <a key={id} href={href} className={`seg${pestana === id ? " is-on" : ""}`} aria-current={pestana === id ? "page" : undefined}>{nombre}</a>
         ))}
       </nav>
-      {pestana === "general" && (<>
+      {pestana === "general" && (
+        <div className="segmented glass ajustes-sub" role="tablist" aria-label="Ajustes generales">
+          {([["apariencia", "Apariencia"], ["sincro", "Sincronización"], ["varios", "Varios"]] as const).map(([id, nombre]) => (
+            <button key={id} role="tab" aria-selected={general === id} className={`seg${general === id ? " is-on" : ""}`} onClick={() => setGeneral(id)}>{nombre}</button>
+          ))}
+        </div>
+      )}
+      {pestana === "general" && general === "apariencia" && (<>
       <section className="card">
         <h2>Apariencia</h2>
         <div className="segmented glass" role="radiogroup" aria-label="Modo">
@@ -65,6 +74,10 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
         </div>
       </section>
       <PestanasCard />
+      </>)}
+      {pestana === "general" && general === "varios" && (<>
+      <CopiaAutoCard />
+      <ExportarCard />
       <section className="card">
         <h2>Estadísticas de escucha</h2>
         {stats ? (
@@ -91,8 +104,12 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
           <p className="muted">En la web no hay más ajustes de podcasts por ahora: el servidor busca episodios nuevos cada hora. Las descargas automáticas de Novedades y el espacio de lo descargado están en la app de Android.</p>
         </section>
       )}
-      {pestana === "general" && (<>
-      <CopiaAutoCard />
+      {pestana === "general" && general === "sincro" && (<>
+      <section className="card">
+        <h2>App de Android</h2>
+        <p className="muted small">Lo que hagas en el móvil y aquí se sincroniza solo. En la app, en Ajustes → General → Sincronización, pon la dirección de esta web y tu usuario:</p>
+        <p><strong>{location.origin}</strong> · <strong>{user}</strong></p>
+      </section>
       <section className="card">
         <h2>Sesión</h2>
         <p>Has entrado como <strong>{user}</strong>.</p>
@@ -108,6 +125,8 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
           <button className="primary">Cambiar</button>
         </form>
       </section>
+      </>)}
+      {pestana === "general" && general === "varios" && (<>
       <section className="card">
         <h2>Teclado</h2>
         <p className="muted">Espacio: reproducir o pausar · ← / →: 10 s atrás, 30 s adelante · Mayús + ← / →: capítulo anterior o siguiente. También funcionan las teclas multimedia del teclado.</p>

@@ -311,3 +311,9 @@ Dos entregas por versión, con el mismo número:
 - **Historial de Navidrome** (`GET /api/scrobble`, Navidrome ≥0.64): se guarda como `nd:<canción>`, contando la **canción entera** (decisión de Daniel). Solo añade; si Mementos ya tenía esa escucha (±60 s), manda la suya. Viaja entre app y web por el mismo camino que Spotify.
 - **Deslizar hacia abajo** en el reproductor = **volver atrás**, sigue sonando (decisión de Daniel). Gesto `bajar`.
 - **Nada de `vh`/`dvh` en `web/src/mementos/`**: en el WebView de la app pueden valer 0 (el panel del vídeo quedaba fuera de la pantalla). El WebView va con `MATCH_PARENT`.
+
+## Exportar, Ajustes y fichas 51–52 (25-dic-2026, en `main` sin versión)
+- **Exportar** en Ajustes → General → Varios, app (`data/Exportar.kt`, `ui/ExportarCard.kt`, sin servidor) y web (`server/src/exportar.ts`, `GET /api/exportar/…`): mismas reglas en los dos. Al tocar una, tocar la otra.
+- **Subir todo a Trakt**: lee antes lo que Trakt ya tiene, sube solo lo que falta, nunca borra; 420 = límite de cuenta gratuita.
+- **Ajustes → General** en tres pestañas: Apariencia, Sincronización, Varios.
+- Mementos: 52 plantillas. «paginas» (Google Books/Open Library) y «temas» (`itunes:category` del feed). Sin cambios de base de datos.

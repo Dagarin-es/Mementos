@@ -930,3 +930,9 @@ html.dark .cal-pildora .cal-tog.on { background: var(--accent); }
 .punto-barra i { display: block; height: 100%; background: var(--accent-text); }
 .pasos { margin: .4rem 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .35rem; }
 .boton-fichero { align-self: flex-start; display: inline-flex; width: fit-content; cursor: pointer; }
+
+/* Ajustes → General partido en tres y la lista de Exportar */
+.settings .ajustes-sub { margin: 0 0 .2rem; }
+.exportar-fila { display: flex; align-items: center; gap: .8rem; margin: .5rem 0; }
+.exportar-fila > div { flex: 1; min-width: 0; }
+.exportar-fila p { margin: .15rem 0 0; }

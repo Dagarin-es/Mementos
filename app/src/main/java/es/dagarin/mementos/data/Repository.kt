@@ -284,7 +284,8 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     suspend fun exportOpml(out: OutputStream, listId: Long?) = withContext(Dispatchers.IO) {
         val title = listId?.let { dao.listNow(it)?.name } ?: "Mementos"
         val pods = if (listId == null) dao.podcastsNow() else dao.podcastsInListNow(listId)
-        out.use { it.write(Opml.write(title, pods).toByteArray(Charsets.UTF_8)) }
+        val carpetas = if (listId == null) dao.listsNow().map { it.name to dao.podcastsInListNow(it.id) } else emptyList()
+        out.use { it.write(Opml.write(title, pods, carpetas).toByteArray(Charsets.UTF_8)) }
         pods.size
     }
 

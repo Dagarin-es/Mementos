@@ -17,3 +17,9 @@ test("de la ficha de TMDB se saca lo justo", () => {
   assert.deepEqual(e, { generos: ["Drama"], duracion: 120, reparto: ["A"], presupuesto: 5, recaudacion: 9, tituloOriginal: "X" });
   assert.equal(extraDeTmdb({ episode_run_time: [], last_episode_to_air: { runtime: 47 } }, "tv").duracion, 47);
 });
+
+test("fichas de páginas y de temas de los podcasts", async () => {
+  const { categoriaDeFeed } = await import("./mementos.js");
+  assert.equal(categoriaDeFeed('<channel><itunes:category text="Society &amp; Culture"><itunes:category text="History"/></itunes:category><item><itunes:category text="Sports"/>'), "Society & Culture");
+  assert.equal(categoriaDeFeed("<channel><item/>"), "");
+});

@@ -48,5 +48,14 @@ test("pantallas por bloque, sin repetir la anterior; semana = cuatro", () => {
   const b = encadenar(r, a, () => 0);
   assert.ok(a[0] !== b[0] && a.at(-1) !== b.at(-1)); // portada y cierre cambian; un bloque con una sola opción se repite
   assert.equal(encadenar({ ...r, periodo: periodo("semana", 0, AHORA) }, []).length, 4);
-  assert.equal(Object.values(BLOQUES).flat().length, 50);
+  assert.equal(Object.values(BLOQUES).flat().length, 52);
+});
+
+test("páginas de libros y temas de podcasts", () => {
+  const datos: Datos = { ...DATOS,
+    podcasts: [{ feed: "f", titulo: "Pod", imagen: null, categoria: "History" }],
+    fichas: [ficha({ tipo: "book", titulo: "Gordo", vistoEn: d(11, 4), paginas: 700 }), ficha({ tipo: "book", titulo: "Fino", vistoEn: d(11, 5), paginas: 120 }), ficha({ tipo: "book", titulo: "Sin dato", vistoEn: d(11, 6) })] };
+  const r = calcular(datos, periodo("mes", 1, AHORA), TODO, AHORA);
+  assert.deepEqual([r.paginas.total, r.paginas.libros, r.paginas.gordo?.nombre], [820, 2, "Gordo"]);
+  assert.deepEqual(r.temas, [{ nombre: "Historia", min: 60, pct: 100 }]);
 });

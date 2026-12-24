@@ -158,6 +158,12 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         llamar("getPlaylists").optJSONObject("playlists")?.optJSONArray("playlist").objs()
             .map { ListaM(it.s("id"), it.s("name"), it.i("songCount"), it.i("duration"), it.s("coverArt").ifEmpty { null }) }
 
+    /** Las listas con sus canciones y la ruta de cada una en el servidor, para exportarlas como M3U. */
+    suspend fun listasParaExportar(): List<Pair<String, List<Exportar.CancionLista>>> = listas().map { l ->
+        val p = llamar("getPlaylist", mapOf("id" to l.id)).getJSONObject("playlist")
+        l.nombre to p.optJSONArray("entry").objs().map { Exportar.CancionLista(it.s("title"), it.s("artist"), it.s("album"), it.i("duration"), it.s("path"), it.s("suffix")) }
+    }
+
     /** Canciones al azar de toda la biblioteca (widget «Aleatorio»). */
     suspend fun aleatorias(n: Int = 60): List<Cancion> =
         llamar("getRandomSongs", mapOf("size" to "$n")).optJSONObject("randomSongs")?.optJSONArray("song").objs().map(::cancion)

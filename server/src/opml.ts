@@ -33,9 +33,13 @@ export function parseOpml(body: string): { title: string | null; feeds: OpmlFeed
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 
-export function writeOpml(title: string, podcasts: { title: string; feed_url: string }[]): string {
-  const lines = podcasts.map(
-    (p) => `    <outline type="rss" text="${esc(p.title)}" title="${esc(p.title)}" xmlUrl="${esc(p.feed_url)}"/>`,
-  );
+/** Con `carpetas` (tus listas) los podcasts van dentro de su carpeta; los que no están en ninguna, sueltos. */
+export function writeOpml(title: string, podcasts: { title: string; feed_url: string }[], carpetas: { nombre: string; podcasts: { title: string; feed_url: string }[] }[] = []): string {
+  const linea = (p: { title: string; feed_url: string }, sangria: string) => `${sangria}<outline type="rss" text="${esc(p.title)}" title="${esc(p.title)}" xmlUrl="${esc(p.feed_url)}"/>`;
+  const dentro = new Set(carpetas.flatMap((c) => c.podcasts.map((p) => p.feed_url)));
+  const lines = [
+    ...carpetas.filter((c) => c.podcasts.length).flatMap((c) => [`    <outline text="${esc(c.nombre)}" title="${esc(c.nombre)}">`, ...c.podcasts.map((p) => linea(p, "      ")), "    </outline>"]),
+    ...podcasts.filter((p) => !dentro.has(p.feed_url)).map((p) => linea(p, "    ")),
+  ];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>${esc(title)}</title></head>\n  <body>\n${lines.join("\n")}${lines.length ? "\n" : ""}  </body>\n</opml>\n`;
 }

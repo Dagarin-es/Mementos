@@ -17,6 +17,7 @@ import * as navidrome from "./navidrome.js";
 import * as letras from "./letras.js";
 import * as diario from "./diario.js";
 import * as copiaauto from "./copiaauto.js";
+import * as exportar from "./exportar.js";
 import * as trakt from "./trakt.js";
 import * as jellyfin from "./jellyfin.js";
 import * as libros from "./libros.js";
@@ -548,8 +549,55 @@ app.get("/api/opml", async (req, reply) => {
   const name = l ? `Mementos - ${l.name}` : "Mementos";
   reply.header("Content-Type", "text/x-opml; charset=utf-8");
   reply.header("Content-Disposition", `attachment; filename="${name.replace(/[^\w\- ]/g, "_")}.opml"`);
-  return writeOpml(name, pods);
+  return writeOpml(name, pods, l ? [] : carpetasOpml());
 });
+const carpetasOpml = () => (store.lists() as { id: number; name: string }[]).map((x) => ({ nombre: x.name, podcasts: store.listPodcasts(x.id) as { title: string; feed_url: string }[] }));
+
+// ---------- Exportar a otras aplicaciones ----------
+async function subsonic(metodo: string, query: Record<string, unknown>): Promise<any> {
+  const r = await musica.biblioteca(metodo, query, undefined, true);
+  let t = "";
+  for await (const c of r.stream) t += c;
+  const j = JSON.parse(t)["subsonic-response"];
+  if (j?.status !== "ok") throw new Error(j?.error?.message ?? "El servidor de música ha respondido con un error");
+  return j;
+}
+async function listasDeMusica() {
+  const l = ((await subsonic("getPlaylists", {})).playlists?.playlist ?? []) as any[];
+  const out: { nombre: string; canciones: exportar.CancionLista[] }[] = [];
+  for (const x of l) {
+    const e = ((await subsonic("getPlaylist", { id: String(x.id) })).playlist?.entry ?? []) as any[];
+    out.push({ nombre: String(x.name ?? "lista"), canciones: e.map((c) => ({ titulo: String(c.title ?? ""), artista: String(c.artist ?? ""), album: String(c.album ?? ""), segundos: Number(c.duration) || 0, ruta: String(c.path ?? ""), sufijo: String(c.suffix ?? "") })) });
+  }
+  return out;
+}
+function escuchasParaHoja(): exportar.Escucha[] {
+  const pod = db.prepare(`SELECT c.at, p.title AS de, e.title AS titulo, e.duration_sec * 1000 AS ms FROM completions c JOIN episodes e ON e.id = c.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all() as { at: number; de: string; titulo: string; ms: number }[];
+  const mus = db.prepare("SELECT at, artist AS de, title AS titulo, album, ms FROM music_listens").all() as { at: number; de: string; titulo: string; album: string; ms: number }[];
+  return [...pod.map((x) => ({ at: x.at, tipo: "podcast" as const, de: x.de, titulo: x.titulo, disco: "", minutos: Math.round((x.ms || 0) / 60_000) })),
+    ...mus.map((x) => ({ at: x.at, tipo: "musica" as const, de: x.de, titulo: x.titulo, disco: x.album, minutos: Math.round((x.ms || 0) / 60_000) }))];
+}
+app.get("/api/exportar/:que", async (req, reply) => {
+  const { que } = req.params as { que: string };
+  const hoy = new Date().toISOString().slice(0, 10);
+  const enviar = (nombre: string, tipo: string, cuerpo: string | Buffer) => {
+    reply.header("Content-Type", tipo);
+    reply.header("Content-Disposition", `attachment; filename="${nombre}"`);
+    return cuerpo;
+  };
+  const items = () => [...diario.lista("tv"), ...diario.lista("movie"), ...diario.lista("book")];
+  if (que === "letterboxd") return enviar(`mementos-letterboxd-${hoy}.csv`, "text/csv; charset=utf-8", exportar.letterboxd(items()));
+  if (que === "goodreads") return enviar(`mementos-libros-goodreads-${hoy}.csv`, "text/csv; charset=utf-8", exportar.goodreads(items()));
+  if (que === "csv") return enviar(`mementos-hojas-${hoy}.zip`, "application/zip", exportar.zip(exportar.hojas(items(), escuchasParaHoja())));
+  if (que === "m3u") return envolver(async () => {
+    const f = exportar.ficherosM3u(await listasDeMusica());
+    if (!Object.keys(f).length) throw new Error("No hay ninguna lista de música");
+    return enviar(`mementos-playlists-${hoy}.zip`, "application/zip", exportar.zip(f));
+  });
+  return reply.status(404).send({ error: "No existe" });
+});
+app.get("/api/exportar/trakt/estado", async () => trakt.verSubida());
+app.post("/api/exportar/trakt", async () => envolver(async () => trakt.subirTodo()));
 
 app.all("/api/*", async (_req, reply) => reply.status(404).send({ error: "No existe" }));
 

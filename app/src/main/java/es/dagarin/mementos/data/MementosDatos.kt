@@ -71,6 +71,30 @@ class MementosDatos(private val ctx: Context) {
         JSONObject().put("caratula", a?.optString("artworkUrl100").orEmpty().replace("100x100bb", "600x600bb")).put("genero", a?.optString("primaryGenreName").orEmpty())
     }
 
+    private fun sinTildes(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).filter { it in 'a'..'z' || it in '0'..'9' }
+
+    /** Páginas de un libro: por su ISBN si lo tiene y, si no, por título y autor. 0 = no se sabe. */
+    private suspend fun paginas(titulo: String, autor: String, extId: String): Int = extra("paginas:$extId|$titulo|$autor") {
+        val api = app.libros
+        val isbn = if (extId.startsWith("isbn:")) extId.removePrefix("isbn:") else ""
+        var n = if (isbn.isNotEmpty()) api.buscar(isbn).firstOrNull { it.paginas > 0 }?.paginas ?: 0 else 0
+        if (n == 0) n = api.buscar("$titulo $autor").firstOrNull { it.paginas > 0 && sinTildes(it.titulo).startsWith(sinTildes(titulo)) }?.paginas ?: 0
+        JSONObject().put("n", n)
+    }?.optInt("n") ?: 0
+
+    /** La categoría que declara el podcast en la cabecera de su feed (antes del primer episodio). */
+    private suspend fun categoria(feed: String): String = extra("categoria:$feed") {
+        val c = java.net.URL(feed).openConnection().apply { connectTimeout = 5_000; readTimeout = 8_000; setRequestProperty("User-Agent", "Mementos (podcast)") }
+        val cabecera = StringBuilder()
+        c.getInputStream().reader().use { r ->
+            val buf = CharArray(8192)
+            while (cabecera.length < 300_000 && !cabecera.contains("<item")) { val n = r.read(buf); if (n < 0) break; cabecera.append(buf, 0, n) }
+        }
+        val texto = cabecera.toString().substringBefore("<item")
+        val m = Regex("<itunes:category[^>]*?\\stext\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE).find(texto)
+        JSONObject().put("c", m?.groupValues?.get(1)?.replace("&amp;", "&")?.trim().orEmpty())
+    }?.optString("c").orEmpty()
+
     suspend fun datos(desde: Long, hasta: Long): String = withContext(Dispatchers.IO) {
         val dao = app.repo.dao
         fun en(t: Long) = t in desde until hasta
@@ -112,12 +136,16 @@ class MementosDatos(private val ctx: Context) {
                     }
                 }.awaitAll().toMap()
         }
+        val paginas = diario.filter { it.tipo == "book" && it.estado == "visto" && (en(it.vistoEn) || it.volverAVer.any(::en)) }
+            .take(30).associate { it.id to paginas(it.titulo, it.autor, it.extId) }
         val fichas = JSONArray(diario.map { m ->
             val o = extras[m.id] ?: JSONObject()
             val poster = m.poster?.let { if (it.startsWith("/")) "file://$it" else it }
             o.put("tipo", m.tipo).put("titulo", m.titulo).put("anio", m.anio).put("poster", poster ?: JSONObject.NULL).put("estado", m.estado).put("nota", m.nota)
                 .put("vistoEn", m.vistoEn).put("epsFechas", JSONObject(m.fechas.mapValues { it.value })).put("revistas", JSONArray(m.volverAVer)).put("autor", m.autor)
                 .put("estreno", m.estreno).put("updatedAt", m.updatedAt)
+            paginas[m.id]?.takeIf { it > 0 }?.let { o.put("paginas", it) }
+            o
         })
 
         // Música
@@ -152,9 +180,15 @@ class MementosDatos(private val ctx: Context) {
                 .put("caratula", (if (m.songId in canciones) app.musica.caratula(arte, 400) else d?.optString("caratula")?.ifBlank { null }?.let { if (it.startsWith("sub:")) app.musica.caratula(it.removePrefix("sub:"), 400) else it }) ?: JSONObject.NULL)
         })
 
+        // De qué va cada podcast escuchado en el periodo
+        val oidos = (0 until escucha.length()).map { escucha.getJSONObject(it) }
+            .filter { en(LocalDate.parse(it.getString("dia")).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()) }
+            .map { it.getString("feed") }.toSet()
+        val temas = coroutineScope { oidos.take(40).map { f -> async { permiso.withPermit { f to categoria(f) } } }.awaitAll().toMap() }
+
         synchronized(guardado) { runCatching { fichero.writeText(guardado.toString()) } }
         JSONObject()
-            .put("podcasts", JSONArray(pods.map { JSONObject().put("feed", it.feedUrl).put("titulo", it.title).put("imagen", it.imageUrl ?: JSONObject.NULL) }))
+            .put("podcasts", JSONArray(pods.map { JSONObject().put("feed", it.feedUrl).put("titulo", it.title).put("imagen", it.imageUrl ?: JSONObject.NULL).put("categoria", temas[it.feedUrl].orEmpty()) }))
             .put("terminados", terminados).put("escucha", escucha).put("musica", musica).put("fichas", fichas)
             .toString()
     }

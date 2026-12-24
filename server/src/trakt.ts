@@ -343,6 +343,92 @@ export async function empujar(antes: diario.Item | undefined, d: diario.Item) {
 }
 
 
+// ---------- Subir todo (exportar) ----------
+export interface YaEnTrakt { pelis: Set<number>; caps: Set<string>; notasPelis: Set<number>; notasSeries: Set<number>; pendPelis: Set<number>; pendSeries: Set<number>; series: Set<number> }
+export interface Subida { ruta: string; cuerpo: Record<string, unknown[]>; que: "vistos" | "notas" | "pendientes"; cuantos: number }
+
+/** Lo que está en Mementos y no en Trakt, en tandas. Las fechas son las tuyas; un capítulo sin fecha va con la de estreno. */
+export function porSubir(items: diario.Item[], ya: YaEnTrakt, tanda = 100): Subida[] {
+  const hist: { clave: "movies" | "shows"; v: unknown; n: number }[] = [], notas: typeof hist = [], pend: typeof hist = [];
+  const cuando = (t: number) => (t ? new Date(t).toISOString() : "released");
+  for (const d of items) {
+    if (!d.tmdb_id || (d.tipo !== "movie" && d.tipo !== "tv")) continue;
+    const ids = { tmdb: d.tmdb_id };
+    if (d.tipo === "movie") {
+      if (d.estado === "visto" && !ya.pelis.has(d.tmdb_id)) for (const t of [d.visto_en, ...d.revistas]) hist.push({ clave: "movies", v: { ids, watched_at: cuando(t) }, n: 1 });
+      if (d.nota > 0 && !ya.notasPelis.has(d.tmdb_id)) notas.push({ clave: "movies", v: { ids, rating: d.nota }, n: 1 });
+      if (d.estado === "pendiente" && !ya.pendPelis.has(d.tmdb_id) && !ya.pelis.has(d.tmdb_id)) pend.push({ clave: "movies", v: { ids }, n: 1 });
+    } else {
+      const porTemp = new Map<number, { number: number; watched_at: string }[]>();
+      let n = 0;
+      for (const k of d.eps) {
+        const [t, e] = k.split("x").map(Number);
+        if (!t || !e || ya.caps.has(`${d.tmdb_id}:${k}`)) continue;
+        (porTemp.get(t) ?? porTemp.set(t, []).get(t)!).push({ number: e, watched_at: cuando(d.eps_fechas[k] ?? 0) }); n++;
+      }
+      if (n) hist.push({ clave: "shows", v: { ids, seasons: [...porTemp].map(([number, episodes]) => ({ number, episodes })) }, n });
+      if (d.nota > 0 && !ya.notasSeries.has(d.tmdb_id)) notas.push({ clave: "shows", v: { ids, rating: d.nota }, n: 1 });
+      if (d.estado === "pendiente" && d.eps.length === 0 && !ya.pendSeries.has(d.tmdb_id) && !ya.series.has(d.tmdb_id)) pend.push({ clave: "shows", v: { ids }, n: 1 });
+    }
+  }
+  const tandas = (ruta: string, que: Subida["que"], l: typeof hist) => {
+    const out: Subida[] = [];
+    let a: Subida | undefined, n = 0;
+    for (const x of l) {
+      if (!a || n + x.n > tanda) { a = { ruta, que, cuerpo: {}, cuantos: 0 }; out.push(a); n = 0; }
+      (a.cuerpo[x.clave] ??= []).push(x.v); a.cuantos += x.n; n += x.n;
+    }
+    return out;
+  };
+  return [...tandas("/sync/history", "vistos", hist), ...tandas("/sync/ratings", "notas", notas), ...tandas("/sync/watchlist", "pendientes", pend)];
+}
+
+const tmdbDe = (e: any) => Number((e?.movie ?? e?.show)?.ids?.tmdb ?? 0);
+export interface Subiendo { estado: "libre" | "corriendo" | "listo" | "error"; hechos: number; total: number; mensaje: string }
+let subiendo: Subiendo = { estado: "libre", hechos: 0, total: 0, mensaje: "" };
+export const verSubida = () => subiendo;
+
+/** Sube a Trakt lo que falta. Antes lee lo que Trakt ya tiene para no duplicar. Nunca borra. */
+export function subirTodo(): Subiendo {
+  if (subiendo.estado === "corriendo") return subiendo;
+  if (!leerToken()) throw new Error("Trakt no está conectado: se conecta en Ajustes → Series y pelis");
+  subiendo = { estado: "corriendo", hechos: 0, total: 0, mensaje: "Leyendo lo que ya tiene Trakt…" };
+  (async () => {
+    const puestos = { vistos: 0, notas: 0, pendientes: 0 };
+    const resumen = () => `Subidos: ${puestos.vistos} visionados, ${puestos.notas} notas y ${puestos.pendientes} pendientes.`;
+    try {
+      const [vp, vs, np, ns, pp, ps] = await Promise.all([
+        getTodo("/sync/watched/movies"), getTodo("/sync/watched/shows?extended=full"), getTodo("/sync/ratings/movies"), getTodo("/sync/ratings/shows"), getTodo("/sync/watchlist/movies"), getTodo("/sync/watchlist/shows"),
+      ]);
+      await rellenarSinCapitulos(vs);
+      const caps = new Set<string>();
+      for (const e of vs) for (const t of e.seasons ?? []) for (const c of t.episodes ?? []) caps.add(`${tmdbDe(e)}:${t.number}x${c.number}`);
+      const ids = (l: any[]) => new Set(l.map(tmdbDe));
+      const lista = porSubir([...diario.lista("movie"), ...diario.lista("tv")], { pelis: ids(vp), series: ids(vs), caps, notasPelis: ids(np), notasSeries: ids(ns), pendPelis: ids(pp), pendSeries: ids(ps) });
+      subiendo = { ...subiendo, total: lista.length, mensaje: "Subiendo…" };
+      const limite: string[] = [];
+      let noEstan = 0;
+      for (const s of lista) {
+        if (limite.includes(s.que)) { subiendo.hechos++; continue; }
+        for (let intento = 0; ; intento++) {
+          const r = await post(s.ruta, s.cuerpo, await tokenValido());
+          if (r.status === 429 && intento < 4) { await new Promise((ok) => setTimeout(ok, Math.min(60, Number(r.headers.get("retry-after") ?? 5)) * 1000)); continue; }
+          if (r.status === 420) { limite.push(s.que); break; }
+          if (!r.ok) throw new Error(`Trakt respondió ${r.status} al subir ${s.que}`);
+          const j = (await r.json().catch(() => ({}))) as any;
+          const faltan = Object.values(j?.not_found ?? {}).reduce((a: number, x: any) => a + (x?.length ?? 0), 0) as number;
+          noEstan += faltan; puestos[s.que] += Math.max(0, s.cuantos - faltan);
+          break;
+        }
+        subiendo.hechos++;
+        await new Promise((ok) => setTimeout(ok, 1100)); // Trakt admite un envío por segundo
+      }
+      subiendo = { ...subiendo, estado: "listo", mensaje: (lista.length ? resumen() : "Trakt ya lo tenía todo.") + (noEstan ? ` Trakt no reconoce ${noEstan}.` : "") + (limite.length ? ` Trakt no admite más ${limite.join(" ni ")} en tu cuenta (límite de las cuentas gratuitas).` : "") };
+    } catch (e) { subiendo = { ...subiendo, estado: "error", mensaje: `${e instanceof Error ? e.message : String(e)}. ${resumen()}` }; }
+  })();
+  return subiendo;
+}
+
 // ---------- Fechas de reserva (0.22) ----------
 /** Próximo capítulo de una serie según Trakt, para cuando TMDB no tiene día. La hora de Trakt (UTC) se pasa al día de España. */
 export function diaEnEspana(iso: string): string {

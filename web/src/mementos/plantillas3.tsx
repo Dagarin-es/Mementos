@@ -188,9 +188,44 @@ function Mentira({ r }: P) {
   );
 }
 
-export const PLANTILLAS3 = { racha: Racha, record: Record_, decadas: Decadas, caras: Caras, generos: Generos, critico: Critico, espera: Espera, nuevas: Nuevas, comparar: Comparar, mentira: Mentira };
+function Paginas({ r }: P) {
+  const { total, libros, gordo } = r.paginas;
+  // Un taco de folios: cada raya, unas cuantas páginas
+  const rayas = Math.max(6, Math.min(34, Math.round(total / 40)));
+  return (
+    <Hoja fondo="linear-gradient(180deg,#F6EEDC,#E8DCC0)" color={tinta}>
+      <Cabeza sobre="página a página" titulo={`${numero(total)} páginas`} />
+      <div style={{ padding: "14px 0 0", display: "flex", flexDirection: "column-reverse", alignItems: "center" }} aria-hidden="true">
+        {Array.from({ length: rayas }, (_, i) => <div key={i} style={{ width: 190, height: 6, marginTop: 1, background: i % 5 === 4 ? t(i * 9, 0.62, 0.13) : "#fff", boxShadow: "0 1px 0 rgb(0 0 0 / .25)", transform: `translateX(${((i * 7) % 11) - 5}px)` }} />)}
+      </div>
+      {gordo && <div style={{ padding: "22px 90px 0" }}><Pol de={gordo} alto={170} titulo={gordo.nombre} sub={`el más gordo: ${numero(gordo.valor)} páginas`} giro={-3} /></div>}
+      <Nota>{libros === 1 ? "en un solo libro" : `repartidas en ${libros} libros`} 📖</Nota>
+    </Hoja>
+  );
+}
+function Temas({ r }: P) {
+  const [a] = r.temas, max = a.pct || 1;
+  return (
+    <Hoja fondo="linear-gradient(180deg,#10233a,#08121f)" color={claro}>
+      <Cabeza sobre="de qué van tus podcasts" titulo={a.nombre} />
+      <div style={{ padding: "18px 26px 0", display: "grid", gap: 16 }}>
+        {r.temas.map((x, i) => (
+          <div key={x.nombre}>
+            <div className="m-fila" style={{ fontWeight: 700, fontSize: 16 }}><span>{x.nombre}</span><span>{x.pct} %</span></div>
+            <div style={{ height: 14, borderRadius: 7, marginTop: 5, background: "rgb(255 255 255 / .14)" }}>
+              <div style={{ height: "100%", borderRadius: 7, width: `${Math.max(4, (x.pct * 100) / max)}%`, background: t(i * 55, 0.72, 0.15) }} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <Nota>{horas(a.min)} de {a.nombre.toLowerCase()} 🎙️</Nota>
+    </Hoja>
+  );
+}
+
+export const PLANTILLAS3 = { racha: Racha, record: Record_, decadas: Decadas, caras: Caras, generos: Generos, critico: Critico, espera: Espera, nuevas: Nuevas, comparar: Comparar, mentira: Mentira, paginas: Paginas, temas: Temas };
 export const sirve3: Partial<Record<string, (r: Resumen) => boolean>> = {
   racha: (r) => r.racha >= 3, record: (r) => !!r.diaRecord && r.record.length >= 1, decadas: (r) => r.decadas.length >= 2, caras: (r) => r.actor.length >= 1,
   generos: (r) => r.todosGeneros.length >= 2, critico: (r) => r.notas.reduce((a, b) => a + b, 0) >= 3, espera: (r) => !!r.espera, nuevas: (r) => r.nuevos.length >= 2,
-  comparar: (r) => r.antes.length >= 1, mentira: (r) => frases(r).length >= 3,
+  comparar: (r) => r.antes.length >= 1, paginas: (r) => r.paginas.total >= 50, temas: (r) => r.temas.length >= 2, mentira: (r) => frases(r).length >= 3,
 };

@@ -1,7 +1,7 @@
 # Pantalla «Mementos»: diseño (decidido el 22-dic-2026, programada en la 0.26.0, ampliada en la 0.27.0)
 
 Resumen tipo «Wrapped» de lo visto, escuchado y leído. En **la app y la web**, con las mismas cifras (con la sincronización activada). Código: `web/src/mementos/`.
-Sin hacer todavía: historial de Navidrome, páginas de libros y categoría de podcasts.
+Las fichas 51 («páginas») y 52 («temas» de los podcasts) usan las páginas de Google Books u Open Library y la categoría que declara cada feed; solo salen si hay dato.
 Maquetas (datos de ejemplo): https://claude.ai/artifact/EhVrqrE96e4npLpBP1TnWc · copia de los fuentes en esta carpeta (`*.dc.html`).
 
 ## Elegir

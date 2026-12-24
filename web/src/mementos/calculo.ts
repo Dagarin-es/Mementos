@@ -14,9 +14,12 @@ export interface Ficha {
   generos?: string[]; duracion?: number; reparto?: string[]; presupuesto?: number; recaudacion?: number; tituloOriginal?: string;
   /** Día de emisión de cada capítulo («TxE» → AAAA-MM-DD), para no contar las series marcadas enteras. */
   emision?: Record<string, string>;
+  /** Solo libros: páginas, de Google Books u Open Library. */
+  paginas?: number;
 }
 export interface Datos {
-  podcasts: { feed: string; titulo: string; imagen: string | null }[];
+  /** `categoria` = la que declara el propio podcast en su feed (en inglés, lista de Apple). */
+  podcasts: { feed: string; titulo: string; imagen: string | null; categoria?: string }[];
   terminados: { feed: string; titulo: string; at: number; publicado: number; imagen: string | null }[];
   escucha: { feed: string; dia: string; ms: number }[];
   musica: { id?: string; titulo: string; artista: string; album: string; genero: string; caratula: string | null; at: number; segundos: number }[];
@@ -49,6 +52,9 @@ export interface Resumen {
   espera: { horas: number; n: number; feed: string; horasFeed: number } | null;
   nuevos: { nombre: string; at: number; imagen: string | null; arte: Arte; tono: number }[];
   antes: { nombre: string; antes: number; ahora: number }[]; antesNombre: string; antesMin: number;
+  /** Plantillas 51 y 52: páginas leídas y de qué van los podcasts. */
+  paginas: { total: number; libros: number; gordo: Top | null };
+  temas: { nombre: string; min: number; pct: number }[];
 }
 
 export type Tipo = "semana" | "mes" | "anio" | "medida";
@@ -94,6 +100,15 @@ function agrupa<T>(l: T[], clave: (t: T) => string) {
 const top = (nombre: string, valor: number, unidad: string, imagen: string | null, arte: Arte, detalle = ""): Top =>
   ({ nombre, valor, unidad, imagen, arte, detalle: detalle || `${nf(valor)} ${unidad}`, tono: tono(nombre) });
 const porValor = (a: Top, b: Top) => b.valor - a.valor || a.nombre.localeCompare(b.nombre);
+
+const TEMAS: Record<string, string> = {
+  Arts: "Arte", Business: "Economía y empresa", Comedy: "Humor", Education: "Educación", Fiction: "Ficción", Government: "Política",
+  "Health & Fitness": "Salud", History: "Historia", "Kids & Family": "Familia", Leisure: "Ocio", Music: "Música", News: "Actualidad",
+  "Religion & Spirituality": "Religión", Science: "Ciencia", "Society & Culture": "Sociedad y cultura", Sports: "Deporte",
+  Technology: "Tecnología", "True Crime": "Crónica negra", "TV & Film": "Cine y series",
+};
+/** La categoría del feed, en castellano; si no es de la lista de Apple, tal cual. */
+export const temaDe = (c: string) => TEMAS[c] ?? c;
 
 export function calcular(datos: Datos, p: Periodo, quiero: Que[], ahora = Date.now(), comparar = true): Resumen {
   const q = (x: Que) => quiero.includes(x);
@@ -221,6 +236,19 @@ export function calcular(datos: Datos, p: Periodo, quiero: Que[], ahora = Date.n
     .filter(([, l]) => l.length >= 5 && Math.max(...l.map((x) => x.at)) < ahora - 60 * 86_400_000).sort((a, b) => b[1].length - a[1].length)[0];
   const olvidado = olvidados ? top(olvidados[0], olvidados[1].length, olvidados[1].length === 1 ? "canción" : "canciones", olvidados[1].find((x) => x.caratula)?.caratula ?? null, "disco", `no suena desde el ${fechaCorta(Math.max(...olvidados[1].map((x) => x.at)))}`) : null;
 
+  // Páginas: solo de los libros en los que se sabe cuántas tienen
+  const conPag = libros.filter((x) => (x.f.paginas ?? 0) > 0);
+  const gordoF = [...conPag].sort((a, b) => b.f.paginas! - a.f.paginas!)[0]?.f;
+  const paginas = {
+    total: conPag.reduce((a, x) => a + x.f.paginas!, 0), libros: conPag.length,
+    gordo: gordoF ? top(gordoF.titulo, gordoF.paginas!, "páginas", gordoF.poster, "libro") : null,
+  };
+  // De qué van los podcasts que has escuchado, por minutos
+  const porTema = agrupa(escucha, (e) => temaDe(pods.get(e.feed)?.categoria ?? ""))
+    .map(([nombre, l]) => ({ nombre, min: l.reduce((a, e) => a + e.ms, 0) / 60_000 })).filter((t) => t.min >= 1).sort((a, b) => b.min - a.min);
+  const minTemas = porTema.reduce((a, t) => a + t.min, 0);
+  const temas = porTema.slice(0, 5).map((t) => ({ ...t, pct: Math.round((t.min * 100) / minTemas) }));
+
   const minSeries = caps.reduce((a, c) => a + (c.f.duracion ?? 0), 0);
   const minPelis = pelis.reduce((a, x) => a + (x.f.duracion ?? 0), 0);
   const porQue: Que[] = [];
@@ -283,6 +311,7 @@ export function calcular(datos: Datos, p: Periodo, quiero: Que[], ahora = Date.n
   }
   return {
     activos: [...activos].sort(), record, decadas, antiguo, actor, todosGeneros, notas, espera,
+    paginas, temas,
     nuevos: nuevos.filter((x) => x.nombre).sort((a, b) => a.at - b.at), antes, antesNombre, antesMin,
     periodo: p, episodios: terminados.length, minPodcast, canciones: musica.length, minMusica, capitulos: caps.length, minSeries,
     pelis: pelis.length, minPelis, libros: libros.length, librosSinFecha, minutos: minPodcast + minMusica + minSeries + minPelis, dias: activos.size,
@@ -314,9 +343,9 @@ export function cifras(r: Resumen): { n: string; texto: string; que: Que; detall
 // ---------- Qué pantallas se encadenan ----------
 export const BLOQUES = {
   portada: ["mesa", "revista", "fotomaton", "cartel", "postal", "corcho", "marquesina"],
-  cifras: ["cifras", "mosaico", "estanteria", "podio", "marcador", "anillos", "etiqueta", "carrera", "equivale", "cromos", "racha", "record", "generos", "critico", "comparar", "espera"],
+  cifras: ["cifras", "mosaico", "estanteria", "podio", "marcador", "anillos", "etiqueta", "carrera", "equivale", "cromos", "racha", "record", "generos", "critico", "comparar", "espera", "paginas"],
   fechas: ["cuerda", "entradas", "cielo", "metro", "calendario", "cuaderno", "negativos", "chat", "extremos", "decadas"],
-  curiosidad: ["vuelta", "periodico", "adivina", "fichero", "enciclopedia", "postits", "titular", "duelo", "caras", "nuevas", "mentira"],
+  curiosidad: ["vuelta", "periodico", "adivina", "fichero", "enciclopedia", "postits", "titular", "duelo", "caras", "nuevas", "mentira", "temas"],
   cierre: ["cajon", "ticket", "casete", "carta", "diploma", "pasaporte"],
 } as const;
 export type Plantilla = (typeof BLOQUES)[keyof typeof BLOQUES][number];

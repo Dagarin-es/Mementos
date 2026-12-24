@@ -829,8 +829,11 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                 if (pestana >= 3) pestana - 3 else -1, { pestana = it + 3 }, Modifier.fillMaxWidth(),
             )
         }
+        // General va partida en tres
+        var general by rememberSaveable { mutableIntStateOf(0) }
+        if (pestana == 0) Segmented(listOf(Segmento("Apariencia"), Segmento("Sincronización"), Segmento("Varios")), general, { general = it }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp))
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (pestana == 0) item {
+            if (pestana == 0 && general == 0) item {
                 Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Apariencia", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Segmented(
@@ -859,8 +862,8 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                     }
                 }
             }
-            if (pestana == 0) item { PestanasCard() }
-            if (pestana == 0) item { GestosCard() }
+            if (pestana == 0 && general == 0) item { PestanasCard() }
+            if (pestana == 0 && general == 0) item { GestosCard() }
             if (pestana == 4) item { LibrosCard() }
             if (pestana == 5) item {
                 Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp)) {
@@ -890,13 +893,14 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
             if (pestana == 2) item { MusicaCard() }
             if (pestana == 2) item { NavidromeCard() }
             if (pestana == 2) item { SpotifyCard() }
-            if (pestana == 0) item { SincroCard() }
-            if (pestana == 0) item { CopiaAutoCard() }
+            if (pestana == 0 && general == 1) item { SincroCard() }
+            if (pestana == 0 && general == 2) item { CopiaAutoCard() }
+            if (pestana == 0 && general == 2) item { ExportarCard() }
             if (pestana == 1) item { OpmlCard() }
-            if (pestana == 0) item { EstadisticasCard() }
-            if (pestana == 0) item { DiagnosticoCard() }
+            if (pestana == 0 && general == 2) item { EstadisticasCard() }
+            if (pestana == 0 && general == 2) item { DiagnosticoCard() }
             if (pestana == 1) item { EspacioCard() }
-            if (pestana == 0) item {
+            if (pestana == 0 && general == 2) item {
                 val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
                 Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 8.dp))

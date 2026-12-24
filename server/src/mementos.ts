@@ -4,6 +4,8 @@ import { db } from "./db.js";
 import * as diario from "./diario.js";
 import * as musica from "./musica.js";
 import * as store from "./store.js";
+import * as libros from "./libros.js";
+import { fetchText } from "./net.js";
 
 const DIA = 86_400_000;
 
@@ -69,12 +71,36 @@ async function disco(artista: string, album: string, hayMusica: boolean, apple: 
   });
 }
 
+const sinTildes = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+/** Páginas de un libro: por su ISBN si lo tiene y, si no, por título y autor. 0 = no se sabe. */
+const paginasDe = (titulo: string, autor: string, extId: string) => guardado(`paginas:${extId}|${titulo}|${autor}`.slice(0, 300), 180 * DIA, async () => {
+  const isbn = extId.startsWith("isbn:") ? extId.slice(5) : "";
+  if (isbn) {
+    const n = (await libros.buscar(isbn)).resultados.find((l) => l.paginas > 0)?.paginas;
+    if (n) return n;
+  }
+  const t = sinTildes(titulo);
+  return (await libros.buscar(`${titulo} ${autor}`)).resultados.find((l) => l.paginas > 0 && sinTildes(l.titulo).startsWith(t))?.paginas ?? 0;
+});
+
+/** La categoría que declara el podcast en la cabecera de su feed (antes del primer episodio). */
+export function categoriaDeFeed(xml: string): string {
+  const i = xml.indexOf("<item");
+  const m = (i < 0 ? xml : xml.slice(0, i)).match(/<itunes:category[^>]*?\stext\s*=\s*["']([^"']+)["']/i);
+  return m ? m[1].replace(/&amp;/g, "&").trim() : "";
+}
+const categoria = (feed: string) => guardado(`categoria:${feed}`.slice(0, 500), 90 * DIA, async () => categoriaDeFeed(await fetchText(feed, 10_000)));
+
 export async function datos(desde: number, hasta: number) {
   const en = (t: number) => t >= desde && t < hasta;
-  const podcasts = db.prepare("SELECT feed_url AS feed, title AS titulo, image_url AS imagen FROM podcasts").all();
+  const podcasts = db.prepare("SELECT feed_url AS feed, title AS titulo, image_url AS imagen FROM podcasts").all() as { feed: string; titulo: string; imagen: string | null; categoria?: string }[];
   const terminados = db.prepare(`SELECT p.feed_url AS feed, e.title AS titulo, c.at, e.pub_date AS publicado, e.image_url AS imagen
       FROM completions c JOIN episodes e ON e.id = c.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all();
-  const escucha = db.prepare(`SELECT p.feed_url AS feed, t.day AS dia, t.ms FROM listen_time t JOIN episodes e ON e.id = t.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all();
+  const escucha = db.prepare(`SELECT p.feed_url AS feed, t.day AS dia, t.ms FROM listen_time t JOIN episodes e ON e.id = t.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all() as { feed: string; dia: string; ms: number }[];
+  // De qué va cada podcast escuchado en el periodo
+  const dias = (t: number) => new Date(t).toLocaleDateString("sv-SE");
+  const oidos = new Set(escucha.filter((e) => e.dia >= dias(desde) && e.dia <= dias(hasta)).map((e) => e.feed));
+  await store.pool(podcasts.filter((p) => oidos.has(p.feed)).slice(0, 40), 4, async (p) => { p.categoria = (await categoria(p.feed)) || undefined; });
 
   // Series, películas y libros
   const filas = [...diario.lista("tv"), ...diario.lista("movie"), ...diario.lista("book")];
@@ -94,6 +120,11 @@ export async function datos(desde: number, hasta: number) {
       if (min.length) e.duracion = Math.round(min.reduce((a, b) => a + b, 0) / min.length);
     }
     extra.set(x.id, e);
+  });
+  const leidos = filas.filter((x) => x.tipo === "book" && x.estado === "visto" && (en(x.visto_en) || x.revistas.some(en))).slice(0, 30);
+  await store.pool(leidos, 2, async (x) => {
+    const n = await paginasDe(x.titulo, x.autor, x.ext_id);
+    if (n) extra.set(x.id, { paginas: n });
   });
   const fichas = filas.map((x) => ({
     tipo: x.tipo, titulo: x.titulo, anio: x.anio, poster: x.poster, estado: x.estado, nota: x.nota, vistoEn: x.visto_en, epsFechas: x.eps_fechas,

@@ -94,3 +94,4 @@ Rehecha entera: cuenta por qué nace (varias apps para algo que podía ser una s
 - **Deslizar hacia abajo** en el reproductor = **volver atrás**, sigue sonando (decisión de Daniel). Gesto `bajar`.
 
 - 24-dic-2026: el cartel «Muy pronto…» del vídeo de Mementos pasará a ser una tarjeta final, no un banner fijo (pendiente de hacer).
+- 25-dic-2026: hechas en `main` (sin versión) las exportaciones, Ajustes → General en Apariencia/Sincronización/Varios y las fichas de páginas y temas de podcasts.

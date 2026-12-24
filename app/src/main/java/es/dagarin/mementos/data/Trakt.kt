@@ -17,6 +17,7 @@ import java.time.Instant
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
+data class SubidaTrakt(val estado: String = "libre", val hechos: Int = 0, val total: Int = 0, val mensaje: String = "")
 data class CodigoTrakt(val deviceCode: String, val userCode: String, val url: String, val intervalo: Int, val caduca: Int)
 data class ProgresoTrakt(val estado: String = "libre", val hechos: Int = 0, val total: Int = 0, val nuevos: Int = 0, val actualizados: Int = 0, val sinId: Int = 0, val mensaje: String = "", val detalle: String = "")
 class TraktError(mensaje: String) : Exception(mensaje)
@@ -305,6 +306,83 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
                 kotlinx.coroutines.delay(30 * 60_000L)
             }
         }
+    }
+
+    // ── Subir todo (exportar) ──
+    private val _subida = MutableStateFlow(SubidaTrakt())
+    val subida: StateFlow<SubidaTrakt> = _subida
+
+    private class Tanda(val ruta: String, val que: String) { val cuerpo = JSONObject(); var cuantos = 0 }
+    private class Envio(val clave: String, val v: JSONObject, val n: Int)
+
+    /** Sube a Trakt lo que está en Mementos y allí no. Antes lee lo que Trakt ya tiene, para no duplicar. Nunca borra. */
+    suspend fun subirTodo() {
+        if (_subida.value.estado == "corriendo") return
+        _subida.value = SubidaTrakt("corriendo", mensaje = "Leyendo lo que ya tiene Trakt…")
+        val puestos = mutableMapOf("vistos" to 0, "notas" to 0, "pendientes" to 0)
+        fun resumen() = "Subidos: ${puestos["vistos"]} visionados, ${puestos["notas"]} notas y ${puestos["pendientes"]} pendientes."
+        try {
+            val r = coroutineScope { listOf("/sync/watched/movies", "/sync/watched/shows?extended=full", "/sync/ratings/movies", "/sync/ratings/shows", "/sync/watchlist/movies", "/sync/watchlist/shows").map { async { getTodo(it) } }.map { it.await() } }
+            rellenarSinCapitulos(r[1])
+            fun tmdbDe(e: JSONObject) = (e.optJSONObject("movie") ?: e.optJSONObject("show"))?.optJSONObject("ids")?.optLong("tmdb") ?: 0L
+            fun ids(a: JSONArray) = lista(a).map(::tmdbDe).toSet()
+            val vistasPelis = ids(r[0]); val vistasSeries = ids(r[1]); val notasPelis = ids(r[2]); val notasSeries = ids(r[3]); val pendPelis = ids(r[4]); val pendSeries = ids(r[5])
+            val caps = mutableSetOf<String>()
+            lista(r[1]).forEach { e -> lista(e.optJSONArray("seasons") ?: JSONArray()).forEach { t -> lista(t.optJSONArray("episodes") ?: JSONArray()).forEach { c -> caps += "${tmdbDe(e)}:${t.optInt("number")}x${c.optInt("number")}" } } }
+            fun cuando(t: Long) = if (t > 0) Instant.ofEpochMilli(t).toString() else "released"
+            val hist = mutableListOf<Envio>(); val notas = mutableListOf<Envio>(); val pend = mutableListOf<Envio>()
+            for (d in dao.diarioTodo()) {
+                if (d.tmdbId <= 0 || (d.tipo != "movie" && d.tipo != "tv")) continue
+                fun ficha() = JSONObject().put("ids", JSONObject().put("tmdb", d.tmdbId))
+                if (d.tipo == "movie") {
+                    if (d.estado == "visto" && d.tmdbId !in vistasPelis) (listOf(d.vistoEn) + d.volverAVer).forEach { hist += Envio("movies", ficha().put("watched_at", cuando(it)), 1) }
+                    if (d.nota > 0 && d.tmdbId !in notasPelis) notas += Envio("movies", ficha().put("rating", d.nota), 1)
+                    if (d.estado == "pendiente" && d.tmdbId !in pendPelis && d.tmdbId !in vistasPelis) pend += Envio("movies", ficha(), 1)
+                } else {
+                    val porTemp = sortedMapOf<Int, JSONArray>(); var n = 0
+                    for (k in d.capitulos) {
+                        val t = k.substringBefore('x').toIntOrNull() ?: 0; val e = k.substringAfter('x').toIntOrNull() ?: 0
+                        if (t == 0 || e == 0 || "${d.tmdbId}:$k" in caps) continue
+                        porTemp.getOrPut(t) { JSONArray() }.put(JSONObject().put("number", e).put("watched_at", cuando(d.fechas[k] ?: 0L))); n++
+                    }
+                    if (n > 0) hist += Envio("shows", ficha().put("seasons", JSONArray(porTemp.map { (t, eps) -> JSONObject().put("number", t).put("episodes", eps) })), n)
+                    if (d.nota > 0 && d.tmdbId !in notasSeries) notas += Envio("shows", ficha().put("rating", d.nota), 1)
+                    if (d.estado == "pendiente" && d.capitulos.isEmpty() && d.tmdbId !in pendSeries && d.tmdbId !in vistasSeries) pend += Envio("shows", ficha(), 1)
+                }
+            }
+            fun tandas(ruta: String, que: String, l: List<Envio>): List<Tanda> {
+                val out = mutableListOf<Tanda>(); var n = 0
+                for (x in l) {
+                    if (out.isEmpty() || n + x.n > 100) { out += Tanda(ruta, que); n = 0 }
+                    val a = out.last()
+                    (a.cuerpo.optJSONArray(x.clave) ?: JSONArray().also { a.cuerpo.put(x.clave, it) }).put(x.v)
+                    a.cuantos += x.n; n += x.n
+                }
+                return out
+            }
+            val envios = tandas("/sync/history", "vistos", hist) + tandas("/sync/ratings", "notas", notas) + tandas("/sync/watchlist", "pendientes", pend)
+            _subida.value = SubidaTrakt("corriendo", 0, envios.size, "Subiendo…")
+            val limite = mutableSetOf<String>(); var noEstan = 0
+            for (s in envios) {
+                if (s.que !in limite) {
+                    var intento = 0
+                    while (true) {
+                        val (c, b) = post(s.ruta, s.cuerpo, token())
+                        if (c == 429 && intento < 4) { intento++; kotlinx.coroutines.delay(10_000); continue }
+                        if (c == 420) { limite += s.que; break }
+                        if (c !in 200..299) throw TraktError("Trakt respondió $c al subir ${s.que}")
+                        val faltan = runCatching { JSONObject(b).optJSONObject("not_found")?.let { nf -> nf.keys().asSequence().sumOf { nf.optJSONArray(it)?.length() ?: 0 } } ?: 0 }.getOrDefault(0)
+                        noEstan += faltan; puestos[s.que] = puestos.getValue(s.que) + maxOf(0, s.cuantos - faltan)
+                        break
+                    }
+                    kotlinx.coroutines.delay(1100) // Trakt admite un envío por segundo
+                }
+                _subida.value = _subida.value.copy(hechos = _subida.value.hechos + 1)
+            }
+            _subida.value = _subida.value.copy(estado = "listo", mensaje = (if (envios.isEmpty()) "Trakt ya lo tenía todo." else resumen()) +
+                (if (noEstan > 0) " Trakt no reconoce $noEstan." else "") +
+                (if (limite.isNotEmpty()) " Trakt no admite más ${limite.joinToString(" ni ")} en tu cuenta (límite de las cuentas gratuitas)." else ""))
+        } catch (e: Exception) { _subida.value = _subida.value.copy(estado = "error", mensaje = "${e.message ?: "Error"}. ${resumen()}") }
     }
 
     // ── Enviar ──
