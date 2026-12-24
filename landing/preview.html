@@ -83,12 +83,18 @@
 .mm .pie{font-size:.85rem;color:var(--suave);margin:28px 0 0;text-align:center}
 .mm .lead.ancho{max-width:none}
 .mm .estante>div{min-width:0}
-.mm .pantalla{margin:26px 0 0;background:var(--foto);padding:8px 8px 4px;border-radius:8px;box-shadow:var(--sombra);transform:rotate(-.6deg)}
+.mm .fuentes{padding-bottom:6px}
+.mm .pantalla{width:84%;margin:40px auto 0!important;background:var(--foto);padding:8px 8px 4px;border-radius:8px;box-shadow:var(--sombra);transform:rotate(-.6deg)}
+@media(max-width:700px){.mm .pantalla{width:96%;margin-top:30px!important}}
 .mm .pantalla img{width:100%;border-radius:4px}
 .mm .pantalla figcaption{font:700 1.2rem/1.2 Caveat,cursive;text-align:center;color:#1C1A2B;padding:5px 0 1px}
 .mm .pronto-exp{margin:16px 0 0;text-align:center}
 .mm .copia{margin:22px 0 0;text-align:center;font:700 clamp(1.25rem,2.4vw,1.6rem)/1.4 Fraunces,serif}
 /* mementos */
+.mm .recab{display:grid;grid-template-columns:1fr 250px;gap:60px;align-items:center}
+.mm .recab .tuyos{width:220px;justify-self:center;--g:3deg}
+.mm .recab .tuyos img{aspect-ratio:9/15;object-fit:cover;object-position:top}
+@media(max-width:800px){.mm .recab{grid-template-columns:1fr}.mm .recab .tuyos{display:none}}
 .mm .recap{background:radial-gradient(900px 500px at 10% 0,#2B2F66,transparent 60%),radial-gradient(800px 500px at 100% 100%,#4A2350,transparent 60%),var(--noche);color:#F4EEDF;--tinta:#F4EEDF;--suave:#B9B5CD;--coral:#FFB84D}
 .mm .carrete{display:flex;gap:26px;overflow-x:auto;scroll-snap-type:x mandatory;padding:34px max(22px,calc((100% - 1096px)/2)) 30px;margin-top:20px;scrollbar-width:none}
 .mm .carrete::-webkit-scrollbar{display:none}
@@ -204,7 +210,7 @@
   <img src="uploads/mementos/icono-mementos.png" alt="Icono de Mementos" width="96" height="96">
   <p>Todo en una sola aplicación, todo en un lugar. Y como resultado…</p>
  </div>
- <div class="junta" style="margin-top:40px"><p class="mano" style="font-size:2rem;font-style:normal">…mis Mementos, mi propio resumen de lo que he escuchado, visto y leído. Y cómo no, ahora puede ser tuyo.</p></div>
+ <div class="junta" style="margin-top:40px"><p class="mano" style="font-size:2rem;font-style:normal">…mis Mementos, mi propio resumen de lo que he escuchado, visto y leído.<br>Y ahora puede ser tuyo.</p></div>
 </div></section>
 
 <section id="estanterias"><div class="wrap">
@@ -218,7 +224,6 @@
  <div class="estante on">
   <div><h3>Tus pódcast, a tu manera</h3><ul>
    <li>Pega un feed o búscalo por su título. Importa los que ya tenías con un archivo OPML.</li>
-   <li><b>Novedades</b>: lo nuevo, en una cola que ordenas tú.</li>
    <li>Carátula en cada episodio, capítulos con su imagen y transcripción cuando la trae.</li>
    <li>Recuerda el punto exacto de cada episodio. Y en el coche, con Android Auto.</li>
    <li>Valora cada episodio del 1 al 10 y guarda con un corazón los que quieras volver a oír.</li>
@@ -233,7 +238,6 @@
    <li>Descarga discos y listas y escúchalos sin cobertura.</li>
    <li>Letras que avanzan con la canción y playlists con carátula de polaroids.</li>
    <li>Puntúa del 1 al 10: tus favoritas quedan a mano.</li>
-   <li>Edita tus playlists y ordénalas como quieras.</li>
    <li><b>Pronto, tu música en tu móvil.</b></li></ul>
    <div class="fuentes"><span class="chip">Navidrome</span><span class="chip">Subsonic · OpenSubsonic</span><span class="chip">Tu móvil (próximamente)</span></div>
    <figure class="pantalla"><img src="uploads/mementos/v3-web-musica.webp" alt="Sección de música en el ordenador" width="1568" height="800" loading="lazy"><figcaption>Y en el ordenador</figcaption></figure></div>
@@ -278,10 +282,13 @@
 </div></section>
 
 <section class="recap" id="recap">
- <div class="wrap">
+ <div class="wrap recab">
+ <div>
   <span class="mano">La clave de todo</span>
   <h2>Tus mementos</h2>
   <p class="lead">Eliges qué quieres recordar y de cuándo: una semana, un mes, un año o las fechas que tú digas. Mementos lo convierte en una historia de fichas, distinta cada vez, con más de 50 diseños.</p>
+  </div>
+ <figure class="pola cinta tuyos"><img src="uploads/mementos/v2-m-portada.webp" alt="Tus Mementos" width="540" height="1110" loading="lazy"><figcaption>Tus Mementos</figcaption></figure>
  </div>
  <div class="carrete" id="mmcarrete">
   <figure class="pola cinta"><img src="uploads/mementos/v2-m-cartel.webp" alt="Ficha: hoy en cartel" width="540" height="1110" loading="lazy"><figcaption>En cartel</figcaption></figure>
@@ -320,7 +327,7 @@
    <li><b>Lo que opines</b><span>Tu nota, tu corazón y tu comentario.</span></li>
    <li><b>Cuándo fue</b><span>Hoy, el día del estreno o la fecha que recuerdes.</span></li></ul></div>
  </div>
- <p class="lema">Sin crear una cuenta en ningún sitio, sin algoritmos. Tus datos son tuyos, y además te los puedes llevar donde quieras.</p>
+ <p class="lema">Sin crear una cuenta en ningún sitio, sin algoritmos. Tus datos son tuyos, pero te los puedes llevar donde quieras.</p>
  <p class="pronto-exp"><span class="chip">Exportar a otras aplicaciones: próximamente</span></p>
  <p class="copia"><span class="marca">Y por supuesto, con tu copia de seguridad.</span></p>
 </div></section>
