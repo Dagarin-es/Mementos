@@ -3,7 +3,7 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.30.0 entregada: **sin comprobar por Daniel**.
+- 0.30.0 **probada por Daniel** (24-dic): nombre, pantalla completa, web y Jellyfin a medias, todo bien.
 - Probado por Daniel (24-dic): todo lo de la 0.29.0 y lo de la 0.28.0 (cola, sincronización de la cola y vídeo).
 - Sin marcar desde antes: la carátula en el coche (0.27.0).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
