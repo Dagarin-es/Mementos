@@ -9,6 +9,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **En curso (24-dic)**: fichas de Mementos de páginas de libros y categorías de podcasts; Exportar (abajo); Ajustes → General partido en pestañas **Apariencia / Sincronización / Varios** (app y web).
 - [ ] **Notas de los podcasts**: los enlaces que haya en las notas se tienen que poder pulsar (revisar todos los sitios donde salen, app y web).
 - [ ] **Vídeo de Mementos**: el cartel «Muy pronto podrás crear tus propios mementos. Visita dagarin.es/mementos» pasa a ser una tarjeta más **al final**, no un banner durante todo el vídeo.
 - [ ] **Reproductor (app)**, pedido el 24-dic tras la 0.31.0:
