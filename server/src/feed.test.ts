@@ -87,3 +87,8 @@ test("descripciones: entidades con nombre, también dos veces codificadas", () =
   assert.equal(htmlToText("Un episodio cada d&amp;iacute;a, tecnol&oacute;gica &laquo;as&iacute;&raquo;"), "Un episodio cada día, tecnológica «así»");
   assert.equal(htmlToText("&foo; queda igual"), "&foo; queda igual");
 });
+
+test("los enlaces de las notas no pierden la dirección", () => {
+  assert.equal(htmlToText('Ver <a href="https://a.es/x_(1)">la <b>web</b></a> y <a href="https://www.b.es/">b.es</a>'), "Ver [la web](https://a.es/x_%281%29) y https://www.b.es/");
+  assert.equal(htmlToText('<a href="mailto:x@a.es">Escríbenos</a> <a href="/relativo">aquí</a>'), "[Escríbenos](mailto:x@a.es) aquí");
+});

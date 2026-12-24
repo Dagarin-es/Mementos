@@ -1,3 +1,4 @@
+import { sinEnlaces } from "../Info";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, duracion, fecha, type Episode, type Hallazgo, type Lista, type Podcast } from "../api";
 import { notify } from "../App";
@@ -193,7 +194,7 @@ export function Home() {
                   <span className="glass-art small"><Cover src={p.image_url} alt={p.title} size={64} /></span>
                   <span className="podcast-row-text">
                     <strong>{p.title}</strong>
-                    {p.description && <span className="muted small clamp2">{texto(p.description)}</span>}
+                    {p.description && <span className="muted small clamp2">{sinEnlaces(texto(p.description))}</span>}
                     <span className="small">
                       {p.sin_escuchar > 0 && <span className="accent-text"><b>{p.sin_escuchar} sin escuchar</b> · </span>}
                       <span className="muted">{p.total === 1 ? "1 episodio" : `${p.total} episodios`}{p.latest ? ` · último: ${fecha(p.latest)}` : ""}</span>

@@ -77,7 +77,7 @@ export function alPulso(t: number, r: Ritmo, tope: number): number {
 
 export interface Tramo { desde: number; dura: number }
 /** Cuánto está cada ficha en pantalla: un número entero de pulsos. `altos` = cuántas pantallas ocupa cada una. */
-export function guion(periodo: number, altos: number[]): { entrada: Tramo; fichas: Tramo[]; total: number } {
+export function guion(periodo: number, altos: number[]): { entrada: Tramo; fichas: Tramo[]; cierre: Tramo; total: number } {
   // En canciones rápidas, de dos en dos pulsos: que dé tiempo a leer
   const compas = periodo < 0.45 ? periodo * 2 : periodo;
   const pulsos = (seg: number) => Math.max(4, Math.round(seg / compas / 2) * 2);
@@ -85,5 +85,7 @@ export function guion(periodo: number, altos: number[]): { entrada: Tramo; ficha
   const tramo = (seg: number): Tramo => { const x = { desde: t, dura: pulsos(seg) * compas }; t += x.dura; return x; };
   const entrada = tramo(4);
   const fichas = altos.map((a) => tramo(Math.min(9, 3.6 + Math.max(0, a - 1) * 3)));
-  return { entrada, fichas, total: t };
+  // La tarjeta del final, con la invitación
+  const cierre = tramo(3.6);
+  return { entrada, fichas, cierre, total: t };
 }

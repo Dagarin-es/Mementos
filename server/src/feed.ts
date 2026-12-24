@@ -99,6 +99,14 @@ export function htmlToText(html: string | null): string | null {
   if (!html) return null;
   const t = html
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+    // Los enlaces con texto no pierden la dirección: quedan como [texto](dirección) y la web los pinta pulsables
+    .replace(/<a\b[^>]*?\bhref\s*=\s*["']((?:https?:|mailto:)[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, url: string, dentro: string) => {
+      const txt = dentro.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().replace(/\[/g, "(").replace(/\]/g, ")");
+      const limpia = url.trim().replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
+      const pelado = (s: string) => s.toLowerCase().replace(/^(https?:\/\/|mailto:)(www\.)?|^www\./, "").replace(/\/$/, "");
+      if (!txt) return dentro.includes("<img") ? "" : limpia;
+      return pelado(txt) === pelado(url) ? limpia : `[${txt}](${limpia})`;
+    })
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
     .replace(/<li[^>]*>/gi, "• ")

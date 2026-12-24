@@ -340,7 +340,7 @@ enum class Seccion(val label: String, val icon: androidx.compose.ui.graphics.vec
 
 /** Menú inferior: píldora de cristal con las secciones (como la barra de Agendario). */
 @androidx.compose.runtime.Composable
-fun Dock(secciones: List<Seccion>, current: Seccion?, badge: Int, onSelect: (Seccion) -> Unit, modifier: Modifier = Modifier, buscando: Boolean = false, onBuscar: (() -> Unit)? = null) {
+fun Dock(secciones: List<Seccion>, current: Seccion?, badge: Int, onSelect: (Seccion) -> Unit, modifier: Modifier = Modifier, buscando: Boolean = false, onBuscar: (() -> Unit)? = null, play: Seccion? = null, onPlay: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().height(64.dp).glass().padding(4.dp)) {
         secciones.forEach { s ->
@@ -361,6 +361,17 @@ fun Dock(secciones: List<Seccion>, current: Seccion?, badge: Int, onSelect: (Sec
                 }
                 if (s == Seccion.PODCASTS && badge > 0) {
                     CountBadge(badge, Modifier.align(androidx.compose.ui.Alignment.TopCenter).offset(x = 16.dp, y = 2.dp))
+                }
+                // Con la barra pequeña quitada: tocar este play la recupera (el resto del icono abre la sección)
+                if (s == play) {
+                    Box(
+                        Modifier.align(androidx.compose.ui.Alignment.TopCenter).offset(x = (-18).dp).size(30.dp).clickable(onClickLabel = "Mostrar el reproductor", onClick = onPlay),
+                        contentAlignment = androidx.compose.ui.Alignment.Center,
+                    ) {
+                        Box(Modifier.size(20.dp).clip(CircleShape).background(cs.primary), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.PlayArrow, "Mostrar el reproductor", Modifier.size(15.dp), tint = cs.onPrimary)
+                        }
+                    }
                 }
             }
         }

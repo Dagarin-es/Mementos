@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.32.0 — 25-dic-2026
+- **Exportar** (Ajustes → General → Varios, app y web): películas para Letterboxd, libros para StoryGraph o Goodreads, podcasts en OPML con tus listas como carpetas, playlists en M3U, todo en hojas para Excel o Sheets y **subir todo a Trakt**.
+- **Ajustes → General** se divide en Apariencia, Sincronización y Varios.
+- Mementos: dos fichas nuevas, **páginas de libros** y **temas de tus podcasts**.
+- Vídeo de Mementos: la invitación ya no tapa la parte de abajo; es una **tarjeta al final** y las fichas salen más grandes.
+- El panel del vídeo (app) ya no se corta, con los dos botones en una línea y miniatura propia.
+- **Enlaces de las notas** de los podcasts: se pueden pulsar, también los de «www.» y los correos. En la web no se pierden los que van detrás de un texto (se ven tras actualizar cada podcast).
+- App: el reproductor sube y baja **deslizando**. La barra pequeña se puede quitar deslizándola hacia abajo; aparece un play en Podcasts o Música para recuperarla.
+
 ## 0.31.0 — 24-dic-2026
 - **Cola de música compartida** entre móvil y web (hay que actualizar los dos). Gana el último cambio y nunca corta lo que suena.
 - **Deslizar hacia abajo** en el reproductor lo baja y la música sigue. Se desactiva en Ajustes → Gestos.

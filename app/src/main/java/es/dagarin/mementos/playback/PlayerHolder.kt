@@ -199,8 +199,12 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         }
     }
 
+    /** Sube cada vez que se pide que suene algo: la barra pequeña, si estaba quitada, vuelve. */
+    val pedidas = kotlinx.coroutines.flow.MutableStateFlow(0)
+
     /** `startMs`: empezar en ese punto (p. ej. un capítulo) en lugar de donde se dejó. */
     fun playEpisode(id: Long, startMs: Long? = null) = withController {
+        pedidas.value++
         // El servicio completa el elemento y arma la cola del podcast
         // Si ya es el que está cargado, no se recarga (se cortaba el audio y volvía a «descargar»): solo se sigue o se salta
         if (it.currentMediaItem?.mediaId == episodeMediaId(id)) {
@@ -222,6 +226,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
      * de esa lista. Con un solo episodio, sigue la cola normal del podcast.
      */
     fun playQueue(ids: List<Long>, id: Long, deNovedades: Boolean = false) = withController {
+        pedidas.value++
         if (deNovedades) guardarIds("auto", leerIds("auto") + ids)
         if (it.currentMediaItem?.mediaId == episodeMediaId(id)) { // ya suena: se deja tal cual, con su cola
             if (it.playbackState == Player.STATE_IDLE) it.prepare()
@@ -310,6 +315,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
 
     /** Suena [items] desde [index]; con [aleatorio] se mezcla el orden. */
     fun playSongs(items: List<MediaItem>, index: Int = 0, aleatorio: Boolean = false) = withController {
+        pedidas.value++
         if (items.isEmpty()) return@withController
         it.shuffleModeEnabled = aleatorio
         it.setMediaItems(items, if (aleatorio) kotlin.random.Random.nextInt(items.size) else index.coerceIn(0, items.lastIndex), C.TIME_UNSET)
@@ -319,6 +325,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
 
     /** Suena ya, sin perder la cola: se coloca tras lo que suena y se salta a ello. */
     fun songsNow(items: List<MediaItem>) = withController { c ->
+        pedidas.value++
         if (items.isEmpty()) return@withController
         if (c.mediaItemCount == 0) { playSongs(items); return@withController }
         val at = c.currentMediaItemIndex + 1
@@ -393,6 +400,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     }
     /** Salta ahora a ese punto de la cola: lo demás conserva su orden y lo que sonaba pasa al final (lo hace el servicio). */
     fun playQueueIndex(index: Int) = withController { c ->
+        pedidas.value++
         if (index !in 0 until c.mediaItemCount) return@withController
         val cur = c.currentMediaItemIndex
         if (index == cur) { c.play(); return@withController }

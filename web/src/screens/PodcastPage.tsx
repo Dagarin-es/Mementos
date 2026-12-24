@@ -1,3 +1,4 @@
+import { Enlazado } from "../Info";
 import { Estrellas, NotaChip, notaTxt } from "../notas";
 import { useEffect, useState } from "react";
 import { api, duracion, duracionLarga, fecha, type Chapter, type Episode, type Lista, type PodcastDetail } from "../api";
@@ -110,7 +111,7 @@ export function PodcastPage({ id }: { id: number }) {
           {p.author && <p className="muted">{p.author}</p>}
           {!!p.valorados && <p className="small"><Estrellas valor={p.nota_media ?? 0} size={16} texto={false} /> <b>{notaTxt(p.nota_media ?? 0)}</b> <span className="muted">de media · {p.valorados === 1 ? "1 episodio valorado" : `${p.valorados} episodios valorados`}</span></p>}
           {p.last_error && <p className="error small">Última actualización fallida: {p.last_error}</p>}
-          {p.description && <p className="desc clamp">{p.description}</p>}
+          {p.description && <p className="desc clamp info-notas"><Enlazado texto={p.description} /></p>}
           <div className="podcast-bar">
             <nav className="action-pill glass" aria-label="Acciones del podcast">
               <button className="act" onClick={refresh} disabled={busy}><Refresh /><span>{busy ? "Actualizando…" : "Actualizar"}</span></button>
@@ -175,7 +176,7 @@ export function PodcastPage({ id }: { id: number }) {
                     {e.played ? (e.listened_at ? ` · Escuchado el ${fecha(e.listened_at)}` : " · Escuchado") : pos > 0 && e.duration_sec ? ` · Quedan ${duracion(e.duration_sec - pos)}` : ""}
                   </div>
                   {!e.played && pos > 0 && e.duration_sec > 0 && <progress max={e.duration_sec} value={pos} />}
-                  {openId === e.id && e.description && <p className="desc">{e.description}</p>}
+                  {openId === e.id && e.description && <p className="desc info-notas"><Enlazado texto={e.description} /></p>}
                   {caps?.id === e.id && (
                     caps.list === null ? <p className="muted small">Cargando capítulos…</p>
                     : caps.list.length === 0 ? <p className="muted small">No se han podido leer los capítulos.</p>

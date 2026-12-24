@@ -1,27 +1,15 @@
-# Pendientes (al 25-dic-2026, tras la 0.31.0)
+# Pendientes (al 25-dic-2026, tras la 0.32.0)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.31.0 y 0.30.1 **probadas por Daniel** (24-dic, checklist): todo bien (vídeo, cola de música, deslizar para bajar, historial de Navidrome). Después pidió retoques del panel del vídeo (abajo).
-- 0.30.0 **probada por Daniel** (24-dic): nombre, pantalla completa, web y Jellyfin a medias, todo bien.
-- Sin marcar desde antes: la carátula en el coche (0.27.0).
+- 0.32.0 generada (25-dic), **sin probar por Daniel** (lleva su checklist en PDF).
+- 0.31.0 y 0.30.1 probadas (24-dic), todo bien. Sin marcar desde antes: la carátula en el coche (0.27.0).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] **Notas de los podcasts**: los enlaces que haya en las notas se tienen que poder pulsar (revisar todos los sitios donde salen, app y web).
-- [ ] **Vídeo de Mementos**: el cartel «Muy pronto podrás crear tus propios mementos. Visita dagarin.es/mementos» pasa a ser una tarjeta más **al final**, no un banner durante todo el vídeo.
-- [ ] **Reproductor (app)**, pedido el 24-dic tras la 0.31.0:
-  - Al bajar el reproductor grande, que la barra pequeña aparezca con una animación suave (deslizando), no con un fundido.
-  - Que la barra pequeña se pueda quitar deslizándola hacia abajo, con animación: se oculta detrás del menú inferior.
-  - Si hay algo en reproducción al quitarla, sale un botón de play en el icono de Podcasts o de Música del menú, según lo que suene. Si no hay nada, desaparece sin más.
-  - Confirmado (24-dic): tocar el play **recupera la barra** (el resto del icono abre la sección); en pausa **también sale** el play.
-- [x] Panel del vídeo (app): no cortarse por abajo, los dos botones en la misma línea y arreglar la miniatura. Hecho en `main`, sin versión ni probar en el móvil.
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
-- [x] **Hecho en `main`, sin versión ni probar (25-dic)**. Para el checklist de la próxima:
-  - Ajustes → General partido en **Apariencia** (modo, icono, pestañas, gestos) / **Sincronización** (app: sincronizar con el servidor; web: datos para la app, sesión y contraseña) / **Varios** (copia, Exportar, estadísticas, diagnóstico, versión).
-  - **Exportar** (app y web): Letterboxd, Goodreads/StoryGraph, OPML con carpetas, playlists M3U, hojas CSV y «Subir todo a Trakt». Probar a importar los ficheros en el destino; «Subir todo» **sin probar contra Trakt real**.
-  - Mementos: fichas de **páginas de libros** y **temas de los podcasts** (salen si hay dato; la de temas necesita dos categorías distintas).
+- [ ] «Subir todo a Trakt»: sin probar contra Trakt real.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
 
 ## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)

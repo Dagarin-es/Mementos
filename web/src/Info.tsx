@@ -13,9 +13,17 @@ const leer = (json: string | null | undefined): Tags2 => {
 };
 
 /** Texto con las direcciones web pulsables (se abren en otra pestaña). */
+/** Enlaces de las notas: [texto](dirección), direcciones sueltas, «www.» y correos. */
+const ENLACE = /(\[[^\]\n]+\]\((?:https?:\/\/|mailto:)[^\s)]+\)|https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?]|\bwww\.[^\s<>"')\]]+[^\s<>"')\].,;:!?]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
+/** El mismo texto sin las direcciones ocultas, para los resúmenes cortos. */
+export const sinEnlaces = (t: string) => t.replace(/\[([^\]\n]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/g, "$1");
 export function Enlazado({ texto }: { texto: string }) {
-  const partes = texto.split(/(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g);
-  return <>{partes.map((p, i) => (i % 2 ? <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p}</a> : <Fragment key={i}>{p}</Fragment>))}</>;
+  return <>{texto.split(ENLACE).map((p, i) => {
+    if (!(i % 2)) return <Fragment key={i}>{p}</Fragment>;
+    const md = p.match(/^\[(.+)\]\((.+)\)$/);
+    const url = md ? md[2] : p.startsWith("http") ? p : p.startsWith("www.") ? `https://${p}` : `mailto:${p}`;
+    return <a key={i} href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>{md ? md[1] : p}</a>;
+  })}</>;
 }
 
 interface Fila { etiqueta: string; valor: string; url?: string | null; img?: string | null }

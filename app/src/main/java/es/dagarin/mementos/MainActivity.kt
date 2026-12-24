@@ -1,5 +1,14 @@
 package es.dagarin.mementos
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableIntStateOf
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -149,7 +158,12 @@ private fun Root() {
             androidx.compose.runtime.CompositionLocalProvider(es.dagarin.mementos.ui.LocalAbrirVista provides { id, cola, nov ->
                 es.dagarin.mementos.ui.PeticionPreview.cola = cola; es.dagarin.mementos.ui.PeticionPreview.deNovedades = nov; nav.navigate("preview/$id")
             }) {
-            NavHost(nav, startDestination = "home", modifier = Modifier.weight(1f)) {
+            NavHost(
+                nav, startDestination = "home", modifier = Modifier.weight(1f),
+                // La pantalla de debajo del reproductor no se funde: se queda mientras él se desliza
+                exitTransition = { if (targetState.destination.route == "player") fadeOut(tween(320), targetAlpha = .99f) else fadeOut(tween(700)) },
+                popEnterTransition = { if (initialState.destination.route == "player") fadeIn(tween(1), initialAlpha = .99f) else fadeIn(tween(700)) },
+            ) {
                 composable("home") {
                     if (elegidas.isEmpty()) es.dagarin.mementos.ui.SinPestanas(abrirAjustes) else HomeScreen(
                         onOpen = { nav.navigate("podcast/$it") },
@@ -196,20 +210,44 @@ private fun Root() {
                     es.dagarin.mementos.ui.VistaPreviaScreen(e.arguments?.getString("id")?.toLongOrNull() ?: 0L, { nav.popBackStack() }, abrirAjustes,
                         { nav.navigate("player") { popUpTo("preview/{id}") { inclusive = true } } })
                 }
-                composable("player") { PlayerScreen(onBack = { nav.popBackStack() }, onSettings = abrirAjustes, onAlbum = { a -> nav.navigate("musica/album/$a") }) }
+                composable(
+                    "player",
+                    // El reproductor grande sube y baja deslizando
+                    enterTransition = { slideInVertically(tween(320)) { it } },
+                    exitTransition = { fadeOut(tween(250)) },
+                    popEnterTransition = { fadeIn(tween(250)) },
+                    popExitTransition = { slideOutVertically(tween(320)) { it } },
+                ) { Ambiente { PlayerScreen(onBack = { nav.popBackStack() }, onSettings = abrirAjustes, onAlbum = { a -> nav.navigate("musica/album/$a") }) } }
                 composable("settings?tab={tab}", arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) {
                     SettingsScreen(onBack = { nav.popBackStack() }, pestanaInicial = it.arguments?.getInt("tab") ?: 0)
                 }
             }
             }
-            if (state.mediaId != null && route != "player" && !mementosAbiertos) {
-                MiniPlayer(onOpen = { nav.navigate("player") })
+            // La barra pequeña se puede quitar deslizándola hacia abajo; mientras, la sección de lo que suena lleva un play
+            val seccionSuena = if (state.esMusica) Seccion.MUSICA else Seccion.PODCASTS
+            var miniQuitado by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            val pedidas by app.player.pedidas.collectAsStateWithLifecycle()
+            var vistas by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(pedidas) }
+            LaunchedEffect(pedidas, route, state.mediaId == null) {
+                if (pedidas != vistas || route == "player" || state.mediaId == null) miniQuitado = false
+                vistas = pedidas
             }
-            if ((seccion != null || enBuscar) && visibles.isNotEmpty() && !mementosAbiertos) {
+            val hayDock = (seccion != null || enBuscar) && visibles.isNotEmpty() && !mementosAbiertos
+            AnimatedVisibility(
+                visible = state.mediaId != null && route != "player" && !mementosAbiertos && !miniQuitado,
+                // Sube y baja deslizando (sin fundido); al quitarla se mete tras el menú
+                enter = slideInVertically(tween(320)) { it } + expandVertically(tween(320), expandFrom = androidx.compose.ui.Alignment.Top),
+                exit = slideOutVertically(tween(280)) { it } + shrinkVertically(tween(280), shrinkTowards = androidx.compose.ui.Alignment.Top),
+            ) {
+                MiniPlayer(onOpen = { nav.navigate("player") }, onQuitar = if (hayDock && seccionSuena in visibles) ({ miniQuitado = true }) else null)
+            }
+            if (hayDock) {
                 Dock(
                     secciones = visibles, current = seccion, badge = sinEscuchar,
                     // Pulsar una sección lleva siempre a su página principal (se cierra lo que hubiera abierto dentro de ella)
                     onSelect = irASeccion,
+                    play = seccionSuena.takeIf { miniQuitado && state.mediaId != null },
+                    onPlay = { miniQuitado = false },
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
                 )
             }

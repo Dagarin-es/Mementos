@@ -1,5 +1,7 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.geometry.Offset
@@ -301,7 +303,7 @@ private fun PodcastHeader(
             Text(p.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             p.author?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-            val d = remember(p.description) { htmlATexto(p.description) }
+            val d = htmlAnotado(p.description)
             if (d.isNotEmpty()) {
                 var open by remember { mutableStateOf(false) }
                 Text(d, maxLines = if (open) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
@@ -524,10 +526,21 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
 // ───────────────────────── Reproductor ─────────────────────────
 
 @Composable
-fun MiniPlayer(onOpen: () -> Unit) {
+fun MiniPlayer(onOpen: () -> Unit, onQuitar: (() -> Unit)? = null) {
     val player = LocalContext.current.app.player
     val s by player.state.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).glass(RoundedCornerShape(22.dp)).clickable(onClick = onOpen)) {
+    // Deslizar hacia abajo la quita (sigue sonando)
+    var bajada by remember { mutableFloatStateOf(0f) }
+    val umbral = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
+    val quitar = rememberUpdatedState(onQuitar)
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+        .offset { androidx.compose.ui.unit.IntOffset(0, bajada.toInt()) }
+        .draggable(
+            androidx.compose.foundation.gestures.rememberDraggableState { d -> bajada = (bajada + d).coerceAtLeast(0f) },
+            Orientation.Vertical, enabled = onQuitar != null,
+            onDragStopped = { v -> if (bajada > umbral || v > 1200f) quitar.value?.invoke(); bajada = 0f },
+        )
+        .glass(RoundedCornerShape(22.dp)).clickable(onClick = onOpen)) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Cover(s.artwork, s.title, Modifier.size(48.dp), corner = 8.dp)
             Column(Modifier.weight(1f)) {

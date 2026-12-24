@@ -38,5 +38,5 @@ test("el guion va a compás y sin huecos; las fichas largas duran más", () => {
   assert.equal(g.fichas[0].desde, g.entrada.dura);
   assert.ok(g.fichas[1].dura > g.fichas[0].dura);
   for (const t of [g.entrada, ...g.fichas]) assert.ok(resto(t.dura, 0.5) < 1e-9);
-  assert.equal(g.total, g.entrada.dura + g.fichas[0].dura + g.fichas[1].dura);
+  assert.equal(g.total, g.entrada.dura + g.fichas[0].dura + g.fichas[1].dura + g.cierre.dura);
 });

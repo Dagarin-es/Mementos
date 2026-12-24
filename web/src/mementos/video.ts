@@ -7,8 +7,8 @@ import logoSvg from "../../public/iconos/2.svg?raw";
 import { alPulso, guion, mejorInicio, ritmo, type Ritmo, type Tramo } from "./ritmo";
 
 const ANCHO = 1080, ALTO = 1920, FPS = 30;
-/** Lo que se deja libre arriba y abajo: abajo va la firma, por encima de lo que tapa Instagram. */
-const ARRIBA = 90, PIE_Y = 1575, PIE_ALTO = 196;
+/** Lo que se deja libre arriba y abajo, para que Instagram no tape las fichas. */
+const ARRIBA = 110, ABAJO = 1690, HUECO = ABAJO - ARRIBA;
 const VACIA = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 export interface Pedido {
@@ -98,7 +98,7 @@ function recortar(a: AudioBuffer, desde: number, dura: number): AudioBuffer {
 const suave = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 const rebote = (x: number) => { const t = Math.max(0, Math.min(1, x)) - 1; return t * t * (2.6 * t + 1.6) + 1; };
 
-interface Escena { logo: HTMLImageElement | null; fichas: HTMLCanvasElement[]; polaroids: HTMLCanvasElement[]; titulo: string; periodo: string; acento: string; tiempos: { entrada: Tramo; fichas: Tramo[]; total: number }; pulso: number }
+interface Escena { logo: HTMLImageElement | null; fichas: HTMLCanvasElement[]; polaroids: HTMLCanvasElement[]; titulo: string; periodo: string; acento: string; tiempos: { entrada: Tramo; fichas: Tramo[]; cierre: Tramo; total: number }; pulso: number }
 
 function fondo(g: CanvasRenderingContext2D, acento: string, t: number) {
   g.fillStyle = "#0B1020";
@@ -149,13 +149,13 @@ function entrada(g: CanvasRenderingContext2D, e: Escena, t: number) {
 }
 
 /** Una ficha: entra, late con el ritmo y, si es larga, se recorre de arriba abajo. */
-function ficha(g: CanvasRenderingContext2D, e: Escena, i: number, t: number, dura: number, total: number) {
+function ficha(g: CanvasRenderingContext2D, e: Escena, i: number, t: number, dura: number) {
   const img = e.fichas[i];
   const margen = ARRIBA;
-  const hueco = PIE_Y - 30 - ARRIBA;
+  const hueco = HUECO;
   const lado = i % 2 ? 1 : -1;
   const llega = suave(t / 0.5);
-  const sale = i === total - 1 ? 0 : suave((t - (dura - 0.28)) / 0.28);
+  const sale = suave((t - (dura - 0.28)) / 0.28);
   const latido = 1 + 0.012 * Math.max(0, 1 - (t % e.pulso) / 0.18);
   const alto = img.height;
   let y: number;
@@ -174,50 +174,48 @@ function ficha(g: CanvasRenderingContext2D, e: Escena, i: number, t: number, dur
   g.globalAlpha = 1;
 }
 
-/** La firma: el logo de Mementos y la invitación, en una tarjeta como la de las polaroids. */
-function firma(g: CanvasRenderingContext2D, e: Escena, t: number) {
-  const sombra = g.createLinearGradient(0, PIE_Y - 30, 0, ALTO);
-  sombra.addColorStop(0, "rgba(11,16,32,0)");
-  sombra.addColorStop(0.35, "rgba(11,16,32,.96)");
-  g.fillStyle = sombra;
-  g.fillRect(0, PIE_Y - 30, ANCHO, ALTO - PIE_Y + 30);
-  const x = 70, ancho = ANCHO - 140, sube = (1 - suave((t - 0.4) / 0.6)) * 60;
+/** La tarjeta del final: el logo de Mementos y la invitación, como una polaroid más que cae sobre la mesa. */
+function cierre(g: CanvasRenderingContext2D, e: Escena, t: number) {
+  const llega = suave(t / 0.45), ancho = 860, alto = 900;
+  const latido = 1 + 0.012 * Math.max(0, 1 - (t % e.pulso) / 0.18);
   g.save();
-  g.globalAlpha = suave((t - 0.4) / 0.6);
-  g.translate(0, sube);
-  g.shadowColor = "#0009"; g.shadowBlur = 30; g.shadowOffsetY = 14;
+  g.globalAlpha = llega;
+  g.translate(ANCHO / 2, ALTO / 2 - (1 - rebote(t / 0.6)) * 500);
+  g.rotate(((-2 + (1 - llega) * 12) * Math.PI) / 180);
+  g.scale(latido, latido);
+  g.shadowColor = "#000a"; g.shadowBlur = 50; g.shadowOffsetY = 28;
   g.fillStyle = "#FBF8F1";
-  g.beginPath(); g.roundRect(x, PIE_Y, ancho, PIE_ALTO, 30); g.fill();
+  g.beginPath(); g.roundRect(-ancho / 2, -alto / 2, ancho, alto, 40); g.fill();
   g.shadowColor = "transparent";
-  if (e.logo) g.drawImage(e.logo, x + 30, PIE_Y + 33, 130, 130);
-  g.textAlign = "left";
-  const tx = x + (e.logo ? 190 : 40), cabe = ancho - (tx - x) - 30;
+  if (e.logo) g.drawImage(e.logo, -150, -alto / 2 + 80, 300, 300);
+  g.textAlign = "center";
   const linea = (s: string, y: number, peso: number, tam: number, color: string) => {
     let n = tam;
-    do { g.font = `${peso} ${n}px Roboto, system-ui, sans-serif`; n -= 2; } while (g.measureText(s).width > cabe && n > 20);
+    do { g.font = `${peso} ${n}px Roboto, system-ui, sans-serif`; n -= 2; } while (g.measureText(s).width > ancho - 90 && n > 20);
     g.fillStyle = color;
-    g.fillText(s, tx, y);
+    g.fillText(s, 0, y);
   };
-  linea("Muy pronto podrás crear", PIE_Y + 58, 500, 40, "#1D1B16");
-  linea("tus propios mementos.", PIE_Y + 106, 500, 40, "#1D1B16");
-  linea("Visita dagarin.es/mementos", PIE_Y + 163, 900, 42, "#1F5F5B");
+  linea("Muy pronto podrás crear", 80, 500, 62, "#1D1B16");
+  linea("tus propios mementos.", 160, 500, 62, "#1D1B16");
+  linea("Visita", 280, 500, 46, "#5b574c");
+  linea("dagarin.es/mementos", 360, 900, 70, "#1F5F5B");
   g.restore();
+  g.globalAlpha = 1;
 }
 
 export function pintar(g: CanvasRenderingContext2D, e: Escena, t: number) {
   fondo(g, e.acento, t);
-  const { entrada: ini, fichas, total } = e.tiempos;
+  const { entrada: ini, fichas, cierre: final, total } = e.tiempos;
   if (t < ini.dura) {
     g.save();
     g.globalAlpha = 1;
     entrada(g, e, t);
     g.restore();
-  } else {
+  } else if (t < final.desde) {
     let i = fichas.length - 1;
     while (i > 0 && t < fichas[i].desde) i--;
-    ficha(g, e, i, t - fichas[i].desde, fichas[i].dura, fichas.length);
-  }
-  firma(g, e, t);
+    ficha(g, e, i, t - fichas[i].desde, fichas[i].dura);
+  } else cierre(g, e, t - final.desde);
   const fin = suave((t - (total - 0.5)) / 0.5);
   if (fin > 0) { g.fillStyle = `rgba(11,16,32,${fin})`; g.fillRect(0, 0, ANCHO, ALTO); }
 }
@@ -234,7 +232,7 @@ export async function hacerVideo(p: Pedido): Promise<Hecho> {
   let hojas: HTMLCanvasElement[], polaroids: HTMLCanvasElement[];
   try {
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-    hojas = await fotos(p.hojas, ".m-hoja:not(.m-portada)", 1000, PIE_Y - 30 - ARRIBA, p.traer);
+    hojas = await fotos(p.hojas, ".m-hoja:not(.m-portada)", 1000, HUECO, p.traer);
     polaroids = await fotos(p.hojas, ".m-pol", 470, 700, p.traer, 8);
     const usadas = new Set([...p.hojas.querySelectorAll<HTMLImageElement>(".m-pol img")].map((x) => x.getAttribute("src")));
     for (const r of p.recuerdos) {
@@ -251,7 +249,7 @@ export async function hacerVideo(p: Pedido): Promise<Hecho> {
   seguir();
 
   let sonido: AudioBuffer | undefined, r: Ritmo = { periodo: 0.6, primero: 0 }, inicio = 0;
-  const altos = hojas.map((h) => h.height / (PIE_Y - 30 - ARRIBA));
+  const altos = hojas.map((h) => h.height / (HUECO));
   if (p.cancion) {
     p.avance(0.12, "Escuchando la canción…");
     sonido = await descodificar(p.cancion).catch(() => { throw new Error("No se puede leer esa canción. Prueba con otra."); });

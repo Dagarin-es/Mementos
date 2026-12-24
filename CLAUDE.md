@@ -298,7 +298,7 @@ Dos entregas por versión, con el mismo número:
 - Al fotografiar fichas (`domToCanvas`/`domToPng`) pasar siempre `width`/`height` propios: la historia las enseña ampliadas con `transform` y, sin eso, salen corridas.
 - Estrellas de la web: al señalar con el ratón se rellenan hasta esa y sale el número debajo.
 
-## Vídeo de Mementos: cartel (24-dic-2026, pendiente de hacer)
+## Vídeo de Mementos: cartel (24-dic-2026, hecho en la 0.32.0)
 - El cartel «Muy pronto…» irá como **tarjeta final** del vídeo, no como banner fijo (sustituye a la «Firma del vídeo» de la 0.30.1). El texto no cambia.
 
 ## Página web: textos (24-dic-2026, segunda tanda)
@@ -317,3 +317,8 @@ Dos entregas por versión, con el mismo número:
 - **Subir todo a Trakt**: lee antes lo que Trakt ya tiene, sube solo lo que falta, nunca borra; 420 = límite de cuenta gratuita.
 - **Ajustes → General** en tres pestañas: Apariencia, Sincronización, Varios.
 - Mementos: 52 plantillas. «paginas» (Google Books/Open Library) y «temas» (`itunes:category` del feed). Sin cambios de base de datos.
+
+## Hecho en la 0.32.0 (25-dic-2026)
+- **Enlaces en las notas**: el servidor guarda los `<a>` como `[texto](dirección)`; la web los pinta con `Enlazado` (y `sinEnlaces` en resúmenes). La app usa `htmlAnotado` (http, www y correos).
+- **Vídeo**: tarjeta «Muy pronto…» al final (`cierre` en `ritmo.guion`), sin banner fijo; sustituye a la firma de la 0.30.1.
+- **Minirreproductor (app)**: deslizar hacia abajo lo quita; play en el icono de Podcasts o Música (también en pausa) lo recupera; vuelve solo al pedir que suene otra cosa (`PlayerHolder.pedidas`) o al abrir el grande. Sube y baja deslizando.

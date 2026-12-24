@@ -41,7 +41,9 @@ import kotlinx.coroutines.launch
 
 // ───────────────────────── Texto con enlaces ─────────────────────────
 
-private val urlRegex = Regex("https?://[^\\s<>\"')\\]]+[^\\s<>\"')\\].,;:!?]")
+// Direcciones sueltas: con http, las que empiezan por «www.» y los correos
+private val urlRegex = Regex("https?://[^\\s<>\"')\\]]+[^\\s<>\"')\\].,;:!?]|\\bwww\\.[^\\s<>\"')\\]]+[^\\s<>\"')\\].,;:!?]|[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+")
+private fun destino(s: String) = when { s.startsWith("http") -> s; s.startsWith("www.") -> "https://$s"; else -> "mailto:$s" }
 
 /** HTML a texto con los enlaces pulsables (los de `<a>` y las direcciones sueltas). */
 @Composable
@@ -60,12 +62,12 @@ fun htmlAnotado(html: String?): AnnotatedString {
                 for (u in sp.getSpans(0, sp.length, android.text.style.URLSpan::class.java)) {
                     val s = sp.getSpanStart(u) - lead
                     val e = sp.getSpanEnd(u) - lead
-                    if (s >= 0 && e <= text.length && e > s && u.url.startsWith("http")) {
+                    if (s >= 0 && e <= text.length && e > s && (u.url.startsWith("http") || u.url.startsWith("mailto:"))) {
                         addLink(LinkAnnotation.Url(u.url, style), s, e); used += s until e
                     }
                 }
                 for (m in urlRegex.findAll(text)) if (used.none { it.first <= m.range.last && m.range.first <= it.last }) {
-                    addLink(LinkAnnotation.Url(m.value, style), m.range.first, m.range.last + 1)
+                    addLink(LinkAnnotation.Url(destino(m.value), style), m.range.first, m.range.last + 1)
                 }
             }
         }
