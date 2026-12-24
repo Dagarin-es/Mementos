@@ -9,7 +9,9 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 ## Abierto
 - [ ] **«Ordenar» igual en todas partes** (24-dic): junto a las pestañas, a la derecha de la lupa, en web y app (como está hoy en series, películas y libros en la web). Propuesta: solo el icono, para que quepa en el móvil. Falta en: Podcasts (web: fila aparte en Novedades y Podcasts; app: en la cabecera), Series/Películas/Libros en la app (cabecera) y **Música, que hoy no tiene ordenar** (habría que añadirlo: álbumes, artistas y playlists).
-- [ ] **Letra de «¿qué quieres recordar?» y «¿de cuándo?»** (24-dic): la actual (Caveat) no le convence; pendiente de que elija entre las muestras.
+- [ ] **Letra de «¿qué quieres recordar?» y «¿de cuándo?»** (24-dic): elegida **Fraunces cursiva** (600). Solo en esas dos preguntas.
+- [ ] **Mementos, botones solo icono** (24-dic): Series, Películas, Podcasts, Música y Libros en una sola línea, sin texto (con `aria-label`/`title`).
+- [ ] **Mementos, botones de la pantalla generada en la cabecera** (24-dic): elegir, otra versión, foto y vídeo, solo icono, en la píldora de la cabecera (web `CabAcciones`; app `SectionHeader` con puente al WebView), para tenerlos al desplazarse.
 - [ ] Sincronizar la cola de música entre móvil y web (la de podcasts ya).
 - [ ] Mementos, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
 - [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer).
