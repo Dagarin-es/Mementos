@@ -8,6 +8,8 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **«Ordenar» igual en todas partes** (24-dic): junto a las pestañas, a la derecha de la lupa, en web y app (como está hoy en series, películas y libros en la web). Propuesta: solo el icono, para que quepa en el móvil. Falta en: Podcasts (web: fila aparte en Novedades y Podcasts; app: en la cabecera), Series/Películas/Libros en la app (cabecera) y **Música, que hoy no tiene ordenar** (habría que añadirlo: álbumes, artistas y playlists).
+- [ ] **Letra de «¿qué quieres recordar?» y «¿de cuándo?»** (24-dic): la actual (Caveat) no le convence; pendiente de que elija entre las muestras.
 - [ ] Sincronizar la cola de música entre móvil y web (la de podcasts ya).
 - [ ] Mementos, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
 - [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer).
