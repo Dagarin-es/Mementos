@@ -12,6 +12,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] Sincronizar la cola de música entre móvil y web (la de podcasts ya).
 - [ ] Rebobina, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
 - [ ] Spotify: **importar solo el historial antiguo** («historial ampliado» que se pide a Spotify), en Ajustes → Música, app y web, con tutorial dentro (con enlace directo a https://www.spotify.com/es/account/privacy/). Se elige el .zip; solo canciones de 30 s o más (sin podcasts); repetir la importación no duplica; las escuchas van al diario, calendario y Rebobina. Carátulas: Navidrome y, si no está, Apple. Falta un archivo real de Daniel para ajustar el formato.
+- [ ] Jellyfin: traer lo que está a medias (series y películas), marcarlo como **Viendo** y mostrar en la ficha y la lista el punto por el que va («T2 E5 · 23:10 de 45:00», con barra). Se actualiza al sincronizar y, si se puede, al abrir la ficha. Solo lectura, app y web.
 - [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer).
 
 ## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)
