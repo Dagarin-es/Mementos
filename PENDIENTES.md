@@ -9,9 +9,12 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] Web, exportar vídeo en el móvil: el panel se sale por debajo de la pantalla; ajustarlo al tamaño de la pantalla.
+- [ ] Vídeo de Mementos (para reels): el pie «mementos» queda soso. Más vistoso, con el **logo** de Mementos (arriba o abajo) y una llamada a la acción discreta pero visible, con este texto exacto: «Muy pronto podrás crear tus propios mementos. Visita dagarin.es/mementos».
+- [ ] Web, series y películas: el texto «vas por …» sale demasiado grande (en la APK está bien).
 - [ ] Sincronizar la cola de música entre móvil y web (la de podcasts ya).
 - [ ] Mementos, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
-- [ ] Spotify: la importación está hecha (0.30.0) **sin probar con un fichero real**: cuando llegue el de Daniel, comprobar formato, carátulas y cifras.
+- [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
 - [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer).
 
 ## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)
