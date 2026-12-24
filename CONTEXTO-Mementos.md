@@ -79,3 +79,6 @@ La sección vuelve a llamarse Mementos y en la app se ve a pantalla completa. Je
 
 ## Spotify (decidido el 24-dic-2026)
 - Solo se importa el historial antiguo que Spotify entrega al pedirlo, con tutorial en app y web. **Descartados**: reproductor de Spotify, conexión automática (Daniel no tiene Premium) y Last.fm (ya no escucha música en Spotify).
+
+## Página web (24-dic-2026)
+Rehecha entera: cuenta por qué nace (varias apps para algo que podía ser una sola, y un resumen tipo Wrapped con todos los datos). No se menciona autoalojado ni servidor.

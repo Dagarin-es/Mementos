@@ -288,3 +288,7 @@ Dos entregas por versión, con el mismo número:
 - **Spotify**: solo el «historial de reproducción ampliado» (.zip); ≥30 s, sin podcasts, id `sp:…`, solo suma (`server/src/spotify.ts`, `data/Spotify.kt`, mismas reglas). `music_listens` gana `album` y `ms` (Room v14, migración en el servidor). Lo importado **no entra en `/api/sync`**: `/api/spotify/resumen|listens`, solo viaja si no coincide. No hay borrado de lo importado. Carátula y género: por disco, servidor de música y si no Apple (máx. 18 consultas a Apple por vez). Sin probar con un fichero real.
 - `/api/escuchas` devuelve todo (antes 800 días).
 
+
+## Página web (dagarin.es/mementos), rehecha el 24-dic-2026
+- Fuente `landing/plantilla.html` → `cd landing && python3 construir.py`. Imágenes nuevas `landing/uploads/mementos/v2-*.webp` (datos inventados).
+- **No mencionar autoalojado, servidor propio ni Docker**: Mementos vive en el móvil; la web es opcional. Datos a mi alcance, sincronizados solos o metidos a mano. Estilo polaroid + datos + pódcast, en primera persona.
