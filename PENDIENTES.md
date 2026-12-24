@@ -10,6 +10,14 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] **Exportar** (pedido por Daniel el 24-dic, «todo lo posible»): apartado «Exportar» en **Ajustes**, junto a la copia de seguridad, en app y web (la app, sin necesitar el servidor).
+  - Trakt: botón «Subir todo» (historial anterior con fechas, notas y pendientes a la watchlist), sin duplicar lo que ya está; revisar los límites de las cuentas gratuitas.
+  - Películas: CSV de Letterboxd (id de TMDB, fecha, nota de 10, revisionados).
+  - Libros: CSV con formato Goodreads (lo importa StoryGraph). Solo el fichero, sin conexión con Goodreads.
+  - Playlists de música: M3U.
+  - Podcasts: OPML con carpetas por lista.
+  - Todo: CSV para Excel o Sheets (series, películas, libros y escuchas).
+  - Comprobar el formato vigente de cada destino antes de hacerlo.
 - [ ] Sincronizar la cola de música entre móvil y web (la de podcasts ya).
 - [ ] Mementos, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
