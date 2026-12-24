@@ -195,6 +195,8 @@ fun MementosScreen(onSettings: () -> Unit, onCompleta: (Boolean) -> Unit) {
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 factory = { c ->
                     WebView(c).apply {
+                        // Con el tamaño sin fijar, el WebView da por cero las alturas de pantalla (vh) de la página
+                        layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true

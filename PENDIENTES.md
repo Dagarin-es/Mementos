@@ -15,6 +15,8 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - **Importar historial de Navidrome** (app y web, Ajustes → Música). Sin probar contra el Navidrome real.
 - Comprobar en el móvil: las tres cosas, y que la cola de música aguante con aleatorio, «a continuación» y al vaciarla.
 
+- **Arreglo**: en la app, el botón de vídeo de Mementos no hacía nada (el panel quedaba fuera de la pantalla). Sin probar en el móvil.
+
 ## Abierto
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
 - [ ] **Exportar** (pedido por Daniel el 24-dic, «todo lo posible»): apartado «Exportar» en **Ajustes**, junto a la copia de seguridad, en app y web (la app, sin necesitar el servidor).
