@@ -42,6 +42,8 @@ export interface ResultadoPing {
   openSubsonic?: boolean; error?: string; ms: number;
 }
 export interface Cancion { id: string; titulo: string; artista: string; album: string; albumId: string | null; pista: number; anio: number; segundos: number; caratula: string | null }
+export interface ColaMusica { at: number; canciones: Cancion[]; idx: number; pos: number }
+export interface EstadoHistorial { enMarcha: boolean; paso: string; nuevas?: number; total?: number; sinCancion?: number; error?: string }
 export interface AlbumM { id: string; nombre: string; artista: string; artistaId: string | null; anio: number; creado?: string; caratula: string | null; canciones: number; segundos: number }
 export interface ArtistaM { id: string; nombre: string; caratula: string | null; albumes: number }
 export interface ListaM { id: string; nombre: string; canciones: number; segundos: number; caratula: string | null }
@@ -134,6 +136,8 @@ export const api = {
   copia: () => call<Record<string, unknown>>("GET", "/api/copia"),
   importarCopia: (copia: unknown) => call<{ podcasts: number; episodios: number; fallidos: string[] }>("POST", "/api/copia", copia),
   cola: (datos: { at: number; items: { id: number }[] }) => call<{ at: number; episodios: Episode[] }>("POST", "/api/cola", datos),
+  colaMusica: (datos: ColaMusica) => call<ColaMusica>("POST", "/api/cola/musica", datos),
+  historialNavidrome: (importar = false) => call<EstadoHistorial>(importar ? "POST" : "GET", "/api/navidrome/historial", importar ? {} : undefined),
   episodio: (id: number) => call<Episode>("GET", `/api/episodios/${id}`),
   capitulos: (id: number) => call<Chapter[]>("GET", `/api/episodios/${id}/capitulos`),
   progreso: (id: number, posicion_ms: number, escuchado?: boolean, keepalive = false, extra: { escuchado_ms?: number; terminado?: boolean } = {}) =>

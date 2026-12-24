@@ -1,5 +1,8 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import es.dagarin.mementos.data.Navidrome
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import es.dagarin.mementos.data.Spotify
@@ -163,6 +166,21 @@ private fun Interruptor(titulo: String, detalle: String, valor: Boolean, onChang
             Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = valor, onCheckedChange = onChange)
+    }
+}
+
+/** Ajustes → Música: traer lo que Navidrome tiene apuntado de antes. */
+@Composable
+fun NavidromeCard() {
+    val app = LocalContext.current.app
+    val e by Navidrome.estado.collectAsState()
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Historial de Navidrome", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Trae al calendario y a tus Mementos lo que tu Navidrome tenga apuntado (versión 0.64 o posterior). Cada escucha cuenta la canción entera, así que los minutos son aproximados. Repetirlo no duplica nada.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = { Navidrome.importar(app) }, enabled = !e.enMarcha && app.ajustes.musica.configurado) { Text("Importar el historial") }
+        if (e.enMarcha) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (e.texto.isNotBlank()) Text(e.texto, style = MaterialTheme.typography.bodySmall)
     }
 }
 

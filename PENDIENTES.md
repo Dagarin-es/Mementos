@@ -9,6 +9,12 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Sin marcar desde antes: la carátula en el coche (0.27.0).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
+## Hecho en `main`, sin versión (sale con el próximo «genera»)
+- **Cola de música sincronizada** entre móvil y web (hace falta actualizar las dos).
+- **Deslizar hacia abajo** en el reproductor grande lo baja; sigue sonando. Desactivable en Ajustes → Gestos.
+- **Importar historial de Navidrome** (app y web, Ajustes → Música). Sin probar contra el Navidrome real.
+- Comprobar en el móvil: las tres cosas, y que la cola de música aguante con aleatorio, «a continuación» y al vaciarla.
+
 ## Abierto
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
 - [ ] **Exportar** (pedido por Daniel el 24-dic, «todo lo posible»): apartado «Exportar» en **Ajustes**, junto a la copia de seguridad, en app y web (la app, sin necesitar el servidor).
@@ -19,13 +25,10 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
   - Podcasts: OPML con carpetas por lista.
   - Todo: CSV para Excel o Sheets (series, películas, libros y escuchas).
   - Comprobar el formato vigente de cada destino antes de hacerlo.
-- [ ] Sincronizar la cola de música entre móvil y web (la de podcasts ya).
-- [ ] Mementos, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
+- [ ] Mementos, lo que queda fuera: páginas de libros, categoría de podcasts.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
-- [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer).
 
 ## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)
-- **Libros**: ver el apartado de Calibre-Web arriba; llevará corazón (`liked`) y vista de corazones como Series y Películas.
 - **Diario unido (fase 3)**: línea de tiempo con podcasts, música, series, películas y libros usando las fechas de visionado/escucha; no perderlas ni sobrescribirlas.
 - App de Windows (la web empaquetada o PWA instalable).
 - Estadísticas unidas con el origen de cada escucha.

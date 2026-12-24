@@ -213,7 +213,7 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
             }))
             .put("escucha", escucha)
             .put("terminados", terminados)
-            .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).filterNot { it.songId.startsWith("sp:") }.map { JSONObject().put("id", it.songId).put("title", it.titulo).put("artist", it.artista).put("at", it.at) }))
+            .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).filterNot { it.songId.startsWith("sp:") || it.songId.startsWith("nd:") }.map { JSONObject().put("id", it.songId).put("title", it.titulo).put("artist", it.artista).put("at", it.at) }))
             .put("musicaNotas", JSONArray(notas.map { JSONObject().put("id", it.id).put("nota", it.rating).put("title", it.titulo).put("artist", it.artista).put("album", it.album) }))
         return Foto(json, pods.associateBy { it.feedUrl }, estados, diario.associateBy { clave(it) }, listas.associateBy { it.name }, notas.associate { it.id to it.rating })
     }
@@ -240,6 +240,8 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
         ajustes.sincroRev = res.getLong("rev")
         sincronizarSpotify(b)
         sincronizarCola(b)
+        sincronizarColaMusica(b)
+        dao.quitarRepetidas()
     }
 
     // ── Historial importado de Spotify: son decenas de miles de líneas, así que solo viajan si no coinciden. Solo suma ──
@@ -252,7 +254,7 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
             val suyas = lista(j, "listens").map {
                 MusicListen(songId = it.optString("id"), titulo = it.optString("title"), artista = it.optString("artist"), at = it.optLong("at"), album = it.optString("album"), ms = it.optLong("ms"))
             }
-            Spotify.guardar(dao, suyas.filter { it.songId.startsWith("sp:") && it.at > 0 })
+            Spotify.guardar(dao, suyas.filter { (it.songId.startsWith("sp:") || it.songId.startsWith("nd:")) && it.at > 0 })
             val tiene = suyas.mapTo(HashSet()) { "${it.songId}\u0001${it.at}" }
             val faltan = mias.filterNot { "${it.songId}\u0001${it.at}" in tiene }
             if (faltan.isNotEmpty()) {
@@ -270,7 +272,7 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
     /** Cuando cambia la cola (o empieza a sonar algo): solo se manda ella, sin esperar a la sincronización completa. */
     suspend fun sincronizarSoloCola() {
         if (!conectado) return
-        cerrojo.withLock { runCatching { withContext(Dispatchers.IO) { sincronizarCola(base(ajustes.sincroUrlCasa, ajustes.sincroUrlFuera)) } } }
+        cerrojo.withLock { runCatching { withContext(Dispatchers.IO) { val b = base(ajustes.sincroUrlCasa, ajustes.sincroUrlFuera); sincronizarCola(b); sincronizarColaMusica(b) } } }
     }
 
     private suspend fun sincronizarCola(b: String) {
@@ -293,7 +295,30 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
             // Si no conozco ninguno (aún no se han actualizado esos podcasts), se reintenta la próxima vez
             if (ids.isEmpty() && l.isNotEmpty()) return
             val cargar = repo.colaRemota
-            if (cargar == null) ColaGuardada.poner(colaPrefs, ids, suya) else cargar(ids, suya)
+            if (cargar != null) cargar(ids, suya)
+            // Con el reproductor sin arrancar solo se guarda, salvo que aquí haya música más reciente
+            else if (colaPrefs.getString("ultimoTipo", null) != "musica" || ColaGuardada.musicaAt(colaPrefs) < suya) ColaGuardada.poner(colaPrefs, ids, suya)
+        }
+    }
+
+    private suspend fun sincronizarColaMusica(b: String) {
+        runCatching {
+            val antes = ColaGuardada.musicaAt(colaPrefs)
+            val at = ColaGuardada.musicaAtEnvio(colaPrefs)
+            val mias = ColaGuardada.musicaCola(colaPrefs)
+            val cuerpo = JSONObject().put("at", at).put("canciones", JSONArray(mias.map { it.aJson() }))
+                .put("idx", colaPrefs.getInt("musicaIdx", 0)).put("pos", colaPrefs.getLong("musicaPos", 0)).toString().toRequestBody(tipoJson)
+            // Un servidor antiguo no tiene esta ruta: se deja para cuando se actualice
+            val res = cli.newCall(peticion("$b/api/cola/musica").post(cuerpo).build()).execute().use { r -> if (!r.isSuccessful) return; JSONObject(r.body!!.string()) }
+            val suya = res.optLong("at")
+            if (suya <= at || ColaGuardada.musicaAt(colaPrefs) != antes) return
+            val canciones = lista(res, "canciones").map { cancionDeJson(it) }.filter { it.id.isNotBlank() }
+            val idx = res.optInt("idx")
+            val pos = res.optLong("pos")
+            val cargar = repo.colaMusicaRemota
+            if (cargar != null) cargar(canciones, idx, pos, suya)
+            // Con el reproductor sin arrancar solo se guarda, salvo que aquí haya un podcast más reciente
+            else if (colaPrefs.getString("ultimoTipo", null) != "podcast" || ColaGuardada.at(colaPrefs) < suya) ColaGuardada.ponerMusica(colaPrefs, canciones, idx, pos, suya)
         }
     }
 

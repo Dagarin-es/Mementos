@@ -21,6 +21,15 @@ data class Cancion(
 data class AlbumM(val id: String, val nombre: String, val artista: String, val artistaId: String?, val anio: Int, val caratula: String?, val canciones: Int, val segundos: Int, val creado: String = "")
 data class ArtistaM(val id: String, val nombre: String, val caratula: String?, val albumes: Int)
 data class ListaM(val id: String, val nombre: String, val canciones: Int, val segundos: Int, val caratula: String?)
+/** La ficha de una canción en JSON, con los mismos nombres que en la web: así viaja en la cola compartida. */
+fun Cancion.aJson(): JSONObject = JSONObject().put("id", id).put("titulo", titulo).put("artista", artista).put("album", album)
+    .put("albumId", albumId ?: JSONObject.NULL).put("pista", pista).put("anio", anio).put("segundos", segundos).put("caratula", caratula ?: JSONObject.NULL)
+
+fun cancionDeJson(o: JSONObject) = Cancion(
+    o.optString("id"), o.optString("titulo"), o.optString("artista"), o.optString("album"), if (o.isNull("albumId")) null else o.optString("albumId").ifEmpty { null },
+    o.optInt("pista"), o.optInt("anio"), o.optInt("segundos"), if (o.isNull("caratula")) null else o.optString("caratula").ifEmpty { null },
+)
+
 data class ResultadoBusqueda(val artistas: List<ArtistaM>, val albumes: List<AlbumM>, val canciones: List<Cancion>)
 
 /**
@@ -279,6 +288,35 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
             tmp.outputStream().use { o -> r.body!!.byteStream().use { it.copyTo(o) } }
         }
         if (!tmp.renameTo(destino)) { tmp.delete(); error("No se pudo guardar el archivo") }
+    }
+
+    // ── Historial de escuchas (API propia de Navidrome ≥ 0.64) ──
+    /** Todas las escuchas que Navidrome tiene apuntadas de este usuario: id de la canción y momento (en segundos). */
+    suspend fun historialNavidrome(): List<Pair<String, Long>> = withContext(Dispatchers.IO) {
+        val c = ajustes.musica
+        val base = (resolverBase() ?: error("Falta configurar el servidor de música")).trimEnd('/')
+        val cli = Subsonic.cliente(c)
+        val login = Request.Builder().url("$base/auth/login")
+            .post(JSONObject().put("username", c.usuario).put("password", ajustes.musicaPassword).toString().toRequestBody("application/json".toMediaType())).build()
+        val token = cli.newCall(login).execute().use { r ->
+            if (!r.isSuccessful) error("No se pudo entrar en la API de Navidrome (HTTP ${r.code})")
+            JSONObject(r.body?.string().orEmpty()).optString("token")
+        }
+        if (token.isBlank()) error("Navidrome no devolvió ficha de acceso")
+        val todas = ArrayList<Pair<String, Long>>()
+        var i = 0
+        while (i < 1_000_000) {
+            val req = Request.Builder().url("$base/api/scrobble?_start=$i&_end=${i + 500}&_sort=submission_time&_order=ASC").header("x-nd-authorization", "Bearer $token").build()
+            val pagina = cli.newCall(req).execute().use { r ->
+                if (r.code == 404) error("Tu Navidrome no ofrece el historial: hace falta la versión 0.64 o posterior")
+                if (!r.isSuccessful) error("Navidrome respondió HTTP ${r.code}")
+                JSONArray(r.body?.string().orEmpty())
+            }
+            for (k in 0 until pagina.length()) pagina.getJSONObject(k).let { todas.add(it.optString("mediaFileId") to it.optLong("submissionTime")) }
+            if (pagina.length() < 500) break
+            i += 500
+        }
+        todas
     }
 
     // ── Carátula propia de una playlist (API propia de Navidrome ≥ 0.61; experimental) ──

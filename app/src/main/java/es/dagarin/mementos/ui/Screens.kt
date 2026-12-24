@@ -1,5 +1,11 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -587,7 +593,36 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
         // La carátula se ajusta al alto de la pantalla: lo que queda tras reservar sitio a título, barra y botones (~390 dp)
         BoxWithConstraints(Modifier.padding(pad)) {
         val lado = minOf(maxWidth - 48.dp, maxHeight - 362.dp).coerceAtLeast(150.dp)
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Deslizar hacia abajo estando arriba del todo baja el reproductor (sigue sonando en el pequeño)
+        val bajarOff by LocalContext.current.app.ajustes.gestosOff.collectAsStateWithLifecycle()
+        var bajado by remember { mutableFloatStateOf(0f) }
+        val umbralBajar = with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.toPx() }
+        val cerrar = rememberUpdatedState(onBack)
+        val bajar = remember(umbralBajar) {
+            object : NestedScrollConnection {
+                // Si se vuelve a subir el dedo, primero se deshace lo bajado
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (bajado <= 0f || available.y >= 0f) return Offset.Zero
+                    val usado = maxOf(available.y, -bajado)
+                    bajado += usado
+                    return Offset(0f, usado)
+                }
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+                    bajado += available.y
+                    return Offset(0f, available.y)
+                }
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    if (bajado <= 0f) return Velocity.Zero
+                    if (bajado > umbralBajar) cerrar.value() else bajado = 0f
+                    return available
+                }
+            }
+        }
+        LazyColumn(
+            Modifier.fillMaxSize().then(if ("bajar" in bajarOff) Modifier else Modifier.nestedScroll(bajar)).graphicsLayer { translationY = bajado * 0.6f },
+            state = listState, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             item {
                 val albumId = cancion?.albumId
                 // Deslizar la carátula: izquierda = siguiente (capítulo si hay), derecha = anterior; solo si el gesto está activo
@@ -853,6 +888,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                 }
             }
             if (pestana == 2) item { MusicaCard() }
+            if (pestana == 2) item { NavidromeCard() }
             if (pestana == 2) item { SpotifyCard() }
             if (pestana == 0) item { SincroCard() }
             if (pestana == 0) item { CopiaAutoCard() }

@@ -96,6 +96,13 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         if (ids.isEmpty()) return
         val idx = prefs.getInt("musicaIdx", 0).coerceIn(0, ids.lastIndex)
         val pos = prefs.getLong("musicaPos", 0)
+        val compartida = ColaGuardada.musicaCola(prefs)
+        if (compartida.isNotEmpty() && context.app.ajustes.musica.configurado) {
+            c.setMediaItems(compartida.map { it.toMediaItem(context.app.musica) }, idx.coerceAtMost(compartida.lastIndex), pos)
+            c.prepare()
+            c.pause()
+            return
+        }
         scope.launch {
             val api = context.app.musica
             val items = ArrayList<MediaItem>(ids.size)

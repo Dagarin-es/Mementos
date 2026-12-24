@@ -1,5 +1,6 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -33,7 +34,8 @@ import kotlin.math.abs
  * Gestos de deslizar en las filas. Regla fija: IZQUIERDA = lo positivo (avanzar, completar); DERECHA = lo negativo (quitar).
  * Se activan o desactivan uno a uno en Ajustes → General → Gestos.
  */
-class Gesto(val id: String, val donde: String, val izquierda: String, val derecha: String)
+/** [abajo]: los gestos verticales no tienen izquierda ni derecha, solo lo que pasa al deslizar hacia abajo. */
+class Gesto(val id: String, val donde: String, val izquierda: String, val derecha: String, val abajo: String? = null)
 
 object Gestos {
     val todos = listOf(
@@ -45,6 +47,7 @@ object Gestos {
         Gesto("albumes", "Álbumes y playlists (lista)", "Reproducir a continuación", "Quitar la descarga"),
         Gesto("descargas", "Descargas de música", "—", "Borrar la descarga"),
         Gesto("reproductor", "Reproductor (carátula)", "Siguiente (o capítulo siguiente)", "Anterior (o capítulo anterior)"),
+        Gesto("bajar", "Reproductor (hacia abajo)", "—", "—", abajo = "Cerrar el reproductor"),
         Gesto("diario", "Series y películas (lista)", "Marcar vista (o «La he vuelto a ver» si ya está vista)", "Dejar"),
         Gesto("capitulos", "Capítulos de una serie", "Marcar visto", "Desmarcar"),
     )
@@ -146,7 +149,8 @@ fun GestosCard() {
                     Switch(checked = activo, onCheckedChange = { ajustes.setGestoActivo(g.id, it) })
                 }
                 if (g.izquierda != "—") PildoraGesto(Icons.AutoMirrored.Filled.ArrowBack, g.izquierda, Color(0xFF087F5B))
-                PildoraGesto(Icons.AutoMirrored.Filled.ArrowForward, g.derecha, Color(0xFFB91C1C))
+                if (g.derecha != "—") PildoraGesto(Icons.AutoMirrored.Filled.ArrowForward, g.derecha, Color(0xFFB91C1C))
+                g.abajo?.let { PildoraGesto(Icons.Filled.ArrowDownward, it, Color(0xFF4B4F8A)) }
             }
         }
     }

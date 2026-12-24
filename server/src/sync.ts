@@ -3,6 +3,7 @@
 // si cambió en los dos, gana el cambio más reciente. La primera vez no hay base: se une todo y, si chocan, manda la app.
 import { db, tx } from "./db.js";
 import * as store from "./store.js";
+import { quitarRepetidas } from "./spotify.js";
 
 export interface Pod { feed: string; title?: string; inNews?: boolean }
 export interface Lista { nombre: string; feeds: string[] }
@@ -173,7 +174,7 @@ export function leerEstado(): Estado {
     })),
     escucha: db.prepare(`SELECT p.feed_url AS feed, e.guid, t.day, t.ms FROM listen_time t JOIN episodes e ON e.id = t.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all() as unknown as Escucha[],
     terminados: db.prepare(`SELECT p.feed_url AS feed, e.guid, c.at FROM completions c JOIN episodes e ON e.id = c.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all() as unknown as Terminado[],
-    musicaEscuchas: db.prepare("SELECT song_id AS id, title, artist, album, at FROM music_listens WHERE song_id NOT LIKE 'sp:%'").all() as unknown as Cancion[],
+    musicaEscuchas: db.prepare("SELECT song_id AS id, title, artist, album, at FROM music_listens WHERE song_id NOT LIKE 'sp:%' AND song_id NOT LIKE 'nd:%'").all() as unknown as Cancion[],
     musicaNotas: db.prepare("SELECT song_id AS id, rating AS nota, title, artist, album FROM music_ratings WHERE rating > 0").all() as unknown as Nota[],
   };
 }
@@ -246,6 +247,7 @@ export async function aplicar(antes: Estado, r: Estado): Promise<Required<Descon
     for (const n of r.musicaNotas) db.prepare(`INSERT INTO music_ratings (song_id, rating, title, artist, album, updated_at) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (song_id) DO UPDATE SET rating = excluded.rating`).run(n.id, n.nota, n.title ?? "", n.artist ?? "", n.album ?? "", Date.now());
   });
+  quitarRepetidas();
   return fallos;
 }
 

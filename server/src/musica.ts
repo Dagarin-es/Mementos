@@ -295,7 +295,7 @@ export function estadisticasMusica() {
 // ---------- Carátula propia de una playlist (API propia de Navidrome ≥ 0.61; experimental) ----------
 interface Respuesta { status: number; texto: string }
 
-function peticion(url: URL, opts: { method: string; headers: Record<string, string | number>; body?: Buffer; certPropio: boolean; timeoutMs: number }): Promise<Respuesta> {
+function peticion(url: URL, opts: { method: string; headers: Record<string, string | number>; body?: Buffer; certPropio: boolean; timeoutMs: number; entero?: boolean }): Promise<Respuesta> {
   return new Promise((resolve, reject) => {
     const mod = url.protocol === "https:" ? https : http;
     const req = mod.request(url, {
@@ -304,7 +304,7 @@ function peticion(url: URL, opts: { method: string; headers: Record<string, stri
     }, (res) => {
       const trozos: Buffer[] = [];
       res.on("data", (t: Buffer) => trozos.push(t));
-      res.on("end", () => resolve({ status: res.statusCode ?? 0, texto: Buffer.concat(trozos).toString("utf8").slice(0, 400) }));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, texto: opts.entero ? Buffer.concat(trozos).toString("utf8") : Buffer.concat(trozos).toString("utf8").slice(0, 400) }));
       res.on("error", reject);
     });
     req.on("timeout", () => req.destroy(new Error("no responde a tiempo")));
@@ -347,6 +347,43 @@ export async function subirCaratulaLista(id: string, png: Buffer): Promise<{ ok:
       });
       return { ok: r.status >= 200 && r.status < 300, texto: `HTTP ${r.status}: ${r.texto}` };
     } catch (e) { ultimo = (e as Error).message; }
+  }
+  throw new Error(ultimo || "No se pudo conectar con el servidor de música");
+}
+
+// ---------- Historial de escuchas (API propia de Navidrome ≥ 0.64) ----------
+export interface Scrobble { mediaFileId: string; submissionTime: number }
+
+/** Todas las escuchas que Navidrome tiene apuntadas de este usuario, de la más antigua a la más reciente. */
+export async function historialNavidrome(): Promise<Scrobble[]> {
+  const cfg = config();
+  const bases = [cfg.urlLocal, cfg.urlExterna].map((b) => normalizar(b)).filter((b): b is string => !!b);
+  if (!cfg.usuario || bases.length === 0) throw new Error("Falta configurar el servidor de música");
+  let ultimo = "";
+  for (const base of bases) {
+    const ms = (bases.length > 1 ? Math.min(cfg.timeoutSeg, 8) : cfg.timeoutSeg) * 1000;
+    let login: Respuesta;
+    try {
+      login = await peticion(new URL(`${base}/auth/login`), {
+        method: "POST", certPropio: cfg.certPropio, timeoutMs: ms, entero: true,
+        headers: { "content-type": "application/json" }, body: Buffer.from(JSON.stringify({ username: cfg.usuario, password: password() })),
+      });
+    } catch (e) { ultimo = (e as Error).message; continue; } // no se llega: probar la otra dirección
+    if (login.status < 200 || login.status >= 300) throw new Error(`No se pudo entrar en la API de Navidrome (HTTP ${login.status})`);
+    const tk = String((JSON.parse(login.texto) as { token?: string }).token ?? "");
+    if (!tk) throw new Error("Navidrome no devolvió ficha de acceso");
+    const todas: Scrobble[] = [];
+    for (let i = 0; i < 1_000_000; i += 500) {
+      const r = await peticion(new URL(`${base}/api/scrobble?_start=${i}&_end=${i + 500}&_sort=submission_time&_order=ASC`), {
+        method: "GET", certPropio: cfg.certPropio, timeoutMs: Math.max(ms, 30_000), entero: true, headers: { "x-nd-authorization": `Bearer ${tk}` },
+      });
+      if (r.status === 404) throw new Error("Tu Navidrome no ofrece el historial: hace falta la versión 0.64 o posterior");
+      if (r.status !== 200) throw new Error(`Navidrome respondió HTTP ${r.status}`);
+      const pagina = JSON.parse(r.texto) as Scrobble[];
+      todas.push(...pagina);
+      if (pagina.length < 500) break;
+    }
+    return todas;
   }
   throw new Error(ultimo || "No se pudo conectar con el servidor de música");
 }

@@ -83,7 +83,7 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
 
     LaunchedEffect(Unit) {
         podcasts = runCatching { app.repo.dao.escuchasPodcastDesde(1) }.getOrDefault(emptyList())
-        musica = runCatching { app.repo.dao.musicListensDesde(1) }.getOrDefault(emptyList())
+        musica = runCatching { app.repo.dao.musicListensDesde(1).map { it.copy(songId = it.songId.removePrefix("nd:")) } }.getOrDefault(emptyList())
     }
     // Próximos estrenos: series que sigues (viendo o vistas, no dejadas) con próximo capítulo, y lo pendiente con fecha futura.
     // Si el capítulo aún no trae día se usa el de estreno previsto de su temporada; si no hay ninguno, sale en «Sin fecha» (fecha vacía).

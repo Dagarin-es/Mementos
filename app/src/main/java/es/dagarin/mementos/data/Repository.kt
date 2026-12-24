@@ -31,6 +31,8 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     @Volatile var alCambiarPosicion: ((Long, Long) -> Unit)? = null
     /** La pone el servicio de reproducción: carga la cola que llega de la web (ids y cuándo cambió). `false` = ahora no. */
     @Volatile var colaRemota: (suspend (List<Long>, Long) -> Boolean)? = null
+    /** Lo mismo con la de música: canciones, cuál suena, por qué punto y cuándo cambió. */
+    @Volatile var colaMusicaRemota: (suspend (List<Cancion>, Int, Long, Long) -> Boolean)? = null
 
     val podcasts = dao.podcasts()
     val podcastStats = dao.podcastStats()

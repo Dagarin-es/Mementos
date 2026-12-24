@@ -121,7 +121,7 @@ class MementosDatos(private val ctx: Context) {
         })
 
         // Música
-        val escuchas = dao.musicListensDesde(0)
+        val escuchas = dao.musicListensDesde(0).map { it.copy(songId = it.songId.removePrefix("nd:")) }
         val ids = escuchas.filter { en(it.at) && !it.songId.startsWith("sp:") }.map { it.songId }.distinct().take(500)
         // Lo de Spotify se busca por disco, empezando por lo más escuchado
         val porDisco = escuchas.filter { en(it.at) && it.songId.startsWith("sp:") && it.album.isNotBlank() }

@@ -1,5 +1,7 @@
 package es.dagarin.mementos.playback
 
+import es.dagarin.mementos.data.cancionDeJson
+import es.dagarin.mementos.data.aJson
 import android.net.Uri
 import android.os.Bundle
 import androidx.media3.session.MediaConstants
@@ -159,6 +161,11 @@ fun heartsFolder(count: Int, art: ByteArray? = null): MediaItem = MediaItem.Buil
             .build(),
     ).build()
 
+const val EX_CANCION = "cancion"
+
+/** La ficha de la canción que lleva dentro un elemento de la cola. */
+fun MediaItem.cancion(): Cancion? = mediaMetadata.extras?.getString(EX_CANCION)?.let { runCatching { cancionDeJson(org.json.JSONObject(it)) }.getOrNull() }
+
 /** Una canción como elemento reproducible (el audio sale del servidor de música con la calidad de la red actual). */
 fun Cancion.toMediaItem(api: MusicaApi): MediaItem {
     val art = api.caratula(caratula, 600)?.let(Uri::parse)
@@ -172,6 +179,7 @@ fun Cancion.toMediaItem(api: MusicaApi): MediaItem {
     extras.putString(EX_TITLE, titulo)
     extras.putString(EX_ART, art?.toString())
     extras.putString(EX_PODCAST, sub)
+    extras.putString(EX_CANCION, aJson().toString())
     meta.setExtras(extras)
     val b = MediaItem.Builder().setMediaId(songMediaId(id)).setMediaMetadata(meta.build())
     // Si está descargada, suena el archivo del móvil (también sin red)

@@ -1,6 +1,6 @@
 import { abrirCambios } from "../Cambios";
 import { useEffect, useRef, useState } from "react";
-import { api, type AjustesCopia, type CodigoTrakt, type Estadisticas, type EstadoTrakt, type EstadoJellyfin, type BibliotecaJellyfin, type ProgresoTrakt, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
+import { api, type AjustesCopia, type CodigoTrakt, type Estadisticas, type EstadoTrakt, type EstadoJellyfin, type BibliotecaJellyfin, type ProgresoTrakt, type FormatoAudio, type MusicaCfg, type ResultadoPing, type EstadoHistorial } from "../api";
 import type { ResumenSpotify } from "../api";
 import { notify } from "../App";
 import { confirmar } from "../ui";
@@ -80,7 +80,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
         ) : <p className="muted">Cargando…</p>}
       </section>
       </>)}
-      {pestana === "musica" && <><MusicaCard /><SpotifyCard /></>}
+      {pestana === "musica" && <><MusicaCard /><NavidromeCard /><SpotifyCard /></>}
       {pestana === "series" && (<><TmdbCard /><TraktCard /><JellyfinCard /></>)}
       {pestana === "libros" && <LibrosCard />}
       {pestana === "mementos" && <section className="card"><h2>Mementos</h2><p className="muted small">Qué quieres recordar y de cuándo se elige en la propia pantalla Mementos. Los colores salen del icono elegido en General.</p></section>}
@@ -142,6 +142,31 @@ function resumen(r: ResultadoPing): string {
 }
 
 /** Ajustes → Música: traer el historial antiguo de Spotify (el .zip que Spotify entrega), con el tutorial. */
+function NavidromeCard() {
+  const [e, setE] = useState<EstadoHistorial | null>(null);
+  const [fallo, setFallo] = useState("");
+  useEffect(() => { api.historialNavidrome().then(setE, () => {}); }, []);
+  useEffect(() => {
+    if (!e?.enMarcha) return;
+    const t = setTimeout(() => api.historialNavidrome().then(setE, () => setE({ ...e })), 1500);
+    return () => clearTimeout(t);
+  }, [e]);
+  return (
+    <section className="card">
+      <h2>Historial de Navidrome</h2>
+      <p className="muted small">Trae al calendario y a tus Mementos lo que tu Navidrome tenga apuntado (versión 0.64 o posterior). Cada escucha cuenta la canción entera, así que los minutos son aproximados. Repetirlo no duplica nada.</p>
+      <div className="row-actions">
+        <button type="button" className="primary" disabled={e?.enMarcha} onClick={() => { setFallo(""); api.historialNavidrome(true).then(setE, (x: Error) => setFallo(x.message)); }}>Importar el historial</button>
+      </div>
+      {e?.enMarcha && <p className="small">{e.paso || "Importando…"}</p>}
+      {e && !e.enMarcha && e.nuevas !== undefined && (
+        <p className="ok-text small">{e.nuevas ? `Importadas ${e.nuevas.toLocaleString("es-ES")} escuchas.` : "Ya estaba todo importado."}{e.sinCancion ? ` ${e.sinCancion.toLocaleString("es-ES")} son de canciones que ya no están en tu biblioteca.` : ""}</p>
+      )}
+      {(fallo || e?.error) && !e?.enMarcha && <p className="error small">{fallo || e?.error}</p>}
+    </section>
+  );
+}
+
 function SpotifyCard() {
   const [zip, setZip] = useState<File | null>(null);
   const [previo, setPrevio] = useState<ResumenSpotify | null>(null);

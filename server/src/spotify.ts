@@ -52,9 +52,9 @@ export function leerHistorial(zip: Buffer): Escucha[] {
   return [...vistas.values()].sort((a, b) => a.at - b.at);
 }
 
-export const importadas = () => db.prepare("SELECT song_id AS id, title, artist, album, at, ms FROM music_listens WHERE song_id LIKE 'sp:%' ORDER BY at").all() as unknown as Escucha[];
+export const importadas = () => db.prepare("SELECT song_id AS id, title, artist, album, at, ms FROM music_listens WHERE (song_id LIKE 'sp:%' OR song_id LIKE 'nd:%') ORDER BY at").all() as unknown as Escucha[];
 /** Para que la app sepa de un vistazo si tiene lo mismo que el servidor. */
-export const resumen = () => db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(at / 1000), 0) AS s FROM music_listens WHERE song_id LIKE 'sp:%'").get() as { n: number; s: number };
+export const resumen = () => db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(at / 1000), 0) AS s FROM music_listens WHERE (song_id LIKE 'sp:%' OR song_id LIKE 'nd:%')").get() as { n: number; s: number };
 
 /** Añade las que falten; devuelve cuántas eran nuevas. */
 export function guardar(l: Escucha[]): number {
@@ -65,11 +65,21 @@ export function guardar(l: Escucha[]): number {
   try {
     for (const m of l) {
       const k = `${m.id}\u0001${m.at}`;
-      if (ya.has(k) || !String(m.id).startsWith("sp:") || !(Number(m.at) > 0)) continue;
+      if (ya.has(k) || !/^(sp|nd):/.test(String(m.id)) || !(Number(m.at) > 0)) continue;
       ya.add(k); n++;
       ins.run(String(m.id), String(m.title ?? ""), String(m.artist ?? ""), String(m.album ?? ""), Number(m.at), Number(m.ms) || 0);
     }
     db.exec("COMMIT");
   } catch (e) { db.exec("ROLLBACK"); throw e; }
+  quitarRepetidas();
   return n;
+}
+
+/**
+ * Una escucha traída de Navidrome («nd:») que Mementos ya había apuntado por su cuenta (misma canción, con menos de un minuto
+ * de diferencia) sobra. Se repasa al importar y al sincronizar, porque la propia puede llegar después desde el móvil.
+ */
+export function quitarRepetidas(): number {
+  return Number(db.prepare(`DELETE FROM music_listens WHERE song_id LIKE 'nd:%' AND EXISTS (SELECT 1 FROM music_listens r
+    WHERE r.at BETWEEN music_listens.at - 60000 AND music_listens.at + 60000 AND r.song_id = substr(music_listens.song_id, 4))`).run().changes);
 }

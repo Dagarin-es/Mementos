@@ -254,8 +254,12 @@ interface MementosDao {
     @Insert
     suspend fun insertMusicListens(l: List<MusicListen>)
 
-    @Query("SELECT * FROM music_listens WHERE songId LIKE 'sp:%' ORDER BY at")
+    @Query("SELECT * FROM music_listens WHERE songId LIKE 'sp:%' OR songId LIKE 'nd:%' ORDER BY at")
     suspend fun spotifyListens(): List<MusicListen>
+
+    /** Lo traído de Navidrome que Mementos ya había apuntado por su cuenta (misma canción, menos de un minuto de diferencia). */
+    @Query("DELETE FROM music_listens WHERE songId LIKE 'nd:%' AND EXISTS (SELECT 1 FROM music_listens r WHERE r.at BETWEEN music_listens.at - 60000 AND music_listens.at + 60000 AND r.songId = substr(music_listens.songId, 4))")
+    suspend fun quitarRepetidas()
 
     @Query("SELECT * FROM music_listens WHERE at >= :desde ORDER BY at")
     suspend fun musicListensDesde(desde: Long): List<MusicListen>

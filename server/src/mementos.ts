@@ -101,7 +101,7 @@ export async function datos(desde: number, hasta: number) {
   }));
 
   // Música
-  const escuchas = db.prepare("SELECT song_id AS id, title, artist, album, at, ms FROM music_listens ORDER BY at").all() as { id: string; title: string; artist: string; album: string; at: number; ms: number }[];
+  const escuchas = db.prepare("SELECT CASE WHEN song_id LIKE 'nd:%' THEN substr(song_id, 4) ELSE song_id END AS id, title, artist, album, at, ms FROM music_listens ORDER BY at").all() as { id: string; title: string; artist: string; album: string; at: number; ms: number }[];
   const cfg = musica.config();
   const hayMusica = !!cfg.usuario && !!(cfg.urlLocal || cfg.urlExterna) && musica.tienePassword();
   const ids = [...new Set(escuchas.filter((m) => en(m.at) && !m.id.startsWith("sp:")).map((m) => m.id))].slice(0, 500);

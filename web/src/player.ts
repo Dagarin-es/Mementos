@@ -1,7 +1,7 @@
 // Reproductor: un único <audio> para toda la web. Cola = episodios del podcast desde el elegido hacia los más nuevos,
 // o la lista de Novedades tal como se ve.
 import { useSyncExternalStore } from "react";
-import { api, type Cancion, type Chapter, type Episode } from "./api";
+import { api, type Cancion, type Chapter, type Episode, type ColaMusica } from "./api";
 import { ponerNotaCancion } from "./notas";
 import { saltarA, sinActual } from "./cola";
 
@@ -277,7 +277,8 @@ export function removeCurrent() {
   const n = sinActual(state.queue, state.index);
   if (!n) {
     stop();
-    if (eraPodcast) { marcarCola("", Date.now()); sincronizarCola(); }
+    if (eraPodcast) marcarCola("", Date.now()); else vaciarMusica(Date.now());
+    sincronizarCola();
     return;
   }
   save(true);
@@ -310,6 +311,7 @@ async function enviarCola() {
     const r = await api.cola({ at: ids || vaciada ? antes : 0, items: (ids ?? []).map((id) => ({ id })) });
     if (colaAt() !== antes) return void sincronizarCola();
     aplicarCola(r.at, r.episodios);
+    await enviarMusica();
   } catch { /* sin conexión: se reintenta con el siguiente cambio */ } finally {
     trayendo = false;
   }
@@ -320,7 +322,7 @@ function aplicarCola(at: number, eps: Episode[]) {
   const vacio = !state.episode;
   const esMusica = !!state.episode && state.episode.id < 0;
   if (esMusica && at <= musicaAt()) return;
-  if (!vacio && at <= colaAt()) return;
+  if (!vacio && !esMusica && at <= colaAt()) return;
   if (vacio && at < colaAt()) return;
   if (!eps.length) {
     if (!vacio && !esMusica) stop();
@@ -345,6 +347,50 @@ listeners.add(() => {
   const antes = leer(COLA_FIRMA);
   if (firma === antes) return;
   marcarCola(firma, antes === null ? 1 : Date.now());
+  sincronizarCola();
+});
+/** La cola de música viaja con las fichas de sus canciones; un servidor sin actualizar no la admite. */
+async function enviarMusica() {
+  try {
+    const g = musicaGuardadaAqui();
+    const antes = g?.at ?? 0;
+    const r = await api.colaMusica({ at: antes, canciones: g?.cola ?? [], idx: g?.indice ?? 0, pos: Math.round((g?.t ?? 0) * 1000) });
+    if (musicaAt() !== antes) return void sincronizarCola();
+    if (r.at > antes) aplicarColaMusica(r);
+  } catch { /* sin conexión */ }
+}
+function aplicarColaMusica({ at, canciones, idx, pos }: ColaMusica) {
+  if (!audio.paused) return;
+  const esPodcast = !!state.episode && state.episode.id > 0;
+  if (esPodcast && at <= colaAt()) return;
+  if (!canciones.length) {
+    if (state.episode && !esPodcast) stop();
+    vaciarMusica(at);
+    return;
+  }
+  const i = Math.max(0, Math.min(idx, canciones.length - 1));
+  const t = Math.max(0, pos / 1000);
+  try { localStorage.setItem(CLAVE_MUSICA, JSON.stringify({ at, cola: canciones, indice: i, t, shuffle: false })); } catch { /* sin almacenamiento */ }
+  const eps = canciones.map(cancionAEpisodio);
+  aplicando = true;
+  try {
+    set({ shuffle: false });
+    load(eps, i, "", null, false, t);
+    set({ time: t });
+  } finally {
+    aplicando = false;
+  }
+}
+// Al cambiar la cola de música (otra lista u otra canción) se apunta la hora y se comparte
+let firmaMusica: string | null = null;
+listeners.add(() => {
+  if (!state.episode || state.episode.id > 0) return;
+  const firma = state.queue.map((e) => e.id).join(",") + "|" + state.index;
+  if (firma === firmaMusica) return;
+  const primera = firmaMusica === null;
+  firmaMusica = firma;
+  if (aplicando || primera && musicaAt()) return;
+  guardarMusica(true, primera ? 1 : Date.now());
   sincronizarCola();
 });
 /** Al abrir la web, al volver a ella y cada medio minuto en reposo: lo que se haya cambiado en el móvil. */
@@ -563,7 +609,7 @@ export function notaAplicada(id: number, nota: number) {
 
 export function stop() {
   save(true);
-  try { localStorage.removeItem(CLAVE_MUSICA); } catch { /* sin almacenamiento */ }
+  firmaMusica = null;
   audio.pause();
   audio.removeAttribute("src");
   audio.load();
@@ -575,12 +621,12 @@ audio.addEventListener("play", () => {
   // Lo que suena es lo que manda
   const ids = visibles();
   if (ids) { marcarCola(ids.join(","), Date.now()); sincronizarCola(1500); }
-  else if (state.episode) guardarMusica(true);
+  else if (state.episode) { guardarMusica(true, Date.now()); sincronizarCola(1500); }
 });
 audio.addEventListener("playing", () => set({ loading: false, playing: true }));
 audio.addEventListener("waiting", () => { if (!audio.paused) set({ loading: true }); });
 audio.addEventListener("canplay", () => set({ loading: false }));
-audio.addEventListener("pause", () => { tick(false); set({ playing: false, loading: false }); save(true); cFlush(); cUltimo = null; if (visibles()) sincronizarCola(1500); });
+audio.addEventListener("pause", () => { tick(false); set({ playing: false, loading: false }); save(true); cFlush(); cUltimo = null; if (visibles()) sincronizarCola(1500); else if (esCancion(state.episode)) { guardarMusica(true, Date.now()); sincronizarCola(1500); } });
 audio.addEventListener("seeking", () => { cUltimo = null; });
 audio.addEventListener("durationchange", () => isFinite(audio.duration) && set({ duration: audio.duration }));
 let lastChapter: Chapter | null = null;
@@ -614,7 +660,8 @@ window.addEventListener("pagehide", () => { save(true); cFlush(); guardarMusica(
 // ── Música: se recuerda lo último que sonaba (canciones de la cola, cuál y en qué punto) para seguir al volver ──
 const CLAVE_MUSICA = "mementos-musica-ultima";
 let musicaGuardada = 0;
-function guardarMusica(ya = false) {
+/** `at` es cuándo cambió la cola (para saber si manda esta o la del móvil); sin él se conserva la que había. */
+function guardarMusica(ya = false, at?: number) {
   const ep = state.episode;
   if (!ep || ep.id > 0) return;
   const ahora = Date.now();
@@ -624,10 +671,20 @@ function guardarMusica(ya = false) {
   let indice = 0;
   state.queue.forEach((e, i) => {
     const c = metaCancion.get(e.id);
-    if (c && cola.length < 500) { if (i === state.index) indice = cola.length; cola.push(c); }
+    // 100 por detrás de la que suena y 500 en total
+    if (c && i >= state.index - 100 && cola.length < 500) { if (i === state.index) indice = cola.length; cola.push(c); }
   });
   if (!cola.length) return;
-  try { localStorage.setItem(CLAVE_MUSICA, JSON.stringify({ at: audio.paused ? musicaAt() : ahora, cola, indice, t: Math.round(audio.readyState >= 1 ? audio.currentTime : state.time), shuffle: state.shuffle })); } catch { /* sin almacenamiento */ }
+  try { localStorage.setItem(CLAVE_MUSICA, JSON.stringify({ at: at ?? (musicaAt() || 1), cola, indice, t: Math.round(audio.readyState >= 1 ? audio.currentTime : state.time), shuffle: state.shuffle })); } catch { /* sin almacenamiento */ }
+}
+type MusicaLocal = { at?: number; cola?: Cancion[]; indice?: number; t?: number; shuffle?: boolean };
+function musicaGuardadaAqui(): MusicaLocal | null {
+  try { return JSON.parse(localStorage.getItem(CLAVE_MUSICA) ?? "null") as MusicaLocal | null; } catch { return null; }
+}
+/** La cola de música se ha vaciado a propósito: queda apuntado para que el móvil también la vacíe. */
+function vaciarMusica(at: number) {
+  firmaMusica = null;
+  try { localStorage.setItem(CLAVE_MUSICA, JSON.stringify({ at, cola: [], indice: 0, t: 0 })); } catch { /* sin almacenamiento */ }
 }
 function musicaAt(): number {
   try { return Number((JSON.parse(localStorage.getItem(CLAVE_MUSICA) ?? "null") as { at?: number } | null)?.at) || 0; } catch { return 0; }

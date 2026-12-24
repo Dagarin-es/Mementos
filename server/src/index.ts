@@ -13,6 +13,7 @@ import { parseOpml, writeOpml } from "./opml.js";
 import { buscar } from "./buscar.js";
 import * as musica from "./musica.js";
 import * as spotify from "./spotify.js";
+import * as navidrome from "./navidrome.js";
 import * as letras from "./letras.js";
 import * as diario from "./diario.js";
 import * as copiaauto from "./copiaauto.js";
@@ -298,6 +299,7 @@ app.post("/api/copia", async (req) => {
 });
 // La cola de podcasts: manda la suya y recibe la que queda (la del último cambio).
 app.post("/api/cola", async (req, reply) => { reply.header("Cache-Control", "no-store"); return cola.poner(body<{ at?: number; items?: unknown }>(req)); });
+app.post("/api/cola/musica", async (req, reply) => { reply.header("Cache-Control", "no-store"); return cola.ponerMusica(body<{ at?: number; canciones?: unknown; idx?: number; pos?: number }>(req)); });
 app.post("/api/sync", { bodyLimit: 40 * 1024 * 1024 }, async (req) => {
   try {
     return await sync.sincronizar(body<sync.Peticion>(req));
@@ -376,7 +378,7 @@ app.get("/api/escuchas", async (req) => {
   const desde = Number(q.desde) || 1; // todo: el historial importado puede tener muchos años
   const podcasts = db.prepare(`SELECT e.id, e.title AS titulo, p.title AS podcast, e.listened_at AS at, COALESCE(e.image_url, p.image_url) AS imagen
     FROM episodes e JOIN podcasts p ON p.id = e.podcast_id WHERE e.listened_at >= ? ORDER BY e.listened_at`).all(desde);
-  const musica = db.prepare("SELECT song_id AS id, title AS titulo, artist AS artista, album, at FROM music_listens WHERE at >= ? ORDER BY at").all(desde);
+  const musica = db.prepare("SELECT CASE WHEN song_id LIKE 'nd:%' THEN substr(song_id, 4) ELSE song_id END AS id, title AS titulo, artist AS artista, album, at FROM music_listens WHERE at >= ? ORDER BY at").all(desde);
   return { podcasts, musica };
 });
 app.get("/api/copia/auto", async () => copiaauto.ajustes());
@@ -461,6 +463,9 @@ app.post("/api/spotify/listens", { bodyLimit: 40 * 1024 * 1024 }, async (req) =>
   const l = (req.body as { listens?: spotify.Escucha[] })?.listens;
   return { nuevas: spotify.guardar(Array.isArray(l) ? l : []) };
 });
+// Historial antiguo de Navidrome: puede tardar, así que se lanza y se va preguntando cómo va
+app.get("/api/navidrome/historial", async () => navidrome.leer());
+app.post("/api/navidrome/historial", async () => { if (!navidrome.leer().enMarcha) void navidrome.importar(); return navidrome.leer(); });
 app.post("/api/musica/escucha", async (req) => {
   const b = body<{ id?: string; title?: string; artist?: string; album?: string; ms?: number; reproduccion?: boolean }>(req);
   try {

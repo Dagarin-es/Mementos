@@ -169,6 +169,12 @@ class PlaybackService : MediaLibraryService() {
     /** Rearma la última cola (música o podcast) en el reproductor vacío, en pausa y en su punto. Devuelve si había algo. */
     private suspend fun restaurarUltimo(p: Player): Boolean {
         if (prefs.getString("ultimoTipo", null) == "musica") {
+            val compartida = ColaGuardada.musicaCola(prefs)
+            if (compartida.isNotEmpty() && app.ajustes.musica.configurado) {
+                if (p.mediaItemCount > 0) return true
+                p.setMediaItems(compartida.map { it.toMediaItem(musica) }, prefs.getInt("musicaIdx", 0).coerceIn(0, compartida.lastIndex), prefs.getLong("musicaPos", 0)); p.prepare()
+                return true
+            }
             val ids = prefs.getString("musicaIds", null)?.split(",")?.filter { it.isNotBlank() }.orEmpty()
             if (ids.isNotEmpty()) {
                 val idx = prefs.getInt("musicaIdx", 0).coerceIn(0, ids.lastIndex)
@@ -289,7 +295,7 @@ class PlaybackService : MediaLibraryService() {
                     if (playingSince == null) playingSince = android.os.SystemClock.elapsedRealtime()
                     if (repo.sonandoDesde == 0L) repo.sonandoDesde = android.os.SystemClock.elapsedRealtime()
                     descargarLoQueSuena()
-                } else { flushListening(currentId, false); saveNow(player) }
+                } else { flushListening(currentId, false); saveNow(player); if (player.currentMediaItem?.mediaId?.songIdOrNull() != null) guardarMusica(player, sonoOPauso = true) }
                 sincronizarAlCambiar(player)
             }
 
@@ -343,6 +349,7 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         repo.colaRemota = { ids, at -> withContext(Dispatchers.Main) { aplicarCola(ids, at) } }
+        repo.colaMusicaRemota = { canciones, idx, pos, at -> withContext(Dispatchers.Main) { aplicarColaMusica(canciones, idx, pos, at) } }
         // Cola preparada y en pausa desde el principio: así el widget y el coche enseñan lo real aunque aún no suene nada
         scope.launch { if (player.mediaItemCount == 0) runCatching { restaurarUltimo(player) } }
 
@@ -408,7 +415,7 @@ class PlaybackService : MediaLibraryService() {
             es.dagarin.mementos.widget.WidgetEstado.guardarSiguientes(applicationContext, emptyList())
             es.dagarin.mementos.widget.WidgetEstado.guardarAhora(applicationContext, null)
             es.dagarin.mementos.widget.Widgets.actualizar(applicationContext)
-            if (!eraMusica) sincronizarCola()
+            sincronizarCola()
         }
     }
 
@@ -419,7 +426,7 @@ class PlaybackService : MediaLibraryService() {
         if (aplicandoCola) return
         val p = basePlayer
         if (p.mediaItemCount == 0) return
-        if (p.currentMediaItem?.mediaId?.songIdOrNull() != null) { if (empiezaASonar) ColaGuardada.sonoMusica(prefs); return }
+        if (p.currentMediaItem?.mediaId?.songIdOrNull() != null) { guardarMusica(p, sonoOPauso = empiezaASonar); return }
         if (p.currentMediaItem?.mediaId?.episodeIdOrNull() == null) return
         val todos = (0 until p.mediaItemCount).map { p.getMediaItemAt(it).mediaId.episodeIdOrNull() ?: 0L }
         if (ColaGuardada.apuntar(prefs, todos, p.currentMediaItemIndex, empiezaASonar)) sincronizarCola()
@@ -626,14 +633,61 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Apunta la cola de música, la canción y el punto en que va, para dejarla lista (en pausa) al volver a abrir la app. */
-    private fun guardarMusica(player: Player) {
-        val n = minOf(player.mediaItemCount, 300)
-        val ids = (0 until n).mapNotNull { player.getMediaItemAt(it).mediaId.songIdOrNull() }
-        if (ids.isEmpty()) return
-        val actual = player.currentMediaItemIndex.coerceIn(0, n - 1)
-        prefs.edit().putString("ultimoTipo", "musica").putString("musicaIds", ids.joinToString(",")).putInt("musicaIdx", actual)
-            .putLong("musicaPos", player.currentPosition.coerceAtLeast(0)).apply()
+    /** Apunta la cola de música (en el orden en que sonará), la canción y el punto: para volver a abrirla y para la web. */
+    private fun guardarMusica(player: Player, sonoOPauso: Boolean = false) {
+        if (aplicandoCola || player.mediaItemCount == 0) return
+        val orden = ArrayList<Int>(player.mediaItemCount)
+        if (player.shuffleModeEnabled) {
+            var i = player.currentTimeline.getFirstWindowIndex(true)
+            while (i != C.INDEX_UNSET && orden.size < player.mediaItemCount) { orden.add(i); i = player.currentTimeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true) }
+        } else for (i in 0 until player.mediaItemCount) orden.add(i)
+        val aqui = orden.indexOf(player.currentMediaItemIndex).coerceAtLeast(0)
+        val canciones = ArrayList<Cancion>()
+        var actual = -1
+        for (k in (aqui - 100).coerceAtLeast(0) until orden.size) {
+            if (canciones.size >= 300) break
+            val c = player.getMediaItemAt(orden[k]).cancion() ?: continue
+            if (k == aqui) actual = canciones.size
+            canciones.add(c)
+        }
+        if (actual < 0) return
+        if (ColaGuardada.apuntarMusica(prefs, canciones, actual, player.currentPosition.coerceAtLeast(0), sonoOPauso)) sincronizarCola()
+    }
+
+    /** La cola de música que llega de la web, en pausa y en su punto. Nunca corta lo que está sonando. */
+    private fun aplicarColaMusica(canciones: List<Cancion>, idx: Int, pos: Long, at: Long): Boolean {
+        val p = basePlayer
+        if (p.playWhenReady && p.playbackState != Player.STATE_IDLE && p.playbackState != Player.STATE_ENDED) return false
+        val actual = p.currentMediaItem?.mediaId
+        if (actual?.episodeIdOrNull() != null && ColaGuardada.at(prefs) > at) return false
+        // Sin servidor de música en este móvil no hay con qué sonar
+        if (canciones.isNotEmpty() && !app.ajustes.musica.configurado) return false
+        val i = idx.coerceIn(0, (canciones.size - 1).coerceAtLeast(0))
+        aplicandoCola = true
+        try {
+            p.pause()
+            val cargadas = (0 until p.mediaItemCount).map { p.getMediaItemAt(it).mediaId.songIdOrNull() }
+            if (canciones.isEmpty()) {
+                if (actual?.songIdOrNull() != null) p.clearMediaItems()
+            } else if (!p.shuffleModeEnabled && cargadas == canciones.map { it.id } && p.currentMediaItemIndex == i) {
+                if (kotlin.math.abs(p.currentPosition - pos) > 3_000) p.seekTo(pos)
+            } else {
+                p.shuffleModeEnabled = false
+                p.setMediaItems(canciones.map { it.toMediaItem(musica) }, i, pos)
+                p.prepare()
+            }
+        } finally {
+            aplicandoCola = false
+        }
+        ColaGuardada.ponerMusica(prefs, canciones, i, pos, at)
+        currentId = p.currentMediaItem?.mediaId?.episodeIdOrNull()
+        repo.playingId = currentId
+        currentSong = p.currentMediaItem?.takeIf { it.mediaId.songIdOrNull() != null }
+        songMs = 0L; songCounted = false
+        loadChaptersAndLike(currentId)
+        apuntarWidget(p)
+        session?.notifyChildrenChanged(QUEUE_ID, Int.MAX_VALUE, null)
+        return true
     }
 
     private fun saveNow(player: Player) {
@@ -663,6 +717,7 @@ class PlaybackService : MediaLibraryService() {
             flushListening(currentId, false)
             saveNow(player)
             repo.colaRemota = null
+            repo.colaMusicaRemota = null
             player.release()
             release()
         }
