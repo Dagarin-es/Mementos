@@ -82,3 +82,8 @@ La sección vuelve a llamarse Mementos y en la app se ve a pantalla completa. Je
 
 ## Página web (24-dic-2026)
 Rehecha entera: cuenta por qué nace (varias apps para algo que podía ser una sola, y un resumen tipo Wrapped con todos los datos). No se menciona autoalojado ni servidor.
+
+## Página web: textos (24-dic-2026, segunda tanda)
+- Lo escrito a mano (Caveat) empieza con mayúscula. Los textos de «Cómo empezó», Mementos y «Mis datos» son de Daniel: no reescribirlos.
+- Cada sección lleva su captura de la web bajo el texto (`landing/uploads/mementos/v3-web-*.webp`, datos inventados).
+- Anuncia «Pronto, tu música en tu móvil» (archivos del teléfono): vuelve a estar pendiente en la app.

@@ -81,6 +81,12 @@
 .mm .fuentes{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
 .mm .estante .pola{width:100%;max-width:320px;margin:0 auto;--g:2.5deg}
 .mm .pie{font-size:.85rem;color:var(--suave);margin:28px 0 0;text-align:center}
+.mm .lead.ancho{max-width:none}
+.mm .estante>div{min-width:0}
+.mm .pantalla{margin:26px 0 0;background:var(--foto);padding:8px 8px 4px;border-radius:8px;box-shadow:var(--sombra);transform:rotate(-.6deg)}
+.mm .pantalla img{width:100%;border-radius:4px}
+.mm .pantalla figcaption{font:700 1.2rem/1.2 Caveat,cursive;text-align:center;color:#1C1A2B;padding:5px 0 1px}
+.mm .copia{margin:22px 0 0;text-align:center;font:700 clamp(1.25rem,2.4vw,1.6rem)/1.4 Fraunces,serif}
 /* mementos */
 .mm .recap{background:radial-gradient(900px 500px at 10% 0,#2B2F66,transparent 60%),radial-gradient(800px 500px at 100% 100%,#4A2350,transparent 60%),var(--noche);color:#F4EEDF;--tinta:#F4EEDF;--suave:#B9B5CD;--coral:#FFB84D}
 .mm .carrete{display:flex;gap:26px;overflow-x:auto;scroll-snap-type:x mandatory;padding:34px max(22px,calc((100% - 1096px)/2)) 30px;margin-top:20px;scrollbar-width:none}
@@ -160,16 +166,16 @@
 
 <header class="hero" id="mm-top"><div class="wrap g">
  <div>
-  <span class="mano">muy pronto en Android</span>
+  <span class="mano">Muy pronto en Android</span>
   <h1>Lo que escuchas, ves y lees. <span class="marca">Para recordarlo.</span></h1>
-  <p class="lead">Pódcast, música, series, películas y libros en una sola app. Y cuando quieras mirar atrás, tus <b>mementos</b>: tu año (o tu semana) contado con tus propios datos.</p>
+  <p class="lead">Pódcast, música, series, películas y libros en una sola app. Y cuando quieras mirar atrás, tus recuerdos, tus <b>Mementos</b>: tu año (o tu semana) contado con tus propios datos.</p>
   <div class="acciones"><a class="btn" href="#avisame">Avísame cuando salga →</a><a class="btn sec" href="#recap">Ver los mementos</a></div>
   <div class="chips"><span class="chip">🎙 pódcast</span><span class="chip">♫ música</span><span class="chip">📺 series</span><span class="chip">🎬 películas</span><span class="chip">📖 libros</span></div>
  </div>
  <div class="collage" aria-label="Ejemplo de mementos">
-  <figure class="pola p3"><img src="uploads/mementos/v2-m-racha.webp" alt="Memento: 51 días seguidos" width="540" height="1110" style="aspect-ratio:3/4;object-fit:cover;object-position:top"><figcaption>sin fallar</figcaption></figure>
-  <figure class="pola p2"><img src="uploads/mementos/v2-m-numeros.webp" alt="Memento: tu año en números" width="540" height="1110" style="aspect-ratio:3/4;object-fit:cover;object-position:top"><figcaption>en números</figcaption></figure>
-  <figure class="pola cinta p1"><img src="uploads/mementos/v2-m-portada.webp" alt="Portada de los mementos de un año" width="540" height="1110" style="aspect-ratio:9/15;object-fit:cover;object-position:top"><figcaption>mi 2026 ♥</figcaption></figure>
+  <figure class="pola p3"><img src="uploads/mementos/v2-m-racha.webp" alt="Memento: 51 días seguidos" width="540" height="1110" style="aspect-ratio:3/4;object-fit:cover;object-position:top"><figcaption>Sin fallar</figcaption></figure>
+  <figure class="pola p2"><img src="uploads/mementos/v2-m-numeros.webp" alt="Memento: tu año en números" width="540" height="1110" style="aspect-ratio:3/4;object-fit:cover;object-position:top"><figcaption>En números</figcaption></figure>
+  <figure class="pola cinta p1"><img src="uploads/mementos/v2-m-portada.webp" alt="Portada de los mementos de un año" width="540" height="1110" style="aspect-ratio:9/15;object-fit:cover;object-position:top"><figcaption>Mi 2026 ♥</figcaption></figure>
   <div class="ticket" aria-hidden="true"><b>MEMENTOS</b>
    <div><span>episodios</span><span>214</span></div>
    <div><span>canciones</span><span>3.120</span></div>
@@ -184,9 +190,9 @@
 <div class="onda" aria-hidden="true"></div>
 
 <section class="historia" id="historia"><div class="wrap">
- <span class="mano">cómo empezó</span>
+ <span class="mano">Cómo empezó</span>
  <h2>Yo solo quería un reproductor de pódcast.</h2>
- <p class="lead">Uno que tuviera lo que yo necesito, sin más. Pero detrás venía todo lo demás, y cada cosa en una app distinta.</p>
+ <p class="lead ancho">No daba con mi reproductor ideal. Si yo sólo quería funciones básicas como ver las carátulas personalizadas, buena conexión a Android Auto, poder valorar… y una vez que empecé me di cuenta de que podía unir varias apps en una.</p>
  <div class="notas">
   <div class="nota" style="--c:#FFE59A;--g:-3deg"><small>app n.º 1</small>Un reproductor de pódcast con justo lo que necesito</div>
   <div class="nota" style="--c:#FFC9D6;--g:2deg"><small>app n.º 2</small>Algo para escuchar la música que tengo descargada</div>
@@ -195,13 +201,13 @@
  </div>
  <div class="junta">
   <img src="uploads/mementos/icono-mementos.png" alt="Icono de Mementos" width="96" height="96">
-  <p>Varias aplicaciones para algo que, simplificado, podía ser una sola con todo junto.</p>
+  <p>Todo en una sola aplicación, todo en un lugar. Y como resultado…</p>
  </div>
- <div class="junta" style="margin-top:40px"><p class="mano" style="font-size:2rem;font-style:normal">…y faltaba la clave: una recopilación como el famoso Wrapped de Spotify, pero con todo esto.</p></div>
+ <div class="junta" style="margin-top:40px"><p class="mano" style="font-size:2rem;font-style:normal">…mis Mementos, mi propio resumen de lo que he escuchado, visto y leído. Y cómo no, ahora puede ser tuyo.</p></div>
 </div></section>
 
 <section id="estanterias"><div class="wrap">
- <span class="mano">la app</span>
+ <span class="mano">La app</span>
  <h2>Todo junto, cada cosa en su sitio</h2>
  <p class="lead">Cinco estanterías en la misma app. Usa las que quieras y esconde las demás.</p>
  <div class="tabs" id="mmtabs" role="tablist">
@@ -211,10 +217,13 @@
  <div class="estante on">
   <div><h3>Tus pódcast, a tu manera</h3><ul>
    <li>Pega un feed o búscalo por su título. Importa los que ya tenías con un archivo OPML.</li>
-   <li><b>Novedades</b>: lo nuevo, en una cola que suena de seguido y que ordenas tú.</li>
+   <li><b>Novedades</b>: lo nuevo, en una cola que ordenas tú.</li>
    <li>Carátula en cada episodio, capítulos con su imagen y transcripción cuando la trae.</li>
-   <li>Recuerda el punto exacto de cada episodio. Y en el coche, con Android Auto.</li></ul></div>
-  <figure class="pola cinta"><img src="uploads/mementos/v2-novedades.webp" alt="Novedades de pódcast" width="585" height="1266"><figcaption>lo nuevo, en cola</figcaption></figure>
+   <li>Recuerda el punto exacto de cada episodio. Y en el coche, con Android Auto.</li>
+   <li>Valora cada episodio del 1 al 10 y guarda con un corazón los que quieras volver a oír.</li>
+   <li>Agrupa tus programas en listas, a tu gusto.</li></ul>
+   <figure class="pantalla"><img src="uploads/mementos/v3-web-podcast.webp" alt="Sección de pódcast en el ordenador" width="1568" height="800" loading="lazy"><figcaption>Y en el ordenador</figcaption></figure></div>
+  <figure class="pola cinta"><img src="uploads/mementos/v2-novedades.webp" alt="Novedades de pódcast" width="585" height="1266"><figcaption>Lo nuevo, en cola</figcaption></figure>
  </div>
 
  <div class="estante">
@@ -222,9 +231,12 @@
    <li>Álbumes, artistas y playlists de tu biblioteca, con el mismo reproductor que los pódcast.</li>
    <li>Descarga discos y listas y escúchalos sin cobertura.</li>
    <li>Letras que avanzan con la canción y playlists con carátula de polaroids.</li>
-   <li>Puntúa del 1 al 10: tus favoritas quedan a mano.</li></ul>
-   <div class="fuentes"><span class="chip">Navidrome</span><span class="chip">Subsonic · OpenSubsonic</span></div></div>
-  <figure class="pola cinta"><img src="uploads/mementos/v2-albumes.webp" alt="Biblioteca de álbumes" width="585" height="1266"><figcaption>mis discos</figcaption></figure>
+   <li>Puntúa del 1 al 10: tus favoritas quedan a mano.</li>
+   <li>Edita tus playlists y ordénalas como quieras.</li>
+   <li><b>Pronto, tu música en tu móvil.</b></li></ul>
+   <div class="fuentes"><span class="chip">Navidrome</span><span class="chip">Subsonic · OpenSubsonic</span><span class="chip">Tu móvil (próximamente)</span></div>
+   <figure class="pantalla"><img src="uploads/mementos/v3-web-musica.webp" alt="Sección de música en el ordenador" width="1568" height="800" loading="lazy"><figcaption>Y en el ordenador</figcaption></figure></div>
+  <figure class="pola cinta"><img src="uploads/mementos/v2-albumes.webp" alt="Biblioteca de álbumes" width="585" height="1266"><figcaption>Mis discos</figcaption></figure>
  </div>
 
  <div class="estante">
@@ -232,8 +244,10 @@
    <li>Pendiente, viendo, vista o dejada. Capítulo a capítulo, con su fecha.</li>
    <li>Calendario de estrenos y aviso el día que sale lo que sigues.</li>
    <li>Con Jellyfin, si la dejaste a medias te dice en qué minuto.</li>
-   <li>Dónde verla, tu nota, tu comentario y las veces que has repetido.</li></ul>
-   <div class="fuentes"><span class="chip">a mano</span><span class="chip">TMDB</span><span class="chip">Jellyfin</span><span class="chip">Trakt</span></div></div>
+   <li>Dónde verla, tu nota, tu comentario y las veces que has repetido.</li>
+   <li>En mosaico o en lista, con filtros para ver solo lo que te interesa.</li></ul>
+   <div class="fuentes"><span class="chip">a mano</span><span class="chip">TMDB</span><span class="chip">Jellyfin</span><span class="chip">Trakt</span></div>
+   <figure class="pantalla"><img src="uploads/mementos/v3-web-series.webp" alt="Sección de series en el ordenador" width="1568" height="800" loading="lazy"><figcaption>Y en el ordenador</figcaption></figure></div>
   <figure class="pola cinta"><img src="uploads/mementos/v2-series.webp" alt="Estantería de series con el punto por el que vas" width="585" height="1266"><figcaption>¿por dónde iba?</figcaption></figure>
  </div>
 
@@ -242,41 +256,45 @@
    <li>Las que has visto, con el día que las viste, y las que quieres ver.</li>
    <li>Carátula y sinopsis al añadirlas, o apúntalas tú.</li>
    <li>Nota del 1 al 10, comentario y corazón para las imprescindibles.</li>
-   <li>¿La has vuelto a ver? Se suma, sin borrar la primera vez.</li></ul>
-   <div class="fuentes"><span class="chip">a mano</span><span class="chip">TMDB</span><span class="chip">Jellyfin</span><span class="chip">Trakt</span></div></div>
-  <figure class="pola cinta"><img src="uploads/mementos/v2-pelis.webp" alt="Estantería de películas" width="585" height="1266"><figcaption>sesión continua</figcaption></figure>
+   <li>¿La has vuelto a ver? Se suma, sin borrar la primera vez.</li>
+   <li>Cada una en el calendario, el día que la viste.</li></ul>
+   <div class="fuentes"><span class="chip">a mano</span><span class="chip">TMDB</span><span class="chip">Jellyfin</span><span class="chip">Trakt</span></div>
+   <figure class="pantalla"><img src="uploads/mementos/v3-web-pelis.webp" alt="Sección de películas en el ordenador" width="1568" height="800" loading="lazy"><figcaption>Y en el ordenador</figcaption></figure></div>
+  <figure class="pola cinta"><img src="uploads/mementos/v2-pelis.webp" alt="Estantería de películas" width="585" height="1266"><figcaption>Sesión continua</figcaption></figure>
  </div>
 
  <div class="estante">
   <div><h3>Lo que lees</h3><ul>
    <li>Quiero leer, leyendo, leído o abandonado.</li>
    <li>Búscalos en castellano o trae tu biblioteca de Calibre-Web.</li>
-   <li>Tu nota, tu comentario y la fecha en que lo terminaste, si la recuerdas.</li></ul>
-   <div class="fuentes"><span class="chip">a mano</span><span class="chip">Google Books</span><span class="chip">Open Library</span><span class="chip">Calibre-Web</span></div></div>
-  <figure class="pola cinta"><img src="uploads/mementos/v2-libros.webp" alt="Estantería de libros" width="585" height="1266"><figcaption>mi mesilla</figcaption></figure>
+   <li>Tu nota, tu comentario y la fecha en que lo terminaste, si la recuerdas.</li>
+   <li>Un corazón para los imprescindibles, y cada lectura en tu calendario y en tus Mementos.</li></ul>
+   <div class="fuentes"><span class="chip">a mano</span><span class="chip">Google Books</span><span class="chip">Open Library</span><span class="chip">Calibre-Web</span></div>
+   <figure class="pantalla"><img src="uploads/mementos/v3-web-libros.webp" alt="Sección de libros en el ordenador" width="1568" height="800" loading="lazy"><figcaption>Y en el ordenador</figcaption></figure></div>
+  <figure class="pola cinta"><img src="uploads/mementos/v2-libros.webp" alt="Estantería de libros" width="585" height="1266"><figcaption>Mi mesilla</figcaption></figure>
  </div>
  <p class="pie">Capturas de Mementos con datos de ejemplo: títulos y carátulas inventados.</p>
 </div></section>
 
 <section class="recap" id="recap">
  <div class="wrap">
-  <span class="mano">la clave de todo</span>
+  <span class="mano">La clave de todo</span>
   <h2>Tus mementos</h2>
   <p class="lead">Eliges qué quieres recordar y de cuándo: una semana, un mes, un año o las fechas que tú digas. Mementos lo convierte en una historia de fichas, distinta cada vez, con más de 50 diseños.</p>
  </div>
  <div class="carrete" id="mmcarrete">
-  <figure class="pola cinta"><img src="uploads/mementos/v2-m-cartel.webp" alt="Ficha: hoy en cartel" width="540" height="1110" loading="lazy"><figcaption>en cartel</figcaption></figure>
-  <figure class="pola"><img src="uploads/mementos/v2-m-nutricion.webp" alt="Ficha: información nutricional de tu año" width="540" height="1110" loading="lazy"><figcaption>tu ración</figcaption></figure>
-  <figure class="pola"><img src="uploads/mementos/v2-m-comosi.webp" alt="Ficha: es como si hubieras…" width="540" height="1110" loading="lazy"><figcaption>es como si…</figcaption></figure>
-  <figure class="pola cinta"><img src="uploads/mementos/v2-m-corcho.webp" alt="Ficha: tu corcho" width="540" height="1110" loading="lazy"><figcaption>el corcho</figcaption></figure>
-  <figure class="pola"><img src="uploads/mementos/v2-m-periodico.webp" alt="Ficha: el periódico de tu año" width="540" height="1110" loading="lazy"><figcaption>en portada</figcaption></figure>
-  <figure class="pola"><img src="uploads/mementos/v2-m-cielo.webp" alt="Ficha: el cielo de tu año" width="540" height="1110" loading="lazy"><figcaption>tus estrellas</figcaption></figure>
-  <figure class="pola cinta"><img src="uploads/mementos/v2-m-diario.webp" alt="Ficha: querido diario" width="540" height="1110" loading="lazy"><figcaption>querido diario</figcaption></figure>
-  <figure class="pola"><img src="uploads/mementos/v2-m-duelo.webp" alt="Ficha: el duelo" width="540" height="1110" loading="lazy"><figcaption>cara a cara</figcaption></figure>
-  <figure class="pola"><img src="uploads/mementos/v2-m-diploma.webp" alt="Ficha: tu diploma" width="540" height="1110" loading="lazy"><figcaption>te lo has ganado</figcaption></figure>
+  <figure class="pola cinta"><img src="uploads/mementos/v2-m-cartel.webp" alt="Ficha: hoy en cartel" width="540" height="1110" loading="lazy"><figcaption>En cartel</figcaption></figure>
+  <figure class="pola"><img src="uploads/mementos/v2-m-nutricion.webp" alt="Ficha: información nutricional de tu año" width="540" height="1110" loading="lazy"><figcaption>Tu ración</figcaption></figure>
+  <figure class="pola"><img src="uploads/mementos/v2-m-comosi.webp" alt="Ficha: es como si hubieras…" width="540" height="1110" loading="lazy"><figcaption>Es como si…</figcaption></figure>
+  <figure class="pola cinta"><img src="uploads/mementos/v2-m-corcho.webp" alt="Ficha: tu corcho" width="540" height="1110" loading="lazy"><figcaption>El corcho</figcaption></figure>
+  <figure class="pola"><img src="uploads/mementos/v2-m-periodico.webp" alt="Ficha: el periódico de tu año" width="540" height="1110" loading="lazy"><figcaption>En portada</figcaption></figure>
+  <figure class="pola"><img src="uploads/mementos/v2-m-cielo.webp" alt="Ficha: el cielo de tu año" width="540" height="1110" loading="lazy"><figcaption>Tus estrellas</figcaption></figure>
+  <figure class="pola cinta"><img src="uploads/mementos/v2-m-diario.webp" alt="Ficha: querido diario" width="540" height="1110" loading="lazy"><figcaption>Querido diario</figcaption></figure>
+  <figure class="pola"><img src="uploads/mementos/v2-m-duelo.webp" alt="Ficha: el duelo" width="540" height="1110" loading="lazy"><figcaption>Cara a cara</figcaption></figure>
+  <figure class="pola"><img src="uploads/mementos/v2-m-diploma.webp" alt="Ficha: tu diploma" width="540" height="1110" loading="lazy"><figcaption>Te lo has ganado</figcaption></figure>
  </div>
  <div class="wrap">
-  <div class="flechas"><button class="redondo" type="button" data-d="-1" aria-label="Fichas anteriores">←</button><span class="mano" style="margin:0">pásalas</span><button class="redondo" type="button" data-d="1" aria-label="Fichas siguientes">→</button></div>
+  <div class="flechas"><button class="redondo" type="button" data-d="-1" aria-label="Fichas anteriores">←</button><span class="mano" style="margin:0">Pásalas</span><button class="redondo" type="button" data-d="1" aria-label="Fichas siguientes">→</button></div>
   <div class="pasos">
    <div class="paso"><b>01</b><h3>Se apunta solo</h3><p>Mientras escuchas y marcas lo que ves o lees, Mementos guarda la fecha. Tú no haces nada más.</p></div>
    <div class="paso"><b>02</b><h3>Míralo como una historia</h3><p>Cifras, récords, rachas, curiosidades y tus carátulas, una pantalla detrás de otra.</p></div>
@@ -286,7 +304,7 @@
 </section>
 
 <section id="datos"><div class="wrap">
- <span class="mano">lo de siempre</span>
+ <span class="mano">Lo de siempre</span>
  <h2>Mis datos, <span class="marca">a mi alcance</span></h2>
  <p class="lead">Mementos vive en tu móvil y se sincroniza con lo que ya tienes. Puede hacerlo solo, o puedes meter tus datos a mano. Como prefieras.</p>
  <div class="dos">
@@ -301,11 +319,12 @@
    <li><b>Lo que opines</b><span>Tu nota, tu corazón y tu comentario.</span></li>
    <li><b>Cuándo fue</b><span>Hoy, el día del estreno o la fecha que recuerdes.</span></li></ul></div>
  </div>
- <p class="lema">No te pide crear una cuenta. Las copias de seguridad son archivos tuyos.</p>
+ <p class="lema">Sin crear una cuenta en ningún sitio, sin algoritmos. Tus datos son tuyos, aunque te los puedes llevar donde quieras.</p>
+ <p class="copia"><span class="marca">Y por supuesto, con tu copia de seguridad.</span></p>
 </div></section>
 
 <section style="padding-top:0"><div class="wrap">
- <span class="mano">y además</span>
+ <span class="mano">Y además</span>
  <h2>Los detalles</h2>
  <div class="mas">
   <div><h3>🚗 Android Auto</h3><p>Pódcast, música y tu cola, en el coche.</p></div>
@@ -321,7 +340,7 @@
 
 <section class="pronto" id="avisame"><div class="wrap contri">
  <div>
-  <span class="mano">ya queda menos</span>
+  <span class="mano">Ya queda menos</span>
   <h2>Muy pronto podrás crear tus propios mementos</h2>
   <p class="lead">Estoy preparando Mementos para Google Play. Déjame tu correo y te aviso. Si además quieres probarla antes y contarme lo que falla, dímelo.</p>
   <ul class="lead">
@@ -346,12 +365,12 @@
 </div></section>
 
 <section id="preguntas"><div class="wrap" style="max-width:820px">
- <span class="mano">preguntas</span>
+ <span class="mano">Preguntas</span>
  <h2>Lo que te estarás preguntando</h2>
  <details><summary>¿Por qué «Mementos»?</summary><p>Porque un memento es un recuerdo, y de eso va: guardar lo que escuchas, ves y lees para poder recordarlo y compartirlo.</p></details>
  <details><summary>¿Cuándo saldrá?</summary><p>Muy pronto. Ahora está en pruebas y la uso cada día. Apúntate y te aviso.</p></details>
  <details><summary>¿Tengo que conectar algo para usarla?</summary><p>No. Los pódcast funcionan desde el primer minuto y las series, películas y libros se pueden apuntar a mano. Conectar tus servicios es opcional.</p></details>
- <details><summary>¿Y la música?</summary><p>Mementos se conecta a tu biblioteca de música (Navidrome o cualquiera compatible con Subsonic) y puedes descargarla en el móvil.</p></details>
+ <details><summary>¿Y la música?</summary><p>Mementos se conecta a tu biblioteca de música (Navidrome o cualquiera compatible con Subsonic) y puedes descargarla en el móvil. Pronto podrás escuchar también la que ya tienes en el teléfono.</p></details>
  <details><summary>¿Hay versión web?</summary><p>Sí, es opcional y comparte tus datos con la app. La app de Android funciona perfectamente sin ella.</p></details>
  <details><summary>¿Qué haces con mi correo?</summary><p>Solo contestarte y, si lo pides, avisarte. No lo cedo ni lo uso para otra cosa.</p></details>
 </div></section>

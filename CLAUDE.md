@@ -297,3 +297,8 @@ Dos entregas por versión, con el mismo número:
 - **Firma del vídeo** (`video.ts`, `firma`): tarjeta crema con el logo (icono 2) y el texto exacto «Muy pronto podrás crear tus propios mementos. Visita dagarin.es/mementos», por encima de lo que tapa Instagram (`PIE_Y`). Las fichas toman la forma del hueco libre.
 - Al fotografiar fichas (`domToCanvas`/`domToPng`) pasar siempre `width`/`height` propios: la historia las enseña ampliadas con `transform` y, sin eso, salen corridas.
 - Estrellas de la web: al señalar con el ratón se rellenan hasta esa y sale el número debajo.
+
+## Página web: textos (24-dic-2026, segunda tanda)
+- Lo escrito a mano (Caveat) empieza con mayúscula. Los textos de «Cómo empezó», Mementos y «Mis datos» son de Daniel: no reescribirlos.
+- Cada sección lleva su captura de la web bajo el texto (`landing/uploads/mementos/v3-web-*.webp`, datos inventados).
+- Anuncia «Pronto, tu música en tu móvil» (archivos del teléfono): vuelve a estar pendiente en la app.
