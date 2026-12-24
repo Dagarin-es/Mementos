@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.30.1 — 24-dic-2026
+- Vídeo de Mementos: en el ordenador algunas fichas salían corridas a la izquierda; ahora van centradas y enteras.
+- Vídeo de Mementos: nueva firma con el logo y «Muy pronto podrás crear tus propios mementos. Visita dagarin.es/mementos».
+- Web en el móvil: el panel de exportar el vídeo ya no se sale de la pantalla, y el calendario se ve en una sola columna.
+- Web: al pasar el ratón por las estrellas se marca la que señalas, con su número debajo (ya no sale el cuadro negro).
+- Web: el texto «vas por …» es más pequeño.
+
 ## 0.30.0 — 24-dic-2026
 - La sección **Rebobina** vuelve a llamarse **Mementos**.
 - App: los Mementos se ven a **pantalla completa**, solo con su cabecera; al cerrarlos vuelven los menús. El título ahora se lee bien sobre el fondo oscuro.

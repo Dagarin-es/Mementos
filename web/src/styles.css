@@ -710,6 +710,9 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
 .estrella { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linejoin: round; opacity: .7; transition: fill .12s, stroke .12s, opacity .12s; }
 .estrella.llena { fill: var(--accent); stroke: var(--accent); opacity: 1; }
 .estrella-boton { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 6px; }
+/* Sin el fondo de los botones al pasar el ratón: tapaba la estrella */
+.estrella-boton:hover:not(:disabled) { background: transparent; }
+.estrella-num { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font-size: .72rem; line-height: 1; font-weight: 700; color: var(--accent-text); pointer-events: none; font-variant-numeric: tabular-nums; }
 .estrella-boton:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .estrellas-nota { margin-left: 8px; font-size: .9rem; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 2.2em; }
 .nota-chip { display: inline-flex; align-items: center; gap: 2px; margin-left: .45rem; font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
@@ -879,6 +882,7 @@ html.dark .cal-filtro.glass.on, html.dark .cal-tog.on { background: var(--accent
 /* 0.21: calendario a pantalla completa, compacto, con texto en los botones y vista Agenda */
 dialog.modal.calendario[open] { display: flex; flex-direction: column; }
 .cal-cuerpo { grid-template-columns: minmax(300px, 420px) 1fr; }
+@media (max-width: 680px) { .cal-cuerpo { grid-template-columns: minmax(0, 1fr); } }
 .cal-dia { aspect-ratio: auto; height: 42px; min-height: 0; }
 .cal-rejilla { gap: 2px; }
 .cal-cab { gap: .4rem; justify-content: flex-start; }
@@ -921,7 +925,7 @@ html.dark .cal-pildora .cal-tog.on { background: var(--accent); }
 .cola-tiempo { display: block; color: var(--accent-text, var(--accent)); }
 
 /* Lo que está a medias en Jellyfin */
-.punto-jf { display: flex; flex-direction: column; gap: 3px; color: var(--accent-text); font-weight: 600; }
+.punto-jf { display: flex; flex-direction: column; gap: 3px; color: var(--accent-text); font-weight: 500; font-size: .72rem; line-height: 1.3; }
 .punto-barra { display: block; height: 4px; border-radius: 4px; background: color-mix(in oklab, var(--accent-text) 25%, transparent); overflow: hidden; }
 .punto-barra i { display: block; height: 100%; background: var(--accent-text); }
 .pasos { margin: .4rem 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .35rem; }

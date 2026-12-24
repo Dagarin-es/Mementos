@@ -3,9 +3,12 @@
 import { registerAacEncoder } from "@mediabunny/aac-encoder";
 import { AudioBufferSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, canEncodeAudio, getFirstEncodableVideoCodec } from "mediabunny";
 import { domToCanvas } from "modern-screenshot";
+import logoSvg from "../../public/iconos/2.svg?raw";
 import { alPulso, guion, mejorInicio, ritmo, type Ritmo, type Tramo } from "./ritmo";
 
 const ANCHO = 1080, ALTO = 1920, FPS = 30;
+/** Lo que se deja libre arriba y abajo: abajo va la firma, por encima de lo que tapa Instagram. */
+const ARRIBA = 90, PIE_Y = 1575, PIE_ALTO = 196;
 const VACIA = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 export interface Pedido {
@@ -24,11 +27,19 @@ async function fotos(hojas: HTMLElement, selector: string, ancho: number, tope: 
   const l: HTMLCanvasElement[] = [];
   for (const n of [...hojas.querySelectorAll<HTMLElement>(selector)].slice(0, maximo)) {
     if (!n.offsetWidth || !n.offsetHeight) continue;
-    const scale = Math.min(ancho / n.offsetWidth, tope / n.offsetHeight);
-    l.push(await domToCanvas(n, {
-      scale, fetch: { placeholderImage: VACIA }, fetchFn: traer, style: { rotate: "0deg", translate: "0px", margin: "0" },
-      filter: (x) => !(x instanceof HTMLElement && x.classList.contains("m-compartir")),
-    }));
+    // La ficha toma la forma del hueco del vídeo, para que entre entera sin cortarse
+    const hoja = n.classList.contains("m-hoja"), antes = n.style.minHeight;
+    if (hoja) n.style.minHeight = `${Math.round((n.offsetWidth * tope) / ancho)}px`;
+    try {
+      const scale = Math.min(ancho / n.offsetWidth, tope / n.offsetHeight);
+      // Medidas propias de la ficha: en el ordenador la historia la enseña ampliada y, sin esto, salía corrida a un lado
+      l.push(await domToCanvas(n, {
+        width: n.offsetWidth, height: n.offsetHeight, scale, fetch: { placeholderImage: VACIA }, fetchFn: traer, style: { rotate: "0deg", translate: "0px", margin: "0" },
+        filter: (x) => !(x instanceof HTMLElement && x.classList.contains("m-compartir")),
+      }));
+    } finally {
+      n.style.minHeight = antes;
+    }
   }
   return l;
 }
@@ -87,7 +98,7 @@ function recortar(a: AudioBuffer, desde: number, dura: number): AudioBuffer {
 const suave = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 const rebote = (x: number) => { const t = Math.max(0, Math.min(1, x)) - 1; return t * t * (2.6 * t + 1.6) + 1; };
 
-interface Escena { fichas: HTMLCanvasElement[]; polaroids: HTMLCanvasElement[]; titulo: string; periodo: string; acento: string; tiempos: { entrada: Tramo; fichas: Tramo[]; total: number }; pulso: number }
+interface Escena { logo: HTMLImageElement | null; fichas: HTMLCanvasElement[]; polaroids: HTMLCanvasElement[]; titulo: string; periodo: string; acento: string; tiempos: { entrada: Tramo; fichas: Tramo[]; total: number }; pulso: number }
 
 function fondo(g: CanvasRenderingContext2D, acento: string, t: number) {
   g.fillStyle = "#0B1020";
@@ -122,7 +133,7 @@ function entrada(g: CanvasRenderingContext2D, e: Escena, t: number) {
     const esc = Math.min(470 / img.width, 560 / img.height);
     const caida = rebote(p);
     g.save();
-    g.translate(x, y - (1 - caida) * 500);
+    g.translate(x, 300 + (y - 300) * 0.8 - (1 - caida) * 500);
     g.rotate(((giro + (1 - suave(p)) * 25) * Math.PI) / 180);
     g.scale(1.6 - 0.6 * suave(p), 1.6 - 0.6 * suave(p));
     g.globalAlpha = suave(p * 2);
@@ -140,8 +151,8 @@ function entrada(g: CanvasRenderingContext2D, e: Escena, t: number) {
 /** Una ficha: entra, late con el ritmo y, si es larga, se recorre de arriba abajo. */
 function ficha(g: CanvasRenderingContext2D, e: Escena, i: number, t: number, dura: number, total: number) {
   const img = e.fichas[i];
-  const margen = 130;
-  const hueco = ALTO - 2 * margen;
+  const margen = ARRIBA;
+  const hueco = PIE_Y - 30 - ARRIBA;
   const lado = i % 2 ? 1 : -1;
   const llega = suave(t / 0.5);
   const sale = i === total - 1 ? 0 : suave((t - (dura - 0.28)) / 0.28);
@@ -155,12 +166,42 @@ function ficha(g: CanvasRenderingContext2D, e: Escena, i: number, t: number, dur
   g.translate(ANCHO / 2 + lado * (1 - llega) * 700 - lado * sale * 500, (1 - llega) * 120);
   g.rotate((lado * ((1 - llega) * 9 - sale * 6) * Math.PI) / 180);
   const zoom = (alto <= hueco ? 1 + 0.035 * (t / dura) : 1) * latido;
-  const cy = alto <= hueco ? y + alto / 2 : ALTO / 2;
+  const cy = alto <= hueco ? y + alto / 2 : margen + hueco / 2;
   g.translate(0, cy); g.scale(zoom, zoom); g.translate(0, -cy);
   g.shadowColor = "#0009"; g.shadowBlur = 50; g.shadowOffsetY = 26;
   g.drawImage(img, -img.width / 2, y);
   g.restore();
   g.globalAlpha = 1;
+}
+
+/** La firma: el logo de Mementos y la invitación, en una tarjeta como la de las polaroids. */
+function firma(g: CanvasRenderingContext2D, e: Escena, t: number) {
+  const sombra = g.createLinearGradient(0, PIE_Y - 30, 0, ALTO);
+  sombra.addColorStop(0, "rgba(11,16,32,0)");
+  sombra.addColorStop(0.35, "rgba(11,16,32,.96)");
+  g.fillStyle = sombra;
+  g.fillRect(0, PIE_Y - 30, ANCHO, ALTO - PIE_Y + 30);
+  const x = 70, ancho = ANCHO - 140, sube = (1 - suave((t - 0.4) / 0.6)) * 60;
+  g.save();
+  g.globalAlpha = suave((t - 0.4) / 0.6);
+  g.translate(0, sube);
+  g.shadowColor = "#0009"; g.shadowBlur = 30; g.shadowOffsetY = 14;
+  g.fillStyle = "#FBF8F1";
+  g.beginPath(); g.roundRect(x, PIE_Y, ancho, PIE_ALTO, 30); g.fill();
+  g.shadowColor = "transparent";
+  if (e.logo) g.drawImage(e.logo, x + 30, PIE_Y + 33, 130, 130);
+  g.textAlign = "left";
+  const tx = x + (e.logo ? 190 : 40), cabe = ancho - (tx - x) - 30;
+  const linea = (s: string, y: number, peso: number, tam: number, color: string) => {
+    let n = tam;
+    do { g.font = `${peso} ${n}px Roboto, system-ui, sans-serif`; n -= 2; } while (g.measureText(s).width > cabe && n > 20);
+    g.fillStyle = color;
+    g.fillText(s, tx, y);
+  };
+  linea("Muy pronto podrás crear", PIE_Y + 58, 500, 40, "#1D1B16");
+  linea("tus propios mementos.", PIE_Y + 106, 500, 40, "#1D1B16");
+  linea("Visita dagarin.es/mementos", PIE_Y + 163, 900, 42, "#1F5F5B");
+  g.restore();
 }
 
 export function pintar(g: CanvasRenderingContext2D, e: Escena, t: number) {
@@ -176,15 +217,7 @@ export function pintar(g: CanvasRenderingContext2D, e: Escena, t: number) {
     while (i > 0 && t < fichas[i].desde) i--;
     ficha(g, e, i, t - fichas[i].desde, fichas[i].dura, fichas.length);
   }
-  // Firma (sobre una sombra, para que no se mezcle con las fichas largas), y fundido al acabar
-  const pie = g.createLinearGradient(0, ALTO - 160, 0, ALTO);
-  pie.addColorStop(0, "rgba(11,16,32,0)");
-  pie.addColorStop(0.75, "rgba(11,16,32,.95)");
-  g.fillStyle = pie;
-  g.fillRect(0, ALTO - 160, ANCHO, 160);
-  g.shadowColor = "#000"; g.shadowBlur = 16;
-  texto(g, "mementos", ALTO - 48, 44, "900 # Roboto, system-ui, sans-serif", "#ffffffb0");
-  g.shadowBlur = 0;
+  firma(g, e, t);
   const fin = suave((t - (total - 0.5)) / 0.5);
   if (fin > 0) { g.fillStyle = `rgba(11,16,32,${fin})`; g.fillRect(0, 0, ANCHO, ALTO); }
 }
@@ -201,7 +234,7 @@ export async function hacerVideo(p: Pedido): Promise<Hecho> {
   let hojas: HTMLCanvasElement[], polaroids: HTMLCanvasElement[];
   try {
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-    hojas = await fotos(p.hojas, ".m-hoja:not(.m-portada)", 1000, 8000, p.traer);
+    hojas = await fotos(p.hojas, ".m-hoja:not(.m-portada)", 1000, PIE_Y - 30 - ARRIBA, p.traer);
     polaroids = await fotos(p.hojas, ".m-pol", 470, 700, p.traer, 8);
     const usadas = new Set([...p.hojas.querySelectorAll<HTMLImageElement>(".m-pol img")].map((x) => x.getAttribute("src")));
     for (const r of p.recuerdos) {
@@ -218,7 +251,7 @@ export async function hacerVideo(p: Pedido): Promise<Hecho> {
   seguir();
 
   let sonido: AudioBuffer | undefined, r: Ritmo = { periodo: 0.6, primero: 0 }, inicio = 0;
-  const altos = hojas.map((h) => h.height / (ALTO - 260));
+  const altos = hojas.map((h) => h.height / (PIE_Y - 30 - ARRIBA));
   if (p.cancion) {
     p.avance(0.12, "Escuchando la canción…");
     sonido = await descodificar(p.cancion).catch(() => { throw new Error("No se puede leer esa canción. Prueba con otra."); });
@@ -228,7 +261,10 @@ export async function hacerVideo(p: Pedido): Promise<Hecho> {
     inicio = alPulso(inicio, r, sonido.duration);
   }
   const tiempos = guion(r.periodo, altos);
-  const escena: Escena = { fichas: hojas, polaroids, titulo: p.titulo, periodo: p.periodo, acento: p.acento, tiempos, pulso: r.periodo < 0.45 ? r.periodo * 2 : r.periodo };
+  const logo = new Image();
+  logo.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logoSvg.replace("<svg ", /<svg[^>]*\swidth=/.test(logoSvg) ? "<svg " : '<svg width="260" height="260" '))}`;
+  const conLogo = await logo.decode().then(() => true, () => false);
+  const escena: Escena = { logo: conLogo ? logo : null, fichas: hojas, polaroids, titulo: p.titulo, periodo: p.periodo, acento: p.acento, tiempos, pulso: r.periodo < 0.45 ? r.periodo * 2 : r.periodo };
 
   const lienzo = document.createElement("canvas");
   lienzo.width = ANCHO; lienzo.height = ALTO;

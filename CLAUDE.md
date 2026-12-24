@@ -292,3 +292,8 @@ Dos entregas por versión, con el mismo número:
 ## Página web (dagarin.es/mementos), rehecha el 24-dic-2026
 - Fuente `landing/plantilla.html` → `cd landing && python3 construir.py`. Imágenes nuevas `landing/uploads/mementos/v2-*.webp` (datos inventados).
 - **No mencionar autoalojado, servidor propio ni Docker**: Mementos vive en el móvil; la web es opcional. Datos a mi alcance, sincronizados solos o metidos a mano. Estilo polaroid + datos + pódcast, en primera persona.
+
+## Hecho en la 0.30.1 (decisiones)
+- **Firma del vídeo** (`video.ts`, `firma`): tarjeta crema con el logo (icono 2) y el texto exacto «Muy pronto podrás crear tus propios mementos. Visita dagarin.es/mementos», por encima de lo que tapa Instagram (`PIE_Y`). Las fichas toman la forma del hueco libre.
+- Al fotografiar fichas (`domToCanvas`/`domToPng`) pasar siempre `width`/`height` propios: la historia las enseña ampliadas con `transform` y, sin eso, salen corridas.
+- Estrellas de la web: al señalar con el ratón se rellenan hasta esa y sale el número debajo.

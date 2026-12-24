@@ -1,5 +1,5 @@
 // Valoración: de 1 a 10 estrellas enteras (0 = sin nota), como en Trakt y en Navidrome. Episodios y canciones.
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { api, type Cancion } from "./api";
 
 const PATH = "M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z";
@@ -13,12 +13,15 @@ const Estrella = ({ llena, size }: { llena: boolean; size: number }) => (
 
 /** Diez estrellas. Con `onChange` se pueden pulsar; pulsar la misma nota otra vez la quita. En una media se redondea para pintarla. */
 export function Estrellas({ valor, onChange, size = 24, texto = true }: { valor: number; onChange?: (n: number) => void; size?: number; texto?: boolean }) {
+  // La estrella sobre la que está el ratón (0 = ninguna): se ve cómo quedaría la nota antes de pulsar
+  const [sobre, setSobre] = useState(0);
   return (
-    <span className="estrellas" role={onChange ? "group" : "img"} aria-label={valor > 0 ? `Nota: ${notaTxt(valor)} de 10` : "Sin nota"}>
+    <span className="estrellas" role={onChange ? "group" : "img"} aria-label={valor > 0 ? `Nota: ${notaTxt(valor)} de 10` : "Sin nota"} onPointerLeave={() => setSobre(0)}>
       {Array.from({ length: 10 }, (_, i) => (
         <span key={i} className="estrella-caja">
-          <Estrella llena={Math.round(valor) > i} size={size} />
-          {onChange && <button type="button" className="estrella-boton" aria-label={`${i + 1} de 10`} title={`${i + 1}`} onClick={() => onChange(valor === i + 1 ? 0 : i + 1)} />}
+          <Estrella llena={(sobre || Math.round(valor)) > i} size={size} />
+          {sobre === i + 1 && <span className="estrella-num" aria-hidden="true">{i + 1}</span>}
+          {onChange && <button type="button" className="estrella-boton" aria-label={`${i + 1} de 10`} onPointerEnter={(e) => e.pointerType === "mouse" && setSobre(i + 1)} onClick={() => onChange(valor === i + 1 ? 0 : i + 1)} />}
         </span>
       ))}
       {texto && <span className="estrellas-nota">{valor > 0 ? notaTxt(valor) : "Sin nota"}</span>}

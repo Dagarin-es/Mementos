@@ -1,19 +1,15 @@
-# Pendientes (al 24-dic-2026, tras la 0.30.0)
+# Pendientes (al 24-dic-2026, tras la 0.30.1)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
+- 0.30.1 **sin comprobar**.
 - 0.30.0 **probada por Daniel** (24-dic): nombre, pantalla completa, web y Jellyfin a medias, todo bien.
 - Probado por Daniel (24-dic): todo lo de la 0.29.0 y lo de la 0.28.0 (cola, sincronización de la cola y vídeo).
 - Sin marcar desde antes: la carátula en el coche (0.27.0).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] Web, estrellas de un podcast: con nota ya puesta, al pasar el ratón para cambiarla sale un cuadro negro encima de las estrellas. Debe marcarse la estrella señalada, con el número debajo.
-- [ ] Web en el móvil: en el calendario, la lista del día queda a la derecha y se sale de la pantalla (una regla de `styles.css` anula la de una sola columna). Visto al hacer las capturas de la página.
-- [ ] Web, exportar vídeo en el móvil: el panel se sale por debajo de la pantalla; ajustarlo al tamaño de la pantalla.
-- [ ] Vídeo de Mementos (para reels): el pie «mementos» queda soso. Más vistoso, con el **logo** de Mementos (arriba o abajo) y una llamada a la acción discreta pero visible, con este texto exacto: «Muy pronto podrás crear tus propios mementos. Visita dagarin.es/mementos».
-- [ ] Web, series y películas: el texto «vas por …» sale demasiado grande (en la APK está bien).
 - [ ] Sincronizar la cola de música entre móvil y web (la de podcasts ya).
 - [ ] Mementos, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**

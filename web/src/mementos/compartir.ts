@@ -11,7 +11,7 @@ export async function imagenPantalla(nodo: HTMLElement, traer?: (url: string) =>
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
     const scale = 1080 / nodo.clientWidth;
     return await domToPng(nodo, {
-      scale, backgroundColor: "#0B1020", fetch: { placeholderImage: VACIA }, fetchFn: traer,
+      width: nodo.clientWidth, height: nodo.clientHeight, scale, backgroundColor: "#0B1020", fetch: { placeholderImage: VACIA }, fetchFn: traer,
       filter: (n) => !(n instanceof HTMLElement && n.classList.contains("m-compartir")),
     });
   } finally {
