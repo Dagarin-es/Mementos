@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.29.0 — 24 dic 2026
+**Rebobina** (antes «Mementos»)
+- La sección se llama **Rebobina**.
+- Formato de historias: una ficha por pantalla. Se pasa tocando, deslizando (arriba, abajo o a los lados) o, en el ordenador, con las flechas.
+- Portada nueva y **10 fichas nuevas**: racha, día récord, máquina del tiempo, caras conocidas, géneros, el crítico, recién salido, caras nuevas, antes y ahora y verdad o mentira. Ya son **50**.
+- Arriba, cuatro botones siempre a mano: elegir, otra versión, foto y vídeo. La **foto** es ahora de la pantalla que estás viendo.
+- Para elegir qué recordar, solo iconos y en una línea; preguntas con otra tipografía.
+
+**En todas las secciones**
+- **«Ordenar»** es un botón de solo icono junto a las pestañas, a la derecha de la lupa (app y web).
+- Música se puede ordenar: álbumes por título, artista, año o añadidos recientemente; artistas y playlists por nombre.
+
 ## 0.28.0 — 24 dic 2026
 **Mementos**
 - Animaciones al ir bajando por las fichas.

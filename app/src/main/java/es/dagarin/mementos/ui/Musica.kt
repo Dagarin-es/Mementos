@@ -259,6 +259,20 @@ private const val T_FAVORITAS = 3
 private const val T_COLA = 4
 private const val T_BUSCAR = 5
 
+private val ORDEN_ALBUM = listOf("Título (A → Z)", "Artista (A → Z)", "Año (más nuevo primero)", "Añadidos recientemente")
+private val ORDEN_NOMBRE = listOf("Nombre (A → Z)", "Nombre (Z → A)")
+private val abc: java.text.Collator = java.text.Collator.getInstance(java.util.Locale("es")).apply { strength = java.text.Collator.PRIMARY }
+
+private fun ordenarAlbumes(l: List<AlbumM>, o: Int): List<AlbumM> = when (o) {
+    1 -> l.sortedWith(Comparator<AlbumM> { a, b -> abc.compare(a.artista, b.artista) }.thenBy { it.anio }.thenBy { it.nombre.lowercase() })
+    2 -> l.sortedWith(compareByDescending<AlbumM> { it.anio }.thenBy { it.nombre.lowercase() })
+    3 -> l.sortedByDescending { it.creado }
+    else -> l.sortedWith { a, b -> abc.compare(a.nombre, b.nombre) }
+}
+
+private fun <T> porNombre(l: List<T>, o: Int, nombre: (T) -> String): List<T> =
+    l.sortedWith { a, b -> if (o == 1) abc.compare(nombre(b), nombre(a)) else abc.compare(nombre(a), nombre(b)) }
+
 /** Una canción es favorita con 8 estrellas o más (de 10). */
 private const val NOTA_FAVORITA = 8
 
@@ -281,6 +295,10 @@ fun MusicaScreen(onBuscar: () -> Unit, onSettings: () -> Unit, onConfigurar: () 
     var tab by rememberSaveable { mutableIntStateOf(T_ALBUMES) }
     var consulta by rememberSaveable { mutableStateOf("") }
     var recarga by remember { mutableIntStateOf(0) }
+    val prefsOrden = LocalContext.current.getSharedPreferences("musica_orden", 0)
+    var ordenAlbum by remember { mutableIntStateOf(prefsOrden.getInt("albumes", 0)) }
+    var ordenArtista by remember { mutableIntStateOf(prefsOrden.getInt("artistas", 0)) }
+    var ordenLista by remember { mutableIntStateOf(prefsOrden.getInt("listas", 0)) }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
         var calendario by remember { mutableStateOf(false) }
@@ -291,14 +309,22 @@ fun MusicaScreen(onBuscar: () -> Unit, onSettings: () -> Unit, onConfigurar: () 
             GlassIconButton(Icons.Default.Download, "Descargas de música") { onDescargas() }
             GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendario = true }
         }
-        Segmented(
-            listOf(Segmento("Álbumes"), Segmento("Artistas"), Segmento("Playlists"), Segmento("", icon = Icons.Default.Favorite), Segmento("", icon = Icons.Default.QueuePlayNext), Segmento("", icon = Icons.Default.Search)),
-            tab, { if (it == T_BUSCAR) onBuscar() else tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Segmented(
+                listOf(Segmento("Álbumes"), Segmento("Artistas"), Segmento("Playlists"), Segmento("", icon = Icons.Default.Favorite), Segmento("", icon = Icons.Default.QueuePlayNext), Segmento("", icon = Icons.Default.Search)),
+                tab, { if (it == T_BUSCAR) onBuscar() else tab = it }, Modifier.weight(1f),
+            )
+            when (tab) {
+                T_ALBUMES -> MenuOrdenar(ORDEN_ALBUM, ordenAlbum) { ordenAlbum = it; prefsOrden.edit().putInt("albumes", it).apply() }
+                T_ARTISTAS -> MenuOrdenar(ORDEN_NOMBRE, ordenArtista) { ordenArtista = it; prefsOrden.edit().putInt("artistas", it).apply() }
+                T_LISTAS -> MenuOrdenar(ORDEN_NOMBRE, ordenLista) { ordenLista = it; prefsOrden.edit().putInt("listas", it).apply() }
+            }
+        }
         when (tab) {
             T_ALBUMES -> {
                 val c by cargar(recarga) { api.albumesCache ?: api.albumes().also { api.albumesCache = it } }
-                Estado(c, { api.olvidar(); recarga++ }) { l ->
+                Estado(c, { api.olvidar(); recarga++ }) { leidos ->
+                    val l = remember(leidos, ordenAlbum) { ordenarAlbumes(leidos, ordenAlbum) }
                     val ctxA = LocalContext.current
                     val scopeA = rememberCoroutineScope()
                     val gruposA by ctxA.app.repo.dao.musicGroups().collectAsStateWithLifecycle(emptyList())
@@ -312,11 +338,11 @@ fun MusicaScreen(onBuscar: () -> Unit, onSettings: () -> Unit, onConfigurar: () 
             }
             T_ARTISTAS -> {
                 val c by cargar(recarga) { api.artistasCache ?: api.artistas().also { api.artistasCache = it } }
-                Estado(c, { api.olvidar(); recarga++ }) { l -> Coleccion(l.size, enLista, { it }, l, { it.id }, { it.nombre }, { if (it.albumes == 1) "1 álbum" else "${it.albumes} álbumes" }, { api.caratula(it.caratula, 400) }, { onArtista(it.id) }) }
+                Estado(c, { api.olvidar(); recarga++ }) { leidos -> val l = porNombre(leidos, ordenArtista) { it.nombre }; Coleccion(l.size, enLista, { it }, l, { it.id }, { it.nombre }, { if (it.albumes == 1) "1 álbum" else "${it.albumes} álbumes" }, { api.caratula(it.caratula, 400) }, { onArtista(it.id) }) }
             }
             T_LISTAS -> {
                 val c by cargar(recarga) { api.listasCache ?: api.listas().also { api.listasCache = it } }
-                Estado(c, { api.olvidar(); recarga++ }) { l -> ColeccionListas(l, enLista, onLista) }
+                Estado(c, { api.olvidar(); recarga++ }) { l -> ColeccionListas(porNombre(l, ordenLista) { it.nombre }, enLista, onLista) }
             }
             T_FAVORITAS -> Favoritas()
             T_COLA -> Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {

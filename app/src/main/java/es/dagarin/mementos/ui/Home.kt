@@ -78,23 +78,10 @@ fun SectionHeader(title: String, icono: androidx.compose.ui.graphics.vector.Imag
     }
 }
 
-/** Menú de ordenar de la cabecera. */
+/** Menú de ordenar de Novedades y Podcasts. */
 @Composable
-private fun SortButton(opciones: List<Orden>, actual: Orden, onPick: (Orden) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        GlassIconButton(Icons.AutoMirrored.Filled.Sort, "Ordenar") { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(18.dp)) {
-            opciones.forEach { o ->
-                DropdownMenuItem(
-                    text = { Text(o.label, fontWeight = if (o == actual) FontWeight.Bold else FontWeight.Normal, color = if (o == actual) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface) },
-                    leadingIcon = { if (o == actual) Icon(Icons.Default.Check, null, tint = LocalAcentoTexto.current) else Spacer(Modifier.size(24.dp)) },
-                    onClick = { open = false; onPick(o) },
-                )
-            }
-        }
-    }
-}
+private fun SortButton(opciones: List<Orden>, actual: Orden, onPick: (Orden) -> Unit) =
+    MenuOrdenar(opciones.map { it.label }, opciones.indexOf(actual)) { onPick(opciones[it]) }
 
 // ───────────────────────── Podcasts: Novedades y tus podcasts ─────────────────────────
 
@@ -169,8 +156,6 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
             SectionHeader(
                 "Podcasts", Icons.Default.Podcasts, onSettings,
             ) {
-                if (tab == 0) SortButton(ORDENES_NOVEDADES, ordenNov) { app.ajustes.setOrdenNovedades(it) }
-                else if (tab == 1) SortButton(ORDENES_PODCASTS, ordenPod) { app.ajustes.setOrdenPodcasts(it) }
                 if (tab == 1) {
                     GlassIconButton(
                         if (enLista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList,
@@ -182,10 +167,14 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
                 GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendarioAbierto = true }
             }
             Spacer(Modifier.height(2.dp))
-            Segmented(
-                listOf(Segmento("Novedades", 0, Icons.Default.AutoAwesome), Segmento("Podcasts", 0, Icons.Default.Podcasts), Segmento("", 0, Icons.Default.Favorite), Segmento("", 0, Icons.Default.QueuePlayNext), Segmento("", 0, Icons.Default.Search)), tab, { if (it == 4) onBuscar() else tab = it },
-                Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-            )
+            Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Segmented(
+                    listOf(Segmento("Novedades"), Segmento("Podcasts"), Segmento("", 0, Icons.Default.Favorite), Segmento("", 0, Icons.Default.QueuePlayNext), Segmento("", 0, Icons.Default.Search)), tab, { if (it == 4) onBuscar() else tab = it },
+                    Modifier.weight(1f),
+                )
+                if (tab == 0) SortButton(ORDENES_NOVEDADES, ordenNov) { app.ajustes.setOrdenNovedades(it) }
+                else if (tab == 1) SortButton(ORDENES_PODCASTS, ordenPod) { app.ajustes.setOrdenPodcasts(it) }
+            }
             if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
             if (tab < 2) {
                 // Segunda barra: las listas, con los episodios nuevos (Novedades) o sin escuchar (Podcasts) de cada una

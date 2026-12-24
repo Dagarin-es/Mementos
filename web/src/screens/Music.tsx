@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type AlbumM, type ArtistaM, type Cancion, type ListaM, duracion, duracionLarga } from "../api";
 import { Back, Calendar as IcoCal, Grid, Heart, QueueNext, Refresh, Rows, Search, Close, Subtitles } from "../icons";
 import { CabAcciones } from "../cabecera";
+import { leerGuardado } from "../orden";
 import { Calendario } from "./Calendario";
 import { Estrellas, NotaChip, notaTxt, olvidarNotasMusica, ponerNotaCancion, useNotasMusica } from "../notas";
-import { Cover, GlassCover, Modal, confirmar } from "../ui";
+import { SortMenu, Cover, GlassCover, Modal, confirmar } from "../ui";
 import { notify } from "../App";
 import * as P from "../player";
 import { ASA_ICONO, mover, useReordenar } from "../Reordenar";
@@ -46,7 +47,7 @@ const cancion = (o: any): Cancion => ({
 });
 const album = (o: any): AlbumM => ({
   id: String(o.id), nombre: o.name ?? o.title ?? "", artista: o.artist ?? "", artistaId: o.artistId ?? null, anio: num(o.year),
-  caratula: o.coverArt ?? null, canciones: num(o.songCount), segundos: num(o.duration),
+  creado: String(o.created ?? ""), caratula: o.coverArt ?? null, canciones: num(o.songCount), segundos: num(o.duration),
 });
 const artista = (o: any): ArtistaM => ({ id: String(o.id), nombre: o.name ?? "", caratula: o.coverArt ?? null, albumes: num(o.albumCount) });
 const lista = (o: any): ListaM => ({ id: String(o.id), nombre: o.name ?? "", canciones: num(o.songCount), segundos: num(o.duration), caratula: o.coverArt ?? null });
@@ -218,6 +219,19 @@ function MenuCola({ canciones, una }: { canciones: () => Cancion[]; una?: Cancio
 }
 
 // ───────── Pantalla principal ─────────
+type OrdenAlbum = "titulo" | "artista" | "anio" | "nuevos";
+type OrdenNombre = "az" | "za";
+const ORDEN_ALBUM: Record<OrdenAlbum, string> = { titulo: "Título (A → Z)", artista: "Artista (A → Z)", anio: "Año (más nuevo primero)", nuevos: "Añadidos recientemente" };
+const ORDEN_NOMBRE: Record<OrdenNombre, string> = { az: "Nombre (A → Z)", za: "Nombre (Z → A)" };
+const abc = (a: string, b: string) => a.localeCompare(b, "es", { sensitivity: "base" });
+function ordenarAlbumes(l: AlbumM[], o: OrdenAlbum): AlbumM[] {
+  const s = [...l];
+  if (o === "artista") return s.sort((a, b) => abc(a.artista, b.artista) || a.anio - b.anio || abc(a.nombre, b.nombre));
+  if (o === "anio") return s.sort((a, b) => b.anio - a.anio || abc(a.nombre, b.nombre));
+  if (o === "nuevos") return s.sort((a, b) => (b.creado ?? "").localeCompare(a.creado ?? ""));
+  return s.sort((a, b) => abc(a.nombre, b.nombre));
+}
+const porNombre = <T extends { nombre: string }>(l: T[], o: OrdenNombre) => [...l].sort((a, b) => (o === "za" ? -1 : 1) * abc(a.nombre, b.nombre));
 type Pestana = "albumes" | "artistas" | "listas" | "favoritas" | "cola" | "buscar";
 let cacheAlbumes: AlbumM[] | null = null, cacheArtistas: ArtistaM[] | null = null, cacheListas: ListaM[] | null = null;
 
@@ -235,6 +249,10 @@ function Biblioteca() {
   const cambiarVista = () => { const v = !enLista; localStorage.setItem("musicaLista", v ? "1" : "0"); setEnLista(v); };
   const [recarga, setRecarga] = useState(0);
   const [calendario, setCalendario] = useState(false);
+  const [oAlbum, setOAlbum] = useState<OrdenAlbum>(() => leerGuardado("ordenAlbumes", ["titulo", "artista", "anio", "nuevos"], "titulo"));
+  const [oArtista, setOArtista] = useState<OrdenNombre>(() => leerGuardado("ordenArtistas", ["az", "za"], "az"));
+  const [oLista, setOLista] = useState<OrdenNombre>(() => leerGuardado("ordenListasMusica", ["az", "za"], "az"));
+  const guardar = <T extends string>(clave: string, poner: (v: T) => void) => (v: T) => { localStorage.setItem(clave, v); poner(v); };
   const releer = () => { cacheAlbumes = cacheArtistas = cacheListas = null; portadasListas.clear(); olvidarNotasMusica(); setRecarga((n) => n + 1); };
   return (
     <section className="musica">
@@ -246,6 +264,7 @@ function Biblioteca() {
           <button className="glass-btn glass" onClick={() => setCalendario(true)} title="Calendario" aria-label="Calendario"><IcoCal /></button>
         </span>
       </CabAcciones>
+      <div className="barra-pestanas">
       <nav className="segmented glass" aria-label="Música">
         {([["albumes", "Álbumes"], ["artistas", "Artistas"], ["listas", "Playlists"]] as const).map(([id, n]) => (
           <button key={id} className={`seg${tab === id ? " is-on" : ""}`} onClick={() => setTab(id)}>{n}</button>
@@ -254,9 +273,13 @@ function Biblioteca() {
         <button className={`seg seg-icon${tab === "cola" ? " is-on" : ""}`} onClick={() => setTab("cola")} title="En cola" aria-label="En cola"><QueueNext /></button>
         <button className="seg seg-icon" onClick={() => { location.hash = "#/buscar/musica"; }} title="Buscar" aria-label="Buscar"><Search /></button>
       </nav>
-      {tab === "albumes" && <ListaAlbumes enLista={enLista} recarga={recarga} />}
-      {tab === "artistas" && <ListaArtistas enLista={enLista} recarga={recarga} />}
-      {tab === "listas" && <ListaListas enLista={enLista} recarga={recarga} />}
+      {tab === "albumes" && <SortMenu<OrdenAlbum> opciones={["titulo", "artista", "anio", "nuevos"]} valor={oAlbum} onPick={guardar<OrdenAlbum>("ordenAlbumes", setOAlbum)} etiquetas={ORDEN_ALBUM} />}
+      {tab === "artistas" && <SortMenu<OrdenNombre> opciones={["az", "za"]} valor={oArtista} onPick={guardar<OrdenNombre>("ordenArtistas", setOArtista)} etiquetas={ORDEN_NOMBRE} />}
+      {tab === "listas" && <SortMenu<OrdenNombre> opciones={["az", "za"]} valor={oLista} onPick={guardar<OrdenNombre>("ordenListasMusica", setOLista)} etiquetas={ORDEN_NOMBRE} />}
+      </div>
+      {tab === "albumes" && <ListaAlbumes enLista={enLista} recarga={recarga} orden={oAlbum} />}
+      {tab === "artistas" && <ListaArtistas enLista={enLista} recarga={recarga} orden={oArtista} />}
+      {tab === "listas" && <ListaListas enLista={enLista} recarga={recarga} orden={oLista} />}
       {tab === "favoritas" && <Favoritas />}
       {tab === "cola" && <ColaVista musica />}
       {tab === "buscar" && (
@@ -303,17 +326,17 @@ function Mosaico<T>({ datos, enLista, href, clave, caratula, titulo, sub }: {
 
 const glass = (src: string | null, alt: string) => <span className="glass-art"><Cover src={src} alt={alt} /></span>;
 
-function ListaAlbumes({ enLista, recarga }: { enLista: boolean; recarga: number }) {
+function ListaAlbumes({ enLista, recarga, orden }: { enLista: boolean; recarga: number; orden: OrdenAlbum }) {
   const [c, otra] = useCarga(async () => cacheAlbumes ?? (cacheAlbumes = await M.albumes()), [recarga]);
-  return <Estado c={c} reintentar={otra}>{(l) => <Mosaico datos={l} enLista={enLista} href={(a) => `#/musica/album/${a.id}`} clave={(a) => a.id}
+  return <Estado c={c} reintentar={otra}>{(l) => <Mosaico datos={ordenarAlbumes(l, orden)} enLista={enLista} href={(a) => `#/musica/album/${a.id}`} clave={(a) => a.id}
     caratula={(a) => glass(P.caratulaUrl(a.caratula), a.nombre)} titulo={(a) => a.nombre} sub={(a) => [a.artista, a.anio || ""].filter(Boolean).join(" · ")} />}</Estado>;
 }
-function ListaArtistas({ enLista, recarga }: { enLista: boolean; recarga: number }) {
+function ListaArtistas({ enLista, recarga, orden }: { enLista: boolean; recarga: number; orden: OrdenNombre }) {
   const [c, otra] = useCarga(async () => cacheArtistas ?? (cacheArtistas = await M.artistas()), [recarga]);
-  return <Estado c={c} reintentar={otra}>{(l) => <Mosaico datos={l} enLista={enLista} href={(a) => `#/musica/artista/${a.id}`} clave={(a) => a.id}
+  return <Estado c={c} reintentar={otra}>{(l) => <Mosaico datos={porNombre(l, orden)} enLista={enLista} href={(a) => `#/musica/artista/${a.id}`} clave={(a) => a.id}
     caratula={(a) => glass(P.caratulaUrl(a.caratula), a.nombre)} titulo={(a) => a.nombre} sub={(a) => (a.albumes === 1 ? "1 álbum" : `${a.albumes} álbumes`)} />}</Estado>;
 }
-function ListaListas({ enLista, recarga }: { enLista: boolean; recarga: number }) {
+function ListaListas({ enLista, recarga, orden }: { enLista: boolean; recarga: number; orden: OrdenNombre }) {
   const [c, otra] = useCarga(async () => cacheListas ?? (cacheListas = await M.listas()), [recarga]);
   const [sel, setSel] = useState<Set<string> | null>(null);
   const [subiendo, setSubiendo] = useState(false);
@@ -339,10 +362,10 @@ function ListaListas({ enLista, recarga }: { enLista: boolean; recarga: number }
           </>
         )}
       </div>
-      {sel === null ? <Mosaico datos={l} enLista={enLista} href={(x) => `#/musica/lista/${x.id}`} clave={(x) => x.id}
+      {sel === null ? <Mosaico datos={porNombre(l, orden)} enLista={enLista} href={(x) => `#/musica/lista/${x.id}`} clave={(x) => x.id}
         caratula={(x) => <PortadaLista l={x} />} titulo={(x) => x.nombre} sub={(x) => nCanciones(x.canciones)} /> : (
         <ul className="podcast-list musica-lista">
-          {l.map((x) => (
+          {porNombre(l, orden).map((x) => (
             <li key={x.id}>
               <label className="musica-fila glass-fila">
                 <input type="checkbox" className="musica-check" checked={sel.has(x.id)} onChange={() => setSel((o) => { const n = new Set(o); n.has(x.id) ? n.delete(x.id) : n.add(x.id); return n; })} />

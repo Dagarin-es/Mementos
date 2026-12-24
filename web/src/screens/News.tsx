@@ -1,4 +1,4 @@
-import { CabAcciones } from "../cabecera";
+import { CabAcciones, JuntoAPestanas } from "../cabecera";
 import { NotaChip } from "../notas";
 import { useEffect, useMemo, useState } from "react";
 import { api, duracion, duracionLarga, fecha, type Episode, type Lista } from "../api";
@@ -79,7 +79,7 @@ export function NewsPage() {
         <button className={`glass-btn glass${busy ? " girando" : ""}`} onClick={refreshAll} disabled={busy} title="Buscar episodios nuevos" aria-label="Buscar episodios nuevos"><Refresh /></button>
         {!!eps?.length && <button className="glass-btn glass pill" onClick={clearAll}><DoneAll /> Vaciar</button>}
       </CabAcciones>
-      <div className="row" style={{ marginBottom: ".4rem" }}><SortMenu opciones={ORDENES_NOVEDADES} valor={orden} onPick={elegirOrden} /></div>
+      <JuntoAPestanas><SortMenu opciones={ORDENES_NOVEDADES} valor={orden} onPick={elegirOrden} /></JuntoAPestanas>
       {(
         <div className="chips">
           <button className={lista === 0 ? "chip on" : "chip"} onClick={() => setLista(0)}>

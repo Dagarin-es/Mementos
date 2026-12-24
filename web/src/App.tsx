@@ -21,7 +21,7 @@ import { restaurarMusica, stop, alAvisar, vigilarCola } from "./player";
 import { useCounters } from "./counters";
 import { useTema, iconoUrl } from "./theme";
 import { Book, Film, Gear, Heart, Memento, Mic, Music, QueueNext, Search, Tv } from "./icons";
-import { huecoRef } from "./cabecera";
+import { huecoOrdenRef, huecoRef } from "./cabecera";
 import { BuscarPage } from "./screens/Buscar";
 
 // Avisos breves en la parte de abajo.
@@ -61,13 +61,13 @@ const SECCIONES = [
   { id: "series", nombre: "Series", icono: <Tv />, href: "#/series" },
   { id: "peliculas", nombre: "Películas", icono: <Film />, href: "#/peliculas" },
   { id: "libros", nombre: "Libros", icono: <Book />, href: "#/libros" },
-  { id: "mementos", nombre: "Mementos", icono: <Memento />, href: "#/mementos" },
+  { id: "mementos", nombre: "Rebobina", icono: <Memento />, href: "#/mementos" },
 ];
 
 /** Título de la cabecera según la sección. */
 const TITULOS: Record<string, { nombre: string; icono: React.ReactNode }> = {
   podcasts: { nombre: "Podcasts", icono: <Mic /> }, musica: { nombre: "Música", icono: <Music /> }, series: { nombre: "Series", icono: <Tv /> },
-  mementos: { nombre: "Mementos", icono: <Memento /> }, peliculas: { nombre: "Películas", icono: <Film /> }, libros: { nombre: "Libros", icono: <Book /> }, ajustes: { nombre: "Ajustes", icono: <Gear /> },
+  mementos: { nombre: "Rebobina", icono: <Memento /> }, peliculas: { nombre: "Películas", icono: <Film /> }, libros: { nombre: "Libros", icono: <Book /> }, ajustes: { nombre: "Ajustes", icono: <Gear /> },
   buscar: { nombre: "Buscar", icono: <Search /> },
 };
 
@@ -126,6 +126,7 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
       </header>
       <main className="content">
         {seccion === "podcasts" && section !== "podcast" && (
+          <div className="barra-pestanas">
           <nav className="segmented glass" aria-label="Podcasts">
             {sub("#/novedades", "Novedades", section === "novedades", counters.novedades)}
             {sub("#/", "Podcasts", !section)}
@@ -136,6 +137,8 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
               aria-current={section === "cola" ? "page" : undefined}><QueueNext /></a>
             <a href="#/buscar/podcasts" className="seg seg-icon" title="Buscar en podcasts" aria-label="Buscar en podcasts"><Search /></a>
           </nav>
+          <div className="hueco-orden" ref={huecoOrdenRef} />
+          </div>
         )}
         {page}
       </main>

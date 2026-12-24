@@ -790,7 +790,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                 if (pestana < 3) pestana else -1, { pestana = it }, Modifier.fillMaxWidth(),
             )
             Segmented(
-                listOf(Segmento("Series y pelis", 0, Icons.Default.Tv), Segmento("Libros", 0, Icons.Default.MenuBook), Segmento("Mementos", 0, Icons.Default.AutoStories)),
+                listOf(Segmento("Series y pelis", 0, Icons.Default.Tv), Segmento("Libros", 0, Icons.Default.MenuBook), Segmento("Rebobina", 0, Icons.Default.AutoStories)),
                 if (pestana >= 3) pestana - 3 else -1, { pestana = it + 3 }, Modifier.fillMaxWidth(),
             )
         }

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { elegirFrase, valeArticulo } from "../src/mementos/wiki.ts";
 import { BLOQUES } from "../src/mementos/calculo.ts";
 
-test("hay 40 fichas distintas", () => {
-  assert.equal(new Set(Object.values(BLOQUES).flat()).size, 40);
+test("hay 50 fichas distintas", () => {
+  assert.equal(new Set(Object.values(BLOQUES).flat()).size, 50);
 });
 
 test("el artículo tiene que ser de eso y llamarse igual", () => {

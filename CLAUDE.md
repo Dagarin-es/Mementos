@@ -269,3 +269,11 @@ Dos entregas por versión, con el mismo número:
 - **Vídeo de Mementos** (`web/src/mementos/`: `video.ts`, `ritmo.ts`, `VideoPanel.tsx`, `animar.ts`): 1080×1920, 30 fps, MP4 H.264 + AAC con `mediabunny` (y `@mediabunny/aac-encoder` donde no hay AAC). Solo música de Mementos o silencio, con aviso de derechos antes de generar. La app sirve la canción en `https://cancion.mementos/<id>` (sin red) y comparte con `com.instagram.android` o guarda en `Movies/Mementos`. Sin registro en Meta (sin botón directo a historia). Música del móvil: descartada.
 - Botones foto y vídeo arriba a la derecha; las plantillas de cierre ya no llevan botón propio.
 - Al tocar `web/src/mementos/`: `npm run build:app -w web`.
+
+## Hecho en la 0.29.0 (decisiones)
+- **«Mementos» (sección) se llama «Rebobina»** (Daniel, 24-dic). La app sigue siendo Mementos; los nombres internos (`mementos`, `Seccion.MEMENTOS`, `web/src/mementos/`) no cambian.
+- **Formato de historias** (`Historia.tsx`): una plantilla por pantalla, escalada para que quepa entera (se dibuja a 390 de ancho); tocar, deslizar en las dos direcciones o flechas. **Estética gráfica de siempre** (polaroids, tonos del icono, Caveat, materiales); no la índigo de la primera maqueta. Lo que no quepa bien se recorta, no se encoge.
+- 50 plantillas (`plantillas3.tsx`, 41–50) + portada (`Portada.tsx`). Cada vez: portada + 1 de portada + 3 cifras + 2 fechas + 2 curiosidad + 1 cierre (10 días o menos: portada + 1 + 2 + 1).
+- Botones elegir / otra versión / foto / vídeo, solo icono, arriba en la historia. **La foto es de la pantalla visible** (sustituye a la imagen larga). El vídeo usa las mismas pantallas.
+- Fraunces cursiva 600 solo en «¿qué quieres recordar?» y «¿de cuándo?».
+- **«Ordenar»**: solo icono, junto a las pestañas, a la derecha de la lupa, en todas las secciones (app `MenuOrdenar`; web `SortMenu`, en Podcasts vía `JuntoAPestanas`). Música: álbumes por título, artista, año o añadidos; artistas y playlists por nombre; cada dispositivo guarda el suyo.

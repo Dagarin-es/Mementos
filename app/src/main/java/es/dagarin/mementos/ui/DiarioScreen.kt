@@ -156,7 +156,6 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
         return listOfNotNull(m.autor.takeIf { it.isNotBlank() }, m.anio.takeIf { it > 0 }?.toString(), nombreEstado(m.estado, tipo), comp.takeIf { it.isNotEmpty() }?.let { "T" + it.joinToString(", T") + " completas" }).joinToString(" · ")
     }
     var calendarioDe by remember { mutableStateOf(false) }
-    var menuOrden by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
         SectionHeader(seccion.label, seccion.icon, onSettings) {
@@ -165,19 +164,12 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
             else if (tipo == "book") GlassIconButton(Icons.Default.Sync, "Importar de Calibre-Web") { importarCalibre() }
             else GlassIconButton(Icons.Default.Sync, "Sincronizar con Trakt") { sincronizar() }
             GlassIconButton(Icons.Default.Add, "Añadir $uno") { anadiendo = true }
-            Box {
-                GlassIconButton(Icons.AutoMirrored.Filled.Sort, "Ordenar") { menuOrden = true }
-                DropdownMenu(menuOrden, { menuOrden = false }, shape = RoundedCornerShape(18.dp)) {
-                    ORDENES.forEachIndexed { i, t ->
-                        DropdownMenuItem(text = { Text(t, fontWeight = if (i == orden) FontWeight.Bold else FontWeight.Normal) },
-                            leadingIcon = { if (i == orden) Icon(Icons.Default.Check, null, tint = LocalAcentoTexto.current) else Spacer(Modifier.size(24.dp)) },
-                            onClick = { menuOrden = false; orden = i; ctx.getSharedPreferences("diario", 0).edit().putInt("orden-$tipo", i).apply() })
-                    }
-                }
-            }
             GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendarioDe = true }
         }
-        Segmented(ESTADOS.map { Segmento(if (tipo == "book") when (it.first) { "viendo" -> "Leyendo"; "pendiente" -> "Quiero"; "visto" -> "Leído"; "dejada" -> "Dejados"; else -> it.second } else it.second, 0, when (it.first) { "corazon" -> Icons.Default.Favorite; "buscar" -> Icons.Default.Search; else -> null }) }, filtro, { if (ESTADOS[it].first == "buscar") onBuscar() else filtro = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Segmented(ESTADOS.map { Segmento(if (tipo == "book") when (it.first) { "viendo" -> "Leyendo"; "pendiente" -> "Quiero"; "visto" -> "Leído"; "dejada" -> "Dejados"; else -> it.second } else it.second, 0, when (it.first) { "corazon" -> Icons.Default.Favorite; "buscar" -> Icons.Default.Search; else -> null }) }, filtro, { if (ESTADOS[it].first == "buscar") onBuscar() else filtro = it }, Modifier.weight(1f))
+        MenuOrdenar(ORDENES, orden) { orden = it; ctx.getSharedPreferences("diario", 0).edit().putInt("orden-$tipo", it).apply() }
+        }
         if (mostrados.isEmpty()) {
             Column(Modifier.padding(16.dp).fillMaxWidth().tarjeta().padding(20.dp)) {
                 Text(if (items.isEmpty()) (if (tipo == "book") "Aún no hay ningún libro." else "Aún no hay ninguna $uno.") else if (ESTADOS[filtro].first == "corazon") "Aún no has marcado ninguna con el corazón." else "Nada con ese estado.", fontWeight = FontWeight.Bold)

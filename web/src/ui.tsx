@@ -81,7 +81,7 @@ export function GlassCover({ src, alt, size }: { src: string | null | undefined;
 }
 
 /** Botón de cristal con el menú de ordenar. */
-export function SortMenu({ opciones, valor, onPick, etiquetas }: { opciones: Orden[]; valor: Orden; onPick: (o: Orden) => void; etiquetas?: Partial<Record<Orden, string>> }) {
+export function SortMenu<T extends string>({ opciones, valor, onPick, etiquetas }: { opciones: T[]; valor: T; onPick: (o: T) => void; etiquetas?: Partial<Record<T, string>> }) {
   const [abierto, setAbierto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -92,12 +92,12 @@ export function SortMenu({ opciones, valor, onPick, etiquetas }: { opciones: Ord
   }, [abierto]);
   return (
     <div className="sortmenu" ref={ref}>
-      <button className="glass-btn glass pill" onClick={() => setAbierto(!abierto)} aria-haspopup="menu" aria-expanded={abierto}><SortIcon /> Ordenar</button>
+      <button className="glass-btn glass" onClick={() => setAbierto(!abierto)} aria-haspopup="menu" aria-expanded={abierto} title="Ordenar" aria-label="Ordenar"><SortIcon /></button>
       {abierto && (
         <ul className="menu glass" role="menu">
           {opciones.map((o) => (
             <li key={o}><button role="menuitemradio" aria-checked={o === valor} className={o === valor ? "on" : ""}
-              onClick={() => { setAbierto(false); onPick(o); }}>{o === valor ? "✓ " : ""}{etiquetas?.[o] ?? ETIQUETAS[o]}</button></li>
+              onClick={() => { setAbierto(false); onPick(o); }}>{o === valor ? "✓ " : ""}{etiquetas?.[o] ?? (ETIQUETAS as Record<string, string>)[o]}</button></li>
           ))}
         </ul>
       )}

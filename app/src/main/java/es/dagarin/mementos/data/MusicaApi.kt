@@ -18,7 +18,7 @@ data class Cancion(
     val id: String, val titulo: String, val artista: String, val album: String, val albumId: String?,
     val pista: Int, val anio: Int, val segundos: Int, val caratula: String?,
 )
-data class AlbumM(val id: String, val nombre: String, val artista: String, val artistaId: String?, val anio: Int, val caratula: String?, val canciones: Int, val segundos: Int)
+data class AlbumM(val id: String, val nombre: String, val artista: String, val artistaId: String?, val anio: Int, val caratula: String?, val canciones: Int, val segundos: Int, val creado: String = "")
 data class ArtistaM(val id: String, val nombre: String, val caratula: String?, val albumes: Int)
 data class ListaM(val id: String, val nombre: String, val canciones: Int, val segundos: Int, val caratula: String?)
 data class ResultadoBusqueda(val artistas: List<ArtistaM>, val albumes: List<AlbumM>, val canciones: List<Cancion>)
@@ -110,7 +110,7 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
     )
     private fun album(o: JSONObject) = AlbumM(
         o.s("id"), o.s("name").ifEmpty { o.s("title") }, o.s("artist"), o.s("artistId").ifEmpty { null }, o.i("year"),
-        o.s("coverArt").ifEmpty { null }, o.i("songCount"), o.i("duration"),
+        o.s("coverArt").ifEmpty { null }, o.i("songCount"), o.i("duration"), o.s("created"),
     )
 
     suspend fun albumes(): List<AlbumM> {

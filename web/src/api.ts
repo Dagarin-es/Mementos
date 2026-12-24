@@ -42,7 +42,7 @@ export interface ResultadoPing {
   openSubsonic?: boolean; error?: string; ms: number;
 }
 export interface Cancion { id: string; titulo: string; artista: string; album: string; albumId: string | null; pista: number; anio: number; segundos: number; caratula: string | null }
-export interface AlbumM { id: string; nombre: string; artista: string; artistaId: string | null; anio: number; caratula: string | null; canciones: number; segundos: number }
+export interface AlbumM { id: string; nombre: string; artista: string; artistaId: string | null; anio: number; creado?: string; caratula: string | null; canciones: number; segundos: number }
 export interface ArtistaM { id: string; nombre: string; caratula: string | null; albumes: number }
 export interface ListaM { id: string; nombre: string; canciones: number; segundos: number; caratula: string | null }
 export interface NotaMusica { song_id: string; rating: number; title: string; artist: string; album: string; album_id: string | null; cover: string | null; seconds: number }

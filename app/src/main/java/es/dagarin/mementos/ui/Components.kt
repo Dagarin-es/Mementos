@@ -1,5 +1,8 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
@@ -284,9 +287,9 @@ fun Segmented(options: List<Segmento>, selected: Int, onSelect: (Int) -> Unit, m
         options.forEachIndexed { i, o ->
             val on = i == selected
             androidx.compose.foundation.layout.Row(
-                Modifier.weight(if (o.label.isEmpty()) .55f else 1f).height(40.dp)
+                Modifier.weight(if (options.size >= 5) (if (o.label.isEmpty()) 3.3f else maxOf(o.label.length.toFloat(), 5.5f)) else if (o.label.isEmpty()) .55f else 1f).height(40.dp)
                     .then(if (on) Modifier.pieza(RoundedCornerShape(50)) else Modifier).clip(RoundedCornerShape(50))
-                    .clickable { onSelect(i) }.padding(horizontal = if (options.size >= 5) 6.dp else 12.dp),
+                    .clickable { onSelect(i) }.padding(horizontal = if (options.size >= 5) 2.dp else 12.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
@@ -332,7 +335,7 @@ enum class Seccion(val label: String, val icon: androidx.compose.ui.graphics.vec
     SERIES("Series", androidx.compose.material.icons.Icons.Default.Tv),
     PELICULAS("Películas", androidx.compose.material.icons.Icons.Default.Movie),
     LIBROS("Libros", androidx.compose.material.icons.Icons.Default.MenuBook),
-    MEMENTOS("Mementos", androidx.compose.material.icons.Icons.Default.AutoStories),
+    MEMENTOS("Rebobina", androidx.compose.material.icons.Icons.Default.AutoStories),
 }
 
 /** Menú inferior: píldora de cristal con las secciones (como la barra de Agendario). */
@@ -631,4 +634,22 @@ fun ToggleCristal(icono: androidx.compose.ui.graphics.vector.ImageVector, descri
         Modifier.size(40.dp).then(if (activo) Modifier.pieza(CircleShape) else Modifier.carril(CircleShape)).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) { androidx.compose.material3.Icon(icono, descripcion, Modifier.size(22.dp), tint = if (activo) colorPieza() else MaterialTheme.colorScheme.onSurface.copy(alpha = .8f)) }
+}
+
+/** «Ordenar»: botón de solo icono, junto a las pestañas, con su menú. */
+@androidx.compose.runtime.Composable
+fun MenuOrdenar(opciones: List<String>, actual: Int, onPick: (Int) -> Unit) {
+    var abierto by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        GlassIconButton(Icons.AutoMirrored.Filled.Sort, "Ordenar") { abierto = true }
+        androidx.compose.material3.DropdownMenu(abierto, { abierto = false }, shape = RoundedCornerShape(18.dp)) {
+            opciones.forEachIndexed { i, texto ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { androidx.compose.material3.Text(texto, fontWeight = if (i == actual) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal, color = if (i == actual) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface) },
+                    leadingIcon = { if (i == actual) androidx.compose.material3.Icon(Icons.Default.Check, null, tint = LocalAcentoTexto.current) else androidx.compose.foundation.layout.Spacer(Modifier.size(24.dp)) },
+                    onClick = { abierto = false; onPick(i) },
+                )
+            }
+        }
+    }
 }

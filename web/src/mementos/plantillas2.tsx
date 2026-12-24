@@ -46,7 +46,7 @@ function Corcho({ r }: P) {
     <Hoja fondo="radial-gradient(circle at 20% 30%,#c29a6b,#8d6a43)" color={tinta}>
       <Cabeza sobre={nombrePeriodo(r.periodo)} titulo="Tu corcho" />
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, padding: "18px 18px 8px" }}>
-        {d.map((x, i) => <div key={x.nombre} style={{ position: "relative", marginTop: i % 2 ? 24 : 0 }}><Pol de={x} alto={110} titulo={x.nombre} sub={x.detalle} giro={cada([-5, 4, 3, -4, -2, 5], i)} /><i className="m-chincheta" style={{ background: t(i * 60, 0.6, 0.18) }} /></div>)}
+        {d.map((x, i) => <div key={x.nombre} style={{ position: "relative", marginTop: i % 2 ? 12 : 0 }}><Pol de={x} alto={84} titulo={x.nombre} sub={x.detalle} giro={cada([-5, 4, 3, -4, -2, 5], i)} /><i className="m-chincheta" style={{ background: t(i * 60, 0.6, 0.18) }} /></div>)}
       </div>
     </Hoja>
   );
@@ -159,13 +159,13 @@ function Calendario({ r }: P) {
   return (
     <Hoja fondo="#F4F6FB" color="#0F172A">
       <Cabeza sobre="los días marcados" titulo="Tu calendario" />
-      <div style={{ display: "grid", gridTemplateColumns: uno ? "1fr" : "1fr 1fr", gap: 14, padding: "14px 16px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: uno ? "1fr" : meses.length > 4 ? "1fr 1fr 1fr" : "1fr 1fr", gap: 8, padding: "12px 12px" }}>
         {meses.map((m) => {
           const a = Math.floor(m / 12), mm = m % 12, hueco = (new Date(a, mm, 1).getDay() + 6) % 7;
           return (
-            <div key={m} className="m-sube" style={{ background: "#fff", borderRadius: 14, padding: 10, boxShadow: "0 6px 14px #1e1b4b1f" }}>
+            <div key={m} className="m-sube" style={{ background: "#fff", borderRadius: 14, padding: 7, boxShadow: "0 6px 14px #1e1b4b1f" }}>
               <b style={{ fontSize: uno ? 20 : 13 }}>{mesDe(new Date(a, mm, 1).getTime())}</b>
-              <div className="m-mini-cal" style={{ fontSize: uno ? 15 : 9 }}>
+              <div className="m-mini-cal" style={{ fontSize: uno ? 15 : 8, gap: uno ? 2 : 1 }}>
                 {Array.from({ length: hueco }, (_, i) => <span key={`h${i}`} />)}
                 {Array.from({ length: new Date(a, mm + 1, 0).getDate() }, (_, i) => { const si = dias.has(new Date(a, mm, i + 1).toDateString()); return <span key={i} style={si ? { background: t(i * 4, 0.55, 0.16), color: "#fff", fontWeight: 900 } : undefined}>{i + 1}</span>; })}
               </div>
@@ -189,8 +189,8 @@ function Negativos({ r }: P) {
   return (
     <Hoja fondo="#0c0a09" color={claro}>
       <Cabeza sobre="revelado" titulo="El carrete" />
-      <div className="m-carrete">
-        {repartir(r.eventos, 8).map((e, i) => <div key={i} className="m-sube" style={{ padding: "8px 0" }}><Foto arte={e.arte} tono={e.tono} imagen={e.imagen} alto={150} /><div className="m-fila" style={{ fontSize: 12, fontFamily: "ui-monospace,monospace", color: "#f3b35c", marginTop: 4 }}><span>{String(i + 1).padStart(2, "0")}A · {fechaCorta(e.at)}</span><span style={{ textAlign: "right" }}>{e.titulo}</span></div></div>)}
+      <div className="m-carrete" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        {repartir(r.eventos, 4).map((e, i) => <div key={i} className="m-sube" style={{ padding: "8px 0" }}><Foto arte={e.arte} tono={e.tono} imagen={e.imagen} alto={160} /><div style={{ fontSize: 12, fontFamily: "ui-monospace,monospace", color: "#f3b35c", marginTop: 4 }}>{String(i + 1).padStart(2, "0")}A · {fechaCorta(e.at)}<br />{e.titulo}</div></div>)}
       </div>
     </Hoja>
   );
@@ -200,7 +200,7 @@ function Chat({ r }: P) {
   return (
     <Hoja fondo={t(0, 0.24, 0.04)} color={claro} estilo={{ padding: "0 14px 30px" }}>
       <Cabeza sobre="tú contigo" titulo="La conversación" />
-      {repartir(r.eventos, 8).map((e, i) => (
+      {repartir(r.eventos, 6).map((e, i) => (
         <div key={i} className="m-sube" style={{ display: "flex", flexDirection: "column", alignItems: i % 2 ? "flex-end" : "flex-start", marginTop: 12 }}>
           <div style={{ maxWidth: "82%", padding: "10px 14px", borderRadius: 18, background: i % 2 ? t(0, 0.82, 0.12) : "#fff", color: tinta, fontWeight: 600 }}>{di(e)}<div style={{ fontSize: 11, opacity: 0.6, textAlign: "right" }}>{fechaCorta(e.at)}</div></div>
         </div>
@@ -214,7 +214,7 @@ function Extremos({ r }: P) {
     <Hoja fondo={`linear-gradient(180deg,${t(-50, 0.34, 0.1)},${t(120, 0.3, 0.09)})`} color="#fff">
       <Cabeza sobre="así empezó, así acabó" titulo="De principio a fin" />
       {([["Lo primero", a, -3], ["Lo último", b, 3]] as const).map(([n, e, g]) => (
-        <div key={n} style={{ padding: "22px 46px 0" }}><div className="m-mano" style={{ fontSize: 28, textAlign: g < 0 ? "left" : "right" }}>{n}</div><Pol de={e} alto={190} titulo={e.titulo} sub={`${fechaCorta(e.at)} · ${e.detalle}`} giro={g} cinta /></div>
+        <div key={n} style={{ padding: "22px 46px 0" }}><div className="m-mano" style={{ fontSize: 28, textAlign: g < 0 ? "left" : "right" }}>{n}</div><Pol de={e} alto={130} titulo={e.titulo} sub={`${fechaCorta(e.at)} · ${e.detalle}`} giro={g} cinta /></div>
       ))}
       <div className="m-mano" style={{ textAlign: "center", fontSize: 24, paddingTop: 22 }}>y entre medias, {r.eventos.length - 2} momentos más</div>
     </Hoja>
@@ -242,7 +242,7 @@ function Postits({ r }: P) {
     <Hoja fondo="#2f3a44" color={tinta}>
       <div style={{ color: claro }}><Cabeza sobre="para que no se te olvide" titulo="La pared de notas" /></div>
       <div style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: 16 }}>
-        {curio(r).slice(0, 5).map((c, i) => <div key={i} className="m-sube" style={{ width: "86%", alignSelf: i % 2 ? "flex-end" : "flex-start", background: cada(["#FDE9A9", "#C9EBCB", "#F9C9D6", "#C5DEF8"], i), padding: "14px 16px", rotate: `${cada([-2.5, 2, -1, 3], i)}deg`, boxShadow: "0 10px 18px #0006" }}><div className="m-mano" style={{ fontSize: 24, lineHeight: 1 }}>{c.titulo}</div><div style={{ fontSize: 14, marginTop: 6 }}>{c.texto}</div><small style={{ opacity: 0.6 }}>{c.fuente}</small></div>)}
+        {curio(r).slice(0, 4).map((c, i) => <div key={i} className="m-sube" style={{ width: "86%", alignSelf: i % 2 ? "flex-end" : "flex-start", background: cada(["#FDE9A9", "#C9EBCB", "#F9C9D6", "#C5DEF8"], i), padding: "14px 16px", rotate: `${cada([-2.5, 2, -1, 3], i)}deg`, boxShadow: "0 10px 18px #0006" }}><div className="m-mano" style={{ fontSize: 24, lineHeight: 1 }}>{c.titulo}</div><div style={{ fontSize: 14, marginTop: 6 }}>{c.texto}</div><small style={{ opacity: 0.6 }}>{c.fuente}</small></div>)}
       </div>
     </Hoja>
   );

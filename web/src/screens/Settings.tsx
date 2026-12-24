@@ -37,7 +37,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
   return (
     <div className="settings">
       <nav className="segmented glass ajustes-tabs" aria-label="Secciones de ajustes">
-        {([["general", "General", "#/ajustes"], ["podcasts", "Podcasts", "#/ajustes/podcasts"], ["musica", "Música", "#/ajustes/musica"], ["series", "Series y pelis", "#/ajustes/series"], ["libros", "Libros", "#/ajustes/libros"], ["mementos", "Mementos", "#/ajustes/mementos"]] as const).map(([id, nombre, href]) => (
+        {([["general", "General", "#/ajustes"], ["podcasts", "Podcasts", "#/ajustes/podcasts"], ["musica", "Música", "#/ajustes/musica"], ["series", "Series y pelis", "#/ajustes/series"], ["libros", "Libros", "#/ajustes/libros"], ["mementos", "Rebobina", "#/ajustes/mementos"]] as const).map(([id, nombre, href]) => (
           <a key={id} href={href} className={`seg${pestana === id ? " is-on" : ""}`} aria-current={pestana === id ? "page" : undefined}>{nombre}</a>
         ))}
       </nav>
@@ -82,7 +82,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
       {pestana === "musica" && <MusicaCard />}
       {pestana === "series" && (<><TmdbCard /><TraktCard /><JellyfinCard /></>)}
       {pestana === "libros" && <LibrosCard />}
-      {pestana === "mementos" && <section className="card"><h2>Mementos</h2><p className="muted small">Qué quieres recordar y de cuándo se elige en la propia pantalla Mementos. Los colores salen del icono elegido en General.</p></section>}
+      {pestana === "mementos" && <section className="card"><h2>Rebobina</h2><p className="muted small">Qué quieres recordar y de cuándo se elige en la propia pantalla Rebobina. Los colores salen del icono elegido en General.</p></section>}
       {pestana === "podcasts" && (
         <section className="card">
           <h2>Podcasts</h2>
@@ -203,7 +203,7 @@ function MusicaCard() {
   );
 }
 
-const NOMBRES_PESTANA: Record<IdPestana, string> = { podcasts: "Podcasts", musica: "Música", mementos: "Mementos", series: "Series", peliculas: "Películas", libros: "Libros" };
+const NOMBRES_PESTANA: Record<IdPestana, string> = { podcasts: "Podcasts", musica: "Música", mementos: "Rebobina", series: "Series", peliculas: "Películas", libros: "Libros" };
 
 /** Ajustes → General: qué pestañas se ven en el menú inferior (solo en este navegador). */
 function PestanasCard() {

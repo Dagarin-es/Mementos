@@ -8,7 +8,7 @@ import { NotaChip } from "../notas";
 import { Calendar as IcoCal, Check, Close, DoneAll, Grid, Play, Plus, Refresh, Rows, Search, Trash, Warn } from "../icons";
 import { Calendario } from "./Calendario";
 import { refreshCounters, useCounters } from "../counters";
-import { CabAcciones } from "../cabecera";
+import { CabAcciones, JuntoAPestanas } from "../cabecera";
 
 export function Home() {
   const [calendario, setCalendario] = useState(false);
@@ -181,9 +181,7 @@ export function Home() {
       )}
 
       <section>
-        <div className="section-head">
-          <SortMenu opciones={ORDENES_PODCASTS} valor={orden} onPick={elegirOrden} />
-        </div>
+        <JuntoAPestanas><SortMenu opciones={ORDENES_PODCASTS} valor={orden} onPick={elegirOrden} /></JuntoAPestanas>
         {podcastsOrd === null ? <p className="muted">Cargando…</p> : podcastsOrd.length === 0 ? (
           <p className="empty">{lista ? "Esta lista está vacía. Añade podcasts desde la página de cada uno (Listas…) o en la pestaña Listas." :
             "Aún no tienes podcasts. Pulsa «Añadir» para pegar la dirección de un feed o buscarlo por título (el OPML se importa en Ajustes → Podcasts)."}</p>

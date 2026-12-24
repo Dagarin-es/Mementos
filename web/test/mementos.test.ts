@@ -41,12 +41,12 @@ test("lo no marcado no sale", () => {
   assert.deepEqual([r.episodios, r.pelis, r.capitulos, r.librosSinFecha, r.porQue], [0, 0, 0, 0, ["musica"]]);
 });
 
-test("una pantalla por bloque, sin repetir la anterior; semana = tres", () => {
+test("pantallas por bloque, sin repetir la anterior; semana = cuatro", () => {
   const r = calcular(DATOS, periodo("mes", 1, AHORA), TODO, AHORA);
   const a = encadenar(r, [], () => 0);
-  assert.equal(a.length, 5);
+  assert.equal(a.length, 9);
   const b = encadenar(r, a, () => 0);
   assert.ok(a[0] !== b[0] && a.at(-1) !== b.at(-1)); // portada y cierre cambian; un bloque con una sola opción se repite
-  assert.equal(encadenar({ ...r, periodo: periodo("semana", 0, AHORA) }, []).length, 3);
-  assert.equal(Object.values(BLOQUES).flat().length, 40);
+  assert.equal(encadenar({ ...r, periodo: periodo("semana", 0, AHORA) }, []).length, 4);
+  assert.equal(Object.values(BLOQUES).flat().length, 50);
 });

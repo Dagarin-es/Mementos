@@ -39,6 +39,16 @@ export interface Resumen {
   diaSemana: number[]; meses: number[]; diaRecord: { at: number; min: number } | null; racha: number;
   pendientes: { libros: number; pelis: number; series: number; masViejo: Top | null }; olvidado: Top | null;
   porQue: Que[];
+  /** Para las plantillas 41 a 50. */
+  activos: string[];
+  record: { nombre: string; detalle: string; min: number }[];
+  decadas: { decada: number; n: number }[]; antiguo: Top | null;
+  actor: { nombre: string; titulos: Top[]; horas: number }[];
+  todosGeneros: { nombre: string; pct: number }[];
+  notas: number[];
+  espera: { horas: number; n: number; feed: string; horasFeed: number } | null;
+  nuevos: { nombre: string; at: number; imagen: string | null; arte: Arte; tono: number }[];
+  antes: { nombre: string; antes: number; ahora: number }[]; antesNombre: string; antesMin: number;
 }
 
 export type Tipo = "semana" | "mes" | "anio" | "medida";
@@ -85,7 +95,7 @@ const top = (nombre: string, valor: number, unidad: string, imagen: string | nul
   ({ nombre, valor, unidad, imagen, arte, detalle: detalle || `${nf(valor)} ${unidad}`, tono: tono(nombre) });
 const porValor = (a: Top, b: Top) => b.valor - a.valor || a.nombre.localeCompare(b.nombre);
 
-export function calcular(datos: Datos, p: Periodo, quiero: Que[], ahora = Date.now()): Resumen {
+export function calcular(datos: Datos, p: Periodo, quiero: Que[], ahora = Date.now(), comparar = true): Resumen {
   const q = (x: Que) => quiero.includes(x);
   const en = (t: number) => t >= p.desde && t < p.hasta && t <= ahora + 86_400_000;
   const min: { at: number; min: number }[] = [];
@@ -220,12 +230,73 @@ export function calcular(datos: Datos, p: Periodo, quiero: Que[], ahora = Date.n
   if (musica.length) porQue.push("musica");
   if (libros.length) porQue.push("libros");
   eventos.sort((a, b) => a.at - b.at);
+
+  // El día récord, por partes
+  const record: Resumen["record"] = [];
+  if (diaRecord) {
+    const d = diaDe(diaRecord.at), delDia = (t: number) => diaDe(t) === d;
+    const c = caps.filter((x) => delDia(x.at)), pe = pelis.filter((x) => delDia(x.at)), mu = musica.filter((x) => delDia(x.at));
+    const po = escucha.filter((x) => x.dia === d).reduce((a, x) => a + x.ms, 0) / 60_000;
+    if (c.length) record.push({ nombre: "Series", detalle: `${c.length} ${c.length === 1 ? "capítulo" : "capítulos"}`, min: c.reduce((a, x) => a + (x.f.duracion ?? 0), 0) });
+    if (pe.length) record.push({ nombre: "Cine", detalle: pe.length === 1 ? pe[0].f.titulo : `${pe.length} películas`, min: pe.reduce((a, x) => a + (x.f.duracion ?? 0), 0) });
+    if (mu.length) record.push({ nombre: "Música", detalle: `${mu.length} ${mu.length === 1 ? "canción" : "canciones"}`, min: mu.reduce((a, x) => a + (x.segundos || 210), 0) / 60 });
+    if (po >= 1) record.push({ nombre: "Podcasts", detalle: horas(po), min: po });
+  }
+  // De cuándo es lo que se ha visto y leído
+  const conAnio = [...tocadas, ...libros.map((x) => x.f)].filter((f) => f.anio > 1000);
+  const decadas = agrupa(conAnio, (f) => String(Math.floor(f.anio / 10) * 10)).map(([d, l]) => ({ decada: Number(d), n: l.length })).sort((a, b) => a.decada - b.decada);
+  const viejaF = [...conAnio].sort((a, b) => a.anio - b.anio)[0];
+  const antiguo = viejaF ? { ...deFicha(viejaF, viejaF.tipo === "book" ? "libro" : "planeta"), valor: viejaF.anio } : null;
+  // Caras que se repiten
+  const minDe = (f: Ficha) => (f.tipo === "tv" ? caps.filter((c) => c.f === f).length : pelis.filter((x) => x.f === f).length) * (f.duracion ?? 0);
+  const actor = agrupa(tocadas.flatMap((f) => (f.reparto ?? []).map((a) => ({ a, f }))), (x) => x.a)
+    .filter(([, l]) => l.length > 1).sort((a, b) => b[1].length - a[1].length).slice(0, 3)
+    .map(([nombre, l]) => ({ nombre, titulos: l.map((x) => deFicha(x.f, x.f.tipo === "tv" ? "silo" : "planeta")), horas: l.reduce((a, x) => a + minDe(x.f), 0) / 60 }));
+  const todosGeneros = cuentaGen.slice(0, 5).map((g) => ({ nombre: g.n, pct: Math.round((g.c * 100) / totalGen) }));
+  const notas = Array<number>(11).fill(0);
+  for (const f of conNota) notas[Math.max(0, Math.min(10, Math.round(f.nota)))]++;
+  // Cuánto se tarda en terminar un episodio desde que sale (los de hace más de un mes son de archivo)
+  const esperas = terminados.filter((t) => t.publicado && t.at >= t.publicado && t.at - t.publicado < 30 * 86_400_000).map((t) => ({ feed: t.feed, h: (t.at - t.publicado) / 3_600_000 }));
+  const media = (l: { h: number }[]) => l.reduce((a, x) => a + x.h, 0) / l.length;
+  const rapido = agrupa(esperas, (x) => x.feed).filter(([, l]) => l.length >= 2).sort((a, b) => media(a[1]) - media(b[1]))[0];
+  const espera = esperas.length >= 3 ? { horas: media(esperas), n: esperas.length, feed: rapido ? pods.get(rapido[0])?.titulo ?? "" : "", horasFeed: rapido ? media(rapido[1]) : 0 } : null;
+  // Lo que no había sonado ni se había visto antes de este periodo. Solo si hay historial anterior.
+  const nuevos: Resumen["nuevos"] = [];
+  const estrenar = <T,>(todo: T[], clave: (x: T) => string, at: (x: T) => number, imagen: (x: T) => string | null, arte: Arte) => {
+    if (!todo.some((x) => at(x) < p.desde)) return;
+    for (const [n, l] of agrupa(todo, clave)) {
+      const primero = Math.min(...l.map(at));
+      if (en(primero)) nuevos.push({ nombre: n, at: primero, imagen: l.map(imagen).find(Boolean) ?? null, arte, tono: tono(n) });
+    }
+  };
+  estrenar(q("musica") ? datos.musica : [], (m) => m.artista, (m) => m.at, (m) => m.caratula, "disco");
+  estrenar(q("podcasts") ? datos.terminados : [], (t) => pods.get(t.feed)?.titulo ?? "", (t) => t.at, (t) => pods.get(t.feed)?.imagen ?? t.imagen, "onda");
+  estrenar(series.flatMap((f) => Object.entries(f.epsFechas).filter(([k, at]) => f.emision?.[k] !== diaDe(at)).map(([, at]) => ({ f, at }))), (x) => x.f.titulo, (x) => x.at, (x) => x.f.poster, "silo");
+  // Frente al periodo anterior de la misma duración
+  let antes: Resumen["antes"] = [], antesNombre = "", antesMin = 0;
+  if (comparar) {
+    const pa = anterior_(p);
+    const a = calcular(datos, pa, quiero, ahora, false);
+    antes = ([["capítulos", a.capitulos, caps.length], ["películas", a.pelis, pelis.length], ["canciones", a.canciones, musica.length], ["episodios", a.episodios, terminados.length], ["libros", a.libros, libros.length]] as const)
+      .filter(([, x, y]) => x > 0 && y > 0).map(([nombre, x, y]) => ({ nombre, antes: x, ahora: y }));
+    antesNombre = nombrePeriodo(pa); antesMin = a.minutos;
+  }
   return {
+    activos: [...activos].sort(), record, decadas, antiguo, actor, todosGeneros, notas, espera,
+    nuevos: nuevos.filter((x) => x.nombre).sort((a, b) => a.at - b.at), antes, antesNombre, antesMin,
     periodo: p, episodios: terminados.length, minPodcast, canciones: musica.length, minMusica, capitulos: caps.length, minSeries,
     pelis: pelis.length, minPelis, libros: libros.length, librosSinFecha, minutos: minPodcast + minMusica + minSeries + minPelis, dias: activos.size,
     topCanciones, topArtistas, topDiscos, topPodcasts, topSeries, pelisVistas, librosLeidos, generos, generoMusica, notaMedia, mejor,
     eventos, curiosidades, diaSemana, meses, diaRecord, racha, pendientes, olvidado, porQue,
   };
+}
+
+/** El periodo anterior: el año, mes o semana de antes; a medida, los mismos días justo antes. */
+export function anterior_(p: Periodo): Periodo {
+  const f = new Date(p.desde);
+  if (p.tipo === "anio") return { tipo: p.tipo, desde: new Date(f.getFullYear() - 1, 0, 1).getTime(), hasta: p.desde };
+  if (p.tipo === "mes") return { tipo: p.tipo, desde: new Date(f.getFullYear(), f.getMonth() - 1, 1).getTime(), hasta: p.desde };
+  return { tipo: p.tipo, desde: p.desde - (p.hasta - p.desde), hasta: p.desde };
 }
 
 /** «212 episodios», «1 libro»… solo lo que tiene algo. */
@@ -243,9 +314,9 @@ export function cifras(r: Resumen): { n: string; texto: string; que: Que; detall
 // ---------- Qué pantallas se encadenan ----------
 export const BLOQUES = {
   portada: ["mesa", "revista", "fotomaton", "cartel", "postal", "corcho", "marquesina"],
-  cifras: ["cifras", "mosaico", "estanteria", "podio", "marcador", "anillos", "etiqueta", "carrera", "equivale", "cromos"],
-  fechas: ["cuerda", "entradas", "cielo", "metro", "calendario", "cuaderno", "negativos", "chat", "extremos"],
-  curiosidad: ["vuelta", "periodico", "adivina", "fichero", "enciclopedia", "postits", "titular", "duelo"],
+  cifras: ["cifras", "mosaico", "estanteria", "podio", "marcador", "anillos", "etiqueta", "carrera", "equivale", "cromos", "racha", "record", "generos", "critico", "comparar", "espera"],
+  fechas: ["cuerda", "entradas", "cielo", "metro", "calendario", "cuaderno", "negativos", "chat", "extremos", "decadas"],
+  curiosidad: ["vuelta", "periodico", "adivina", "fichero", "enciclopedia", "postits", "titular", "duelo", "caras", "nuevas", "mentira"],
   cierre: ["cajon", "ticket", "casete", "carta", "diploma", "pasaporte"],
 } as const;
 export type Plantilla = (typeof BLOQUES)[keyof typeof BLOQUES][number];
@@ -263,16 +334,19 @@ export function sirve(t: Plantilla, r: Resumen): boolean {
   }
 }
 
-/** Una plantilla por bloque, evitando la de la vez anterior. Periodos cortos: portada, cifras y cierre. */
+/** Cuántas pantallas de cada bloque. Periodos cortos: portada, cifras y cierre. */
 export function encadenar(r: Resumen, anteriores: string[], azar: () => number = Math.random, mas: Partial<Record<string, (r: Resumen) => boolean>> = {}): Plantilla[] {
   const corto = r.periodo.hasta - r.periodo.desde <= 10 * 86_400_000;
-  const bloques = corto ? (["portada", "cifras", "cierre"] as const) : (["portada", "cifras", "fechas", "curiosidad", "cierre"] as const);
+  const bloques = corto ? ([["portada", 1], ["cifras", 2], ["cierre", 1]] as const) : ([["portada", 1], ["cifras", 3], ["fechas", 2], ["curiosidad", 2], ["cierre", 1]] as const);
   const sale: Plantilla[] = [];
-  for (const b of bloques) {
+  for (const [b, cuantas] of bloques) {
     const validas = (BLOQUES[b] as readonly Plantilla[]).filter((t) => (mas[t] ? mas[t]!(r) : sirve(t, r)));
     const nuevas = validas.filter((t) => !anteriores.includes(t));
-    const de = nuevas.length ? nuevas : validas;
-    if (de.length) sale.push(de[Math.min(de.length - 1, Math.floor(azar() * de.length))]);
+    const viejas = validas.filter((t) => anteriores.includes(t));
+    for (let i = 0; i < cuantas; i++) {
+      const de = nuevas.length ? nuevas : viejas;
+      if (de.length) sale.push(de.splice(Math.min(de.length - 1, Math.floor(azar() * de.length)), 1)[0]);
+    }
   }
   return sale;
 }

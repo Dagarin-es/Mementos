@@ -1,21 +1,16 @@
-# Pendientes (al 24-dic-2026, tras la 0.28.0)
+# Pendientes (al 24-dic-2026, tras la 0.29.0)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.28.0 **sin comprobar por Daniel**: vídeo y compartir en Instagram, cola (también en pausa y en Android Auto) y sincronización de la cola.
+- 0.29.0 entregada (Rebobina): **sin comprobar por Daniel**.
+- 0.28.0 sin comprobar: compartir el vídeo en Instagram, cola (en pausa y en Android Auto) y sincronización de la cola.
 - Sin marcar desde antes: la carátula en el coche (0.27.0). **23-dic: da por probado todo lo anterior a la 0.26.0.**
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] **Mementos pasa a llamarse «Rebobina»** (24-dic), en formato de historias (referencia: vídeo de Spark Re:cap que mandó Daniel): portada con nombre y periodo; una plantilla por pantalla completa; barra de avance arriba; avanzar/retroceder tocando o deslizando (arriba/abajo o izquierda/derecha) y flechas en la web, con transición suave; cada elemento entra escalonado; etiqueta, cifra grande, explicación y un gráfico animado; título final («tu tipo») y resumen en baldosas de cristal. Colores índigo de la app. **La foto comparte la pantalla que se está viendo** (sustituye a la imagen larga). Aprobado el FORMATO de historias (24-dic): rehacer las plantillas así, con animaciones, pero con la **estética gráfica actual de Mementos** (polaroids, tonos variados del color del icono, letra manuscrita, materiales: ticket, estantería, marquesina…), no la índigo de la primera maqueta.
-  - 10 plantillas nuevas (hasta 50), maquetadas: racha, día récord, máquina del tiempo (décadas), caras conocidas (reparto), géneros, el crítico (reparto de notas), recién salido (lo que tardas en oír lo nuevo), caras nuevas (descubrimientos), antes y ahora (periodo anterior), verdad o mentira (se juega tocando).
-- [ ] **«Ordenar» igual en todas partes** (24-dic): junto a las pestañas, a la derecha de la lupa, en web y app (como está hoy en series, películas y libros en la web). **Aprobado**: solo el icono, para que quepa en el móvil. Falta en: Podcasts (web: fila aparte en Novedades y Podcasts; app: en la cabecera), Series/Películas/Libros en la app (cabecera) y **Música, que hoy no tiene ordenar** (añadirlo: álbumes por título, artista, año o añadidos recientemente; artistas y playlists por nombre).
-- [ ] **Letra de «¿qué quieres recordar?» y «¿de cuándo?»** (24-dic): elegida **Fraunces cursiva** (600). Solo en esas dos preguntas.
-- [ ] **Mementos, botones solo icono** (24-dic): Series, Películas, Podcasts, Música y Libros en una sola línea, sin texto (con `aria-label`/`title`).
-- [ ] **Mementos, botones de la pantalla generada en la cabecera** (24-dic): elegir, otra versión, foto y vídeo, solo icono, en la píldora de la cabecera (web `CabAcciones`; app `SectionHeader` con puente al WebView), para tenerlos al desplazarse.
 - [ ] Sincronizar la cola de música entre móvil y web (la de podcasts ya).
-- [ ] Mementos, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
+- [ ] Rebobina, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
 - [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer).
 
 ## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)

@@ -70,3 +70,6 @@ Arreglos de sincronización (punto de escucha, portadas, claves de consulta), co
 
 ## 0.28.0 (24-dic-2026)
 Cola: nada se pierde al saltar, X para quitar lo cargado y cola de podcasts compartida entre móvil y web. Mementos: animaciones al bajar, botones de foto y vídeo, y vídeo vertical con música de la biblioteca para Instagram o la galería. Detalle en CLAUDE.md y CHANGELOG.md.
+
+## 0.29.0 (24-dic-2026)
+La sección Mementos pasa a llamarse Rebobina y se ve como historias (una ficha por pantalla, con la estética de siempre), con 50 fichas; «Ordenar» junto a las pestañas en todas las secciones, también en Música. Detalle en CLAUDE.md y CHANGELOG.md.

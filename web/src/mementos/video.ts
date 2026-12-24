@@ -183,7 +183,7 @@ export function pintar(g: CanvasRenderingContext2D, e: Escena, t: number) {
   g.fillStyle = pie;
   g.fillRect(0, ALTO - 160, ANCHO, 160);
   g.shadowColor = "#000"; g.shadowBlur = 16;
-  texto(g, "mementos", ALTO - 48, 44, "900 # Roboto, system-ui, sans-serif", "#ffffffb0");
+  texto(g, "Rebobina", ALTO - 48, 44, "900 # Roboto, system-ui, sans-serif", "#ffffffb0");
   g.shadowBlur = 0;
   const fin = suave((t - (total - 0.5)) / 0.5);
   if (fin > 0) { g.fillStyle = `rgba(11,16,32,${fin})`; g.fillRect(0, 0, ANCHO, ALTO); }
@@ -201,7 +201,7 @@ export async function hacerVideo(p: Pedido): Promise<Hecho> {
   let hojas: HTMLCanvasElement[], polaroids: HTMLCanvasElement[];
   try {
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-    hojas = await fotos(p.hojas, ":scope > .m-hoja", 1000, 8000, p.traer);
+    hojas = await fotos(p.hojas, ".m-hoja:not(.m-portada)", 1000, 8000, p.traer);
     polaroids = await fotos(p.hojas, ".m-pol", 470, 700, p.traer, 8);
     const usadas = new Set([...p.hojas.querySelectorAll<HTMLImageElement>(".m-pol img")].map((x) => x.getAttribute("src")));
     for (const r of p.recuerdos) {
