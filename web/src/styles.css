@@ -919,3 +919,10 @@ html.dark .cal-pildora .cal-tog.on { background: var(--accent); }
 
 /* 0.27: duración en la cola */
 .cola-tiempo { display: block; color: var(--accent-text, var(--accent)); }
+
+/* Lo que está a medias en Jellyfin */
+.punto-jf { display: flex; flex-direction: column; gap: 3px; color: var(--accent-text); font-weight: 600; }
+.punto-barra { display: block; height: 4px; border-radius: 4px; background: color-mix(in oklab, var(--accent-text) 25%, transparent); overflow: hidden; }
+.punto-barra i { display: block; height: 100%; background: var(--accent-text); }
+.pasos { margin: .4rem 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .35rem; }
+.boton-fichero { align-self: flex-start; display: inline-flex; width: fit-content; cursor: pointer; }

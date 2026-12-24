@@ -201,6 +201,14 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
     }
 
     /** La canción tal cual la da el servidor (género, duración, carátula): para la pantalla Mementos. */
+    /** Carátula («sub:id») y género del disco de ese artista, si está en el servidor de música. */
+    suspend fun disco(artista: String, album: String, llano: (String) -> String): JSONObject? {
+        val l = llamar("search3", mapOf("query" to album, "albumCount" to "10", "songCount" to "0", "artistCount" to "0")).optJSONObject("searchResult3")?.optJSONArray("album") ?: return null
+        val a = (0 until l.length()).map { l.getJSONObject(it) }.firstOrNull { llano(it.optString("name")) == llano(album) && llano(it.optString("artist")) == llano(artista) } ?: return null
+        val arte = a.optString("coverArt").ifBlank { return null }
+        return JSONObject().put("caratula", "sub:$arte").put("genero", a.optString("genre"))
+    }
+
     suspend fun cancionCruda(id: String): JSONObject = llamar("getSong", mapOf("id" to id)).getJSONObject("song")
 
     suspend fun cancionPorId(id: String): Cancion = cancion(llamar("getSong", mapOf("id" to id)).getJSONObject("song"))

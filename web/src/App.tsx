@@ -61,13 +61,13 @@ const SECCIONES = [
   { id: "series", nombre: "Series", icono: <Tv />, href: "#/series" },
   { id: "peliculas", nombre: "Películas", icono: <Film />, href: "#/peliculas" },
   { id: "libros", nombre: "Libros", icono: <Book />, href: "#/libros" },
-  { id: "mementos", nombre: "Rebobina", icono: <Memento />, href: "#/mementos" },
+  { id: "mementos", nombre: "Mementos", icono: <Memento />, href: "#/mementos" },
 ];
 
 /** Título de la cabecera según la sección. */
 const TITULOS: Record<string, { nombre: string; icono: React.ReactNode }> = {
   podcasts: { nombre: "Podcasts", icono: <Mic /> }, musica: { nombre: "Música", icono: <Music /> }, series: { nombre: "Series", icono: <Tv /> },
-  mementos: { nombre: "Rebobina", icono: <Memento /> }, peliculas: { nombre: "Películas", icono: <Film /> }, libros: { nombre: "Libros", icono: <Book /> }, ajustes: { nombre: "Ajustes", icono: <Gear /> },
+  mementos: { nombre: "Mementos", icono: <Memento /> }, peliculas: { nombre: "Películas", icono: <Film /> }, libros: { nombre: "Libros", icono: <Book /> }, ajustes: { nombre: "Ajustes", icono: <Gear /> },
   buscar: { nombre: "Buscar", icono: <Search /> },
 };
 

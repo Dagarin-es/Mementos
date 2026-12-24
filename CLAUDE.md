@@ -280,3 +280,11 @@ Dos entregas por versión, con el mismo número:
 
 ## Spotify (decidido el 24-dic-2026)
 - Solo se importa el historial antiguo que Spotify entrega al pedirlo, con tutorial en app y web. **Descartados**: reproductor de Spotify, conexión automática (Daniel no tiene Premium) y Last.fm (ya no escucha música en Spotify).
+
+## Hecho en la 0.30.0 (decisiones)
+- La sección vuelve a llamarse **Mementos** (Daniel, 24-dic; anula «Rebobina» de la 0.29.0).
+- App: la historia de Mementos va a **pantalla completa** (sin cabecera de sección, minirreproductor, menú ni barras del sistema); al cerrar vuelven. El HTML avisa con `Puente.historia()` y «atrás» llama a `window.mementosAtras()`.
+- **Jellyfin a medias** (solo lectura): `Filters=IsResumable`; pendiente/nuevo pasa a «viendo»; punto por título (`jf_puntos` en servidor, `jf.puntos` en app; sin sincronizar) que se refresca al sincronizar y al abrir la ficha (máx. 1/min). No se muestra en «dejadas».
+- **Spotify**: solo el «historial de reproducción ampliado» (.zip); ≥30 s, sin podcasts, id `sp:…`, solo suma (`server/src/spotify.ts`, `data/Spotify.kt`, mismas reglas). `music_listens` gana `album` y `ms` (Room v14, migración en el servidor). Lo importado **no entra en `/api/sync`**: `/api/spotify/resumen|listens`, solo viaja si no coincide. No hay borrado de lo importado. Carátula y género: por disco, servidor de música y si no Apple (máx. 18 consultas a Apple por vez). Sin probar con un fichero real.
+- `/api/escuchas` devuelve todo (antes 800 días).
+

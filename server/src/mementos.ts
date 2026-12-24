@@ -45,6 +45,30 @@ async function cancion(id: string): Promise<Cancion | undefined> {
   });
 }
 
+/** Carátula y género de un disco escuchado en Spotify: primero el servidor de música y, si no está, Apple. */
+interface Disco { caratula: string; genero: string }
+const llano = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+async function disco(artista: string, album: string, hayMusica: boolean, apple: { quedan: number }): Promise<Disco | undefined> {
+  return guardado(`sp-disco:${artista}|${album}`.slice(0, 300), 90 * DIA, async () => {
+    if (hayMusica) {
+      try {
+        const r = await musica.biblioteca("search3", { query: album, albumCount: "10", songCount: "0", artistCount: "0" }, undefined, true);
+        let t = "";
+        for await (const c of r.stream) t += c;
+        const l = (JSON.parse(t)["subsonic-response"]?.searchResult3?.album ?? []) as any[];
+        const a = l.find((x) => llano(String(x.name ?? "")) === llano(album) && llano(String(x.artist ?? "")) === llano(artista));
+        if (a?.coverArt) return { caratula: `/api/musica/rest/getCoverArt?id=${encodeURIComponent(a.coverArt)}&size=400`, genero: String(a.genre ?? "") };
+      } catch { /* el servidor de música no responde: se prueba con Apple */ }
+    }
+    if (apple.quedan-- <= 0) throw new Error("Otro día"); // Apple limita las consultas: el resto, la próxima vez
+    const r = await fetch(`https://itunes.apple.com/search?${new URLSearchParams({ term: `${artista} ${album}`, entity: "album", country: "es", limit: "5" })}`, { signal: AbortSignal.timeout(8_000) });
+    if (!r.ok) throw new Error(`Apple ${r.status}`);
+    const l = ((await r.json()) as { results?: any[] }).results ?? [];
+    const a = l.find((x) => llano(String(x.artistName ?? "")) === llano(artista)) ?? l[0];
+    return { caratula: String(a?.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"), genero: String(a?.primaryGenreName ?? "") };
+  });
+}
+
 export async function datos(desde: number, hasta: number) {
   const en = (t: number) => t >= desde && t < hasta;
   const podcasts = db.prepare("SELECT feed_url AS feed, title AS titulo, image_url AS imagen FROM podcasts").all();
@@ -77,10 +101,22 @@ export async function datos(desde: number, hasta: number) {
   }));
 
   // Música
-  const escuchas = db.prepare("SELECT song_id AS id, title, artist, album, at FROM music_listens ORDER BY at").all() as { id: string; title: string; artist: string; album: string; at: number }[];
+  const escuchas = db.prepare("SELECT song_id AS id, title, artist, album, at, ms FROM music_listens ORDER BY at").all() as { id: string; title: string; artist: string; album: string; at: number; ms: number }[];
   const cfg = musica.config();
   const hayMusica = !!cfg.usuario && !!(cfg.urlLocal || cfg.urlExterna) && musica.tienePassword();
-  const ids = [...new Set(escuchas.filter((m) => en(m.at)).map((m) => m.id))].slice(0, 500);
+  const ids = [...new Set(escuchas.filter((m) => en(m.at) && !m.id.startsWith("sp:")).map((m) => m.id))].slice(0, 500);
+  // Lo de Spotify no está en el servidor de música con ese id: se busca por disco, empezando por lo más escuchado
+  const veces = new Map<string, { artista: string; album: string; n: number }>();
+  for (const m of escuchas) if (m.id.startsWith("sp:") && m.album && en(m.at)) {
+    const k = `${m.artist}|${m.album}`, v = veces.get(k);
+    if (v) v.n++; else veces.set(k, { artista: m.artist, album: m.album, n: 1 });
+  }
+  const discos = new Map<string, Disco>();
+  const apple = { quedan: 18 };
+  await store.pool([...veces].sort((a, b) => b[1].n - a[1].n).slice(0, 80), 3, async ([k, v]) => {
+    const d = await disco(v.artista, v.album, hayMusica, apple);
+    if (d) discos.set(k, d);
+  });
   const canciones = new Map<string, Cancion>();
   if (hayMusica) {
     let fallos = 0;
@@ -92,9 +128,10 @@ export async function datos(desde: number, hasta: number) {
   }
   const musicaLista = escuchas.map((m) => {
     const c = canciones.get(m.id);
+    const d = discos.get(`${m.artist}|${m.album}`);
     return {
-      id: m.id, titulo: m.title, artista: m.artist, album: m.album || c?.album || "", genero: c?.genero ?? "", at: m.at, segundos: c?.segundos ?? 0,
-      caratula: c?.caratula ? `/api/musica/rest/getCoverArt?id=${encodeURIComponent(c.caratula)}&size=400` : null,
+      id: m.id, titulo: m.title, artista: m.artist, album: m.album || c?.album || "", genero: c?.genero || d?.genero || "", at: m.at, segundos: m.ms ? Math.round(m.ms / 1000) : c?.segundos ?? 0,
+      caratula: c?.caratula ? `/api/musica/rest/getCoverArt?id=${encodeURIComponent(c.caratula)}&size=400` : d?.caratula || null,
     };
   });
   return { podcasts, terminados, escucha, musica: musicaLista, fichas };

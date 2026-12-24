@@ -380,7 +380,7 @@ export function exportBackup() {
       autor: m.autor ?? "", extId: m.ext_id ?? "",
     })),
     // 0.19: cada escucha de música con su fecha
-    musicaEscuchas: db.prepare("SELECT song_id AS id, title, artist, album, at FROM music_listens ORDER BY at").all(),
+    musicaEscuchas: db.prepare("SELECT song_id AS id, title, artist, album, at, ms FROM music_listens ORDER BY at").all(),
   };
 }
 const lists_ = lists;
@@ -432,10 +432,10 @@ export async function importBackup(b: ReturnType<typeof exportBackup> | Record<s
           liked: m.liked, estreno: m.estreno, eps_fechas: m.epsFechas, revistas: m.revistas });
       } catch { /* una ficha rara no impide importar el resto */ }
     }
-    for (const m of (o.musicaEscuchas ?? []) as { id: string; title: string; artist: string; album: string; at: number }[]) {
+    for (const m of (o.musicaEscuchas ?? []) as { id: string; title: string; artist: string; album: string; at: number; ms?: number }[]) {
       if (!m?.id || !Number.isFinite(m.at)) continue;
       const ya = db.prepare("SELECT 1 FROM music_listens WHERE song_id = ? AND at = ?").get(m.id, m.at);
-      if (!ya) db.prepare("INSERT INTO music_listens (song_id, title, artist, album, at) VALUES (?, ?, ?, ?, ?)").run(m.id, String(m.title ?? ""), String(m.artist ?? ""), String(m.album ?? ""), m.at);
+      if (!ya) db.prepare("INSERT INTO music_listens (song_id, title, artist, album, at, ms) VALUES (?, ?, ?, ?, ?, ?)").run(m.id, String(m.title ?? ""), String(m.artist ?? ""), String(m.album ?? ""), m.at, Number(m.ms) || 0);
     }
     for (const t of (o.escucha ?? []) as { feed: string; guid: string; day: string; ms: number }[]) {
       const id = epId(t);

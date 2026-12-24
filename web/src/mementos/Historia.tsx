@@ -1,4 +1,4 @@
-// Rebobina: las plantillas, una por pantalla. Se pasa tocando, deslizando o con las flechas.
+// Mementos: las plantillas, una por pantalla. Se pasa tocando, deslizando o con las flechas.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { animar } from "./animar";
 

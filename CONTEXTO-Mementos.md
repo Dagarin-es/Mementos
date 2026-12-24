@@ -74,5 +74,8 @@ Cola: nada se pierde al saltar, X para quitar lo cargado y cola de podcasts comp
 ## 0.29.0 (24-dic-2026)
 La sección Mementos pasa a llamarse Rebobina y se ve como historias (una ficha por pantalla, con la estética de siempre), con 50 fichas; «Ordenar» junto a las pestañas en todas las secciones, también en Música. Detalle en CLAUDE.md y CHANGELOG.md.
 
+## 0.30.0 (24-dic-2026)
+La sección vuelve a llamarse Mementos y en la app se ve a pantalla completa. Jellyfin: lo que está a medias pasa a «Viendo» con su punto. Importación del historial ampliado de Spotify (app y web), pendiente de probar con un fichero real. Detalle en `CLAUDE.md`.
+
 ## Spotify (decidido el 24-dic-2026)
 - Solo se importa el historial antiguo que Spotify entrega al pedirlo, con tutorial en app y web. **Descartados**: reproductor de Spotify, conexión automática (Daniel no tiene Premium) y Last.fm (ya no escucha música en Spotify).

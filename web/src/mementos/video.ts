@@ -183,7 +183,7 @@ export function pintar(g: CanvasRenderingContext2D, e: Escena, t: number) {
   g.fillStyle = pie;
   g.fillRect(0, ALTO - 160, ANCHO, 160);
   g.shadowColor = "#000"; g.shadowBlur = 16;
-  texto(g, "Rebobina", ALTO - 48, 44, "900 # Roboto, system-ui, sans-serif", "#ffffffb0");
+  texto(g, "mementos", ALTO - 48, 44, "900 # Roboto, system-ui, sans-serif", "#ffffffb0");
   g.shadowBlur = 0;
   const fin = suave((t - (total - 0.5)) / 0.5);
   if (fin > 0) { g.fillStyle = `rgba(11,16,32,${fin})`; g.fillRect(0, 0, ANCHO, ALTO); }

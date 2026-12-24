@@ -1,5 +1,14 @@
 package es.dagarin.mementos.ui
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import es.dagarin.mementos.data.Spotify
+import es.dagarin.mementos.data.MusicListen
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -154,5 +163,71 @@ private fun Interruptor(titulo: String, detalle: String, valor: Boolean, onChang
             Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = valor, onCheckedChange = onChange)
+    }
+}
+
+/** Ajustes → Música: traer el historial antiguo de Spotify (el .zip que Spotify entrega), con el tutorial. */
+@Composable
+fun SpotifyCard() {
+    val ctx = LocalContext.current
+    val dao = ctx.app.repo.dao
+    val scope = rememberCoroutineScope()
+    var tutorial by rememberSaveable { mutableStateOf(false) }
+    var ocupado by remember { mutableStateOf("") }
+    var previo by remember { mutableStateOf<List<MusicListen>?>(null) }
+    var aviso by remember { mutableStateOf<String?>(null) }
+
+    val elegir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        ocupado = "Leyendo el .zip…"; aviso = null; previo = null
+        scope.launch {
+            val r = runCatching { withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)!!.use { Spotify.leer(it) } } }
+            previo = r.getOrNull()
+            aviso = r.exceptionOrNull()?.let { if (it is IllegalArgumentException) it.message else "No se puede leer ese fichero" }
+            ocupado = ""
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Historial de Spotify", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Trae lo que escuchaste en Spotify al calendario y a tus Mementos. Se hace una sola vez, con el fichero que Spotify te envía.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = { tutorial = !tutorial }) { Text(if (tutorial) "Ocultar los pasos" else "Cómo pedirlo, paso a paso") }
+        if (tutorial) {
+            val pasos = listOf(
+                "Abre la página de privacidad de tu cuenta de Spotify en el navegador (no vale la app). El botón está debajo.",
+                "Baja hasta «Descargar tus datos», marca solo «Historial de reproducción ampliado» y solicítalo. El paquete normal solo trae el último año.",
+                "Si te llega un correo para confirmar la petición, acéptalo.",
+                "Espera: Spotify puede tardar hasta 30 días. Te avisará por correo.",
+                "Descarga el .zip y elígelo aquí, sin descomprimir.",
+            )
+            pasos.forEachIndexed { i, p -> Text("${i + 1}. $p", style = MaterialTheme.typography.bodySmall) }
+            OutlinedButton(onClick = {
+                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.spotify.com/es/account/privacy/"))) }
+            }) { Text("Abrir la privacidad de Spotify") }
+        }
+        Button(onClick = { elegir.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) }, enabled = ocupado.isBlank()) {
+            Text(ocupado.ifBlank { "Elegir el .zip de Spotify" })
+        }
+        if (ocupado.isNotBlank()) LinearProgressIndicator(Modifier.fillMaxWidth())
+        previo?.let { l ->
+            fun anio(at: Long) = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).year
+            Text("${"%,d".format(java.util.Locale("es", "ES"), l.size)} escuchas de canciones (30 s o más), de ${anio(l.first().at)} a ${anio(l.last().at)}.",
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { previo = null }, enabled = ocupado.isBlank()) { Text("Cancelar") }
+                Button(onClick = {
+                    ocupado = "Importando…"
+                    scope.launch {
+                        val n = runCatching { withContext(Dispatchers.IO) { Spotify.guardar(dao, l) } }.getOrNull()
+                        aviso = when { n == null -> "No se ha podido importar"; n == 0 -> "Ya estaba todo importado."; else -> "Importadas $n escuchas." }
+                        previo = null; ocupado = ""
+                    }
+                }, enabled = ocupado.isBlank()) { Text("Importar") }
+            }
+        }
+        aviso?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) }
+        Text("Solo canciones (sin podcasts). Del fichero no se guarda la dirección IP ni ningún otro dato. Repetirlo no duplica nada.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

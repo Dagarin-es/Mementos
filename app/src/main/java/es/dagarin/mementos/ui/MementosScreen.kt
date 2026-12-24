@@ -1,6 +1,14 @@
 package es.dagarin.mementos.ui
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -31,11 +39,13 @@ import org.json.JSONObject
 import java.io.File
 
 /** Lo que la página puede pedir a la app. Solo se carga la página que va dentro de la APK. */
-private class Puente(private val ctx: Context, private val web: WebView, private val scope: CoroutineScope, private val oscuroAhora: Boolean) {
+private class Puente(private val ctx: Context, private val web: WebView, private val scope: CoroutineScope, private val oscuroAhora: Boolean, private val alVer: (Boolean) -> Unit) {
     private val datos = MementosDatos(ctx.applicationContext)
 
     @JavascriptInterface fun icono(): String = when (AppIcons.current(ctx)) { "Icon1" -> "1"; "Icon2A" -> "2a"; "Icon2B" -> "2b"; "Icon2C" -> "2c"; else -> "2" }
     @JavascriptInterface fun oscuro(): Boolean = oscuroAhora
+    /** Los mementos se abren o se cierran: la app esconde o recupera sus menús. */
+    @JavascriptInterface fun historia(abierta: Boolean) { web.post { alVer(abierta) } }
     /** Para el encabezado «Los Mementos de …»: el usuario del servidor, si está conectado. */
     @JavascriptInterface fun nombre(): String = ctx.app.ajustes.let { if (it.sincroToken.isNotBlank()) it.sincroUsuario else "" }
 
@@ -160,11 +170,26 @@ private fun cancionParaVideo(ctx: Context, id: String): WebResourceResponse {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun MementosScreen(onSettings: () -> Unit) {
+fun MementosScreen(onSettings: () -> Unit, onCompleta: (Boolean) -> Unit) {
+    var completa by remember { mutableStateOf(false) }
+    var pagina by remember { mutableStateOf<WebView?>(null) }
+    val ver: (Boolean) -> Unit = { completa = it; onCompleta(it) }
+    // Mientras se ven los mementos: sin barras del sistema ni menús
+    val vista = LocalView.current
+    DisposableEffect(completa) {
+        val barras = (vista.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, vista) }
+        if (completa) {
+            barras?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            barras?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { barras?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+    DisposableEffect(Unit) { onDispose { onCompleta(false) } }
+    BackHandler(completa) { pagina?.evaluateJavascript("window.mementosAtras()", null) }
     val scope = rememberCoroutineScope()
     val oscuro = MaterialTheme.colorScheme.background.luminance() < .5f
-    Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
-        SectionHeader(Seccion.MEMENTOS.label, Seccion.MEMENTOS.icon, onSettings)
+    Column(Modifier.fillMaxSize().then(if (completa) Modifier.background(Color(0xFF0B1020)).windowInsetsPadding(WindowInsets.displayCutout) else Modifier.windowInsetsPadding(topOnlyInsets()))) {
+        if (!completa) SectionHeader(Seccion.MEMENTOS.label, Seccion.MEMENTOS.icon, onSettings)
         key(oscuro, AppIcons.current(LocalContext.current)) {
             AndroidView(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -181,11 +206,12 @@ fun MementosScreen(onSettings: () -> Unit) {
                                 return if (u.host == "cancion.mementos") cancionParaVideo(c, u.lastPathSegment.orEmpty()) else null
                             }
                         }
-                        addJavascriptInterface(Puente(c, this, scope, oscuro), "Mementos")
+                        pagina = this
+                        addJavascriptInterface(Puente(c, this, scope, oscuro, ver), "Mementos")
                         loadUrl("file:///android_asset/mementos.html")
                     }
                 },
-                onRelease = { it.destroy() },
+                onRelease = { it.destroy(); if (pagina === it) ver(false) },
             )
         }
     }

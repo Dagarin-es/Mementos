@@ -56,7 +56,7 @@ object Backup {
                     .put("epsFechas", JSONObject(m.fechas.mapValues { it.value }))
                     .put("revistas", JSONArray(m.volverAVer)).put("autor", m.autor).put("extId", m.extId)
             }))
-            .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).map { l -> JSONObject().put("id", l.songId).put("title", l.titulo).put("artist", l.artista).put("at", l.at) }))
+            .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).map { l -> JSONObject().put("id", l.songId).put("title", l.titulo).put("artist", l.artista).put("at", l.at).put("album", l.album).put("ms", l.ms) }))
             .put("miOrden", JSONArray(a.ordenManual.value.mapNotNull { id ->
                 val ep = dao.episode(id) ?: return@mapNotNull null
                 key(ep.podcastId, ep.guid)
@@ -151,11 +151,13 @@ object Backup {
         }
         // 4c) Cada escucha de música con su fecha (no se repite la misma canción a la misma hora)
         root.optJSONArray("musicaEscuchas")?.let { a ->
+            val ya = dao.musicListensDesde(0).mapTo(HashSet()) { "${it.songId}\u0001${it.at}" }
             for (i in 0 until a.length()) {
                 val o = a.optJSONObject(i) ?: continue
                 val id = o.optString("id"); val at = o.optLong("at")
-                if (id.isBlank() || at <= 0 || dao.musicListenExiste(id, at) > 0) continue
-                dao.insertMusicListen(MusicListen(songId = id, titulo = o.optString("title"), artista = o.optString("artist"), at = at))
+                if (id.isBlank() || at <= 0 || !ya.add("$id\u0001$at")) continue
+                dao.insertMusicListen(MusicListen(songId = id, titulo = o.optString("title"), artista = o.optString("artist"), at = at,
+                    album = o.optString("album"), ms = o.optLong("ms")))
             }
         }
         // 5) «Mi orden» y ajustes

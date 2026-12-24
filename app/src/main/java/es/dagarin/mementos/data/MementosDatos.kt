@@ -53,6 +53,24 @@ class MementosDatos(private val ctx: Context) {
         JSONObject().put("segundos", s.optInt("duration")).put("genero", s.optString("genre")).put("album", s.optString("album")).put("caratula", s.optString("coverArt"))
     }
 
+    /** Carátula y género de un disco escuchado en Spotify: primero el servidor de música y, si no está, Apple. */
+    private suspend fun disco(artista: String, album: String, apple: java.util.concurrent.atomic.AtomicInteger): JSONObject? = extra("sp-disco:$artista|$album") {
+        fun llano(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).filter { it in 'a'..'z' || it in '0'..'9' }
+        if (app.ajustes.musica.configurado) {
+            val a = runCatching { app.musica.disco(artista, album) { llano(it) } }.getOrNull()
+            if (a != null) return@extra a
+        }
+        // Apple limita las consultas: unas pocas cada vez, el resto la próxima
+        check(apple.getAndDecrement() > 0) { "Otro día" }
+        val u = android.net.Uri.parse("https://itunes.apple.com/search").buildUpon()
+            .appendQueryParameter("term", "$artista $album").appendQueryParameter("entity", "album").appendQueryParameter("country", "es").appendQueryParameter("limit", "5").build()
+        val c = java.net.URL(u.toString()).openConnection().apply { connectTimeout = 5_000; readTimeout = 8_000 }
+        val l = JSONObject(c.getInputStream().use { it.readBytes().toString(Charsets.UTF_8) }).optJSONArray("results") ?: JSONArray()
+        val todos = (0 until l.length()).map { l.getJSONObject(it) }
+        val a = todos.firstOrNull { llano(it.optString("artistName")) == llano(artista) } ?: todos.firstOrNull()
+        JSONObject().put("caratula", a?.optString("artworkUrl100").orEmpty().replace("100x100bb", "600x600bb")).put("genero", a?.optString("primaryGenreName").orEmpty())
+    }
+
     suspend fun datos(desde: Long, hasta: Long): String = withContext(Dispatchers.IO) {
         val dao = app.repo.dao
         fun en(t: Long) = t in desde until hasta
@@ -104,7 +122,14 @@ class MementosDatos(private val ctx: Context) {
 
         // Música
         val escuchas = dao.musicListensDesde(0)
-        val ids = escuchas.filter { en(it.at) }.map { it.songId }.distinct().take(500)
+        val ids = escuchas.filter { en(it.at) && !it.songId.startsWith("sp:") }.map { it.songId }.distinct().take(500)
+        // Lo de Spotify se busca por disco, empezando por lo más escuchado
+        val porDisco = escuchas.filter { en(it.at) && it.songId.startsWith("sp:") && it.album.isNotBlank() }
+            .groupingBy { it.artista to it.album }.eachCount().entries.sortedByDescending { it.value }.take(80)
+        val apple = java.util.concurrent.atomic.AtomicInteger(18)
+        val discos = coroutineScope {
+            porDisco.map { (k, _) -> async { permiso.withPermit { k to disco(k.first, k.second, apple) } } }.awaitAll().toMap()
+        }
         val canciones = coroutineScope {
             var fallos = 0
             ids.map { id ->
@@ -121,9 +146,10 @@ class MementosDatos(private val ctx: Context) {
             val c = canciones[m.songId]
             val l = locales[m.songId]
             val arte = c?.optString("caratula")?.ifBlank { null } ?: l?.caratula
-            JSONObject().put("id", m.songId).put("titulo", m.titulo).put("artista", m.artista).put("album", l?.album?.ifBlank { null } ?: c?.optString("album").orEmpty())
-                .put("genero", c?.optString("genero").orEmpty()).put("at", m.at).put("segundos", c?.optInt("segundos")?.takeIf { it > 0 } ?: l?.segundos ?: 0)
-                .put("caratula", (if (m.songId in canciones) app.musica.caratula(arte, 400) else null) ?: JSONObject.NULL)
+            val d = discos[m.artista to m.album]
+            JSONObject().put("id", m.songId).put("titulo", m.titulo).put("artista", m.artista).put("album", m.album.ifBlank { null } ?: l?.album?.ifBlank { null } ?: c?.optString("album").orEmpty())
+                .put("genero", c?.optString("genero")?.ifBlank { null } ?: d?.optString("genero").orEmpty()).put("at", m.at).put("segundos", (m.ms / 1000).toInt().takeIf { it > 0 } ?: c?.optInt("segundos")?.takeIf { it > 0 } ?: l?.segundos ?: 0)
+                .put("caratula", (if (m.songId in canciones) app.musica.caratula(arte, 400) else d?.optString("caratula")?.ifBlank { null }?.let { if (it.startsWith("sub:")) app.musica.caratula(it.removePrefix("sub:"), 400) else it }) ?: JSONObject.NULL)
         })
 
         synchronized(guardado) { runCatching { fichero.writeText(guardado.toString()) } }

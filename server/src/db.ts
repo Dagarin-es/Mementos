@@ -84,6 +84,8 @@ const MIGRATIONS: string[] = [
   `CREATE TABLE sync_bases (device TEXT NOT NULL, rev INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (device, rev));`,
   // 0.26: lo que se pide una vez a TMDB y al servidor de música para la pantalla Mementos.
   `CREATE TABLE extra (clave TEXT PRIMARY KEY, json TEXT NOT NULL, at INTEGER NOT NULL);`,
+  // 0.30: cuánto se escuchó de verdad (historial importado de Spotify).
+  `ALTER TABLE music_listens ADD COLUMN ms INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

@@ -25,7 +25,11 @@ class PlanJf(val tipo: String, val tmdbId: Long, val titulo: String, val anio: I
     /** Jellyfin dice que la serie está entera vista. */
     var completa = false
     val eps = mutableSetOf<String>(); val fechas = mutableMapOf<String, Long>()
+    var aMedias = false
 }
+
+/** Por dónde va lo que está a medias: capítulo («2x5», vacío en películas), segundos vistos, duración y cuándo. */
+data class PuntoJf(val ep: String, val pos: Long, val dur: Long, val at: Long)
 
 /**
  * Jellyfin (0.25): trae lo visto y lo que hay en las bibliotecas elegidas. Directo desde el móvil, sin servidor.
@@ -136,6 +140,52 @@ class JellyfinApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, priva
         return mapa.values.toList() to sinId
     }
 
+    // ── A medias ──
+    private fun puntosGuardados(): Map<String, PuntoJf> = runCatching {
+        JSONObject(ajustes.jfPuntos).let { j -> j.keys().asSequence().associateWith { k -> j.getJSONObject(k).let { PuntoJf(it.optString("ep"), it.optLong("pos"), it.optLong("dur"), it.optLong("at")) } } }
+    }.getOrDefault(emptyMap())
+    private val _puntos by lazy { MutableStateFlow(puntosGuardados()) }
+    val puntos: StateFlow<Map<String, PuntoJf>> get() = _puntos
+    private var puntosAl = 0L
+
+    private suspend fun leerPuntos(b: String, elegidas: List<BibliotecaJf>): Map<String, PuntoJf> {
+        val items = elegidas.flatMap { bib -> todos(b, "ParentId=${bib.id}&Recursive=true&IncludeItemTypes=${if (bib.tipo == "movie") "Movie" else "Episode"}&Filters=IsResumable&Fields=ProviderIds,SeriesId&EnableUserData=true") }
+        val series = mutableMapOf<String, Long>()
+        for (g in items.filter { it.optString("Type") == "Episode" }.map { it.optString("SeriesId") }.distinct().chunked(50))
+            for (s in todos(b, "Ids=${g.joinToString(",")}&Fields=ProviderIds")) series[s.getString("Id")] = tmdbDe(s)
+        val out = mutableMapOf<String, PuntoJf>()
+        for (e in items) {
+            val ud = e.optJSONObject("UserData") ?: continue
+            val pos = ud.optLong("PlaybackPositionTicks") / 10_000_000L; val dur = e.optLong("RunTimeTicks") / 10_000_000L
+            if (pos <= 0 || dur <= 0) continue
+            var ep = ""
+            val k = if (e.optString("Type") == "Episode") {
+                val id = series[e.optString("SeriesId")] ?: 0L; val t = e.optInt("ParentIndexNumber", -1); val n = e.optInt("IndexNumber", -1)
+                if (id <= 0 || t <= 0 || n <= 0) continue
+                ep = "${t}x$n"; "tv:$id"
+            } else { val id = tmdbDe(e); if (id <= 0) continue; "movie:$id" }
+            val p = PuntoJf(ep, pos, dur, ms(ud.optString("LastPlayedDate")))
+            if (p.at >= (out[k]?.at ?: 0L)) out[k] = p
+        }
+        ajustes.jfPuntos = JSONObject().also { j -> out.forEach { (k, p) -> j.put(k, JSONObject().put("ep", p.ep).put("pos", p.pos).put("dur", p.dur).put("at", p.at)) } }.toString()
+        _puntos.value = out
+        return out
+    }
+
+    /** Al abrir el diario: vuelve a leer solo lo que está a medias (como mucho una vez por minuto). Lo pendiente empezado pasa a «viendo». */
+    suspend fun refrescarPuntos() {
+        if (!listo) { _puntos.value = emptyMap(); return }
+        if (System.currentTimeMillis() - puntosAl < 60_000L || _progreso.value.estado == "corriendo") return
+        puntosAl = System.currentTimeMillis()
+        runCatching {
+            val b = base()
+            for (k in leerPuntos(b, bibliotecas().filter { it.id in ajustes.jfBibliotecas }).keys) {
+                val ya = dao.diarioPorTmdb(k.substringBefore(':'), k.substringAfter(':').toLong()) ?: continue
+                if (ya.estado == "pendiente") dao.diarioUpdate(ya.copy(estado = "viendo", updatedAt = System.currentTimeMillis()))
+            }
+        }
+    }
+
     // ── Aplicar ──
     private fun cargarVistas(): MutableMap<String, Long> =
         runCatching { JSONObject(ajustes.jfVistas).let { j -> j.keys().asSequence().associateWith { j.getLong(it) }.toMutableMap() } }.getOrDefault(mutableMapOf())
@@ -156,6 +206,7 @@ class JellyfinApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, priva
                 if (p.completa || (total > 0 && p.eps.size >= total)) { estado = "visto"; visto = p.fechas.values.maxOrNull() ?: p.ultima }
                 else estado = "viendo"
             }
+            if (estado == "pendiente" && p.aMedias) estado = "viendo"
             Diario.crear(dao, MediaItemDiario(tipo = p.tipo, tmdbId = p.tmdbId, titulo = meta.titulo.ifBlank { p.titulo }, anio = if (meta.anio > 0) meta.anio else p.anio,
                 poster = meta.poster, sinopsis = meta.sinopsis, estreno = meta.estreno, estado = estado,
                 vistoEn = if (estado == "visto") (if (visto > 0) visto else System.currentTimeMillis()) else 0L,
@@ -164,7 +215,7 @@ class JellyfinApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, priva
         }
         var n = ya
         if (p.tipo == "movie") {
-            if (n.estado == "pendiente" && p.visto) n = n.copy(estado = "visto", vistoEn = if (p.ultima > 0) p.ultima else System.currentTimeMillis())
+            if ((n.estado == "pendiente" || n.estado == "viendo") && p.visto) n = n.copy(estado = "visto", vistoEn = if (p.ultima > 0) p.ultima else System.currentTimeMillis())
         } else if (p.eps.isNotEmpty()) {
             val eps = (n.capitulos + p.eps).toList()
             if (eps.size != n.capitulos.size) {
@@ -172,6 +223,7 @@ class JellyfinApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, priva
                 if (n.estado == "pendiente") n = n.copy(estado = "viendo")
             }
         }
+        if (p.aMedias && n.estado == "pendiente") n = n.copy(estado = "viendo")
         // Serie entera vista según Jellyfin (o por el total de TMDB) y aquí sigue en «viendo»: pasa a «vista» con la fecha del último capítulo
         if (p.tipo == "tv" && n.estado == "viendo" && (p.completa || (n.totalEps > 0 && n.capitulos.size >= n.totalEps)))
             n = n.copy(estado = "visto", vistoEn = n.fechas.values.maxOrNull() ?: p.ultima.takeIf { it > 0 } ?: System.currentTimeMillis())
@@ -193,6 +245,10 @@ class JellyfinApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, priva
         _progreso.value = ProgresoTrakt("corriendo", mensaje = "Leyendo Jellyfin…")
         try {
             val (plan, sinId) = leer()
+            val b = base()
+            val aMedias = leerPuntos(b, bibliotecas().filter { it.id in ajustes.jfBibliotecas })
+            plan.forEach { it.aMedias = "${it.tipo}:${it.tmdbId}" in aMedias }
+            puntosAl = System.currentTimeMillis()
             val vistas = cargarVistas()
             val resumen = "Jellyfin: ${plan.count { it.tipo == "movie" }} películas y ${plan.count { it.tipo == "tv" }} series con id de TMDB; ${plan.count { it.visto }} con algo visto."
             _progreso.value = _progreso.value.copy(total = plan.size, sinId = sinId, mensaje = "Añadiendo al diario…", detalle = resumen)

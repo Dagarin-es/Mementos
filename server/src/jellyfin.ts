@@ -88,7 +88,62 @@ async function todos(b: string, params: string): Promise<any[]> {
   return out;
 }
 
-export interface Plan { tipo: diario.Tipo; tmdbId: number; titulo: string; anio: number; visto: boolean; ultima: number; completa: boolean; eps: string[]; fechas: Record<string, number> }
+export interface Plan { tipo: diario.Tipo; tmdbId: number; titulo: string; anio: number; visto: boolean; ultima: number; completa: boolean; eps: string[]; fechas: Record<string, number>; aMedias?: boolean }
+
+/** Por dónde va lo que está a medias: capítulo («2x5», vacío en películas), segundos vistos, duración y cuándo. */
+export interface Punto { ep: string; pos: number; dur: number; at: number }
+export type Puntos = Record<string, Punto>;
+const seg = (ticks: unknown) => Math.round(Number(ticks ?? 0) / 10_000_000);
+
+/** De lo que Jellyfin tiene a medias, un punto por título (el más reciente). `series` traduce el id de serie de Jellyfin al de TMDB. */
+export function puntosDe(items: any[], series: Map<string, number>): Puntos {
+  const out: Puntos = {};
+  for (const e of items) {
+    const pos = seg(e.UserData?.PlaybackPositionTicks), dur = seg(e.RunTimeTicks); if (pos <= 0 || dur <= 0) continue;
+    let k: string, ep = "";
+    if (e.Type === "Episode") {
+      const id = series.get(e.SeriesId) ?? 0, t = e.ParentIndexNumber ?? -1, n = e.IndexNumber ?? -1; if (id <= 0 || t <= 0 || n <= 0) continue;
+      k = `tv:${id}`; ep = `${t}x${n}`;
+    } else {
+      const id = tmdbDe(e); if (id <= 0) continue; k = `movie:${id}`;
+    }
+    const at = ms(e.UserData?.LastPlayedDate);
+    if (!out[k] || at > out[k].at) out[k] = { ep, pos, dur, at };
+  }
+  return out;
+}
+
+const PUNTOS = "jf_puntos";
+const guardados = (): Puntos => { try { return JSON.parse(leer(PUNTOS) ?? "{}"); } catch { return {}; } };
+
+async function leerPuntos(b: string, elegidas: Biblioteca[]): Promise<Puntos> {
+  const items: any[] = [];
+  for (const bib of elegidas) items.push(...await todos(b, `ParentId=${bib.id}&Recursive=true&IncludeItemTypes=${bib.tipo === "movie" ? "Movie" : "Episode"}&Filters=IsResumable&Fields=ProviderIds,SeriesId&EnableUserData=true`));
+  const ids = [...new Set(items.filter((e) => e.Type === "Episode").map((e) => String(e.SeriesId)))];
+  const series = new Map<string, number>();
+  for (let i = 0; i < ids.length; i += 50) for (const s of await todos(b, `Ids=${ids.slice(i, i + 50).join(",")}&Fields=ProviderIds`)) series.set(s.Id, tmdbDe(s));
+  const puntos = puntosDe(items, series);
+  escribir(PUNTOS, JSON.stringify(puntos));
+  return puntos;
+}
+
+let puntosAl = 0;
+/** Al abrir el diario: vuelve a leer solo lo que está a medias (como mucho una vez por minuto). Lo pendiente empezado pasa a «viendo». */
+export async function puntos(): Promise<Puntos> {
+  if (!listo()) return {};
+  if (Date.now() - puntosAl < 60_000 || progreso.estado === "corriendo") return guardados();
+  puntosAl = Date.now();
+  try {
+    const b = await base();
+    const nuevos = await leerPuntos(b, (await bibliotecas()).filter((x) => bibliotecasElegidas().includes(x.id)));
+    for (const k of Object.keys(nuevos)) {
+      const [tipo, id] = k.split(":");
+      const ya = db.prepare("SELECT id FROM media_items WHERE tipo = ? AND tmdb_id = ? AND estado = 'pendiente'").get(tipo, Number(id)) as { id: number } | undefined;
+      if (ya) diario.cambiar(ya.id, { estado: "viendo" });
+    }
+    return nuevos;
+  } catch { return guardados(); }
+}
 
 /** Junta películas, series y capítulos vistos en una entrada por título con id de TMDB. Los que no lo tienen se cuentan aparte. */
 export function planDe(pelis: any[], series: any[], episodios: any[]): { plan: Plan[]; sinId: number } {
@@ -128,6 +183,7 @@ export async function aplicar(p: Plan, previa: number): Promise<"nuevo" | "actua
     else if (p.eps.length > 0 || p.completa) {
       if (p.completa || (total > 0 && p.eps.length >= total)) { estado = "visto"; visto = Math.max(0, ...Object.values(p.fechas)) || p.ultima; } else estado = "viendo";
     }
+    if (estado === "pendiente" && p.aMedias) estado = "viendo";
     diario.crear({ tipo: p.tipo, tmdb_id: p.tmdbId, titulo: meta.titulo || p.titulo, anio: meta.anio || p.anio, poster: meta.poster ?? null, sinopsis: meta.sinopsis ?? "", estreno: meta.estreno ?? "",
       estado, nota: 0, visto_en: estado === "visto" ? visto || Date.now() : 0, eps: p.eps, eps_fechas: p.fechas, total_eps: total });
     return "nuevo";
@@ -135,11 +191,12 @@ export async function aplicar(p: Plan, previa: number): Promise<"nuevo" | "actua
   const it = diario.uno(ya.id)!;
   const cambios: Record<string, unknown> = {};
   if (p.tipo === "movie") {
-    if (it.estado === "pendiente" && p.visto) { cambios.estado = "visto"; cambios.visto_en = p.ultima || Date.now(); }
+    if ((it.estado === "pendiente" || it.estado === "viendo") && p.visto) { cambios.estado = "visto"; cambios.visto_en = p.ultima || Date.now(); }
   } else if (p.eps.length > 0) {
     const eps = [...new Set([...it.eps, ...p.eps])];
     if (eps.length !== it.eps.length) { cambios.eps = eps; cambios.eps_fechas = { ...p.fechas, ...it.eps_fechas }; if (it.estado === "pendiente") cambios.estado = "viendo"; }
   }
+  if (p.aMedias && ((cambios.estado as string | undefined) ?? it.estado) === "pendiente") cambios.estado = "viendo";
   // Serie entera vista según Jellyfin (o por el total de TMDB) y aquí sigue en «viendo»: pasa a «vista» con la fecha del último capítulo
   const epsAhora = ((cambios.eps as string[] | undefined) ?? it.eps);
   const fechasAhora = (cambios.eps_fechas as Record<string, number> | undefined) ?? it.eps_fechas;
@@ -183,6 +240,9 @@ export function traer(): Progreso {
         }
       }
       const { plan, sinId } = planDe(pelis, series, episodios);
+      const aMedias = await leerPuntos(b, elegidas);
+      for (const p of plan) p.aMedias = aMedias[`${p.tipo}:${p.tmdbId}`] !== undefined;
+      puntosAl = Date.now();
       const vistas = cargarVistas(), nuevasVistas = { ...vistas };
       progreso.total = plan.length; progreso.sinId = sinId; progreso.mensaje = "Añadiendo al diario…";
       progreso.detalle = `Jellyfin: ${plan.filter((p) => p.tipo === "movie").length} películas y ${plan.filter((p) => p.tipo === "tv").length} series con id de TMDB; ${plan.filter((p) => p.visto).length} con algo visto.`;

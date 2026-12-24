@@ -131,7 +131,7 @@ export function fusionar(base: Estado | null, app: Estado, srv: Estado): Estado 
 
   // Lo que solo se suma: episodios terminados y cada canción escuchada
   r.terminados = [...mapa([...srv.terminados, ...app.terminados], (t) => `${claveEp(t)}\u0001${t.at}`).values()].filter((t) => sigo.has(t.feed));
-  r.musicaEscuchas = [...mapa([...srv.musicaEscuchas, ...app.musicaEscuchas], (m) => `${m.id}\u0001${m.at}`).values()];
+  r.musicaEscuchas = [...mapa([...srv.musicaEscuchas, ...app.musicaEscuchas], (m) => `${m.id}\u0001${m.at}`).values()].filter((m) => !m.id.startsWith("sp:"));
 
   // Notas de canciones
   const bn = mapa(b.musicaNotas, (n) => n.id), an = mapa(app.musicaNotas, (n) => n.id), sn = mapa(srv.musicaNotas, (n) => n.id);
@@ -173,7 +173,7 @@ export function leerEstado(): Estado {
     })),
     escucha: db.prepare(`SELECT p.feed_url AS feed, e.guid, t.day, t.ms FROM listen_time t JOIN episodes e ON e.id = t.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all() as unknown as Escucha[],
     terminados: db.prepare(`SELECT p.feed_url AS feed, e.guid, c.at FROM completions c JOIN episodes e ON e.id = c.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all() as unknown as Terminado[],
-    musicaEscuchas: db.prepare("SELECT song_id AS id, title, artist, album, at FROM music_listens").all() as unknown as Cancion[],
+    musicaEscuchas: db.prepare("SELECT song_id AS id, title, artist, album, at FROM music_listens WHERE song_id NOT LIKE 'sp:%'").all() as unknown as Cancion[],
     musicaNotas: db.prepare("SELECT song_id AS id, rating AS nota, title, artist, album FROM music_ratings WHERE rating > 0").all() as unknown as Nota[],
   };
 }

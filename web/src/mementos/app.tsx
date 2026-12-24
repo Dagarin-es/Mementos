@@ -8,7 +8,8 @@ import type { CancionV, PuertoVideo } from "./VideoPanel";
 declare global {
   interface Window {
     Mementos: { pedir(id: number, desde: string, hasta: string): void; compartir(png: string): void; icono(): string; oscuro(): boolean; nombre(): string; imagen(url: string): string;
-      hayMusica(): boolean; buscar(id: number, q: string): void; videoInicio(): void; videoTrozo(b64: string): boolean; videoFin(accion: string): string };
+      hayMusica(): boolean; buscar(id: number, q: string): void; videoInicio(): void; videoTrozo(b64: string): boolean; videoFin(accion: string): string; historia(abierta: boolean): void };
+    mementosAtras(): void;
     mementosBusqueda(id: number, canciones: CancionV[] | null): void;
     mementosDatos(id: number, datos: Datos | null, error?: string): void;
   }
@@ -16,6 +17,7 @@ declare global {
 
 const esperando = new Map<number, { ok: (d: Datos) => void; mal: (e: Error) => void }>();
 let n = 0;
+window.mementosAtras = () => { dispatchEvent(new Event("mementos-atras")); };
 window.mementosDatos = (id, datos, error) => {
   const e = esperando.get(id);
   esperando.delete(id);
@@ -46,6 +48,6 @@ const video: PuertoVideo = {
 
 document.documentElement.classList.toggle("dark", window.Mementos.oscuro());
 createRoot(document.getElementById("root")!).render(
-  <PantallaMementos fuente={fuente} acento={acentoDeIcono(window.Mementos.icono())} compartir={(png) => window.Mementos.compartir(png)}
+  <PantallaMementos alVer={(v) => window.Mementos.historia(v)} fuente={fuente} acento={acentoDeIcono(window.Mementos.icono())} compartir={(png) => window.Mementos.compartir(png)}
     nombre={window.Mementos.nombre()} video={video} traer={async (url) => window.Mementos.imagen(url) || false} />,
 );

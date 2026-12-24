@@ -198,7 +198,7 @@ function load(queue: Episode[], index: number, podcastTitle: string, podcastImag
   podcastTitle = ep.podcast_title ?? podcastTitle;
   podcastImage = ep.podcast_image ?? podcastImage;
   set({ episode: ep, queue, index, podcastTitle, podcastImage, chapters: [], time: ep.position_ms / 1000,
-    duration: ep.duration_sec, loading: true, error: null });
+    duration: ep.duration_sec, loading: autoplay, error: null });
   audio.src = ep.audio_url;
   if (ep.id > 0) { try { localStorage.removeItem(CLAVE_MUSICA); } catch { /* sin almacenamiento */ } } else guardarMusica(true);
   const start = desde ?? (ep.played ? 0 : ep.position_ms / 1000);
@@ -578,8 +578,9 @@ audio.addEventListener("play", () => {
   else if (state.episode) guardarMusica(true);
 });
 audio.addEventListener("playing", () => set({ loading: false, playing: true }));
-audio.addEventListener("waiting", () => set({ loading: true }));
-audio.addEventListener("pause", () => { tick(false); set({ playing: false }); save(true); cFlush(); cUltimo = null; if (visibles()) sincronizarCola(1500); });
+audio.addEventListener("waiting", () => { if (!audio.paused) set({ loading: true }); });
+audio.addEventListener("canplay", () => set({ loading: false }));
+audio.addEventListener("pause", () => { tick(false); set({ playing: false, loading: false }); save(true); cFlush(); cUltimo = null; if (visibles()) sincronizarCola(1500); });
 audio.addEventListener("seeking", () => { cUltimo = null; });
 audio.addEventListener("durationchange", () => isFinite(audio.duration) && set({ duration: audio.duration }));
 let lastChapter: Chapter | null = null;

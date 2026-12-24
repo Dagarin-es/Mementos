@@ -87,3 +87,18 @@ test("la clave va por la cabecera oficial y por la antigua, sin comillas que la 
   assert.equal(h["X-Emby-Token"], 'ab"c');
   assert.match(h.Authorization, /^MediaBrowser .*Token="abc"$/);
 });
+
+test("lo que está a medias: un punto por título, el más reciente, y sin especiales", () => {
+  const ud = (min: number, fecha: string) => ({ PlaybackPositionTicks: min * 60 * 10_000_000, LastPlayedDate: fecha });
+  const p = j.puntosDe([
+    { Type: "Episode", SeriesId: "s", ParentIndexNumber: 2, IndexNumber: 4, RunTimeTicks: 27_000_000_000, UserData: ud(5, "2026-12-01T00:00:00Z") },
+    { Type: "Episode", SeriesId: "s", ParentIndexNumber: 2, IndexNumber: 5, RunTimeTicks: 27_000_000_000, UserData: ud(23, "2026-12-20T00:00:00Z") },
+    { Type: "Episode", SeriesId: "s", ParentIndexNumber: 0, IndexNumber: 1, RunTimeTicks: 27_000_000_000, UserData: ud(1, "2026-12-22T00:00:00Z") },
+    { Type: "Movie", ProviderIds: { Tmdb: "77" }, RunTimeTicks: 60_000_000_000, UserData: ud(10, "2026-12-02T00:00:00Z") },
+    { Type: "Movie", ProviderIds: {}, RunTimeTicks: 60_000_000_000, UserData: ud(10, "2026-12-02T00:00:00Z") },
+  ], new Map([["s", 123]]));
+  assert.deepEqual(Object.keys(p).sort(), ["movie:77", "tv:123"]);
+  assert.equal(p["tv:123"].ep, "2x5");
+  assert.equal(p["tv:123"].pos, 23 * 60);
+  assert.equal(p["movie:77"].dur, 6000);
+});

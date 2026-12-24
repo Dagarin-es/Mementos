@@ -1,6 +1,7 @@
 import { abrirCambios } from "../Cambios";
 import { useEffect, useRef, useState } from "react";
 import { api, type AjustesCopia, type CodigoTrakt, type Estadisticas, type EstadoTrakt, type EstadoJellyfin, type BibliotecaJellyfin, type ProgresoTrakt, type FormatoAudio, type MusicaCfg, type ResultadoPing } from "../api";
+import type { ResumenSpotify } from "../api";
 import { notify } from "../App";
 import { confirmar } from "../ui";
 import { TODAS, ponerPestanas, usePestanas, type IdPestana } from "../tabs";
@@ -37,7 +38,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
   return (
     <div className="settings">
       <nav className="segmented glass ajustes-tabs" aria-label="Secciones de ajustes">
-        {([["general", "General", "#/ajustes"], ["podcasts", "Podcasts", "#/ajustes/podcasts"], ["musica", "Música", "#/ajustes/musica"], ["series", "Series y pelis", "#/ajustes/series"], ["libros", "Libros", "#/ajustes/libros"], ["mementos", "Rebobina", "#/ajustes/mementos"]] as const).map(([id, nombre, href]) => (
+        {([["general", "General", "#/ajustes"], ["podcasts", "Podcasts", "#/ajustes/podcasts"], ["musica", "Música", "#/ajustes/musica"], ["series", "Series y pelis", "#/ajustes/series"], ["libros", "Libros", "#/ajustes/libros"], ["mementos", "Mementos", "#/ajustes/mementos"]] as const).map(([id, nombre, href]) => (
           <a key={id} href={href} className={`seg${pestana === id ? " is-on" : ""}`} aria-current={pestana === id ? "page" : undefined}>{nombre}</a>
         ))}
       </nav>
@@ -79,10 +80,10 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
         ) : <p className="muted">Cargando…</p>}
       </section>
       </>)}
-      {pestana === "musica" && <MusicaCard />}
+      {pestana === "musica" && <><MusicaCard /><SpotifyCard /></>}
       {pestana === "series" && (<><TmdbCard /><TraktCard /><JellyfinCard /></>)}
       {pestana === "libros" && <LibrosCard />}
-      {pestana === "mementos" && <section className="card"><h2>Rebobina</h2><p className="muted small">Qué quieres recordar y de cuándo se elige en la propia pantalla Rebobina. Los colores salen del icono elegido en General.</p></section>}
+      {pestana === "mementos" && <section className="card"><h2>Mementos</h2><p className="muted small">Qué quieres recordar y de cuándo se elige en la propia pantalla Mementos. Los colores salen del icono elegido en General.</p></section>}
       {pestana === "podcasts" && (
         <section className="card">
           <h2>Podcasts</h2>
@@ -140,7 +141,57 @@ function resumen(r: ResultadoPing): string {
     .filter(Boolean).join(" · ");
 }
 
-/** Ajustes → Música: el servidor Subsonic / OpenSubsonic (Navidrome, Gonic…). Por ahora solo se configura y se prueba. */
+/** Ajustes → Música: traer el historial antiguo de Spotify (el .zip que Spotify entrega), con el tutorial. */
+function SpotifyCard() {
+  const [zip, setZip] = useState<File | null>(null);
+  const [previo, setPrevio] = useState<ResumenSpotify | null>(null);
+  const [ocupado, setOcupado] = useState("");
+  const [hecho, setHecho] = useState("");
+  const [fallo, setFallo] = useState("");
+  const anio = (ms: number) => new Date(ms).getFullYear();
+  const enviar = async (f: File, confirmar: boolean) => {
+    setOcupado(confirmar ? "Importando…" : "Leyendo el .zip…"); setFallo(""); setHecho("");
+    try {
+      const r = await api.importarSpotify(f, confirmar);
+      if (confirmar) { setHecho(r.nuevas ? `Importadas ${r.nuevas.toLocaleString("es-ES")} escuchas.` : "Ya estaba todo importado."); setPrevio(null); setZip(null); }
+      else { setPrevio(r); setZip(f); }
+    } catch (e) { setFallo((e as Error).message); setPrevio(null); }
+    setOcupado("");
+  };
+  return (
+    <section className="card">
+      <h2>Historial de Spotify</h2>
+      <p className="muted small">Trae lo que escuchaste en Spotify al calendario y a tus Mementos. Se hace una sola vez, con el fichero que Spotify te envía.</p>
+      <details>
+        <summary>Cómo pedirlo, paso a paso</summary>
+        <ol className="pasos">
+          <li>Abre la <a href="https://www.spotify.com/es/account/privacy/" target="_blank" rel="noreferrer">página de privacidad de tu cuenta de Spotify</a> en el navegador (no vale la app).</li>
+          <li>Baja hasta «Descargar tus datos», marca solo <strong>Historial de reproducción ampliado</strong> y solicítalo. El paquete normal solo trae el último año.</li>
+          <li>Si te llega un correo para confirmar la petición, acéptalo.</li>
+          <li>Espera: Spotify puede tardar hasta 30 días. Te avisará por correo.</li>
+          <li>Descarga el .zip y elígelo aquí, sin descomprimir.</li>
+        </ol>
+      </details>
+      <label className="glass-btn glass pill boton-fichero">{ocupado || "Elegir el .zip de Spotify"}
+        <input type="file" accept=".zip,application/zip" hidden disabled={!!ocupado} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void enviar(f, false); }} />
+      </label>
+      {previo && zip && (
+        <>
+          <p><strong>{previo.canciones.toLocaleString("es-ES")}</strong> escuchas de canciones (30 s o más), de {anio(previo.desde)} a {anio(previo.hasta)}.</p>
+          <div className="row-actions">
+            <button type="button" className="glass-btn glass pill" onClick={() => { setPrevio(null); setZip(null); }}>Cancelar</button>
+            <button type="button" className="primary" disabled={!!ocupado} onClick={() => enviar(zip, true)}>Importar</button>
+          </div>
+        </>
+      )}
+      {hecho && <p className="ok-text small">{hecho}</p>}
+      {fallo && <p className="error small">{fallo}</p>}
+      <p className="muted small">Solo canciones (sin podcasts). Del fichero no se guarda la dirección IP ni ningún otro dato. Repetirlo no duplica nada.</p>
+    </section>
+  );
+}
+
+/** Ajustes → Música: el servidor Subsonic / OpenSubsonic (Navidrome, Gonic…). */
 function MusicaCard() {
   const [cfg, setCfg] = useState<MusicaCfg>(VACIA);
   const [pass, setPass] = useState("");
@@ -178,7 +229,7 @@ function MusicaCard() {
   return (
     <section className="card musica-form">
       <h2>Música</h2>
-      <p className="muted small">Tu servidor de música (Subsonic u OpenSubsonic: Navidrome, Gonic…). Ahora solo se configura y se prueba la conexión; la biblioteca y la reproducción llegan en las próximas versiones.
+      <p className="muted small">Tu servidor de música (Subsonic u OpenSubsonic: Navidrome, Gonic…).
         La contraseña se guarda cifrada en el servidor de Mementos. La prueba la hace el servidor, así que las direcciones tienen que ser alcanzables desde él.</p>
       <label>Dirección en casa (wifi)<input value={cfg.urlLocal} placeholder="http://192.168.1.20:4533" onChange={(e) => cambia("urlLocal", e.target.value)} autoComplete="off" /></label>
       <label>Dirección fuera de casa<input value={cfg.urlExterna} placeholder="https://musica.tudominio.es" onChange={(e) => cambia("urlExterna", e.target.value)} autoComplete="off" /></label>
@@ -203,7 +254,7 @@ function MusicaCard() {
   );
 }
 
-const NOMBRES_PESTANA: Record<IdPestana, string> = { podcasts: "Podcasts", musica: "Música", mementos: "Rebobina", series: "Series", peliculas: "Películas", libros: "Libros" };
+const NOMBRES_PESTANA: Record<IdPestana, string> = { podcasts: "Podcasts", musica: "Música", mementos: "Mementos", series: "Series", peliculas: "Películas", libros: "Libros" };
 
 /** Ajustes → General: qué pestañas se ven en el menú inferior (solo en este navegador). */
 function PestanasCard() {

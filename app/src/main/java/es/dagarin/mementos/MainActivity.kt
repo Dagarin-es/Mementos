@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -112,6 +113,7 @@ private fun Root() {
         else -> null
     }
     // Ajustes se abre en la pestaña de la sección en la que estás: Música 2, Podcasts 1, el resto General (el reproductor, según lo que suena)
+    var mementosAbiertos by remember { mutableStateOf(false) }
     val abrirAjustes = { nav.navigate("settings?tab=" + when { seccion == Seccion.MUSICA -> 2; seccion == Seccion.PODCASTS -> 1; seccion == Seccion.SERIES || seccion == Seccion.PELICULAS -> 3; seccion == Seccion.LIBROS -> 4; seccion == Seccion.MEMENTOS -> 5; route == "player" -> if (state.esMusica) 2 else 1; else -> 0 }) }
     val notasMusica by app.repo.dao.musicRatings().collectAsStateWithLifecycle(emptyList())
     val notasPodcast by app.repo.dao.podcastRatings().collectAsStateWithLifecycle(emptyList())
@@ -172,7 +174,7 @@ private fun Root() {
                     )
                     else if (s == Seccion.SERIES || s == Seccion.PELICULAS || s == Seccion.LIBROS) es.dagarin.mementos.ui.DiarioScreen(s, abrirAjustes, { nav.navigate(if (s == Seccion.LIBROS) "settings?tab=4" else "settings?tab=3") },
                         onBuscar = { nav.navigate("buscar?ambito=" + when (s) { Seccion.SERIES -> "tv"; Seccion.LIBROS -> "book"; else -> "movie" }) }, abrirId = es.dagarin.mementos.ui.PeticionDiario.id.also { es.dagarin.mementos.ui.PeticionDiario.id = 0L })
-                    else if (s == Seccion.MEMENTOS) es.dagarin.mementos.ui.MementosScreen(abrirAjustes)
+                    else if (s == Seccion.MEMENTOS) es.dagarin.mementos.ui.MementosScreen(abrirAjustes) { mementosAbiertos = it }
                     else SoonScreen(s, onSettings = abrirAjustes, onConfigurarMusica = { nav.navigate("settings?tab=2") })
                 }
                 composable("buscar?ambito={ambito}", arguments = listOf(navArgument("ambito") { type = NavType.StringType; defaultValue = "todo" })) { e ->
@@ -200,10 +202,10 @@ private fun Root() {
                 }
             }
             }
-            if (state.mediaId != null && route != "player") {
+            if (state.mediaId != null && route != "player" && !mementosAbiertos) {
                 MiniPlayer(onOpen = { nav.navigate("player") })
             }
-            if ((seccion != null || enBuscar) && visibles.isNotEmpty()) {
+            if ((seccion != null || enBuscar) && visibles.isNotEmpty() && !mementosAbiertos) {
                 Dock(
                     secciones = visibles, current = seccion, badge = sinEscuchar,
                     // Pulsar una sección lleva siempre a su página principal (se cierra lo que hubiera abierto dentro de ella)

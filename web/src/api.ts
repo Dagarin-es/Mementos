@@ -178,6 +178,13 @@ export const api = {
   diarioNuevo: (b: Partial<ItemDiario>) => call<ItemDiario>("POST", "/api/diario", b),
   diarioCambiar: (id: number, b: Partial<ItemDiario>) => call<ItemDiario>("PUT", `/api/diario/${id}`, b),
   trakt: () => call<EstadoTrakt>("GET", "/api/trakt"),
+  importarSpotify: async (zip: File, confirmar: boolean): Promise<ResumenSpotify> => {
+    const r = await fetch(`/api/spotify/importar${confirmar ? "?confirmar=1" : ""}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/zip", "x-mementos": "1" }, body: zip });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((j as { error?: string; message?: string }).error ?? (j as { message?: string }).message ?? `Error ${r.status}`);
+    return j as ResumenSpotify;
+  },
+  jellyfinPuntos: () => call<Record<string, PuntoJf>>("GET", "/api/jellyfin/puntos"),
   infoSeries: () => call<Record<number, InfoSerie>>("GET", "/api/diario/info-series"),
   traktApp: (client_id: string, client_secret: string) => call<EstadoTrakt>("PUT", "/api/trakt", { client_id, client_secret }),
   traktCodigo: () => call<CodigoTrakt>("POST", "/api/trakt/codigo"),
@@ -231,3 +238,8 @@ export function duracionLarga(sec: number): string {
   const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
   return h ? `${h} h ${m} min` : `${m} min`;
 }
+
+/** Por dónde va lo que está a medias en Jellyfin (clave «tv:123» o «movie:456»). */
+export interface PuntoJf { ep: string; pos: number; dur: number; at: number }
+
+export interface ResumenSpotify { canciones: number; desde: number; hasta: number; ya: number; nuevas?: number }

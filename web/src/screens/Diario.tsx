@@ -2,6 +2,7 @@
 // Se busca en TMDB (títulos y carátulas en español); si no sale, se puede añadir a mano. Nota y comentario solo salen cuando está vista.
 import { useEffect, useMemo, useState } from "react";
 import { api, type ResultadoLibro, type CapituloInfo, type CapituloTmdb, type DetalleTmdb, type DondeVer, type EstadoMedia, type InfoSerie, type ItemDiario, type ResultadoTmdb, type TipoMedia } from "../api";
+import type { PuntoJf } from "../api";
 import { Estrellas, NotaChip } from "../notas";
 import { Modal, SortMenu, confirmar } from "../ui";
 import { Calendar, Grid, Heart, InfoIcon, Plus, Rows, Search, Sync, Trash } from "../icons";
@@ -58,6 +59,10 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
 
   const [info, setInfo] = useState<Record<number, InfoSerie>>({});
   const [sinc, setSinc] = useState(false);
+  const [puntos, setPuntos] = useState<Record<string, PuntoJf>>({});
+  // Lo que está a medias en Jellyfin: se vuelve a leer al entrar y al abrir una ficha
+  useEffect(() => { if (tipo !== "book") api.jellyfinPuntos().then((p) => { setPuntos(p); if (Object.keys(p).length) cargar(); }, () => {}); }, [tipo, abierto]);
+  const puntoDe = (i: ItemDiario) => (i.estado === "dejada" || !i.tmdb_id ? undefined : puntos[`${i.tipo}:${i.tmdb_id}`]);
   const cargar = () => api.diario(tipo).then(setItems, (e) => { notify(errorTxt(e)); setItems([]); });
   useEffect(() => { setItems(null); setFiltro("todo"); setInfo({}); setOrden(((l) => (l && ORDENES_DIARIO.includes(l as Orden) ? l : "nuevo") as Orden)(localStorage.getItem(`mementos-diario-orden-${tipo}`))); cargar(); if (tipo === "tv") api.infoSeries().then(setInfo, () => {}); }, [tipo]);
   // Venir desde la búsqueda o el calendario: abre la ficha de esa serie o película
@@ -137,7 +142,7 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
             <li key={i.id}>
               <button className="diario-fila" onClick={() => setAbierto(i.id)}>
                 <Poster src={i.poster} alt={i.titulo} />
-                <span className="diario-fila-txt"><strong>{i.titulo}</strong><span className="muted small">{sub(i)}</span></span>
+                <span className="diario-fila-txt"><strong>{i.titulo}</strong><span className="muted small">{sub(i)}</span><PuntoVa p={puntoDe(i)} /></span>
                 <Datos i={i} inf={info[i.tmdb_id]} />
               </button>
             </li>
@@ -150,6 +155,7 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
               <span className="diario-caja"><Poster src={i.poster} alt={i.titulo} />{i.liked && <span className="diario-cor sobre" aria-label="Favorita"><Heart on size={16} /></span>}</span>
               <span className="tile-title">{i.titulo}</span>
               <span className="tile-sub muted small">{sub(i)}</span>
+              <PuntoVa p={puntoDe(i)} />
               <NotaChip valor={i.nota} />
             </button>
           ))}
@@ -161,12 +167,25 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
         setCalendario(false);
         if (it.tipo === tipo) setAbierto(it.id); else { try { sessionStorage.setItem("abrirDiario", String(it.id)); } catch { /* sin almacenamiento */ } location.hash = it.tipo === "tv" ? "#/series" : it.tipo === "book" ? "#/libros" : "#/peliculas"; }
       }} />}
-      {actual && <Ficha item={actual} onClose={() => setAbierto(null)} onCambio={reemplazar} onBorrado={() => { setAbierto(null); cargar(); }} />}
+      {actual && <Ficha item={actual} onClose={() => setAbierto(null)} onCambio={reemplazar} onBorrado={() => { setAbierto(null); cargar(); }} punto={puntoDe(actual)} />}
     </div>
   );
 }
 
 /** Parte derecha de cada fila de la lista: temporadas, capítulos, última vez, próxima emisión, nota y corazón. */
+const reloj = (s: number) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+/** «T2 E5 · vas por 23:10 de 45:00», con barra. */
+function PuntoVa({ p }: { p?: PuntoJf }) {
+  if (!p) return null;
+  const [t, e] = p.ep.split("x");
+  return (
+    <span className="punto-jf small">
+      <span>{p.ep ? `T${t} E${e} · ` : ""}vas por {reloj(p.pos)} de {reloj(p.dur)}</span>
+      <span className="punto-barra" aria-hidden="true"><i style={{ width: `${Math.min(100, (p.pos / p.dur) * 100)}%` }} /></span>
+    </span>
+  );
+}
+
 function Datos({ i, inf }: { i: ItemDiario; inf?: InfoSerie }) {
   const ult = ultimaVez(i);
   const prox = i.tipo === "tv" && inf?.proxima && i.estado !== "dejada" ? estrenoMs(inf.proxima) : 0;
@@ -346,7 +365,7 @@ function PedirFecha({ titulo, estreno, estrenoTxt, sinFecha, onElegir, onClose }
 }
 
 // ───────── Ficha ─────────
-function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClose: () => void; onCambio: (i: ItemDiario) => void; onBorrado: () => void }) {
+function Ficha({ item, onClose, onCambio, onBorrado, punto }: { punto?: PuntoJf; item: ItemDiario; onClose: () => void; onCambio: (i: ItemDiario) => void; onBorrado: () => void }) {
   const [comentario, setComentario] = useState(item.comentario);
   const [pidiendo, setPidiendo] = useState<"visto" | "fecha" | "revisto" | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -427,6 +446,7 @@ function Ficha({ item, onClose, onCambio, onBorrado }: { item: ItemDiario; onClo
         </div>
       </div>
       {ocupado && <p className="muted small">Marcando los capítulos con su fecha de estreno…</p>}
+      <PuntoVa p={punto} />
       {item.sinopsis && <p className="sinopsis">{item.sinopsis}</p>}
       {item.tmdb_id > 0 && (
         <p className="enlaces-ext">

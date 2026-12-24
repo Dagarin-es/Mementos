@@ -120,7 +120,7 @@ function Espera({ r }: P) {
   const rato = (h: number) => (h >= 48 ? `${numero(h / 24)} días` : h >= 1.5 ? `${numero(h)} horas` : "un rato");
   return (
     <Hoja fondo="#F4EEDF" color={tinta} estilo={{ fontFamily: "Georgia,serif", padding: "22px 20px 26px" }}>
-      <div style={{ textAlign: "center", fontSize: 32, fontWeight: 700, borderBottom: `4px double ${tinta}`, paddingBottom: 8 }}>El Rebobinado</div>
+      <div style={{ textAlign: "center", fontSize: 32, fontWeight: 700, borderBottom: `4px double ${tinta}`, paddingBottom: 8 }}>El Memento</div>
       <h2 style={{ fontSize: 34, lineHeight: 1.08, margin: "18px 0 8px" }}>Tardas {rato(e.horas)} en oír lo nuevo</h2>
       <p style={{ margin: 0 }}>De media, desde que sale un episodio hasta que lo terminas. Contados {e.n} de hace menos de un mes.</p>
       {r.topPodcasts[0] && <div style={{ padding: "18px 50px 0" }}><Pol de={r.topPodcasts[0]} alto={170} titulo={r.topPodcasts[0].nombre} sub="el que más suena" giro={2} /></div>}

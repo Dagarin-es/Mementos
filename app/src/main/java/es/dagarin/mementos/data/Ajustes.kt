@@ -165,6 +165,7 @@ class Ajustes(context: Context) {
     var jfAuto: Boolean get() = prefs.getBoolean("jf.auto", true); set(v) { prefs.edit().putBoolean("jf.auto", v).apply() }
     /** Última fecha de visionado que dio Jellyfin por título («tv:123» → ms), para notar cuándo has vuelto a ver algo. */
     var jfVistas: String get() = prefs.getString("jf.vistas", "") ?: ""; set(v) { prefs.edit().putString("jf.vistas", v).apply() }
+    var jfPuntos: String get() = prefs.getString("jf.puntos", "{}") ?: "{}"; set(v) { prefs.edit().putString("jf.puntos", v).apply() }
 
     /** Trakt: datos de la aplicación de Daniel y sesión, cifrados. Cada sitio guarda lo suyo; no van a la copia de seguridad. */
     var traktId: String

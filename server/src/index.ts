@@ -12,6 +12,7 @@ import * as store from "./store.js";
 import { parseOpml, writeOpml } from "./opml.js";
 import { buscar } from "./buscar.js";
 import * as musica from "./musica.js";
+import * as spotify from "./spotify.js";
 import * as letras from "./letras.js";
 import * as diario from "./diario.js";
 import * as copiaauto from "./copiaauto.js";
@@ -101,7 +102,9 @@ app.addHook("preHandler", async (req: FastifyRequest, reply: FastifyReply) => {
     const ct = String(req.headers["content-type"] ?? "");
     if (req.headers["x-mementos"] !== "1") return reply.status(403).send({ error: "Petición no permitida" });
     const portada = req.method === "PUT" && /^\/api\/portadas\//.test(req.url) && /^image\/(jpeg|png)/.test(ct); // las sube la app
-    if (req.body !== undefined && !portada && !ct.startsWith("application/json")) return reply.status(415).send({ error: "Formato no admitido" });
+    const zipSpotify = url === "/api/spotify/importar" && ct.startsWith("application/zip");
+    const caratula = req.method === "POST" && url.startsWith("/api/musica/caratula/") && /^image\/(jpeg|png)/.test(ct);
+    if (req.body !== undefined && !portada && !zipSpotify && !caratula && !ct.startsWith("application/json")) return reply.status(415).send({ error: "Formato no admitido" });
   }
   req.user = user;
 });
@@ -250,7 +253,7 @@ app.get("/api/portadas/:f", async (req, reply) => {
 /** Carátulas de fuera, servidas desde aquí para poder meterlas en la imagen que se comparte. Solo las que ya están apuntadas. */
 app.get("/api/imagen", async (req, reply) => {
   const u = String((req.query as { u?: string }).u ?? "");
-  if (!imagenApuntada(u)) throw new HttpError(404, "No existe");
+  if (!imagenApuntada(u) && !/^https:\/\/is\d-ssl\.mzstatic\.com\/image\//.test(u)) throw new HttpError(404, "No existe");
   const r = await fetch(u, { signal: AbortSignal.timeout(10_000) });
   const tipo = r.headers.get("content-type") ?? "";
   if (!r.ok || !/^image\/(jpeg|png|webp|gif)/.test(tipo) || Number(r.headers.get("content-length") ?? 0) > 8_000_000) throw new HttpError(404, "No existe");
@@ -370,7 +373,7 @@ app.get("/api/tmdb/tv/:id/temporada/:t/capitulo/:e", async (req) => {
 // Lo escuchado (podcasts enteros y reproducciones de música con fecha) para el calendario
 app.get("/api/escuchas", async (req) => {
   const q = req.query as Record<string, string>;
-  const desde = Number(q.desde) || Date.now() - 800 * 86400_000;
+  const desde = Number(q.desde) || 1; // todo: el historial importado puede tener muchos años
   const podcasts = db.prepare(`SELECT e.id, e.title AS titulo, p.title AS podcast, e.listened_at AS at, COALESCE(e.image_url, p.image_url) AS imagen
     FROM episodes e JOIN podcasts p ON p.id = e.podcast_id WHERE e.listened_at >= ? ORDER BY e.listened_at`).all(desde);
   const musica = db.prepare("SELECT song_id AS id, title AS titulo, artist AS artista, album, at FROM music_listens WHERE at >= ? ORDER BY at").all(desde);
@@ -408,6 +411,7 @@ app.put("/api/jellyfin", async (req) => jellyfin.guardar((req.body ?? {}) as Rec
 app.delete("/api/jellyfin/clave", async () => jellyfin.quitarClave());
 app.get("/api/jellyfin/usuarios", async () => envolver(() => jellyfin.usuarios()));
 app.get("/api/jellyfin/bibliotecas", async () => envolver(() => jellyfin.bibliotecas()));
+app.get("/api/jellyfin/puntos", async () => jellyfin.puntos());
 app.post("/api/jellyfin/traer", async () => jellyfin.traer());
 app.get("/api/jellyfin/progreso", async () => jellyfin.verProgreso());
 app.delete("/api/diario/:id", async (req) => { diario.borrar(Number((req.params as Record<string, string>).id)); return { ok: true }; });
@@ -441,6 +445,22 @@ app.get("/api/musica/rest/:metodo", async (req, reply) => {
   }
 });
 
+// Historial antiguo de Spotify: primero se enseña qué trae el .zip; con ?confirmar=1 se importa
+app.addContentTypeParser("application/zip", { parseAs: "buffer", bodyLimit: 120 * 1024 * 1024 }, (_req, b, done) => done(null, b));
+app.post("/api/spotify/importar", { bodyLimit: 120 * 1024 * 1024 }, async (req) => {
+  let l: spotify.Escucha[];
+  try { l = spotify.leerHistorial(req.body as Buffer); } catch (e) { throw new HttpError(400, e instanceof SyntaxError ? "No se puede leer uno de los ficheros del .zip" : (e as Error).message); }
+  if (!l.length) throw new HttpError(400, "No hay ninguna canción de 30 segundos o más");
+  const antes = spotify.resumen().n;
+  const nuevas = (req.query as { confirmar?: string }).confirmar === "1" ? spotify.guardar(l) : undefined;
+  return { canciones: l.length, desde: l[0].at, hasta: l[l.length - 1].at, ya: antes, nuevas };
+});
+app.get("/api/spotify/resumen", async () => spotify.resumen());
+app.get("/api/spotify/listens", async () => ({ listens: spotify.importadas() }));
+app.post("/api/spotify/listens", { bodyLimit: 40 * 1024 * 1024 }, async (req) => {
+  const l = (req.body as { listens?: spotify.Escucha[] })?.listens;
+  return { nuevas: spotify.guardar(Array.isArray(l) ? l : []) };
+});
 app.post("/api/musica/escucha", async (req) => {
   const b = body<{ id?: string; title?: string; artist?: string; album?: string; ms?: number; reproduccion?: boolean }>(req);
   try {

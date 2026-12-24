@@ -387,7 +387,7 @@ function Casete({ r }: Cierre) {
   );
   return (
     <section className="m-hoja" style={{ background: "linear-gradient(180deg,#15121f,#0b0a12)", color: "#F1F5F9" }}>
-      <Cabeza sobre="para rebobinar" titulo={`Tu cinta de ${r.periodo.tipo === "anio" || r.periodo.tipo === "mes" ? nombrePeriodo(r.periodo).split(" ")[0] : "estos días"}`} />
+      <Cabeza sobre="para volver a ver" titulo={`Tu cinta de ${r.periodo.tipo === "anio" || r.periodo.tipo === "mes" ? nombrePeriodo(r.periodo).split(" ")[0] : "estos días"}`} />
       <div style={{ padding: "20px 22px 40px" }}>
         <div className="m-casete m-sube" style={{ background: t(0, 0.62, 0.13) }}>
           <div className="m-etiqueta">Lo mejor<small>{nombrePeriodo(r.periodo)}</small></div>

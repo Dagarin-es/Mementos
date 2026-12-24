@@ -1,18 +1,17 @@
-# Pendientes (al 24-dic-2026, tras la 0.29.0)
+# Pendientes (al 24-dic-2026, tras la 0.30.0)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.29.0 entregada (Rebobina): **sin comprobar por Daniel**.
-- 0.28.0 sin comprobar: compartir el vídeo en Instagram, cola (en pausa y en Android Auto) y sincronización de la cola.
-- Sin marcar desde antes: la carátula en el coche (0.27.0). **23-dic: da por probado todo lo anterior a la 0.26.0.**
+- 0.30.0 entregada: **sin comprobar por Daniel**.
+- Probado por Daniel (24-dic): todo lo de la 0.29.0 y lo de la 0.28.0 (cola, sincronización de la cola y vídeo).
+- Sin marcar desde antes: la carátula en el coche (0.27.0).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
 - [ ] Sincronizar la cola de música entre móvil y web (la de podcasts ya).
-- [ ] Rebobina, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
-- [ ] Spotify: **importar solo el historial antiguo** («historial ampliado» que se pide a Spotify), en Ajustes → Música, app y web, con tutorial dentro (con enlace directo a https://www.spotify.com/es/account/privacy/). Se elige el .zip; solo canciones de 30 s o más (sin podcasts); repetir la importación no duplica; las escuchas van al diario, calendario y Rebobina. Carátulas: Navidrome y, si no está, Apple. Falta un archivo real de Daniel para ajustar el formato.
-- [ ] Jellyfin: traer lo que está a medias (series y películas), marcarlo como **Viendo** y mostrar en la ficha y la lista el punto por el que va («T2 E5 · 23:10 de 45:00», con barra). Se actualiza al sincronizar y, si se puede, al abrir la ficha. Solo lectura, app y web.
+- [ ] Mementos, lo que queda fuera: historial antiguo de Navidrome (`GET /api/scrobble`, sin probar), páginas de libros, categoría de podcasts.
+- [ ] Spotify: la importación está hecha (0.30.0) **sin probar con un fichero real**: cuando llegue el de Daniel, comprobar formato, carátulas y cifras.
 - [ ] Bajar en el reproductor = cerrar (parte de «Deshacer», sin hacer).
 
 ## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)

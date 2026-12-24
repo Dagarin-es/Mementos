@@ -213,7 +213,7 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
             }))
             .put("escucha", escucha)
             .put("terminados", terminados)
-            .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).map { JSONObject().put("id", it.songId).put("title", it.titulo).put("artist", it.artista).put("at", it.at) }))
+            .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).filterNot { it.songId.startsWith("sp:") }.map { JSONObject().put("id", it.songId).put("title", it.titulo).put("artist", it.artista).put("at", it.at) }))
             .put("musicaNotas", JSONArray(notas.map { JSONObject().put("id", it.id).put("nota", it.rating).put("title", it.titulo).put("artist", it.artista).put("album", it.album) }))
         return Foto(json, pods.associateBy { it.feedUrl }, estados, diario.associateBy { clave(it) }, listas.associateBy { it.name }, notas.associate { it.id to it.rating })
     }
@@ -238,7 +238,30 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
         val desconocidos = aplicar(b, f, res.getJSONObject("estado"))
         ajustes.sincroDesconocidos = desconocidos.toString()
         ajustes.sincroRev = res.getLong("rev")
+        sincronizarSpotify(b)
         sincronizarCola(b)
+    }
+
+    // ── Historial importado de Spotify: son decenas de miles de líneas, así que solo viajan si no coinciden. Solo suma ──
+    private suspend fun sincronizarSpotify(b: String) {
+        runCatching {
+            val r = cli.newCall(peticion("$b/api/spotify/resumen").build()).execute().use { if (!it.isSuccessful) return; JSONObject(it.body!!.string()) }
+            val mias = dao.spotifyListens()
+            if (r.optInt("n") == mias.size && r.optLong("s") == mias.sumOf { it.at / 1000 }) return
+            val j = cli.newCall(peticion("$b/api/spotify/listens").build()).execute().use { if (!it.isSuccessful) return; JSONObject(it.body!!.string()) }
+            val suyas = lista(j, "listens").map {
+                MusicListen(songId = it.optString("id"), titulo = it.optString("title"), artista = it.optString("artist"), at = it.optLong("at"), album = it.optString("album"), ms = it.optLong("ms"))
+            }
+            Spotify.guardar(dao, suyas.filter { it.songId.startsWith("sp:") && it.at > 0 })
+            val tiene = suyas.mapTo(HashSet()) { "${it.songId}\u0001${it.at}" }
+            val faltan = mias.filterNot { "${it.songId}\u0001${it.at}" in tiene }
+            if (faltan.isNotEmpty()) {
+                val cuerpo = JSONObject().put("listens", JSONArray(faltan.map {
+                    JSONObject().put("id", it.songId).put("title", it.titulo).put("artist", it.artista).put("album", it.album).put("at", it.at).put("ms", it.ms)
+                })).toString().toRequestBody(tipoJson)
+                cli.newCall(peticion("$b/api/spotify/listens").post(cuerpo).build()).execute().close()
+            }
+        }
     }
 
     // ── La cola de podcasts: viaja aparte y gana el último cambio ──

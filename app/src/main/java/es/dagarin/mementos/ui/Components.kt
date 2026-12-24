@@ -335,7 +335,7 @@ enum class Seccion(val label: String, val icon: androidx.compose.ui.graphics.vec
     SERIES("Series", androidx.compose.material.icons.Icons.Default.Tv),
     PELICULAS("Películas", androidx.compose.material.icons.Icons.Default.Movie),
     LIBROS("Libros", androidx.compose.material.icons.Icons.Default.MenuBook),
-    MEMENTOS("Rebobina", androidx.compose.material.icons.Icons.Default.AutoStories),
+    MEMENTOS("Mementos", androidx.compose.material.icons.Icons.Default.AutoStories),
 }
 
 /** Menú inferior: píldora de cristal con las secciones (como la barra de Agendario). */

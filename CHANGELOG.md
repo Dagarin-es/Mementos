@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.30.0 — 24-dic-2026
+- La sección **Rebobina** vuelve a llamarse **Mementos**.
+- App: los Mementos se ven a **pantalla completa**, solo con su cabecera; al cerrarlos vuelven los menús. El título ahora se lee bien sobre el fondo oscuro.
+- **Jellyfin**: lo que está a medias (series y películas) pasa a «Viendo» y muestra por dónde vas, con barra, en la lista y en la ficha. Solo lectura.
+- **Historial de Spotify** (Ajustes → Música, app y web): importa el «historial de reproducción ampliado», con el tutorial dentro. Las escuchas van al calendario y a los Mementos.
+- Web: el icono de «cargando» ya no se queda girando cuando no suena nada.
+- Web: ya se puede subir la carátula de una playlist al servidor de música (daba «Formato no admitido»).
+
 ## 0.29.0 — 24 dic 2026
 **Rebobina** (antes «Mementos»)
 - La sección se llama **Rebobina**.

@@ -39,13 +39,15 @@ const guardar = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.
 const isoDia = (ms: number) => { const f = new Date(ms); return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`; };
 const msDia = (s: string) => { const [a, m, d] = s.split("-").map(Number); return new Date(a, m - 1, d).getTime(); };
 
-export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer, video }: {
+export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer, video, alVer }: {
   fuente: Fuente; acento: string; compartir: (png: string) => void; nombre?: string; traer?: (url: string) => Promise<string | false>; video: PuertoVideo;
+  /** La app esconde sus menús mientras se ven los mementos. */
+  alVer?: (abierto: boolean) => void;
 }) {
   const [conVideo, setConVideo] = useState(false);
   const mando = useRef<Mando | null>(null);
   const quien = nombre ? nombre.charAt(0).toUpperCase() + nombre.slice(1) : "";
-  const titulo = quien ? `La Rebobina de ${quien}` : "Rebobina";
+  const titulo = quien ? `Los Mementos de ${quien}` : "Mis Mementos";
   const hojasRef = useRef<HTMLDivElement>(null);
   const [haciendo, setHaciendo] = useState(false);
   const def = useMemo(() => periodoPorDefecto(), []);
@@ -57,6 +59,14 @@ export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => guardar("mementos-que", quiero), [quiero]);
+  const abierto = ver !== null;
+  useEffect(() => { alVer?.(abierto); }, [abierto]);
+  // El «atrás» de Android: cierra el vídeo o los mementos
+  useEffect(() => {
+    const atras = () => { if (conVideo) setConVideo(false); else setVer(null); };
+    addEventListener("mementos-atras", atras);
+    return () => removeEventListener("mementos-atras", atras);
+  }, [conVideo]);
 
   const p: Periodo = tipo === "medida"
     ? { tipo, desde: msDia(medida.desde || isoDia(Date.now())), hasta: msDia(medida.hasta || isoDia(Date.now())) + 86_400_000 }
@@ -100,7 +110,7 @@ export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer
             paginas={[<Portada key="portada" r={ver.r} quien={quien} />, ...ver.hojas.map((h) => <Hoja key={h} cual={h} r={ver.r} />)]}
             botones={<>
               <div className="m-barra-arriba">
-                <span className="m-mano m-marca">Rebobina</span>
+                <span className="m-mano m-marca">Mementos</span>
                 <button type="button" className="m-chip m-redondo" onClick={() => setVer(null)} aria-label="Elegir" title="Elegir qué y cuándo">{CERRAR}</button>
                 <button type="button" className="m-chip m-redondo" onClick={() => montar(ver.r, ver.n + 1)} aria-label="Otra versión" title="Otra versión">{OTRA}</button>
                 <button type="button" className="m-chip m-redondo" disabled={haciendo} onClick={alCompartir} aria-label="Compartir esta pantalla como imagen" title="Compartir esta pantalla">{FOTO}</button>
@@ -134,7 +144,7 @@ export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer
               <button type="button" className="m-chip" aria-label="Siguiente" disabled={salto === 0} onClick={() => setSalto(salto - 1)}>›</button>
             </div>
           )}
-          <button type="button" className="m-boton" disabled={cargando || quiero.length === 0} onClick={generar}>{cargando ? "Rebobinando…" : "Rebobinar"}</button>
+          <button type="button" className="m-boton" disabled={cargando || quiero.length === 0} onClick={generar}>{cargando ? "Revelando…" : "Ver mis mementos"}</button>
           {error && <p className="m-aviso">{error}</p>}
         </div>
       )}

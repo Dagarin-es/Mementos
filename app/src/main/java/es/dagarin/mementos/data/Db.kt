@@ -141,7 +141,8 @@ data class MediaItemDiario(
 
 /** 0.19: cada reproducción de música con su fecha (calendario y «Tu año»). */
 @Entity(tableName = "music_listens", indices = [Index("at")])
-data class MusicListen(@PrimaryKey(autoGenerate = true) val id: Long = 0, val songId: String, val titulo: String, val artista: String = "", val at: Long)
+data class MusicListen(@PrimaryKey(autoGenerate = true) val id: Long = 0, val songId: String, val titulo: String, val artista: String = "", val at: Long,
+    val album: String = "", val ms: Long = 0)
 
 /** Un episodio escuchado entero, con lo justo para pintarlo en el calendario. */
 data class EscuchaPodcast(val id: Long, val titulo: String, val podcast: String, val at: Long, val imagen: String?)
@@ -249,6 +250,12 @@ interface MementosDao {
 
     @Insert
     suspend fun insertMusicListen(l: MusicListen)
+
+    @Insert
+    suspend fun insertMusicListens(l: List<MusicListen>)
+
+    @Query("SELECT * FROM music_listens WHERE songId LIKE 'sp:%' ORDER BY at")
+    suspend fun spotifyListens(): List<MusicListen>
 
     @Query("SELECT * FROM music_listens WHERE at >= :desde ORDER BY at")
     suspend fun musicListensDesde(desde: Long): List<MusicListen>
@@ -512,7 +519,7 @@ interface MementosDao {
     suspend fun deleteMusicGroup(id: String)
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class, MusicListen::class], version = 13, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class, MusicListen::class], version = 14, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -564,6 +571,14 @@ abstract class MementosDb : RoomDatabase() {
         }
 
         /** 0.25 → 0.26: cuándo cambió cada episodio (sincronización). */
+        /** 0.30: álbum y tiempo escuchado de lo importado de Spotify. */
+        val MIGRATION_13_14 = object : androidx.room.migration.Migration(13, 14) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE music_listens ADD COLUMN album TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE music_listens ADD COLUMN ms INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `episodes` ADD COLUMN `changedAt` INTEGER NOT NULL DEFAULT 0")

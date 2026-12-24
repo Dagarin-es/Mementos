@@ -1,6 +1,8 @@
 package es.dagarin.mementos.ui
 
 import es.dagarin.mementos.data.ResultadoLibro
+import es.dagarin.mementos.data.PuntoJf
+import kotlinx.coroutines.withContext
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -108,6 +110,10 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
     val prog by app.trakt.progreso.collectAsStateWithLifecycle()
     val sincronizando = prog.estado == "corriendo"
     val info = remember { mutableStateMapOf<Long, InfoSerie>() }
+    // Lo que está a medias en Jellyfin: se vuelve a leer al entrar y al abrir una ficha
+    val puntos by app.jellyfin.puntos.collectAsStateWithLifecycle()
+    fun puntoDe(m: MediaItemDiario) = if (m.estado == "dejada" || m.tmdbId <= 0) null else puntos["${m.tipo}:${m.tmdbId}"]
+    LaunchedEffect(tipo, abierto) { if (tipo != "book") withContext(kotlinx.coroutines.Dispatchers.IO) { app.jellyfin.refrescarPuntos() } }
     // Para la vista de lista de series: temporadas y próxima emisión (de TMDB, de 4 en 4, guardadas en memoria)
     LaunchedEffect(lista, items.size) {
         if (tipo == "tv" && app.tmdb.configurado) {
@@ -205,6 +211,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
                     Column(Modifier.weight(1f)) {
                         Text(m.titulo, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                         Text(sub(m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        PuntoVa(puntoDe(m))
                     }
                     DatosFila(m, info[m.tmdbId])
                 }
@@ -225,6 +232,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
                         Text(sub(m), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
                         if (m.nota > 0) { Spacer(Modifier.width(6.dp)); NotaChip(m.nota) }
                     }
+                    PuntoVa(puntoDe(m))
                 }
             }
         }
@@ -232,12 +240,25 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
     if (anadiendo) { if (tipo == "book") AnadirLibroDialog(onAjustesGenerales, { anadiendo = false }) { abierto = it.id; anadiendo = false }
         else AnadirDialog(tipo, onAjustesGenerales, { anadiendo = false }) { abierto = it.id; anadiendo = false } }
     if (calendarioDe) CalendarioUnico(setOf(tipo), { calendarioDe = false }) { abierto = it; calendarioDe = false }
-    if (actual != null) FichaDiario(actual) { abierto = null }
+    if (actual != null) FichaDiario(actual, puntoDe(actual)) { abierto = null }
 }
 
 private fun nombreEstado(e: String, tipo: String = "") =
     if (tipo == "book") when (e) { "visto" -> "Leído"; "viendo" -> "Leyendo"; "dejada" -> "Dejado"; else -> "Quiero leer" }
     else when (e) { "visto" -> "Visto"; "viendo" -> "Viendo"; "dejada" -> "Dejada"; else -> "Pendiente" }
+
+private fun reloj(s: Long) = if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+
+/** «T2 E5 · vas por 23:10 de 45:00», con barra. */
+@Composable
+private fun PuntoVa(p: PuntoJf?) {
+    if (p == null) return
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text((if (p.ep.isNotBlank()) "T${p.ep.substringBefore('x')} E${p.ep.substringAfter('x')} · " else "") + "vas por ${reloj(p.pos)} de ${reloj(p.dur)}",
+            style = MaterialTheme.typography.labelSmall, color = LocalAcentoTexto.current, fontWeight = FontWeight.SemiBold)
+        LinearProgressIndicator(progress = { (p.pos.toFloat() / p.dur).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(4.dp), color = LocalAcentoTexto.current)
+    }
+}
 
 /** Parte derecha de cada fila de la lista: temporadas, capítulos, última vez, próxima emisión, nota y corazón. */
 @Composable
@@ -375,12 +396,14 @@ private fun EstadosVertical(estado: String, tipo: String, onSelect: (String) -> 
 
 @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
 @Composable
-private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
+private fun FichaDiario(inicial: MediaItemDiario, punto: PuntoJf?, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.app
     val scope = rememberCoroutineScope()
     var m by remember(inicial.id) { mutableStateOf(inicial) }
     var comentario by remember(inicial.id) { mutableStateOf(inicial.comentario) }
+    // Si cambia por fuera (Jellyfin lo pasa a «viendo»), la ficha no se queda con lo antiguo
+    LaunchedEffect(inicial.updatedAt) { if (inicial.updatedAt > m.updatedAt) m = inicial }
     var borrar by remember { mutableStateOf(false) }
     var pidiendo by remember { mutableStateOf<String?>(null) } // "visto" o "fecha"
     fun cambiar(n: MediaItemDiario) { val antes = m; scope.launch {
@@ -458,6 +481,7 @@ private fun FichaDiario(inicial: MediaItemDiario, onDismiss: () -> Unit) {
                 EstadosVertical(m.estado, m.tipo) { e -> if (ocupado || e == m.estado) Unit else if (e == "visto") pidiendo = "visto" else cambiar(m.copy(estado = e)) }
             }
             if (ocupado) Text("Marcando los capítulos con su fecha de estreno…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PuntoVa(punto)
             if (m.sinopsis.isNotBlank()) Text(m.sinopsis, style = MaterialTheme.typography.bodyMedium)
             if (m.tipo == "book") {
                 if (m.extId.startsWith("isbn:")) OutlinedButton(onClick = { abrirWeb(ctx, "https://www.google.com/books/feeds/volumes?q=isbn:" + m.extId.removePrefix("isbn:")) }, Modifier.fillMaxWidth()) { Text("Ver en Google Books") }
