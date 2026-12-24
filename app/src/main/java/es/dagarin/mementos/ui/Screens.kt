@@ -533,11 +533,12 @@ fun MiniPlayer(onOpen: () -> Unit, onQuitar: (() -> Unit)? = null) {
     var bajada by remember { mutableFloatStateOf(0f) }
     val umbral = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
     val quitar = rememberUpdatedState(onQuitar)
+    val gestosOff by LocalContext.current.app.ajustes.gestosOff.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
         .offset { androidx.compose.ui.unit.IntOffset(0, bajada.toInt()) }
         .draggable(
             androidx.compose.foundation.gestures.rememberDraggableState { d -> bajada = (bajada + d).coerceAtLeast(0f) },
-            Orientation.Vertical, enabled = onQuitar != null,
+            Orientation.Vertical, enabled = onQuitar != null && "barra" !in gestosOff,
             onDragStopped = { v -> if (bajada > umbral || v > 1200f) quitar.value?.invoke(); bajada = 0f },
         )
         .glass(RoundedCornerShape(22.dp)).clickable(onClick = onOpen)) {

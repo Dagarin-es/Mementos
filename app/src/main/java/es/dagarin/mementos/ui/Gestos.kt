@@ -48,6 +48,7 @@ object Gestos {
         Gesto("descargas", "Descargas de música", "—", "Borrar la descarga"),
         Gesto("reproductor", "Reproductor (carátula)", "Siguiente (o capítulo siguiente)", "Anterior (o capítulo anterior)"),
         Gesto("bajar", "Reproductor (hacia abajo)", "—", "—", abajo = "Cerrar el reproductor"),
+        Gesto("barra", "Barra pequeña del reproductor", "—", "—", abajo = "Quitar la barra"),
         Gesto("diario", "Series y películas (lista)", "Marcar vista (o «La he vuelto a ver» si ya está vista)", "Dejar"),
         Gesto("capitulos", "Capítulos de una serie", "Marcar visto", "Desmarcar"),
     )
