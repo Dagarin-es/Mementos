@@ -1,21 +1,13 @@
-# Pendientes (al 24-dic-2026, tras la 0.30.1)
+# Pendientes (al 24-dic-2026, tras la 0.31.0)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
+- 0.31.0 **sin comprobar**: cola de música compartida (también con aleatorio, «a continuación» y al vaciarla), deslizar hacia abajo, historial de Navidrome (sin probar contra el real) y botón de vídeo en la app.
 - 0.30.1 **sin comprobar**.
 - 0.30.0 **probada por Daniel** (24-dic): nombre, pantalla completa, web y Jellyfin a medias, todo bien.
-- Probado por Daniel (24-dic): todo lo de la 0.29.0 y lo de la 0.28.0 (cola, sincronización de la cola y vídeo).
 - Sin marcar desde antes: la carátula en el coche (0.27.0).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
-
-## Hecho en `main`, sin versión (sale con el próximo «genera»)
-- **Cola de música sincronizada** entre móvil y web (hace falta actualizar las dos).
-- **Deslizar hacia abajo** en el reproductor grande lo baja; sigue sonando. Desactivable en Ajustes → Gestos.
-- **Importar historial de Navidrome** (app y web, Ajustes → Música). Sin probar contra el Navidrome real.
-- Comprobar en el móvil: las tres cosas, y que la cola de música aguante con aleatorio, «a continuación» y al vaciarla.
-
-- **Arreglo**: en la app, el botón de vídeo de Mementos no hacía nada (el panel quedaba fuera de la pantalla). Sin probar en el móvil.
 
 ## Abierto
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.

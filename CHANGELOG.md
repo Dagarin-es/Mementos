@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.31.0 — 24-dic-2026
+- **Cola de música compartida** entre móvil y web (hay que actualizar los dos). Gana el último cambio y nunca corta lo que suena.
+- **Deslizar hacia abajo** en el reproductor lo baja y la música sigue. Se desactiva en Ajustes → Gestos.
+- **Historial de Navidrome** (Ajustes → Música, app y web): trae al calendario y a los Mementos lo que escuchaste antes. Necesita Navidrome 0.64 o posterior.
+- Arreglado: en la app, el botón de **vídeo** de Mementos no hacía nada.
+
 ## 0.30.1 — 24-dic-2026
 - Vídeo de Mementos: en el ordenador algunas fichas salían corridas a la izquierda; ahora van centradas y enteras.
 - Vídeo de Mementos: nueva firma con el logo y «Muy pronto podrás crear tus propios mementos. Visita dagarin.es/mementos».

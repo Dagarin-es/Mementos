@@ -303,7 +303,8 @@ Dos entregas por versión, con el mismo número:
 - Cada sección lleva su captura de la web bajo el texto (`landing/uploads/mementos/v3-web-*.webp`, datos inventados).
 - Anuncia «Pronto, tu música en tu móvil» (archivos del teléfono): vuelve a estar pendiente en la app.
 
-## Hecho tras la 0.30.1, sin versión todavía (24-dic-2026)
+## Hecho en la 0.31.0 (24-dic-2026)
 - **Cola de música compartida** móvil ↔ web (`POST /api/cola/musica`; viaja la ficha de cada canción, hasta 500 en web y 300 en app). Gana el cambio más reciente; nunca corta lo que suena; vaciarla también se comparte.
 - **Historial de Navidrome** (`GET /api/scrobble`, Navidrome ≥0.64): se guarda como `nd:<canción>`, contando la **canción entera** (decisión de Daniel). Solo añade; si Mementos ya tenía esa escucha (±60 s), manda la suya. Viaja entre app y web por el mismo camino que Spotify.
 - **Deslizar hacia abajo** en el reproductor = **volver atrás**, sigue sonando (decisión de Daniel). Gesto `bajar`.
+- **Nada de `vh`/`dvh` en `web/src/mementos/`**: en el WebView de la app pueden valer 0 (el panel del vídeo quedaba fuera de la pantalla). El WebView va con `MATCH_PARENT`.
