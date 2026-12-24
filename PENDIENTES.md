@@ -3,8 +3,7 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.31.0 **sin comprobar**: cola de música compartida (también con aleatorio, «a continuación» y al vaciarla), deslizar hacia abajo, historial de Navidrome (sin probar contra el real) y botón de vídeo en la app.
-- 0.30.1 **sin comprobar**.
+- 0.31.0 y 0.30.1 **probadas por Daniel** (24-dic, checklist): todo bien (vídeo, cola de música, deslizar para bajar, historial de Navidrome). Después pidió retoques del panel del vídeo (abajo).
 - 0.30.0 **probada por Daniel** (24-dic): nombre, pantalla completa, web y Jellyfin a medias, todo bien.
 - Sin marcar desde antes: la carátula en el coche (0.27.0).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
