@@ -92,3 +92,5 @@ Rehecha entera: cuenta por qué nace (varias apps para algo que podía ser una s
 - **Cola de música compartida** móvil ↔ web (`POST /api/cola/musica`; viaja la ficha de cada canción, hasta 500 en web y 300 en app). Gana el cambio más reciente; nunca corta lo que suena; vaciarla también se comparte.
 - **Historial de Navidrome** (`GET /api/scrobble`, Navidrome ≥0.64): se guarda como `nd:<canción>`, contando la **canción entera** (decisión de Daniel). Solo añade; si Mementos ya tenía esa escucha (±60 s), manda la suya. Viaja entre app y web por el mismo camino que Spotify.
 - **Deslizar hacia abajo** en el reproductor = **volver atrás**, sigue sonando (decisión de Daniel). Gesto `bajar`.
+
+- 24-dic-2026: el cartel «Muy pronto…» del vídeo de Mementos pasará a ser una tarjeta final, no un banner fijo (pendiente de hacer).

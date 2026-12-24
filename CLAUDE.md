@@ -298,6 +298,9 @@ Dos entregas por versión, con el mismo número:
 - Al fotografiar fichas (`domToCanvas`/`domToPng`) pasar siempre `width`/`height` propios: la historia las enseña ampliadas con `transform` y, sin eso, salen corridas.
 - Estrellas de la web: al señalar con el ratón se rellenan hasta esa y sale el número debajo.
 
+## Vídeo de Mementos: cartel (24-dic-2026, pendiente de hacer)
+- El cartel «Muy pronto…» irá como **tarjeta final** del vídeo, no como banner fijo (sustituye a la «Firma del vídeo» de la 0.30.1). El texto no cambia.
+
 ## Página web: textos (24-dic-2026, segunda tanda)
 - Lo escrito a mano (Caveat) empieza con mayúscula. Los textos de «Cómo empezó», Mementos y «Mis datos» son de Daniel: no reescribirlos.
 - Cada sección lleva su captura de la web bajo el texto (`landing/uploads/mementos/v3-web-*.webp`, datos inventados).
