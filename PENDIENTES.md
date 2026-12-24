@@ -14,6 +14,8 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
   - Al bajar el reproductor grande, que la barra pequeña aparezca con una animación suave (deslizando), no con un fundido.
   - Que la barra pequeña se pueda quitar deslizándola hacia abajo, con animación: se oculta detrás del menú inferior.
   - Si hay algo en reproducción al quitarla, sale un botón de play en el icono de Podcasts o de Música del menú, según lo que suene. Si no hay nada, desaparece sin más.
+  - Confirmado (24-dic): tocar el play **recupera la barra** (el resto del icono abre la sección); en pausa **también sale** el play.
+- [x] Panel del vídeo (app): no cortarse por abajo, los dos botones en la misma línea y arreglar la miniatura. Hecho en `main`, sin versión ni probar en el móvil.
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
 - [ ] **Exportar** (pedido por Daniel el 24-dic, «todo lo posible»): apartado «Exportar» en **Ajustes**, junto a la copia de seguridad, en app y web (la app, sin necesitar el servidor).
   - Trakt: botón «Subir todo» (historial anterior con fechas, notas y pendientes a la watchlist), sin duplicar lo que ya está; revisar los límites de las cuentas gratuitas.

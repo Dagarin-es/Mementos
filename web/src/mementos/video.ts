@@ -21,7 +21,7 @@ export interface Pedido {
   avance: (parte: number, que: string) => void;
   cancelado: () => boolean;
 }
-export interface Hecho { video: Blob; aviso: string }
+export interface Hecho { video: Blob; aviso: string; miniatura: string }
 
 async function fotos(hojas: HTMLElement, selector: string, ancho: number, tope: number, traer?: Pedido["traer"], maximo = 99) {
   const l: HTMLCanvasElement[] = [];
@@ -297,7 +297,11 @@ export async function hacerVideo(p: Pedido): Promise<Hecho> {
     await salida.cancel().catch(() => {});
     throw e;
   }
+  // Miniatura de la vista previa: sin ella, Android pone un icono gris estirado
+  const primera = tiempos.fichas[0];
+  pintar(g, escena, primera.desde + primera.dura * 0.7);
+  const miniatura = lienzo.toDataURL("image/jpeg", 0.82);
   p.avance(1, "Listo");
   const compatible = codec === "avc" && aac;
-  return { video: new Blob([salida.target.buffer!], { type: "video/mp4" }), aviso: compatible ? "" : "Este navegador no crea el formato que mejor admite Instagram. Si Instagram no lo acepta, prueba desde otro navegador." };
+  return { video: new Blob([salida.target.buffer!], { type: "video/mp4" }), miniatura, aviso: compatible ? "" : "Este navegador no crea el formato que mejor admite Instagram. Si Instagram no lo acepta, prueba desde otro navegador." };
 }

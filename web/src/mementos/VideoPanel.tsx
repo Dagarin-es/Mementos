@@ -59,7 +59,7 @@ export function VideoPanel({ puerto, hojas, titulo, periodo, acento, tinta, recu
   const lista = halladas ?? escuchadas;
   return createPortal(
     <div className="mementos m-panel-fondo" style={{ "--a": acento, "--tinta": tinta } as CSSProperties}>
-      <div className="m-panel" role="dialog" aria-modal="true" aria-label="Vídeo de tus mementos">
+      <div className={`m-panel${hecho && !marcha ? " con-video" : ""}`} role="dialog" aria-modal="true" aria-label="Vídeo de tus mementos">
         <div className="m-panel-cab">
           <b>Vídeo para compartir</b>
           <button type="button" className="m-chip" onClick={cerrar} aria-label="Cerrar">✕</button>
@@ -73,9 +73,9 @@ export function VideoPanel({ puerto, hojas, titulo, periodo, acento, tinta, recu
           </div>
         ) : hecho ? (
           <>
-            <video className="m-previa" src={hecho.url} controls playsInline autoPlay loop />
+            <video className="m-previa" src={hecho.url} poster={hecho.miniatura} controls playsInline autoPlay loop />
             {hecho.aviso && <p className="m-aviso">{hecho.aviso}</p>}
-            {puerto.acciones.map((a) => <button key={a.id} type="button" className="m-boton" onClick={() => entregar(a.id)}>{a.nombre}</button>)}
+            <div className="m-dos">{puerto.acciones.map((a) => <button key={a.id} type="button" className="m-boton" onClick={() => entregar(a.id)}>{a.nombre}</button>)}</div>
             <button type="button" className="m-chip m-otra" onClick={() => { setHecho(null); setNota(""); }}>Cambiar la música</button>
           </>
         ) : (

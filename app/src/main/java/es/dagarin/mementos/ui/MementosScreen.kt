@@ -200,6 +200,7 @@ fun MementosScreen(onSettings: () -> Unit, onCompleta: (Boolean) -> Unit) {
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.mediaPlaybackRequiresUserGesture = false // la vista previa del vídeo arranca sola
                         settings.allowFileAccess = true // carátulas de libros guardadas en el móvil
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true // no se navega a ningún sitio

@@ -37,7 +37,7 @@ const video: PuertoVideo = {
   buscar: (q) => new Promise((ok, mal) => { buscando.set(++n, (l) => (l ? ok(l) : mal(new Error("Sin conexión")))); window.Mementos.buscar(n, q); }),
   // La app sirve la canción en esta dirección, que no sale a internet
   audio: async (id) => { const r = await fetch("https://cancion.mementos/" + encodeURIComponent(id)); if (!r.ok) throw new Error("sin canción"); return r.arrayBuffer(); },
-  acciones: [{ id: "instagram", nombre: "Compartir en Instagram" }, { id: "guardar", nombre: "Guardar vídeo" }],
+  acciones: [{ id: "instagram", nombre: "Instagram" }, { id: "guardar", nombre: "Guardar vídeo" }],
   entregar: async (b, accion) => {
     window.Mementos.videoInicio();
     const TROZO = 750_000;

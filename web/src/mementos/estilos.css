@@ -151,7 +151,13 @@
 .m-progreso { text-align: center; padding: 20px 0; }
 .m-progreso .m-barra { background: #ffffff22; }
 .m-progreso .m-barra i { background: var(--a); }
-.m-previa { display: block; width: min(62%, 240px); aspect-ratio: 9 / 16; height: auto; margin: 0 auto; border-radius: 16px; background: #000; }
+.m-previa { display: block; width: 100%; border-radius: 16px; object-fit: contain; }
+/* Con el vídeo hecho: el panel ocupa el alto y la vista previa se queda con lo que sobre, para que nada se corte */
+.m-panel.con-video { display: flex; flex-direction: column; height: calc(100% - 24px); }
+.m-panel.con-video > * { flex: none; }
+.m-panel.con-video > .m-previa { flex: 1 1 0; min-height: 0; }
+.m-dos { display: flex; gap: 8px; margin-top: 10px; }
+.m-dos .m-boton { flex: 1; min-width: 0; margin: 0; padding-left: 8px; padding-right: 8px; }
 .mementos .m-otra { display: flex; margin: 12px auto 0; }
 /* En la foto y el vídeo la carta se ve por delante (la captura no entiende la cara oculta) */
 .m-captura .m-carta { transform: none !important; transform-style: flat; }
