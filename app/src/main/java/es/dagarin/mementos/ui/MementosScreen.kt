@@ -39,7 +39,8 @@ import org.json.JSONObject
 import java.io.File
 
 /** Lo que la página puede pedir a la app. Solo se carga la página que va dentro de la APK. */
-private class Puente(private val ctx: Context, private val web: WebView, private val scope: CoroutineScope, private val oscuroAhora: Boolean, private val alVer: (Boolean) -> Unit) {
+private class Puente(private val ctx: Context, private val web: WebView, private val scope: CoroutineScope, private val oscuroAhora: Boolean, private val alVer: (Boolean) -> Unit,
+    private val alAtras: (Boolean) -> Unit, private val alAbrir: (String, Long, String) -> Unit) {
     private val datos = MementosDatos(ctx.applicationContext)
 
     @JavascriptInterface fun icono(): String = when (AppIcons.current(ctx)) { "Icon1" -> "1"; "Icon2A" -> "2a"; "Icon2B" -> "2b"; "Icon2C" -> "2c"; else -> "2" }
@@ -82,6 +83,13 @@ private class Puente(private val ctx: Context, private val web: WebView, private
             web.post { web.evaluateJavascript(js, null) }
         }
     }
+
+    // ── Diario ──
+    @JavascriptInterface fun guardarNota(dia: String, texto: String) { ctx.app.notasDia.poner(dia, texto) }
+    /** «Abrir ficha»: un episodio, un podcast o una ficha de series, películas o libros. */
+    @JavascriptInterface fun abrir(tipo: String, id: String, clase: String) { id.toLongOrNull()?.let { n -> web.post { alAbrir(tipo, n, clase) } } }
+    /** Hay algo abierto en el diario: «atrás» lo cierra. */
+    @JavascriptInterface fun atras(si: Boolean) { web.post { alAtras(si) } }
 
     // ── Vídeo ──
     @JavascriptInterface fun hayMusica(): Boolean = ctx.app.musica.hayMusica
@@ -173,7 +181,8 @@ private fun cancionParaVideo(ctx: Context, id: String): WebResourceResponse {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun MementosScreen(onSettings: () -> Unit, onCompleta: (Boolean) -> Unit) {
+fun MementosScreen(onSettings: () -> Unit, onAbrir: (String, Long, String) -> Unit, onCompleta: (Boolean) -> Unit) {
+    var hondo by remember { mutableStateOf(false) }
     var completa by remember { mutableStateOf(false) }
     var pagina by remember { mutableStateOf<WebView?>(null) }
     val ver: (Boolean) -> Unit = { completa = it; onCompleta(it) }
@@ -188,7 +197,7 @@ fun MementosScreen(onSettings: () -> Unit, onCompleta: (Boolean) -> Unit) {
         onDispose { barras?.show(WindowInsetsCompat.Type.systemBars()) }
     }
     DisposableEffect(Unit) { onDispose { onCompleta(false) } }
-    BackHandler(completa) { pagina?.evaluateJavascript("window.mementosAtras()", null) }
+    BackHandler(completa || hondo) { pagina?.evaluateJavascript("window.mementosAtras()", null) }
     val scope = rememberCoroutineScope()
     val oscuro = MaterialTheme.colorScheme.background.luminance() < .5f
     Column(Modifier.fillMaxSize().then(if (completa) Modifier.background(Color(0xFF0B1020)).windowInsetsPadding(WindowInsets.displayCutout) else Modifier.windowInsetsPadding(topOnlyInsets()))) {
@@ -213,7 +222,7 @@ fun MementosScreen(onSettings: () -> Unit, onCompleta: (Boolean) -> Unit) {
                             }
                         }
                         pagina = this
-                        addJavascriptInterface(Puente(c, this, scope, oscuro, ver), "Mementos")
+                        addJavascriptInterface(Puente(c, this, scope, oscuro, ver, { hondo = it }, onAbrir), "Mementos")
                         loadUrl("file:///android_asset/mementos.html")
                     }
                 },

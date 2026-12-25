@@ -100,3 +100,6 @@ Rehecha entera: cuenta por qué nace (varias apps para algo que podía ser una s
 
 ## 0.35.0 (25-dic-2026)
 Mementos cataloga también la música guardada en el móvil (solo lectura), mezclada con la del servidor, con playlists propias. Podcasts y música tienen colas separadas. El corazón de una canción es nota 8.
+
+## 25-dic-2026 — 0.36.0
+- Diario unificado dentro de Mementos: Agenda · Álbum · Resumen, con notas del día y el mes. Es la versión previa a la 1.0.

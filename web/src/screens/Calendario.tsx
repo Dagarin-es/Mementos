@@ -18,7 +18,7 @@ const colorDe = (i: ItemDiario): Color => (i.estado === "visto" ? "verde" : i.es
 const ICONO: Record<Clase, React.ReactNode> = { tv: <Tv />, movie: <Film />, book: <Book />, podcast: <Mic />, musica: <Music /> };
 const NOMBRE: Record<Clase, string> = { tv: "Series", movie: "Películas", book: "Libros", podcast: "Podcasts", musica: "Música" };
 
-function entradas(items: ItemDiario[], estrenos: Estreno[], esc: Escuchas | null): Entrada[] {
+function entradas(items: ItemDiario[], estrenos: Estreno[], esc: Escuchas | null, portadas: Record<string, string> = {}): Entrada[] {
   const out: Entrada[] = [];
   for (const i of items) {
     const color = colorDe(i);
@@ -44,7 +44,7 @@ function entradas(items: ItemDiario[], estrenos: Estreno[], esc: Escuchas | null
     for (const p of esc.podcasts) out.push({ dia: aDia(p.at), clase: "podcast", color: "gris", titulo: p.titulo, detalle: p.podcast, poster: p.imagen });
     const porDia = new Map<string, { n: number; m: Escuchas["musica"][number] }>();
     for (const m of esc.musica) { const k = `${aDia(m.at)}|${m.id}`; const a = porDia.get(k); if (a) a.n++; else porDia.set(k, { n: 1, m }); }
-    for (const [k, { n, m }] of porDia) out.push({ dia: k.split("|")[0], clase: "musica", color: "gris", titulo: m.titulo, detalle: `${m.artista}${n > 1 ? ` · ×${n}` : ""}`, poster: null });
+    for (const [k, { n, m }] of porDia) out.push({ dia: k.split("|")[0], clase: "musica", color: "gris", titulo: m.titulo, detalle: `${m.artista}${n > 1 ? ` · ×${n}` : ""}`, poster: portadas[m.id] ?? null });
   }
   return out;
 }
@@ -67,13 +67,18 @@ export function Calendario({ tipoInicial, onClose, onAbrir }: { tipoInicial: Cla
     api.escuchas().then(setEsc, () => {});
   }, []);
 
-  const todas = useMemo(() => (items ? entradas(items, estrenos, esc) : []), [items, estrenos, esc]);
+  const [mes, setMes] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
+  // Las carátulas de las canciones, del mes que se está viendo
+  const [portadas, setPortadas] = useState<Record<string, string>>({});
+  useEffect(() => {
+    api.caratulasEscuchas(mes.getTime(), new Date(mes.getFullYear(), mes.getMonth() + 1, 1).getTime()).then((p) => setPortadas((v) => ({ ...v, ...p })), () => {});
+  }, [mes]);
+  const todas = useMemo(() => (items ? entradas(items, estrenos, esc, portadas) : []), [items, estrenos, esc, portadas]);
   const visibles = useMemo(() => todas.filter((e) => clases.has(e.clase) && (e.estreno ? proximos : vistas)), [todas, clases, vistas, proximos]);
   const sinFecha = useMemo(() => visibles.filter((e) => e.dia === ""), [visibles]);
   const porDia = useMemo(() => { const m = new Map<string, Entrada[]>(); for (const e of visibles) if (e.dia) (m.get(e.dia) ?? m.set(e.dia, []).get(e.dia)!).push(e); return m; }, [visibles]);
 
   const hoy = aDia(Date.now());
-  const [mes, setMes] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [dia, setDia] = useState(hoy);
   const mover = (n: number) => setMes((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
   const primero = (mes.getDay() + 6) % 7; // la semana empieza en lunes

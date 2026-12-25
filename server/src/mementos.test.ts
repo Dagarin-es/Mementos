@@ -23,3 +23,13 @@ test("fichas de páginas y de temas de los podcasts", async () => {
   assert.equal(categoriaDeFeed('<channel><itunes:category text="Society &amp; Culture"><itunes:category text="History"/></itunes:category><item><itunes:category text="Sports"/>'), "Society & Culture");
   assert.equal(categoriaDeFeed("<channel><item/>"), "");
 });
+
+test("las notas del día: en cada día gana lo último escrito, también un borrado", async () => {
+  const notas = await import("./notas.js");
+  notas.poner("2026-12-20", "Primera", 1000);
+  assert.deepEqual(notas.unir({ "2026-12-20": { t: "Vieja", at: 500 }, "2026-12-21": { t: "Otra", at: 2000 }, mal: { t: "x", at: 1 } }),
+    { "2026-12-20": { t: "Primera", at: 1000 }, "2026-12-21": { t: "Otra", at: 2000 } });
+  notas.unir({ "2026-12-20": { t: "", at: 3000 } });
+  assert.deepEqual(notas.textos(), { "2026-12-21": "Otra" });
+  assert.deepEqual((await datos(0, Date.now())).notas, { "2026-12-21": "Otra" });
+});

@@ -3,11 +3,13 @@
 import { createRoot } from "react-dom/client";
 import { PantallaMementos, acentoDeIcono } from "./Pantalla";
 import type { Datos } from "./calculo";
+import type { PuertoDiario } from "./Diario";
 import type { CancionV, PuertoVideo } from "./VideoPanel";
 
 declare global {
   interface Window {
     Mementos: { pedir(id: number, desde: string, hasta: string): void; compartir(png: string): void; icono(): string; oscuro(): boolean; nombre(): string; imagen(url: string): string;
+      guardarNota(dia: string, texto: string): void; abrir(tipo: string, id: string, clase: string): void; atras(si: boolean): void;
       hayMusica(): boolean; buscar(id: number, q: string): void; videoInicio(): void; videoTrozo(b64: string): boolean; videoFin(accion: string): string; historia(abierta: boolean): void };
     mementosAtras(): void;
     mementosBusqueda(id: number, canciones: CancionV[] | null): void;
@@ -47,7 +49,12 @@ const video: PuertoVideo = {
 };
 
 document.documentElement.classList.toggle("dark", window.Mementos.oscuro());
+const diario: PuertoDiario = {
+  guardarNota: (dia, texto) => window.Mementos.guardarNota(dia, texto),
+  abrir: (d) => window.Mementos.abrir(d.tipo, String(d.id), d.clase),
+  hondo: (si) => window.Mementos.atras(si),
+};
 createRoot(document.getElementById("root")!).render(
   <PantallaMementos alVer={(v) => window.Mementos.historia(v)} fuente={fuente} acento={acentoDeIcono(window.Mementos.icono())} compartir={(png) => window.Mementos.compartir(png)}
-    nombre={window.Mementos.nombre()} video={video} traer={async (url) => window.Mementos.imagen(url) || false} />,
+    nombre={window.Mementos.nombre()} video={video} diario={diario} traer={async (url) => window.Mementos.imagen(url) || false} />,
 );

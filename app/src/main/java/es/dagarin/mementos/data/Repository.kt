@@ -22,6 +22,8 @@ import java.util.concurrent.atomic.AtomicInteger
 data class ImportResult(val added: Int, val existing: Int, val failed: List<String>)
 
 class Repository(private val context: Context, val dao: MementosDao, val http: OkHttpClient, val ajustes: Ajustes) {
+    val notasDia get() = (context.applicationContext as es.dagarin.mementos.MementosApp).notasDia
+
 
     /** El episodio que suena ahora (lo pone el servicio de reproducción): su descarga nunca se borra. */
     @Volatile var playingId: Long? = null

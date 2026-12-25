@@ -346,3 +346,11 @@ Dos entregas por versión, con el mismo número:
 - **Corazón en canciones** = nota 8; quitar = sin nota.
 - Android Auto: fila «Añadir a la cola» en álbumes y playlists; tocar canción añade; `TintableAttributionIcon`.
 - Barra de progreso convirtiendo: `estimateContentLength=true` + salto por tasa constante. **Sin confirmar.**
+
+## Hecho en la 0.36.0 (25-dic-2026)
+- **Diario de Mementos**: pestañas Agenda · Álbum · Resumen (diseño en `diseno/diario/`). Una sola pieza React para app y web: `web/src/mementos/diario.ts` (qué pasó cada día, con pruebas en `web/test/diario.test.ts`) y `Diario.tsx` + `diario.css`. Sale de los mismos datos que el Resumen; se leen 2 meses y «Ver meses anteriores» amplía (6, 24, todo). Las horas de series y películas salen de la duración de TMDB; sin ella se cuentan veces.
+- Al mes se llega tocando la fecha del Álbum o el calendario de un día de la Agenda. El corcho se pone y quita con el botón del tablero (junto a las pestañas) y se recuerda en cada dispositivo.
+- **Notas del día**: `data/NotasDia.kt` (`notas-dia.json`) y tabla `day_notes` (`server/src/notas.ts`, `/api/notas`). En cada día gana la última escrita; texto vacío = borrada. Van en la copia (`notas`).
+- Puente de la app: `guardarNota`, `abrir(tipo,id,clase)`, `atras(si)`.
+- Calendario: las canciones llevan carátula (`MementosDatos.caratulas`, `/api/escuchas`). Nunca la habían tenido.
+- Pendiente de confirmar por Daniel: qué hacer con las canciones locales borradas.

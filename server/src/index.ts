@@ -22,6 +22,7 @@ import * as trakt from "./trakt.js";
 import * as jellyfin from "./jellyfin.js";
 import * as libros from "./libros.js";
 import * as mementos from "./mementos.js";
+import * as notas from "./notas.js";
 import * as sync from "./sync.js";
 import * as cola from "./cola.js";
 
@@ -374,6 +375,9 @@ app.get("/api/tmdb/tv/:id/temporada/:t/capitulo/:e", async (req) => {
   return envolver(() => diario.capitulo(Number(p.id), Number(p.t), Number(p.e)));
 });
 // Lo escuchado (podcasts enteros y reproducciones de música con fecha) para el calendario
+app.put("/api/notas/:dia", async (req) => envolver(async () => notas.poner((req.params as { dia: string }).dia, String(body<{ texto?: unknown }>(req).texto ?? ""))));
+app.post("/api/notas", async (req, reply) => { reply.header("Cache-Control", "no-store"); return notas.unir(body<{ notas?: unknown }>(req).notas); });
+
 app.get("/api/escuchas", async (req) => {
   const q = req.query as Record<string, string>;
   const desde = Number(q.desde) || 1; // todo: el historial importado puede tener muchos años
@@ -381,6 +385,13 @@ app.get("/api/escuchas", async (req) => {
     FROM episodes e JOIN podcasts p ON p.id = e.podcast_id WHERE e.listened_at >= ? ORDER BY e.listened_at`).all(desde);
   const musica = db.prepare("SELECT CASE WHEN song_id LIKE 'nd:%' THEN substr(song_id, 4) ELSE song_id END AS id, title AS titulo, artist AS artista, album, at FROM music_listens WHERE at >= ? ORDER BY at").all(desde);
   return { podcasts, musica };
+});
+// Las carátulas de lo que sonó en un tramo (el mes que se ve en el calendario): { id de canción: dirección }
+app.get("/api/escuchas/caratulas", async (req) => {
+  const q = req.query as Record<string, string>;
+  const musica = db.prepare("SELECT CASE WHEN song_id LIKE 'nd:%' THEN substr(song_id, 4) ELSE song_id END AS id, artist AS artista, album FROM music_listens WHERE at >= ? AND at < ? ORDER BY at DESC")
+    .all(Number(q.desde) || 0, Number(q.hasta) || 0) as { id: string; artista: string; album: string }[];
+  return Object.fromEntries(await mementos.caratulas(musica).catch(() => new Map<string, string>()));
 });
 app.get("/api/copia/auto", async () => copiaauto.ajustes());
 app.put("/api/copia/auto", async (req) => envolver(async () => copiaauto.guardar(body<Record<string, unknown>>(req))));

@@ -86,6 +86,8 @@ const MIGRATIONS: string[] = [
   `CREATE TABLE extra (clave TEXT PRIMARY KEY, json TEXT NOT NULL, at INTEGER NOT NULL);`,
   // 0.30: cuánto se escuchó de verdad (historial importado de Spotify).
   `ALTER TABLE music_listens ADD COLUMN ms INTEGER NOT NULL DEFAULT 0;`,
+  // 0.36: la nota escrita de cada día (diario de Mementos). Texto vacío = borrada; `at` decide quién manda al sincronizar.
+  `CREATE TABLE day_notes (dia TEXT PRIMARY KEY, texto TEXT NOT NULL, at INTEGER NOT NULL);`,
 ];
 
 const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;

@@ -57,6 +57,7 @@ object Backup {
                     .put("revistas", JSONArray(m.volverAVer)).put("autor", m.autor).put("extId", m.extId)
             }))
             .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).map { l -> JSONObject().put("id", l.songId).put("title", l.titulo).put("artist", l.artista).put("at", l.at).put("album", l.album).put("ms", l.ms) }))
+            .put("notas", repo.notasDia.todas())
             .put("playlistsMovil", JSONArray(dao.localLists().map { JSONObject().put("nombre", it.nombre).put("canciones", JSONArray(it.cancionesJson)).put("cambiado", it.updatedAt) }))
             .put("miOrden", JSONArray(a.ordenManual.value.mapNotNull { id ->
                 val ep = dao.episode(id) ?: return@mapNotNull null
@@ -171,6 +172,7 @@ object Backup {
                 dao.ponerLocalList(LocalList(nombre = nombre, cancionesJson = o.optJSONArray("canciones")?.toString() ?: "[]", updatedAt = o.optLong("cambiado")))
             }
         }
+        root.optJSONObject("notas")?.let { repo.notasDia.unir(it) }
         // 5) «Mi orden» y ajustes
         val mo = root.optJSONArray("miOrden")
         if (mo != null && mo.length() > 0) repo.ajustes.setOrdenManual((0 until mo.length()).mapNotNull { i -> ep(mo.getJSONObject(i))?.id })

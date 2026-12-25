@@ -1,4 +1,5 @@
 // Repositorio: podcasts, episodios, listas. Todo pasa por aquí (igual que Repository.kt en la app).
+import * as notasDia from "./notas.js";
 import * as diario from "./diario.js";
 import { db, tx } from "./db.js";
 import { parseFeed, parseChapters, type Chapter, type ParsedFeed } from "./feed.js";
@@ -381,6 +382,8 @@ export function exportBackup() {
     })),
     // 0.19: cada escucha de música con su fecha
     musicaEscuchas: db.prepare("SELECT song_id AS id, title, artist, album, at, ms FROM music_listens ORDER BY at").all(),
+    // 0.36: la nota escrita de cada día
+    notas: notasDia.todas(),
   };
 }
 const lists_ = lists;
@@ -449,5 +452,6 @@ export async function importBackup(b: ReturnType<typeof exportBackup> | Record<s
       }
     }
   });
+  notasDia.unir(o.notas);
   return { podcasts: ids.size, episodios: restored, fallidos: failed };
 }

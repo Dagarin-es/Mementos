@@ -1,5 +1,21 @@
 # Cambios
 
+## 0.36.0 — 2026-12-25
+
+### El diario de Mementos (app y web)
+- La sección Mementos tiene tres pestañas: **Agenda**, **Álbum** y **Resumen** (lo de siempre).
+- **Agenda**: lo que viste, escuchaste y leíste, día a día, con filtros por tipo.
+- **Álbum**: las fotos de cada día, que se pegan una a una. Desliza o usa las flechas para cambiar de día. Con el botón del tablero pones o quitas el **corcho**.
+- **Mi nota del día**: una nota escrita por ti en cada día. Se sincroniza y entra en la copia de seguridad.
+- **El mes**: toca la fecha del Álbum o el calendario de un día de la Agenda. Iconos de lo que hubo cada día, horas del mes, media, racha y barras por tipo.
+- Al tocar un elemento se ve y se puede **abrir su ficha**.
+
+### Arreglos
+- El calendario enseña las **carátulas de las canciones** (antes salía un hueco gris).
+- Web: la ventana de valorar ya no tiene barra de desplazamiento.
+- «Añadir a una playlist» rediseñada, con botones de cristal.
+- El muñeco que ordena la música es más pequeño y no tiene recuadro.
+
 ## 0.35.0 — 2026-12-25
 
 ### Música del móvil

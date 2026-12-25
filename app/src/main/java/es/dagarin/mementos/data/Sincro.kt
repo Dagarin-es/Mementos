@@ -105,6 +105,15 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
     // ── Claves de consulta (TMDB y Google Books): viajan entre la app y el servidor. Las contraseñas, no ──
     private fun peticion(url: String) = Request.Builder().url(url).header("Cookie", "mementos_sesion=${ajustes.sincroToken}").header("x-mementos", "1")
 
+    /** Las notas del diario: se mandan y vuelven juntadas (en cada día gana lo último escrito). */
+    private fun sincronizarNotas(b: String) {
+        runCatching {
+            val notas = repo.notasDia
+            val req = peticion("$b/api/notas").post(JSONObject().put("notas", notas.todas()).toString().toRequestBody(tipoJson)).build()
+            cli.newCall(req).execute().use { r -> if (r.isSuccessful) notas.unir(JSONObject(r.body!!.string())) }
+        }
+    }
+
     private fun sincronizarClaves(b: String) {
         runCatching {
             val j = cli.newCall(peticion("$b/api/claves").build()).execute().use { r -> if (!r.isSuccessful) return; JSONObject(r.body!!.string()) }
@@ -223,6 +232,7 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
     private suspend fun hacer() {
         val b = base(ajustes.sincroUrlCasa, ajustes.sincroUrlFuera)
         sincronizarClaves(b)
+        sincronizarNotas(b)
         subirPortadas(b)
         val f = foto()
         val peticion = JSONObject().put("dispositivo", ajustes.sincroDispositivo).put("rev", ajustes.sincroRev).put("estado", f.json)

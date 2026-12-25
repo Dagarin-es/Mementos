@@ -12,8 +12,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -68,21 +68,17 @@ fun MunecoOrdenando(modifier: Modifier = Modifier) {
     if (p == null) escondido = false
     AnimatedVisibility(p != null && !escondido, modifier, enter = fadeIn(), exit = fadeOut()) {
         val ahora = p ?: return@AnimatedVisibility
-        val forma = RoundedCornerShape(22.dp)
         val cs = MaterialTheme.colorScheme
-        Column(
-            Modifier.width(168.dp).shadow(14.dp, forma).background(cs.surfaceContainer.copy(alpha = .95f), forma).clip(forma).padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Estanteria(Modifier.size(148.dp, 100.dp))
-            Row(Modifier.width(148.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Ordenando tu música", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text("${ahora.hechas} de ${ahora.total}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                }
-                Icon(Icons.Default.Close, "Esconder", Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { escondido = true }.padding(5.dp), tint = cs.onSurfaceVariant)
+        // Sin recuadro: el muñeco va suelto sobre lo que haya debajo; al texto le basta un halo del color del fondo
+        val halo = Shadow(cs.background, blurRadius = 10f)
+        Column(Modifier.width(108.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box {
+                Estanteria(Modifier.size(104.dp, 70.dp))
+                Icon(Icons.Default.Close, "Esconder", Modifier.align(Alignment.TopStart).size(22.dp).clip(RoundedCornerShape(11.dp))
+                    .background(cs.surfaceContainer.copy(alpha = .7f)).clickable { escondido = true }.padding(4.dp), tint = cs.onSurfaceVariant)
             }
-            LinearProgressIndicator(progress = { if (ahora.total > 0) ahora.hechas / ahora.total.toFloat() else 0f }, modifier = Modifier.width(148.dp).padding(top = 4.dp))
+            Text("Ordenando ${ahora.hechas} de ${ahora.total}", style = MaterialTheme.typography.labelSmall.copy(shadow = halo), fontWeight = FontWeight.Bold, maxLines = 1)
+            LinearProgressIndicator(progress = { if (ahora.total > 0) ahora.hechas / ahora.total.toFloat() else 0f }, modifier = Modifier.width(96.dp).padding(top = 3.dp))
         }
     }
 }

@@ -155,13 +155,13 @@ function AnadirALista({ canciones, onClose }: { canciones: Cancion[]; onClose: (
   const poner = (l: ListaM) => api.sub("updatePlaylist", { playlistId: l.id, songIdToAdd: ids }).then(() => hecho(`Añadido a «${l.nombre}»`), (e) => notify(e.message));
   const crear = () => nueva.trim() && api.sub("createPlaylist", { name: nueva.trim(), songId: ids }).then(() => hecho(`Playlist «${nueva.trim()}» creada`), (e) => notify(e.message));
   return (
-    <Modal title="Añadir a una playlist" onClose={onClose}>
+    <Modal title="Añadir a una playlist" className="info-modal anadir-modal" onClose={onClose} actions={<button className="glass-btn glass pill" onClick={onClose}>Cancelar</button>}>
       <div className="anadir-lista">
         <form onSubmit={(e) => { e.preventDefault(); crear(); }} className="anadir-nueva">
           <input value={nueva} onChange={(e) => setNueva(e.target.value)} placeholder="Nueva playlist…" aria-label="Nombre de la nueva playlist" />
           <button className="glass-btn glass pill" disabled={!nueva.trim()}>Crear</button>
         </form>
-        <Estado c={c}>{(l) => <ul className="musica-lista">{l.map((x) => <li key={x.id}><button className="musica-fila" onClick={() => poner(x)}><span className="musica-textos"><strong>{x.nombre}</strong><span className="muted small">{nCanciones(x.canciones)}</span></span></button></li>)}</ul>}</Estado>
+        <Estado c={c}>{(l) => <ul className="anadir-listas">{l.map((x) => <li key={x.id}><button type="button" className="glass" onClick={() => poner(x)}><span className="musica-textos"><strong>{x.nombre}</strong><span className="muted small">{nCanciones(x.canciones)}</span></span><b aria-hidden="true">+</b></button></li>)}</ul>}</Estado>
       </div>
     </Modal>
   );

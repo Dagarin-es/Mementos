@@ -145,6 +145,7 @@ export const api = {
   progreso: (id: number, posicion_ms: number, escuchado?: boolean, keepalive = false, extra: { escuchado_ms?: number; terminado?: boolean } = {}) =>
     call("PUT", `/api/episodios/${id}/progreso`, { posicion_ms, escuchado, ...extra }, { keepalive }),
   estadisticas: () => call<Estadisticas>("GET", "/api/estadisticas"),
+  ponerNota: (dia: string, texto: string) => call("PUT", `/api/notas/${dia}`, { texto }),
   mementos: (desde: number, hasta: number) => call<Datos>("GET", `/api/mementos/datos?desde=${desde}&hasta=${hasta}`),
   musica: () => call<MusicaCfg & { tienePassword: boolean }>("GET", "/api/musica"),
   guardarMusica: (c: MusicaCfg & { password?: string }) => call<MusicaCfg & { tienePassword: boolean }>("PUT", "/api/musica", c),
@@ -176,6 +177,7 @@ export const api = {
   capitulo: (id: number, t: number, e: number) => call<CapituloInfo>("GET", `/api/tmdb/tv/${id}/temporada/${t}/capitulo/${e}`),
   estrenos: () => call<Estreno[]>("GET", "/api/diario/estrenos"),
   escuchas: () => call<Escuchas>("GET", "/api/escuchas"),
+  caratulasEscuchas: (desde: number, hasta: number) => call<Record<string, string>>("GET", `/api/escuchas/caratulas?desde=${desde}&hasta=${hasta}`),
   traktSubirTodo: () => call<SubidaTrakt>("POST", "/api/exportar/trakt", {}),
   traktSubida: () => call<SubidaTrakt>("GET", "/api/exportar/trakt/estado"),
   copiaAuto: () => call<AjustesCopia>("GET", "/api/copia/auto"),

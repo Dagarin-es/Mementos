@@ -35,6 +35,8 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
     lateinit var trakt: es.dagarin.mementos.data.TraktApi
     lateinit var jellyfin: es.dagarin.mementos.data.JellyfinApi
         private set
+    /** La nota escrita de cada día (diario de Mementos). */
+    val notasDia by lazy { es.dagarin.mementos.data.NotasDia(filesDir) }
     lateinit var sincro: es.dagarin.mementos.data.SincroApi
         private set
 

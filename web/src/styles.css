@@ -584,9 +584,15 @@ button.pill-strong { border-radius: 999px; padding: 0 1.2rem; }
 
 /* ───── 0.12: edición de playlists, añadir, info ───── */
 .musica-edicion { display: flex; gap: .1rem; }
-.anadir-lista { display: grid; gap: .8rem; min-width: min(22rem, 80vw); max-height: 60vh; overflow: auto; }
-.anadir-nueva { display: flex; gap: .5rem; }
-.anadir-nueva input { flex: 1; min-width: 0; }
+.anadir-lista { display: grid; gap: .8rem; min-width: 0; padding: 2px; }
+.anadir-nueva { display: flex; gap: .5rem; align-items: center; }
+.anadir-nueva input { flex: 1; min-width: 0; border-radius: 999px; padding-left: 1rem; min-height: 40px; }
+.anadir-nueva .glass-btn, .modal.anadir-modal .modal-actions .glass-btn { min-height: 40px; background-color: var(--glass-tint); }
+.anadir-listas { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.anadir-listas button { display: flex; align-items: center; gap: .8rem; width: 100%; text-align: left; border-radius: 18px; padding: .6rem 1rem; height: auto; }
+.anadir-listas .musica-textos { flex: 1; min-width: 0; display: grid; }
+.anadir-listas b { font-size: 1.4rem; font-weight: 400; color: var(--accent-text); }
+.modal.anadir-modal { width: min(440px, 92vw); }
 .info-cancion { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .glass-btn.danger { color: var(--danger, #dc2626); }
 .glass-btn.is-on { background: var(--elegido, rgb(255 255 255 / .6)); }
@@ -936,3 +942,6 @@ html.dark .cal-pildora .cal-tog.on { background: var(--accent); }
 .exportar-fila { display: flex; align-items: center; gap: .8rem; margin: .5rem 0; }
 .exportar-fila > div { flex: 1; min-width: 0; }
 .exportar-fila p { margin: .15rem 0 0; }
+
+/* Valorar desde el reproductor: el número que sale bajo la estrella no necesita barra de desplazamiento */
+.modal.nota-modal .modal-body { overflow: visible; max-height: none; padding-bottom: .4rem; }

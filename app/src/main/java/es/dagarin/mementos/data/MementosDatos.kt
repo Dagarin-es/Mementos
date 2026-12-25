@@ -95,6 +95,35 @@ class MementosDatos(private val ctx: Context) {
         JSONObject().put("c", m?.groupValues?.get(1)?.replace("&amp;", "&")?.trim().orEmpty())
     }?.optString("c").orEmpty()
 
+    /** Carátula de cada canción escuchada (para el calendario): la del móvil, la apuntada, la del servidor de música o, en Spotify, la del disco. */
+    suspend fun caratulas(escuchas: List<MusicListen>): Map<String, String> = withContext(Dispatchers.IO) {
+        val unicas = escuchas.distinctBy { it.songId }
+        val apuntadas = unicas.map { it.songId }.chunked(500).flatMap { app.repo.dao.musicSongs(it) }.associateBy { it.id }
+        val permiso = Semaphore(4)
+        val apple = java.util.concurrent.atomic.AtomicInteger(6)
+        val fallos = java.util.concurrent.atomic.AtomicInteger(0)
+        val salida = coroutineScope {
+            unicas.take(200).map { m ->
+                async {
+                    permiso.withPermit {
+                        val id = m.songId
+                        val arte: String? = when {
+                            esDelMovil(id) -> app.local.indice.value.porId[id]?.let { app.local.cancion(it).caratula }?.let { app.musica.caratula(it, 300) }
+                            id.startsWith("sp:") -> if (m.album.isBlank()) null else disco(m.artista, m.album, apple)?.optString("caratula")?.ifBlank { null }
+                                ?.let { if (it.startsWith("sub:")) app.musica.caratula(it.removePrefix("sub:"), 300) else it }
+                            else -> (apuntadas[id]?.caratula
+                                ?: (if (app.ajustes.musica.configurado && fallos.get() < 8) cancion(id).also { if (it == null) fallos.incrementAndGet() } else synchronized(guardado) { guardado.optJSONObject("cancion:$id") })
+                                    ?.optString("caratula")?.ifBlank { null })?.let { app.musica.caratula(it, 300) }
+                        }
+                        id to arte
+                    }
+                }
+            }.awaitAll()
+        }
+        synchronized(guardado) { runCatching { fichero.writeText(guardado.toString()) } }
+        salida.mapNotNull { (id, a) -> a?.let { id to it } }.toMap()
+    }
+
     suspend fun datos(desde: Long, hasta: Long): String = withContext(Dispatchers.IO) {
         val dao = app.repo.dao
         fun en(t: Long) = t in desde until hasta
@@ -105,7 +134,7 @@ class MementosDatos(private val ctx: Context) {
         for (c in dao.allCompletions()) {
             val e = dao.episode(c.episodeId) ?: continue
             val p = porId[e.podcastId] ?: continue
-            terminados.put(JSONObject().put("feed", p.feedUrl).put("titulo", e.title).put("at", c.at).put("publicado", e.pubDate).put("imagen", e.imageUrl ?: JSONObject.NULL))
+            terminados.put(JSONObject().put("epId", c.episodeId).put("feed", p.feedUrl).put("titulo", e.title).put("at", c.at).put("publicado", e.pubDate).put("imagen", e.imageUrl ?: JSONObject.NULL))
         }
         val escucha = JSONArray()
         for (t in dao.allListenTime()) {
@@ -141,7 +170,7 @@ class MementosDatos(private val ctx: Context) {
         val fichas = JSONArray(diario.map { m ->
             val o = extras[m.id] ?: JSONObject()
             val poster = m.poster?.let { if (it.startsWith("/")) "file://$it" else it }
-            o.put("tipo", m.tipo).put("titulo", m.titulo).put("anio", m.anio).put("poster", poster ?: JSONObject.NULL).put("estado", m.estado).put("nota", m.nota)
+            o.put("id", m.id).put("tipo", m.tipo).put("titulo", m.titulo).put("anio", m.anio).put("poster", poster ?: JSONObject.NULL).put("estado", m.estado).put("nota", m.nota)
                 .put("vistoEn", m.vistoEn).put("epsFechas", JSONObject(m.fechas.mapValues { it.value })).put("revistas", JSONArray(m.volverAVer)).put("autor", m.autor)
                 .put("estreno", m.estreno).put("updatedAt", m.updatedAt)
             paginas[m.id]?.takeIf { it > 0 }?.let { o.put("paginas", it) }
@@ -190,8 +219,9 @@ class MementosDatos(private val ctx: Context) {
 
         synchronized(guardado) { runCatching { fichero.writeText(guardado.toString()) } }
         JSONObject()
-            .put("podcasts", JSONArray(pods.map { JSONObject().put("feed", it.feedUrl).put("titulo", it.title).put("imagen", it.imageUrl ?: JSONObject.NULL).put("categoria", temas[it.feedUrl].orEmpty()) }))
+            .put("podcasts", JSONArray(pods.map { JSONObject().put("id", it.id).put("feed", it.feedUrl).put("titulo", it.title).put("imagen", it.imageUrl ?: JSONObject.NULL).put("categoria", temas[it.feedUrl].orEmpty()) }))
             .put("terminados", terminados).put("escucha", escucha).put("musica", musica).put("fichas", fichas)
+            .put("notas", app.notasDia.textos())
             .toString()
     }
 }

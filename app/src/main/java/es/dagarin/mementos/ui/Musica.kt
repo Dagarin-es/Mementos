@@ -196,35 +196,38 @@ private fun AnadirAListaDialog(canciones: List<Cancion>, onClose: () -> Unit) {
     fun hacer(texto: String, trabajo: suspend () -> Unit) = scope.launch {
         try { trabajo(); aviso(ctx, texto); onClose() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { aviso(ctx, e.message ?: "No se pudo") }
     }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Añadir a una playlist") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(nueva, { nueva = it }, Modifier.weight(1f), singleLine = true, placeholder = { Text("Nueva playlist…") })
-                    Button(enabled = nueva.isNotBlank(), onClick = { hacer("Playlist «${nueva.trim()}» creada") { if (enServidor) api.crearLista(nueva.trim(), ids) else api.crearListaMovil(nueva.trim(), canciones) } }) { Text("Crear") }
-                }
-                if (soloServidor) Segmented(listOf(Segmento("En el móvil"), Segmento("En el servidor")), if (enServidor) 1 else 0, { enServidor = it == 1 }, Modifier.fillMaxWidth())
-                Estado(c) { l ->
-                    LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                        items(l.filter { soloServidor || MusicaLocal.esListaDelMovil(it.id) }, key = { it.id }) { x ->
-                            val movil = MusicaLocal.esListaDelMovil(x.id)
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { hacer("Añadido a «${x.nombre}»") { if (movil) api.anadirAListaMovil(x.id, canciones) else api.anadirALista(x.id, ids) } }.padding(vertical = 10.dp, horizontal = 4.dp)) {
+    PanelDialog("Añadir a una playlist", onClose) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(nueva, { nueva = it }, Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(50), placeholder = { Text("Nueva playlist…") })
+                BotonCristal("Crear", enabled = nueva.isNotBlank()) { hacer("Playlist «${nueva.trim()}» creada") { if (enServidor) api.crearLista(nueva.trim(), ids) else api.crearListaMovil(nueva.trim(), canciones) } }
+            }
+            if (soloServidor) Segmented(listOf(Segmento("En el móvil"), Segmento("En el servidor")), if (enServidor) 1 else 0, { enServidor = it == 1 }, Modifier.fillMaxWidth())
+            Estado(c) { l ->
+                // El panel ya se desplaza: aquí van todas seguidas
+                Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    l.filter { soloServidor || MusicaLocal.esListaDelMovil(it.id) }.forEach { x ->
+                        val movil = MusicaLocal.esListaDelMovil(x.id)
+                        Row(
+                            Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), elevation = false).clip(RoundedCornerShape(18.dp))
+                                .clickable { hacer("Añadido a «${x.nombre}»") { if (movil) api.anadirAListaMovil(x.id, canciones) else api.anadirALista(x.id, ids) } }
+                                .padding(vertical = 10.dp, horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (movil) IconoMovil()
                                     Text(x.nombre, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Text(songsN(x.canciones), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
+                            Icon(Icons.Default.Add, null, Modifier.size(22.dp), tint = LocalAcentoTexto.current)
                         }
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },
-    )
+        }
+    }
 }
 
 @Composable

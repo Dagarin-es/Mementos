@@ -3,6 +3,8 @@ import { api } from "../api";
 import type { PuertoVideo } from "../mementos/VideoPanel";
 import { PantallaMementos, acentoDeIcono } from "../mementos/Pantalla";
 import { useTema } from "../theme";
+import type { PuertoDiario } from "../mementos/Diario";
+import { abrirVistaPrevia } from "../VistaPrevia";
 
 /** Comparte la imagen si el navegador sabe; si no, la descarga. */
 async function compartir(png: string) {
@@ -61,5 +63,16 @@ export function Mementos({ user }: { user: string }) {
     ],
     entregar: entregarVideo,
   }), [hayMusica]);
-  return <PantallaMementos fuente={api.mementos} acento={acentoDeIcono(tema.icono)} compartir={compartir} nombre={user} traer={traer} video={video} />;
+  const diario = useMemo<PuertoDiario>(() => ({
+    guardarNota: (dia, texto) => { void api.ponerNota(dia, texto).catch(() => {}); },
+    abrir: (d) => {
+      if (d.tipo === "episodio") void api.episodio(d.id).then((e) => abrirVistaPrevia(e)).catch(() => {});
+      else if (d.tipo === "podcast") location.hash = `#/podcast/${d.id}`;
+      else {
+        try { sessionStorage.setItem("abrirDiario", String(d.id)); } catch { /* sin almacenamiento */ }
+        location.hash = d.clase === "s" ? "#/series" : d.clase === "l" ? "#/libros" : "#/peliculas";
+      }
+    },
+  }), []);
+  return <PantallaMementos diario={diario} fuente={api.mementos} acento={acentoDeIcono(tema.icono)} compartir={compartir} nombre={user} traer={traer} video={video} />;
 }

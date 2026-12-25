@@ -9,6 +9,8 @@ export const QUES: { id: Que; nombre: string }[] = [
 
 export interface Ficha {
   tipo: "tv" | "movie" | "book"; titulo: string; anio: number; poster: string | null; estado: string; nota: number;
+  /** Para abrir la ficha desde el diario. */
+  id?: number;
   vistoEn: number; epsFechas: Record<string, number>; revistas: number[]; autor: string; estreno: string; updatedAt: number;
   /** Datos de TMDB (pueden faltar). duracion = minutos de la peli o de un capítulo. */
   generos?: string[]; duracion?: number; reparto?: string[]; presupuesto?: number; recaudacion?: number; tituloOriginal?: string;
@@ -19,11 +21,13 @@ export interface Ficha {
 }
 export interface Datos {
   /** `categoria` = la que declara el propio podcast en su feed (en inglés, lista de Apple). */
-  podcasts: { feed: string; titulo: string; imagen: string | null; categoria?: string }[];
-  terminados: { feed: string; titulo: string; at: number; publicado: number; imagen: string | null }[];
+  podcasts: { id?: number; feed: string; titulo: string; imagen: string | null; categoria?: string }[];
+  terminados: { epId?: number; feed: string; titulo: string; at: number; publicado: number; imagen: string | null }[];
   escucha: { feed: string; dia: string; ms: number }[];
   musica: { id?: string; titulo: string; artista: string; album: string; genero: string; caratula: string | null; at: number; segundos: number }[];
   fichas: Ficha[];
+  /** La nota escrita de cada día («AAAA-MM-DD» → texto). */
+  notas?: Record<string, string>;
 }
 
 export type Arte = "planeta" | "campo" | "onda" | "disco" | "libro" | "duna" | "silo";

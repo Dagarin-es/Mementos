@@ -148,7 +148,7 @@ export function PlayerBar() {
         </div>
       </footer>
       {nota && (
-        <Modal title={miNota > 0 ? `Tu nota (${notaTxt(miNota)})` : "Tu nota"} onClose={() => setNota(false)}>
+        <Modal className="sleep-dialog nota-modal" actions={<button className="glass-btn glass pill" onClick={() => setNota(false)}>Cerrar</button>} title={miNota > 0 ? `Tu nota (${notaTxt(miNota)})` : "Tu nota"} onClose={() => setNota(false)}>
           <p className="muted">{s.episode.title}</p>
           <Estrellas valor={miNota} onChange={valorar} size={26} />
         </Modal>

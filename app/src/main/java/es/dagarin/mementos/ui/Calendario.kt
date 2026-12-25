@@ -85,6 +85,14 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
         podcasts = runCatching { app.repo.dao.escuchasPodcastDesde(1) }.getOrDefault(emptyList())
         musica = runCatching { app.repo.dao.musicListensDesde(1).map { it.copy(songId = it.songId.removePrefix("nd:")) } }.getOrDefault(emptyList())
     }
+    // Carátulas de lo que sonó, solo del mes que se está viendo
+    var portadasMusica by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(mes, musica) {
+        val desde = mes.atDay(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val hasta = mes.plusMonths(1).atDay(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val delMesSonado = musica.filter { it.at in desde until hasta }
+        if (delMesSonado.isNotEmpty()) portadasMusica = portadasMusica + runCatching { es.dagarin.mementos.data.MementosDatos(ctx.applicationContext).caratulas(delMesSonado) }.getOrDefault(emptyMap())
+    }
     // Próximos estrenos: series que sigues (viendo o vistas, no dejadas) con próximo capítulo, y lo pendiente con fecha futura.
     // Si el capítulo aún no trae día se usa el de estreno previsto de su temporada; si no hay ninguno, sale en «Sin fecha» (fecha vacía).
     LaunchedEffect(items.size) {
@@ -110,7 +118,7 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
     }
 
     fun ent(e: Estreno) = Ent(e.tipo, e.titulo, e.detalle, e.poster, AMBAR, items.firstOrNull { it.tmdbId == e.tmdbId && it.tipo == e.tipo }?.id, 0, true, e.tmdbId)
-    val porDia = remember(items, podcasts, musica, estrenos, tipos, vistas, proximos) {
+    val porDia = remember(items, podcasts, musica, portadasMusica, estrenos, tipos, vistas, proximos) {
         val out = mutableMapOf<LocalDate, MutableList<Ent>>()
         fun meter(ms: Long, e: Ent) { if (ms > 0) out.getOrPut(dia(ms)) { mutableListOf() }.add(e) }
         if (vistas) {
@@ -130,7 +138,7 @@ fun CalendarioUnico(inicial: Set<String>, onDismiss: () -> Unit, onAbrirDiario: 
                 m.volverAVer.forEach { meter(it, Ent(m.tipo, m.titulo, "Vuelta a ver", m.poster, color, m.id, m.nota)) }
             }
             if ("pod" in tipos) podcasts.forEach { meter(it.at, Ent("pod", it.titulo, it.podcast, it.imagen, GRIS, null)) }
-            if ("mus" in tipos) musica.forEach { meter(it.at, Ent("mus", it.titulo, it.artista, null, GRIS, null)) }
+            if ("mus" in tipos) musica.forEach { meter(it.at, Ent("mus", it.titulo, it.artista, portadasMusica[it.songId], GRIS, null)) }
         }
         if (proximos) estrenos.filter { it.tipo in tipos && it.fecha.isNotBlank() }.forEach { e ->
             runCatching { LocalDate.parse(e.fecha.take(10)) }.getOrNull()?.let { d -> out.getOrPut(d) { mutableListOf() }.add(ent(e)) }

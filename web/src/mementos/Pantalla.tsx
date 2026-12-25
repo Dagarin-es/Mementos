@@ -1,5 +1,6 @@
 // La pantalla Mementos: se elige qué y cuándo, y se encadenan las plantillas. La misma en la web y en la app (WebView).
 import { Baul } from "./Baul";
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { QUES, calcular, encadenar, nombrePeriodo, periodo, periodoPorDefecto, type Datos, type Periodo, type Plantilla, type Que, type Resumen, type Tipo } from "./calculo";
 import { Hoja } from "./plantillas";
@@ -10,6 +11,7 @@ import { Portada } from "./Portada";
 import { anecdotas } from "./wiki";
 import { sirve2 } from "./plantillas2";
 import { sirve3 } from "./plantillas3";
+import { Diario, type PuertoDiario } from "./Diario";
 import "@fontsource/fraunces/latin-600-italic.css";
 import "@fontsource/caveat/latin-600.css";
 import "@fontsource/caveat/latin-700.css";
@@ -35,17 +37,22 @@ const CINE = icono("M4 6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5l5 4
 /** De dónde salen los datos: la web pregunta al servidor; la app, a sí misma. */
 export type Fuente = (desde: number, hasta: number) => Promise<Datos>;
 
+type Pestana = "agenda" | "album" | "resumen";
+const PESTANAS: [Pestana, string][] = [["agenda", "Agenda"], ["album", "Álbum"], ["resumen", "Resumen"]];
 const leer = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? "") as T; } catch { return d; } };
 const guardar = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 const isoDia = (ms: number) => { const f = new Date(ms); return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`; };
 const msDia = (s: string) => { const [a, m, d] = s.split("-").map(Number); return new Date(a, m - 1, d).getTime(); };
 
-export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer, video, alVer }: {
-  fuente: Fuente; acento: string; compartir: (png: string) => void; nombre?: string; traer?: (url: string) => Promise<string | false>; video: PuertoVideo;
+export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer, video, alVer, diario }: {
+  diario: PuertoDiario; fuente: Fuente; acento: string; compartir: (png: string) => void; nombre?: string; traer?: (url: string) => Promise<string | false>; video: PuertoVideo;
   /** La app esconde sus menús mientras se ven los mementos. */
   alVer?: (abierto: boolean) => void;
 }) {
   const [conVideo, setConVideo] = useState(false);
+  const [pestana, setPestana] = useState<Pestana>(() => leer<Pestana>("mementos-pestana", "agenda"));
+  const [huecoBoton, setHuecoBoton] = useState<HTMLElement | null>(null);
+  const irAPestana = (p: Pestana) => { setPestana(p); guardar("mementos-pestana", p); };
   const mando = useRef<Mando | null>(null);
   const quien = nombre ? nombre.charAt(0).toUpperCase() + nombre.slice(1) : "";
   const titulo = quien ? `Los Mementos de ${quien}` : "Mis Mementos";
@@ -125,6 +132,16 @@ export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer
             escuchadas={ver.r.topCanciones} traer={traer} cerrar={() => setConVideo(false)} />}
         </>
       ) : (
+        <>
+          <div className="md-pestanas">
+            <nav aria-label="Secciones de Mementos">
+              {PESTANAS.map(([id, nombre]) => <button key={id} type="button" aria-pressed={pestana === id} onClick={() => irAPestana(id)}>{nombre}</button>)}
+            </nav>
+            <span ref={setHuecoBoton} style={{ display: "contents" }} />
+          </div>
+          {pestana !== "resumen" ? (
+            <Diario fuente={fuente} puerto={diario} vista={pestana} verAlbum={() => irAPestana("album")} botonArriba={(b) => huecoBoton && createPortal(b, huecoBoton)} />
+          ) : (
         <div className="m-elegir">
           <header className="m-titulo"><h1>{titulo}</h1></header>
           <div className="m-pregunta">¿qué quieres recordar?</div>
@@ -149,6 +166,8 @@ export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer
           {cargando && <div className="m-espera" role="status"><Baul /><span className="m-mano">Revelando…</span></div>}
           {error && <p className="m-aviso">{error}</p>}
         </div>
+          )}
+        </>
       )}
     </div>
   );

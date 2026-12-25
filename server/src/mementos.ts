@@ -3,6 +3,7 @@
 import { db } from "./db.js";
 import * as diario from "./diario.js";
 import * as musica from "./musica.js";
+import * as notas from "./notas.js";
 import * as store from "./store.js";
 import * as libros from "./libros.js";
 import { fetchText } from "./net.js";
@@ -91,10 +92,31 @@ export function categoriaDeFeed(xml: string): string {
 }
 const categoria = (feed: string) => guardado(`categoria:${feed}`.slice(0, 500), 90 * DIA, async () => categoriaDeFeed(await fetchText(feed, 10_000)));
 
+/** Carátula de cada canción escuchada (para el calendario): la del servidor de música o, en lo de Spotify, la de su disco. */
+export async function caratulas(escuchas: { id: string; artista: string; album: string }[]): Promise<Map<string, string>> {
+  const cfg = musica.config();
+  const hayMusica = !!cfg.usuario && !!(cfg.urlLocal || cfg.urlExterna) && musica.tienePassword();
+  const unicas = [...new Map(escuchas.map((m) => [m.id, m])).values()].slice(0, 200);
+  const salida = new Map<string, string>();
+  const apple = { quedan: 6 };
+  let fallos = 0;
+  await store.pool(unicas, 4, async (m) => {
+    if (m.id.startsWith("sp:")) {
+      const d = m.album ? await disco(m.artista, m.album, hayMusica, apple) : undefined;
+      if (d?.caratula) salida.set(m.id, d.caratula);
+    } else if (hayMusica && fallos < 8) {
+      const c = await cancion(m.id);
+      if (!c) fallos++;
+      else if (c.caratula) salida.set(m.id, `/api/musica/rest/getCoverArt?id=${encodeURIComponent(c.caratula)}&size=300`);
+    }
+  });
+  return salida;
+}
+
 export async function datos(desde: number, hasta: number) {
   const en = (t: number) => t >= desde && t < hasta;
-  const podcasts = db.prepare("SELECT feed_url AS feed, title AS titulo, image_url AS imagen FROM podcasts").all() as { feed: string; titulo: string; imagen: string | null; categoria?: string }[];
-  const terminados = db.prepare(`SELECT p.feed_url AS feed, e.title AS titulo, c.at, e.pub_date AS publicado, e.image_url AS imagen
+  const podcasts = db.prepare("SELECT id, feed_url AS feed, title AS titulo, image_url AS imagen FROM podcasts").all() as { feed: string; titulo: string; imagen: string | null; categoria?: string }[];
+  const terminados = db.prepare(`SELECT e.id AS epId, p.feed_url AS feed, e.title AS titulo, c.at, e.pub_date AS publicado, e.image_url AS imagen
       FROM completions c JOIN episodes e ON e.id = c.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all();
   const escucha = db.prepare(`SELECT p.feed_url AS feed, t.day AS dia, t.ms FROM listen_time t JOIN episodes e ON e.id = t.episode_id JOIN podcasts p ON p.id = e.podcast_id`).all() as { feed: string; dia: string; ms: number }[];
   // De qué va cada podcast escuchado en el periodo
@@ -127,7 +149,7 @@ export async function datos(desde: number, hasta: number) {
     if (n) extra.set(x.id, { paginas: n });
   });
   const fichas = filas.map((x) => ({
-    tipo: x.tipo, titulo: x.titulo, anio: x.anio, poster: x.poster, estado: x.estado, nota: x.nota, vistoEn: x.visto_en, epsFechas: x.eps_fechas,
+    id: x.id, tipo: x.tipo, titulo: x.titulo, anio: x.anio, poster: x.poster, estado: x.estado, nota: x.nota, vistoEn: x.visto_en, epsFechas: x.eps_fechas,
     revistas: x.revistas, autor: x.autor, estreno: x.estreno, updatedAt: x.updated_at, ...(extra.get(x.id) ?? {}),
   }));
 
@@ -165,5 +187,5 @@ export async function datos(desde: number, hasta: number) {
       caratula: c?.caratula ? `/api/musica/rest/getCoverArt?id=${encodeURIComponent(c.caratula)}&size=400` : d?.caratula || null,
     };
   });
-  return { podcasts, terminados, escucha, musica: musicaLista, fichas };
+  return { podcasts, terminados, escucha, musica: musicaLista, fichas, notas: notas.textos() };
 }
