@@ -29,7 +29,7 @@ private val FORMATOS = listOf(
     Formato("csv", "Todo para Excel o Sheets", "Series, capítulos, películas, libros y escuchas, en un zip.", "mementos-hojas.zip", "application/zip"),
 )
 
-/** Ajustes → General → Varios: sacar lo tuyo a otras aplicaciones. Todo se hace en el móvil, sin servidor. */
+/** Ajustes → General → Sincronización: sacar lo tuyo a otras aplicaciones. Todo se hace en el móvil, sin servidor. */
 @Composable
 fun ExportarCard() {
     val ctx = LocalContext.current

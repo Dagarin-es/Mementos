@@ -318,7 +318,7 @@ Dos entregas por versión, con el mismo número:
 - No es una ruta del NavHost: es una capa en `MainActivity` (`playerEn` = entrada sobre la que se abrió; se aparta al navegar desde ella y vuelve al regresar). Abrirlo con `abrirPlayer()`, nunca `navigate("player")`. Así lo de debajo no cambia de tamaño durante la animación.
 
 ## Exportar, Ajustes y fichas 51–52 (25-dic-2026, en `main` sin versión)
-- **Exportar** en Ajustes → General → Varios, app (`data/Exportar.kt`, `ui/ExportarCard.kt`, sin servidor) y web (`server/src/exportar.ts`, `GET /api/exportar/…`): mismas reglas en los dos. Al tocar una, tocar la otra.
+- **Exportar** en Ajustes → General → Sincronización (Daniel, 25-dic), app (`data/Exportar.kt`, `ui/ExportarCard.kt`, sin servidor) y web (`server/src/exportar.ts`, `GET /api/exportar/…`): mismas reglas en los dos. Al tocar una, tocar la otra.
 - **Subir todo a Trakt**: lee antes lo que Trakt ya tiene, sube solo lo que falta, nunca borra; 420 = límite de cuenta gratuita.
 - **Ajustes → General** en tres pestañas: Apariencia, Sincronización, Varios.
 - Mementos: 52 plantillas. «paginas» (Google Books/Open Library) y «temas» (`itunes:category` del feed). Sin cambios de base de datos.

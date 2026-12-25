@@ -922,7 +922,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
             if (pestana == 2) item { SpotifyCard() }
             if (pestana == 0 && general == 1) item { SincroCard() }
             if (pestana == 0 && general == 2) item { CopiaAutoCard() }
-            if (pestana == 0 && general == 2) item { ExportarCard() }
+            if (pestana == 0 && general == 1) item { ExportarCard() }
             if (pestana == 1) item { OpmlCard() }
             if (pestana == 0 && general == 2) item { EstadisticasCard() }
             if (pestana == 0 && general == 2) item { DiagnosticoCard() }

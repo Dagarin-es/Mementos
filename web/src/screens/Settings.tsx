@@ -77,7 +77,6 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
       </>)}
       {pestana === "general" && general === "varios" && (<>
       <CopiaAutoCard />
-      <ExportarCard />
       <section className="card">
         <h2>Estadísticas de escucha</h2>
         {stats ? (
@@ -125,6 +124,7 @@ export function Settings({ user, onLogout, pestana = "general" }: { user: string
           <button className="primary">Cambiar</button>
         </form>
       </section>
+        <ExportarCard />
       </>)}
       {pestana === "general" && general === "varios" && (<>
       <section className="card">

@@ -10,7 +10,7 @@ const FORMATOS = [
   { url: "/api/exportar/csv", nombre: "Todo para Excel o Sheets", detalle: "Series, capítulos, películas, libros y escuchas, en un zip.", fichero: "mementos-hojas.zip" },
 ];
 
-/** Ajustes → General → Varios: sacar lo tuyo a otras aplicaciones. */
+/** Ajustes → General → Sincronización: sacar lo tuyo a otras aplicaciones. */
 export function ExportarCard() {
   const [ocupado, setOcupado] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
