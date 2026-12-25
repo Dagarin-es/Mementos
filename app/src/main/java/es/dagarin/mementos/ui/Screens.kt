@@ -539,7 +539,7 @@ fun MiniPlayer(onOpen: () -> Unit, onQuitar: (() -> Unit)? = null) {
         .draggable(
             androidx.compose.foundation.gestures.rememberDraggableState { d -> bajada = (bajada + d).coerceAtLeast(0f) },
             Orientation.Vertical, enabled = onQuitar != null && "barra" !in gestosOff,
-            onDragStopped = { v -> if (bajada > umbral || v > 1200f) quitar.value?.invoke(); bajada = 0f },
+            onDragStopped = { v -> if (bajada > umbral || v > 1200f) quitar.value?.invoke() else bajada = 0f },
         )
         .glass(RoundedCornerShape(22.dp)).clickable(onClick = onOpen)) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

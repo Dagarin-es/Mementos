@@ -235,9 +235,10 @@ private fun Root() {
             val hayDock = (seccion != null || enBuscar) && visibles.isNotEmpty() && !mementosAbiertos
             AnimatedVisibility(
                 visible = state.mediaId != null && route != "player" && !mementosAbiertos && !miniQuitado,
-                // Sube y baja deslizando (sin fundido); al quitarla se mete tras el menú
+                // Sube y baja deslizando (sin fundido). Si se quita con el dedo, desaparece sin más: ya la ha bajado el gesto
                 enter = slideInVertically(tween(320)) { it } + expandVertically(tween(320), expandFrom = androidx.compose.ui.Alignment.Top),
-                exit = slideOutVertically(tween(280)) { it } + shrinkVertically(tween(280), shrinkTowards = androidx.compose.ui.Alignment.Top),
+                exit = if (miniQuitado) androidx.compose.animation.ExitTransition.None
+                    else slideOutVertically(tween(280)) { it } + shrinkVertically(tween(280), shrinkTowards = androidx.compose.ui.Alignment.Top),
             ) {
                 MiniPlayer(onOpen = { nav.navigate("player") }, onQuitar = if (hayDock && seccionSuena in visibles) ({ miniQuitado = true }) else null)
             }
