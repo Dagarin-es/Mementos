@@ -13,15 +13,17 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Muñeco de «Ordenando tu música»** (le gusta): más pequeño y con el fondo transparente, sin recuadro encima de la interfaz.
 - [ ] **Propuesto por Claude, sin confirmar:** canción del móvil borrada que sigue en cola, playlist del móvil o ♥: saltarla al reproducir, marcarla «ya no está» y usar la del servidor si la tiene (hoy no suena).
 
+**Camino a la 1.0 (Daniel, 25-dic):** antes de la 1.0, una versión con el **diario unificado** (línea de tiempo con podcasts, música, series, películas y libros, con las fechas de visionado/escucha). Diseño por hablar. Lo de arriba y Android Auto, también antes de la 1.0.
+
 **Por comprobar:**
 - [ ] **Android Auto (0.35.0)**: añadir a la cola, corazón, icono del panel, «Para ti», canciones del móvil, anterior/siguiente.
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
-- [ ] «Subir todo a Trakt»: sin probar contra Trakt real.
+- [x] «Subir todo a Trakt»: Daniel lo da por bueno (25-dic).
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
 
 ## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)
 - **Diario unido (fase 3)**: línea de tiempo con podcasts, música, series, películas y libros usando las fechas de visionado/escucha; no perderlas ni sobrescribirlas.
-- App de Windows (la web empaquetada o PWA instalable).
+- App de Windows (la web empaquetada o PWA instalable): puede esperar (Daniel, 25-dic).
 - Estadísticas unidas con el origen de cada escucha.
 - Minirreproductor web como ventana propia con el audio (aparcado).
 - Subir Media3 y Compose (piden AGP 9.1: versión propia); hoy Media3 1.9.5, BOM 2026.06.01, Glance 1.1.1.
@@ -29,6 +31,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - **Tu año en Mementos** (resumen anual): de podcasts, música, series, películas…, **por separado y todo junto**. Se calcula con las fechas del diario (por eso conviene guardar cada escucha de música con su fecha cuanto antes).
 
 ## Aparcado / descartado
+- **Alexa** (skill para pedir música y podcasts): olvidada por Daniel (25-dic).
 - Descartados el 20-dic-2026: botón «+1 capítulo» en la lista de series (no se ven series en Mementos); notificaciones de episodios nuevos (se usa Novedades + contador de nuevos).
 - Episodio «Exceso en la cadena de subcontratación» de «Están locos estos romanos» que no suena en la web (en la app sí): aparcado por Daniel.
 - Descartados: nivelar volumen, saltar silencios, velocidad por podcast, capítulos incrustados en MP3, escribir etiquetas en archivos de música / carpeta de música / MusicBrainz (no volver a proponerlo).
