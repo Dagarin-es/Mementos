@@ -353,4 +353,4 @@ Dos entregas por versión, con el mismo número:
 - **Notas del día**: `data/NotasDia.kt` (`notas-dia.json`) y tabla `day_notes` (`server/src/notas.ts`, `/api/notas`). En cada día gana la última escrita; texto vacío = borrada. Van en la copia (`notas`).
 - Puente de la app: `guardarNota`, `abrir(tipo,id,clase)`, `atras(si)`.
 - Calendario: las canciones llevan carátula (`MementosDatos.caratulas`, `/api/escuchas`). Nunca la habían tenido.
-- Pendiente de confirmar por Daniel: qué hacer con las canciones locales borradas.
+- Canciones locales borradas (Daniel, 25-dic; para la siguiente versión): sonar la del servidor si la tiene; si no, saltarla y marcarla «ya no está».

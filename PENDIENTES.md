@@ -7,7 +7,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] **Propuesto por Claude, sin confirmar:** canción del móvil borrada que sigue en cola, playlist del móvil o ♥: saltarla al reproducir, marcarla «ya no está» y usar la del servidor si la tiene (hoy no suena).
+- [ ] **Próxima versión (Daniel, 25-dic):** canción del móvil borrada que sigue en cola, playlist del móvil o ♥: si el servidor la tiene, suena la del servidor; si no, se salta y se marca «ya no está» (hoy no suena).
 
 **Camino a la 1.0 (Daniel, 25-dic):** el diario unificado ya está (0.36.0). Falta probarlo y Android Auto.
 
