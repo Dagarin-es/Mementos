@@ -14,6 +14,8 @@ Habla en castellano (de España), sin florituras. Él **no programa** y no insta
 - Una versión = mismo número en `app/build.gradle.kts` (versionName/versionCode), `package.json` (raíz, server, web) y `CHANGELOG.md`.
 - No subir claves ni `.jks`. Firma solo por secretos de GitHub.
 
+- **Las pruebas del servidor solo pueden usar Node** (nada de `python3`, `unzip`…): se ejecutan dentro de la imagen Alpine al instalar. GitHub construye esa imagen (`docker build .`) en cada subida: comprobar que pasa antes de entregar el zip.
+
 ## Cómo se entrega una versión («genera»), igual que Agendario
 Dos entregas por versión, con el mismo número:
 1. **Docker (servidor + web), al momento**: compilar y probar aquí (`npm ci && npm run build && npm test`, prueba en navegador),

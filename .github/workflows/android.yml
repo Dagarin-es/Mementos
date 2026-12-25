@@ -102,3 +102,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
           npm test
+
+      # La misma construcción que hace el servidor al instalar (Alpine): así no se escapa nada que solo falle allí
+      - name: Imagen de Docker
+        run: docker build .

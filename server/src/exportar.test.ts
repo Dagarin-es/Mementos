@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { crc32 } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -26,7 +26,16 @@ test("una celda que parece fórmula no se ejecuta en la hoja", () => assert.equa
 test("el zip se abre y trae los ficheros", () => {
   const f = join(process.env.DATA_DIR!, "a.zip");
   writeFileSync(f, x.zip(x.ficherosM3u([{ nombre: "Ñu/1", canciones: [{ titulo: "T", artista: "A", album: "D", segundos: 3, ruta: "", sufijo: "flac" }] }])));
-  assert.match(execFileSync("python3", ["-I", "-c", "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;print(z.namelist()[0]);print(z.read(z.namelist()[0]).decode())", f]).toString(), /Ñu 1\.m3u8\n#EXTM3U\n#EXTINF:3,A - T\nA\/D\/T\.flac/);
+  // Se lee con Node: la imagen de Docker (Alpine) solo tiene Node, nada de herramientas de fuera
+  const z = readFileSync(f);
+  assert.equal(z.readUInt32LE(0), 0x04034b50);
+  const largo = z.readUInt32LE(18), n = z.readUInt16LE(26);
+  const nombre = z.subarray(30, 30 + n).toString("utf8"), dentro = z.subarray(30 + n, 30 + n + largo);
+  assert.equal(z.readUInt32LE(14), crc32(dentro) >>> 0);
+  assert.equal(z.readUInt32LE(z.length - 22), 0x06054b50);
+  assert.equal(z.readUInt16LE(z.length - 12), 1);
+  assert.equal(z.readUInt32LE(z.readUInt32LE(z.length - 6)), 0x02014b50);
+  assert.match(`${nombre}\n${dentro.toString("utf8")}`, /Ñu 1\.m3u8\n#EXTM3U\n#EXTINF:3,A - T\nA\/D\/T\.flac/);
 });
 test("opml con carpetas: se vuelve a leer sin repetir", () => {
   const p = { title: "P", feed_url: "https://a/f" };
