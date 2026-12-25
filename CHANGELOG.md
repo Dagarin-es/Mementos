@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.32.1 — 25-dic-2026
+- App: el reproductor grande baja entero pegado al dedo, sin que la carátula encoja ni dé saltos; detrás se ve la pantalla, ya quieta.
+- App: al quitar la barra pequeña con el dedo ya no vuelve a subir para repetir la animación.
+
 ## 0.32.0 — 25-dic-2026
 - **Exportar** (Ajustes → General → Varios, app y web): películas para Letterboxd, libros para StoryGraph o Goodreads, podcasts en OPML con tus listas como carpetas, playlists en M3U, todo en hojas para Excel o Sheets y **subir todo a Trakt**.
 - **Ajustes → General** se divide en Apariencia, Sincronización y Varios.

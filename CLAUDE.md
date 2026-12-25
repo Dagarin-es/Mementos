@@ -312,7 +312,7 @@ Dos entregas por versión, con el mismo número:
 - **Deslizar hacia abajo** en el reproductor = **volver atrás**, sigue sonando (decisión de Daniel). Gesto `bajar`.
 - **Nada de `vh`/`dvh` en `web/src/mementos/`**: en el WebView de la app pueden valer 0 (el panel del vídeo quedaba fuera de la pantalla). El WebView va con `MATCH_PARENT`.
 
-## Reproductor grande como hoja (25-dic-2026, en `main`)
+## Hecho en la 0.32.1: reproductor grande como hoja (25-dic-2026)
 - No es una ruta del NavHost: es una capa en `MainActivity` (`playerEn` = entrada sobre la que se abrió; se aparta al navegar desde ella y vuelve al regresar). Abrirlo con `abrirPlayer()`, nunca `navigate("player")`. Así lo de debajo no cambia de tamaño durante la animación.
 
 ## Exportar, Ajustes y fichas 51–52 (25-dic-2026, en `main` sin versión)
