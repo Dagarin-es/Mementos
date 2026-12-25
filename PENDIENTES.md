@@ -1,15 +1,17 @@
-# Pendientes (al 25-dic-2026, tras la 0.33.1)
+# Pendientes (al 25-dic-2026, tras la 0.34.0)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
+- 0.34.0 generada (25-dic): cambios de Android Auto. **Las 4 pestañas en el coche, descartadas por Daniel.**
 - 0.33.1 generada (25-dic): punto de escucha en la cola. **Probada por Daniel en el coche: perfecta.**
 - **0.33.0 terminada y dada por buena por Daniel (25-dic).** Siguiente versión, en un chat nuevo.
 - Carátulas en Android Auto: bien (Daniel, 25-dic). Sin probar aún: las series dejadas en Trakt (cuando deje una).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] **Android Auto, pestañas** (Daniel, 25-dic): quiere lo que suena, cola de música, cola de podcasts y, mejor aún, novedades. La tarjeta del panel («Para ti») la dibuja Android Auto: no admite pestañas propias. En la app del coche caben 4 y «lo que suena» es pantalla aparte. Propuesta: Novedades · Cola podcasts · Cola música · Biblioteca. **Falta que elija.**
+- [ ] **Android Auto 0.34.0, sin probar**: anterior/siguiente en canciones, barra de progreso en música (causa sin confirmar; mirar Diagnóstico → «Duración de la canción») y «Para ti» con la cola (sin confirmar que el coche lo pida así).
+- [ ] **Coche: añadir a la cola** (Daniel, 25-dic): una playlist o una canción a la cola de música, un episodio a la de podcasts. Hoy tocar un episodio con algo sonando ya lo añade; tocar una canción sustituye la cola por el álbum. Las acciones propias en las listas suelen no estar disponibles en Android Auto del móvil. Propuesta: fila «Añadir a la cola» al principio de cada álbum y playlist, y que tocar una canción la añada. **Falta que confirme.**
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
 - [ ] «Subir todo a Trakt»: sin probar contra Trakt real.

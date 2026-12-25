@@ -63,6 +63,8 @@ class PlaybackService : MediaLibraryService() {
     private var likeJob: Job? = null
     /** Lo último que abrió Android Auto y, si era Novedades o Corazones, sus episodios en el orden que se mostró (para la cola). */
     private var lastBrowsed: String? = null
+    /** Lo que se le ha dado a Android Auto para «Para ti» (la cola de lo que suena). */
+    private var sugeridos: Set<String> = emptySet()
     private var browsedQueue: List<Long> = emptyList()
     /** Iconos de las carpetas (Novedades, Corazones, listas), leídos una vez. */
     private val folderArt = HashMap<Int, ByteArray>()
@@ -288,7 +290,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = apuntarWidget(player)
-            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { apuntarCola(); apuntarWidget(player); this@PlaybackService.session?.notifyChildrenChanged(QUEUE_ID, Int.MAX_VALUE, null); this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null) }
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { apuntarCola(); apuntarWidget(player); this@PlaybackService.session?.notifyChildrenChanged(QUEUE_ID, Int.MAX_VALUE, null); this@PlaybackService.session?.notifyChildrenChanged(SUGGESTED_ID, Int.MAX_VALUE, null); this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null) }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 apuntarWidget(player)
@@ -328,10 +330,15 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
                 loadChaptersAndLike(currentId)
+                this@PlaybackService.session?.notifyChildrenChanged(SUGGESTED_ID, Int.MAX_VALUE, null)
                 if (player.playWhenReady) descargarLoQueSuena()
             }
 
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) player.currentMediaItem?.takeIf { it.mediaId.songIdOrNull() != null }?.let {
+                    val d = player.duration.takeIf { d -> d != C.TIME_UNSET }
+                    Diag.apuntar(applicationContext, "cancion", "el audio dice ${d?.let(::mmss) ?: "nada"}, la ficha ${it.mediaMetadata.durationMs?.let(::mmss) ?: "nada"}${if (player.isCurrentMediaItemSeekable) ", se puede saltar" else ", no se puede saltar"}")
+                }
                 if (state == Player.STATE_ENDED) currentId?.let { id ->
                     // Terminado: sale de Novedades y se borra su descarga (si así está en Ajustes)
                     repo.playingId = null
@@ -506,7 +513,7 @@ class PlaybackService : MediaLibraryService() {
                 ex?.getString(EX_ART) ?: it.mediaMetadata.artworkUri?.toString(),
                 player.isPlaying,
                 it.mediaId.episodeIdOrNull() ?: 0L,
-                player.currentPosition.coerceAtLeast(0), player.duration.takeIf { d -> d != C.TIME_UNSET && d > 0 } ?: 0L,
+                player.currentPosition.coerceAtLeast(0), player.duration.takeIf { d -> d != C.TIME_UNSET && d > 0 } ?: it.mediaMetadata.durationMs ?: 0L,
             )
         }
         // Lo que viene detrás (hasta 3), en el orden en que sonará
@@ -529,6 +536,7 @@ class PlaybackService : MediaLibraryService() {
         chapters = emptyList()
         chapterIdx = -1
         likeJob?.cancel()
+        refreshButtons()
         if (id == null) return
         likeJob = scope.launch {
             val ep = withContext(Dispatchers.IO) { repo.dao.episode(id) } ?: return@launch
@@ -570,6 +578,11 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun refreshButtons() {
+        // Con una canción, los botones normales de anterior y siguiente; los de ±10/30 s y el corazón son de los podcasts
+        if (basePlayer.currentMediaItem?.mediaId?.songIdOrNull() != null) {
+            session?.setMediaButtonPreferences(emptyList())
+            return
+        }
         session?.setMediaButtonPreferences(
             listOf(
                 CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
@@ -586,6 +599,15 @@ class PlaybackService : MediaLibraryService() {
 
     /** Anterior/siguiente saltan de capítulo (y al pasar del último o del primero, de episodio). */
     private inner class ChapterPlayer(p: Player) : ForwardingPlayer(p) {
+        /** Si el audio no dice cuánto dura (canciones convertidas al vuelo), se usa la duración de su ficha: sin ella no hay barra. */
+        override fun getDuration(): Long = conFicha(super.getDuration())
+        override fun getContentDuration(): Long = conFicha(super.getContentDuration())
+        private fun conFicha(d: Long): Long {
+            if (d != C.TIME_UNSET) return d
+            val item = currentMediaItem ?: return d
+            return if (item.mediaId.songIdOrNull() != null) item.mediaMetadata.durationMs ?: d else d
+        }
+
         override fun getAvailableCommands(): Player.Commands =
             super.getAvailableCommands().buildUpon().addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_PREVIOUS).build()
 
@@ -818,6 +840,14 @@ class PlaybackService : MediaLibraryService() {
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<MediaItem>> {
+            // «Para ti» (la tarjeta del panel del coche): Android Auto pide su propia raíz; se le da la cola de lo que suena
+            if (params?.isSuggested == true) {
+                val sugerencias = MediaItem.Builder().setMediaId(SUGGESTED_ID).setMediaMetadata(
+                    MediaMetadata.Builder().setTitle("En cola").setIsBrowsable(true).setIsPlayable(false)
+                        .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build(),
+                ).build()
+                return Futures.immediateFuture(LibraryResult.ofItem(sugerencias, LibraryParams.Builder().setSuggested(true).build()))
+            }
             // Al conectar (p. ej. al subir al coche) se buscan episodios nuevos, como mucho cada 30 minutos
             val last = prefs.getLong("lastAutoRefresh", 0)
             if (System.currentTimeMillis() - last > 30 * 60_000) {
@@ -849,8 +879,17 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-            lastBrowsed = parentId
+            // Android Auto refresca «Para ti» por su cuenta: no cuenta como carpeta abierta
+            if (parentId != SUGGESTED_ID) lastBrowsed = parentId
             val items: List<MediaItem> = when {
+                parentId == SUGGESTED_ID -> {
+                    if (basePlayer.mediaItemCount == 0) runCatching { restaurarUltimo(basePlayer) }
+                    val cola = colaDelReproductor()
+                    // Lo que suena ya se ve en la primera página de la tarjeta: aquí va lo que viene detrás
+                    val lista = (if (cola.size > 1) cola.drop(1) else cola).take(10).map { it.second.itemDeCola(false) }
+                    sugeridos = lista.map { it.mediaId }.toSet()
+                    lista
+                }
                 // Primero tus listas (como carpetas) y después todos los podcasts
                 // Primero Novedades, luego tus listas (como carpetas) y después todos los podcasts, con su contador de nuevos
                 // Con música configurada, la raíz son dos pestañas: Podcasts | Música. Sin música, todo seguido como siempre.
@@ -958,7 +997,8 @@ class PlaybackService : MediaLibraryService() {
             // «En cola» del coche: el tocado suena, los demás siguen en su orden y el que sonaba pasa al final
             val tocado = mediaItems.singleOrNull()?.mediaId
             val pl = session?.player
-            if (lastBrowsed == QUEUE_ID && tocado != null && pl != null && controller.packageName != packageName) {
+            val deParaTi = tocado != null && tocado in sugeridos && lastBrowsed?.isMusic() != true
+            if ((lastBrowsed == QUEUE_ID || deParaTi) && tocado != null && pl != null && controller.packageName != packageName) {
                 val cola = colaDelReproductor()
                 val actual = pl.currentMediaItemIndex
                 val k = cola.firstOrNull { it.second.mediaId == tocado }?.first

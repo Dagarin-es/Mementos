@@ -947,6 +947,7 @@ private fun DiagnosticoCard() {
         key(v) {
             Text("Cola automática: " + es.dagarin.mementos.playback.Diag.leer(ctx, "cola"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Carátula del coche: " + es.dagarin.mementos.playback.Diag.leer(ctx, "coche"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Duración de la canción: " + es.dagarin.mementos.playback.Diag.leer(ctx, "cancion"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Puntos de escucha:\n" + es.dagarin.mementos.playback.Diag.leer(ctx, "punto"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton(onClick = { v++ }) { Text("Actualizar") }

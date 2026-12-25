@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.34.0 — 2026-12-25
+
+### Android Auto
+- Con una canción, los botones son **anterior y siguiente** (los de −10 y +30 s quedan para los podcasts).
+- «Para ti», en la tarjeta del panel, enseña **lo que viene en la cola** de lo que estés escuchando: podcasts o música.
+
+### Música
+- La **barra de progreso** usa la duración de la ficha cuando el audio no la trae (app y coche).
+
 ## 0.33.1 — 25-dic-2026
 - **Cola**: un episodio ya marcado como escuchado, al oírlo otra vez, volvía siempre al principio. Ahora sigue por donde lo dejaste (app, coche y web). Los últimos 30 segundos cuentan como terminado.
 - Ajustes → General → Diagnóstico muestra los **puntos de escucha** (lo que se deja y lo que se recupera).

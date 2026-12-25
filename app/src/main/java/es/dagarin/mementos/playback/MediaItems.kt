@@ -30,6 +30,8 @@ const val EX_ARTCOCHE = "mementos.artCoche"
 const val PODCASTS_ID = "podcasts"
 const val MUSIC_ID = "music"
 const val QUEUE_ID = "queue"
+/** Raíz que pide Android Auto para «Para ti». */
+const val SUGGESTED_ID = "suggested"
 const val MUSIC_PLAYLISTS = "music:pl"
 const val MUSIC_ALBUMS = "music:al"
 const val MUSIC_ARTISTS = "music:ar"

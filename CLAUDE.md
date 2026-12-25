@@ -335,3 +335,7 @@ Dos entregas por versión, con el mismo número:
 - **Enlaces en las notas**: el servidor guarda los `<a>` como `[texto](dirección)`; la web los pinta con `Enlazado` (y `sinEnlaces` en resúmenes). La app usa `htmlAnotado` (http, www y correos).
 - **Vídeo**: tarjeta «Muy pronto…» al final (`cierre` en `ritmo.guion`), sin banner fijo; sustituye a la firma de la 0.30.1.
 - **Minirreproductor (app)**: deslizar hacia abajo lo quita; play en el icono de Podcasts o Música (también en pausa) lo recupera; vuelve solo al pedir que suene otra cosa (`PlayerHolder.pedidas`) o al abrir el grande. Sube y baja deslizando.
+
+## Hecho en la 0.34.0 (25-dic-2026)
+- Android Auto: con una canción, botones de anterior/siguiente (`refreshButtons` deja la lista vacía); «Para ti» = cola de lo que suena (`onGetLibraryRoot` con `isSuggested` → `SUGGESTED_ID`). Daniel **descartó las 4 pestañas** (Novedades · colas · Biblioteca).
+- Canciones sin duración en el audio: `ChapterPlayer.getDuration` usa la de la ficha. Sin confirmar que fuera la causa de la barra que faltaba.
