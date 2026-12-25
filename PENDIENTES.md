@@ -12,6 +12,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 - [ ] **Android Auto 0.34.0, sin probar**: anterior/siguiente en canciones, barra de progreso en música (causa sin confirmar; mirar Diagnóstico → «Duración de la canción») y «Para ti» con la cola (sin confirmar que el coche lo pida así).
 - [ ] **Coche: añadir a la cola** (Daniel, 25-dic): una playlist o una canción a la cola de música, un episodio a la de podcasts. Hoy tocar un episodio con algo sonando ya lo añade; tocar una canción sustituye la cola por el álbum. Las acciones propias en las listas suelen no estar disponibles en Android Auto del móvil. Propuesta: fila «Añadir a la cola» al principio de cada álbum y playlist, y que tocar una canción la añada. **Falta que confirme.**
+- [ ] **Corazón en canciones** (Daniel, 25-dic): no hace nada (solo está programado para episodios, en móvil y coche). En la 0.34.0 desaparece del coche con canciones. Propuesta: corazón = nota 8 (favorita); quitarlo = sin nota; si ya tiene 8 o más sale lleno.
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
 - [ ] «Subir todo a Trakt»: sin probar contra Trakt real.
