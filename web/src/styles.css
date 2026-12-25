@@ -753,7 +753,7 @@ li.suelta-arriba { box-shadow: 0 -3px 0 -1px var(--accent); }
 .sinopsis { font-size: .92rem; line-height: 1.45; }
 .comentario { display: grid; gap: .3rem; margin-top: .6rem; }
 .comentario textarea { width: 100%; resize: vertical; }
-.temporada-cab { display: flex; justify-content: space-between; width: 100%; background: none; border: 0; color: inherit; padding: .5rem .2rem; border-bottom: 1px solid var(--border); cursor: pointer; font-weight: 600; }
+.temporada-cab { display: flex; justify-content: space-between; width: 100%; background: none; border: 0; color: inherit; padding: .5rem .2rem; border-bottom: 1px solid var(--border); cursor: pointer; font-weight: 600; border-radius: 0; }
 .temporada-caps { display: grid; gap: .3rem; padding: .5rem .2rem; }
 .pasos { padding-left: 1.2rem; display: grid; gap: .3rem; }
 @media (max-width: 520px) { .ficha-izq { width: 7.5rem; } }
