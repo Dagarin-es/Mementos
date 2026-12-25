@@ -9,7 +9,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 ## Abierto
 - [x] Web: en la cabecera de temporada el título va pegado a la carátula. En `main` (25-dic), sin versión.
-- [ ] **Series dejadas y Trakt** (25-dic): no se sincronizan bien. Falta que Daniel diga en qué sentido y un ejemplo. Visto en el código: «Subir todo a Trakt» no sube las dejadas, y las marcadas antes de conectar Trakt no llegan nunca; los errores al leer o mandar las dejadas se callan.
+- [ ] **Series dejadas y Trakt** (25-dic): no se sincronizan bien. Sentido: dejadas en Mementos que no aparecen en Trakt (quizá las que no tienen capítulos vistos, sin confirmar). Visto en el código: «Subir todo a Trakt» no sube las dejadas, y las marcadas antes de conectar Trakt no llegan nunca; los errores al leer o mandar las dejadas se callan. Al hacerlo: que «Subir todo» las incluya, que se vea lo que contesta Trakt y que «Comprobar una serie» mire la lista de dejadas.
 - [ ] **Fichero para Trakt** (25-dic): en Exportar (app y web), un fichero para subirlo en el importador de Trakt, sin conectar. Admite CSV (`tmdb_id`, `watched_at`, `watchlisted_at`, `rating`, `rated_at`); confirmar el formato de los capítulos y probarlo con un fichero real.
 - [ ] **Animación mientras se genera el memento** (25-dic): un muñequito buscando en un baúl de recuerdos y sacando fotos, vídeos, libros… (`web/src/mementos/`, vale para app y web).
 - [x] Exportar pasa a Ajustes → General → **Sincronización** (app y web). Hecho en `main` (25-dic), **sin versión**.
