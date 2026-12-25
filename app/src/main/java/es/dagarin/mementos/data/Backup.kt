@@ -57,6 +57,7 @@ object Backup {
                     .put("revistas", JSONArray(m.volverAVer)).put("autor", m.autor).put("extId", m.extId)
             }))
             .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).map { l -> JSONObject().put("id", l.songId).put("title", l.titulo).put("artist", l.artista).put("at", l.at).put("album", l.album).put("ms", l.ms) }))
+            .put("playlistsMovil", JSONArray(dao.localLists().map { JSONObject().put("nombre", it.nombre).put("canciones", JSONArray(it.cancionesJson)).put("cambiado", it.updatedAt) }))
             .put("miOrden", JSONArray(a.ordenManual.value.mapNotNull { id ->
                 val ep = dao.episode(id) ?: return@mapNotNull null
                 key(ep.podcastId, ep.guid)
@@ -158,6 +159,16 @@ object Backup {
                 if (id.isBlank() || at <= 0 || !ya.add("$id\u0001$at")) continue
                 dao.insertMusicListen(MusicListen(songId = id, titulo = o.optString("title"), artista = o.optString("artist"), at = at,
                     album = o.optString("album"), ms = o.optLong("ms")))
+            }
+        }
+        // 4d) Playlists del móvil: solo las que no estén ya (por nombre)
+        root.optJSONArray("playlistsMovil")?.let { a ->
+            val ya = dao.localLists().mapTo(HashSet()) { it.nombre }
+            for (i in 0 until a.length()) {
+                val o = a.optJSONObject(i) ?: continue
+                val nombre = o.optString("nombre")
+                if (nombre.isBlank() || !ya.add(nombre)) continue
+                dao.ponerLocalList(LocalList(nombre = nombre, cancionesJson = o.optJSONArray("canciones")?.toString() ?: "[]", updatedAt = o.optLong("cambiado")))
             }
         }
         // 5) «Mi orden» y ajustes

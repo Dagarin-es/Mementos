@@ -97,7 +97,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         val idx = prefs.getInt("musicaIdx", 0).coerceIn(0, ids.lastIndex)
         val pos = prefs.getLong("musicaPos", 0)
         val compartida = ColaGuardada.musicaCola(prefs)
-        if (compartida.isNotEmpty() && context.app.ajustes.musica.configurado) {
+        if (compartida.isNotEmpty() && context.app.musica.hayMusica) {
             c.setMediaItems(compartida.map { it.toMediaItem(context.app.musica) }, idx.coerceAtMost(compartida.lastIndex), pos)
             c.prepare()
             c.pause()
@@ -105,12 +105,14 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         }
         scope.launch {
             val api = context.app.musica
+            api.local.listo()
             val items = ArrayList<MediaItem>(ids.size)
             var start = 0
             val guardadas = runCatching { repo.dao.musicSongs(ids) }.getOrDefault(emptyList()).associateBy { it.id }
             for ((i, id) in ids.withIndex()) {
                 val fila = guardadas[id]
-                val cancion = fila?.toCancion() ?: if (i == idx) runCatching { api.cancionPorId(id) }.getOrNull() else null
+                val cancion = fila?.toCancion() ?: api.local.indice.value.porId[id]?.let { api.local.cancion(it) }
+                    ?: if (i == idx) runCatching { api.cancionPorId(id) }.getOrNull() else null
                 if (cancion == null) continue
                 if (i == idx) start = items.size
                 items.add(cancion.toMediaItem(api))
@@ -186,7 +188,8 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
             _chapters.value = emptyList()
             ratingJob?.cancel()
             val cancionId = id?.takeIf { it.startsWith("song:") }?.removePrefix("song:")
-            if (cancionId != null) ratingJob = scope.launch { repo.dao.musicRatings().collect { l -> _state.value = _state.value.copy(rating = l.firstOrNull { it.id == cancionId }?.rating ?: 0) } }
+            // En las canciones, el corazón son las favoritas: 8 estrellas o más
+            if (cancionId != null) { likedJob?.cancel(); ratingJob = scope.launch { repo.dao.musicRatings().collect { l -> val n = l.firstOrNull { it.id == cancionId }?.rating ?: 0; _state.value = _state.value.copy(rating = n, liked = n >= NOTA_CORAZON) } } }
             val epId = id?.episodeIdOrNull() ?: return
             likedJob?.cancel()
             likedJob = scope.launch { repo.dao.likedFlow(epId).collect { l -> _state.value = _state.value.copy(liked = l == true) } }
@@ -197,6 +200,45 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
                 if (chaptersFor == id) _chapters.value = list
             }
         }
+    }
+
+    private val colas get() = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
+    private fun avisar(t: String) = android.widget.Toast.makeText(context, t, android.widget.Toast.LENGTH_SHORT).show()
+    private fun sincronizarColas() { context.app.ambito.launch { runCatching { context.app.sincro.sincronizarSoloCola() } } }
+    private fun hayEpisodio(c: Player) = c.currentMediaItem?.mediaId?.startsWith("ep:") == true
+    private fun haySonandoMusica(c: Player) = c.currentMediaItem?.mediaId?.startsWith("song:") == true
+
+    /** Con un podcast cargado, lo que se añade de música va a su propia cola. */
+    private fun aColaDeMusica(items: List<MediaItem>, donde: ColaGuardada.Donde) {
+        ColaGuardada.anadirMusica(colas, items.mapNotNull { it.cancion() }, donde)
+        avisar("Añadido a la cola de música")
+        sincronizarColas()
+    }
+
+    /** Pone a sonar la cola guardada (la que no está cargada) desde su elemento [k]; lo de delante pasa al final. */
+    fun ponerColaGuardada(musica: Boolean, k: Int) = withController { c ->
+        pedidas.value++
+        c.shuffleModeEnabled = false
+        if (musica) {
+            val l = ColaGuardada.musicaDesdeActual(colas)
+            if (k !in l.indices) return@withController
+            val pos = if (k == 0) colas.getLong("musicaPos", 0) else 0L
+            c.setMediaItems((l.drop(k) + l.take(k)).map { it.toMediaItem(context.app.musica) }, 0, pos)
+        } else {
+            val l = ColaGuardada.visibles(colas)
+            if (k !in l.indices) return@withController
+            c.setMediaItems((l.drop(k) + l.take(k)).map { idItem(it) }, 0, C.TIME_UNSET)
+        }
+        c.prepare(); c.play()
+        ColaGuardada.cambios.value++
+    }
+
+    fun quitarDeColaGuardada(musica: Boolean, k: Int) {
+        if (musica) {
+            val l = ColaGuardada.musicaDesdeActual(colas)
+            ColaGuardada.guardarMusica(colas, l.filterIndexed { i, _ -> i != k }, if (k == 0) 0L else colas.getLong("musicaPos", 0))
+        } else ColaGuardada.guardarPodcast(colas, ColaGuardada.visibles(colas).filterIndexed { i, _ -> i != k })
+        sincronizarColas()
     }
 
     /** Sube cada vez que se pide que suene algo: la barra pequeña, si estaba quitada, vuelve. */
@@ -256,6 +298,20 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         }
         // Si había quedado por detrás (ya no se ve en la cola), se trata como uno nuevo
         if (k != null && k != c.currentMediaItemIndex) c.removeMediaItem(k)
+        // Está sonando música (o cargada): el episodio va a la cola de podcasts, no a la de música
+        if (c.currentMediaItem?.mediaId?.startsWith("song:") == true) {
+            if (c.isPlaying) {
+                ColaGuardada.anadirPodcast(colas, listOf(id))
+                avisar("Añadido a la cola de podcasts")
+                sincronizarColas()
+            } else {
+                val lista = listOf(id) + ColaGuardada.visibles(colas).filter { it != id }
+                c.shuffleModeEnabled = false
+                c.setMediaItems(lista.map { idItem(it) }, 0, startMs ?: C.TIME_UNSET)
+                c.prepare(); c.play()
+            }
+            return
+        }
         if (c.isPlaying) {
             c.addMediaItem(idItem(id))
             avisarAnadido(context)
@@ -286,7 +342,11 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         val vistos = leerIds("vistos"); var auto = leerIds("auto"); var pend = leerIds("pend")
         val nuevos = if (inicial) emptyList() else ids.filter { it !in vistos }
         val antes = c.mediaItemCount
-        if (c.mediaItemCount > 0) {
+        if (haySonandoMusica(c)) {
+            // Con música cargada, lo nuevo entra en la cola de podcasts guardada
+            if (nuevos.isNotEmpty()) { ColaGuardada.anadirPodcast(colas, nuevos); sincronizarColas() }
+            auto = (auto + nuevos).filter { it in enNov }.toSet()
+        } else if (c.mediaItemCount > 0) {
             // Nunca se quita nada de la cola por salir de Novedades (quitar, «Vaciar» o escuchar): solo se añade lo que llega
             val enCola = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaId.episodeIdOrNull() }.toSet()
             for (n in nuevos) if (n !in enCola) c.addMediaItem(idItem(n))
@@ -302,6 +362,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     /** Si había novedades esperando, entran ahora al final de la cola (o, si está vacía, la empiezan, tal como llegaron). */
     private fun volcarPendientes(c: Player) {
         val pend = leerIds("pend"); if (pend.isEmpty()) return
+        if (haySonandoMusica(c)) { guardarIds("pend", emptyList()); ColaGuardada.anadirPodcast(colas, pend.toList()); return }
         val enCola = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaId.episodeIdOrNull() }.toSet()
         val poner = pend.filter { it !in enCola }
         guardarIds("pend", emptyList())
@@ -328,6 +389,13 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         pedidas.value++
         if (items.isEmpty()) return@withController
         if (c.mediaItemCount == 0) { playSongs(items); return@withController }
+        if (hayEpisodio(c)) {
+            // Suena ya la música: se carga su cola con lo pedido delante; la de podcasts se queda guardada
+            c.shuffleModeEnabled = false
+            c.setMediaItems(items + ColaGuardada.musicaDesdeActual(colas).map { it.toMediaItem(context.app.musica) }, 0, C.TIME_UNSET)
+            c.prepare(); c.play()
+            return@withController
+        }
         val at = c.currentMediaItemIndex + 1
         c.addMediaItems(at, items)
         c.seekTo(at, C.TIME_UNSET)
@@ -338,6 +406,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     fun songsNext(items: List<MediaItem>) = withController { c ->
         if (items.isEmpty()) return@withController
         if (c.mediaItemCount == 0) { playSongs(items); return@withController }
+        if (hayEpisodio(c)) { aColaDeMusica(items, ColaGuardada.Donde.DESPUES); return@withController }
         c.addMediaItems(c.currentMediaItemIndex + 1, items)
     }
 
@@ -345,6 +414,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     fun songsLast(items: List<MediaItem>) = withController { c ->
         if (items.isEmpty()) return@withController
         if (c.mediaItemCount == 0) { playSongs(items); return@withController }
+        if (hayEpisodio(c)) { aColaDeMusica(items, ColaGuardada.Donde.FINAL); return@withController }
         c.addMediaItems(items)
     }
 
@@ -352,6 +422,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     fun songsMix(items: List<MediaItem>) = withController { c ->
         if (items.isEmpty()) return@withController
         if (c.mediaItemCount == 0) { playSongs(items); return@withController }
+        if (hayEpisodio(c)) { aColaDeMusica(items, ColaGuardada.Donde.MEZCLADAS); return@withController }
         val cur = c.currentMediaItemIndex
         val m = c.mediaItemCount - cur - 1
         val k = items.size
@@ -368,6 +439,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     /** «Reproducir a continuación»: el episodio suena justo después del actual, por delante del resto de la cola. */
     fun playNext(id: Long) = withController { c ->
         if (c.mediaItemCount == 0) { playEpisode(id); return@withController }
+        if (haySonandoMusica(c)) { ColaGuardada.anadirPodcast(colas, listOf(id), aContinuacion = true); avisar("Añadido a la cola de podcasts"); sincronizarColas(); return@withController }
         val mid = episodeMediaId(id)
         // Si ya estaba en la cola (y no es el que suena), se mueve en lugar de repetirse
         val cur = c.currentMediaItemIndex
@@ -382,6 +454,7 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     /** Lo añade al final de la cola. */
     fun addToQueue(id: Long) = withController { c ->
         if (c.mediaItemCount == 0) { playEpisode(id); return@withController }
+        if (haySonandoMusica(c)) { ColaGuardada.anadirPodcast(colas, listOf(id)); avisar("Añadido a la cola de podcasts"); sincronizarColas(); return@withController }
         if ((0 until c.mediaItemCount).none { c.getMediaItemAt(it).mediaId == episodeMediaId(id) }) c.addMediaItem(idItem(id))
     }
 
@@ -420,7 +493,14 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     /** Capítulo siguiente/anterior (al pasar del último o del primero, cambia de episodio). */
     fun chapterNext() = withController { it.seekToNext() }
     fun chapterPrevious() = withController { it.seekToPrevious() }
-    fun toggleLike() { state.value.mediaId?.episodeIdOrNull()?.let { id -> scope.launch(Dispatchers.IO) { repo.toggleLike(id) } } }
+    fun toggleLike() {
+        val id = state.value.mediaId ?: return
+        val epId = id.episodeIdOrNull()
+        if (epId != null) { scope.launch(Dispatchers.IO) { repo.toggleLike(epId) }; return }
+        // En una canción, el corazón es la nota 8; quitarlo, dejarla sin nota
+        val nota = if (state.value.liked) 0 else NOTA_CORAZON
+        scope.launch { rate(nota)?.let { avisar(it) } }
+    }
     /** Pone (o quita, con 0) la nota de lo que suena. En una canción se avisa también al servidor de música. Devuelve un aviso si algo falló. */
     suspend fun rate(nota: Int): String? {
         val id = state.value.mediaId ?: return null

@@ -1,5 +1,7 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import es.dagarin.mementos.data.Navidrome
@@ -40,6 +42,55 @@ private val TIEMPOS = listOf(10, 15, 30, 60)
 
 /** Deja una dirección escrita a mano lista para usar (o tal cual, si no se entiende). */
 private fun limpia(u: String) = if (u.isBlank()) "" else (Subsonic.normalizar(u) ?: u.trim())
+
+/** Abre el selector de Android para elegir la carpeta de la música y empieza a ordenarla. */
+@Composable
+fun rememberElegirCarpetaMusica(): () -> Unit {
+    val ctx = LocalContext.current
+    val app = ctx.app
+    val elegir = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            // Permiso de solo lectura, que dura aunque se reinicie el móvil
+            runCatching { ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            app.ajustes.musicaCarpeta = uri.toString()
+            app.local.tocado()
+            es.dagarin.mementos.work.CatalogoWorker.pedir(app, otraVez = true)
+        }
+    }
+    return { runCatching { elegir.launch(null) }.onFailure { aviso(ctx, "No se pudo abrir el selector de carpetas") } }
+}
+
+/** Ajustes → Música: la carpeta del móvil. */
+@Composable
+fun MusicaMovilCard() {
+    val app = LocalContext.current.app
+    val scope = rememberCoroutineScope()
+    val version by app.local.version.collectAsStateWithLifecycle()
+    val indice by app.local.indice.collectAsStateWithLifecycle()
+    val progreso by app.local.progreso.collectAsStateWithLifecycle()
+    val elegir = rememberElegirCarpetaMusica()
+    val carpeta = remember(version) { app.local.carpeta }
+    Column(Modifier.fillMaxWidth().tarjeta().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Música del móvil", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("Elige la carpeta donde tienes las canciones (también se miran sus subcarpetas). Mementos solo las lee: no cambia ni borra nada.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (carpeta == null) Button(onClick = elegir) { Text("Elegir carpeta") }
+        else {
+            Text("Carpeta: " + (carpeta.lastPathSegment?.substringAfterLast(':')?.ifBlank { null } ?: "la memoria entera"), fontWeight = FontWeight.SemiBold)
+            val p = progreso
+            Text(if (p != null) "Ordenando: ${p.hechas} de ${p.total}" else "${indice.canciones.size} canciones en ${indice.albumes.size} discos", style = MaterialTheme.typography.bodySmall)
+            if (p != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = elegir, modifier = Modifier.weight(1f)) { Text("Cambiar") }
+                OutlinedButton(onClick = { es.dagarin.mementos.work.CatalogoWorker.pedir(app) }, enabled = p == null, modifier = Modifier.weight(1f)) { Text("Actualizar") }
+            }
+            TextButton(onClick = {
+                androidx.work.WorkManager.getInstance(app).cancelUniqueWork("catalogo-musica")
+                scope.launch { app.local.olvidarCarpeta() }
+            }) { Text("Quitar la carpeta") }
+        }
+    }
+}
 
 /** Ajustes → Música: el servidor Subsonic / OpenSubsonic (Navidrome, Gonic…). Por ahora solo se configura y se prueba. */
 @Composable

@@ -1,5 +1,29 @@
 # Cambios
 
+## 0.35.0 — 2026-12-25
+
+### Música del móvil
+- Elige una **carpeta del teléfono** (Ajustes → Música) y Mementos ordena tus canciones, también las de las subcarpetas. Solo las lee: no cambia ni borra nada.
+- Mientras ordena, un **muñeco coloca discos en una estantería** abajo a la derecha; puedes seguir usando la app.
+- Salen **mezcladas** con las del servidor en Álbumes, Artistas y búsqueda, con el icono del móvil. Si una canción está en los dos sitios sale una vez y suena la del móvil.
+- En la búsqueda, **«Solo del móvil»**.
+- Funciona sin servidor de música.
+- **Playlists del móvil**, con canciones del móvil y del servidor. Entran en la copia de seguridad.
+
+### Cola
+- **Música y podcasts ya no se mezclan**: un episodio va a la cola de podcasts aunque esté sonando música, y al revés (app y web).
+
+### Corazón
+- En las canciones ya funciona: corazón = nota 8 (favorita); quitarlo = sin nota.
+
+### Android Auto
+- Fila **«Añadir a la cola»** en cada álbum y playlist; tocar una canción la añade a la cola.
+- Icono de Mementos en la tarjeta del panel.
+- Diagnóstico apunta si el coche pide «Para ti».
+
+### Arreglo
+- **Barra de progreso** en música convertida al vuelo (pendiente de confirmar en tu móvil).
+
 ## 0.34.0 — 2026-12-25
 
 ### Android Auto

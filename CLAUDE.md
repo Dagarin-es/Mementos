@@ -340,5 +340,9 @@ Dos entregas por versión, con el mismo número:
 - Android Auto: con una canción, botones de anterior/siguiente (`refreshButtons` deja la lista vacía); «Para ti» = cola de lo que suena (`onGetLibraryRoot` con `isSuggested` → `SUGGESTED_ID`). Daniel **descartó las 4 pestañas** (Novedades · colas · Biblioteca).
 - Canciones sin duración en el audio: `ChapterPlayer.getDuration` usa la de la ficha. Sin confirmar que fuera la causa de la barra que faltaba.
 
-## Música local del móvil (pedida el 25-dic-2026, sin programar)
-- El usuario elige una carpeta del teléfono y la app la cataloga. **Solo lectura**: sigue descartado escribir etiquetas y MusicBrainz. Lo eliminado en la 0.14 era la carpeta para editar etiquetas, no esto. Detalle en `PENDIENTES.md`.
+## Hecho en la 0.35.0 (25-dic-2026)
+- **Música del móvil**: `data/MusicaLocal.kt` (catálogo de la carpeta elegida, solo lectura, incremental), `work/CatalogoWorker.kt`, `data/CaratulasProvider.kt`, `ui/Ordenando.kt` (muñeco). Ids `loc:…`, playlists `local:N`; Room v15 (`local_songs`, `local_lists`). `MusicaApi` mezcla móvil y servidor; repetida = una y suena la del móvil. **Lo que solo está en el móvil no viaja** al servidor, a la web ni a Trakt. Las playlists del móvil entran en la copia (`playlistsMovil`).
+- **Colas**: episodios y canciones nunca en la misma cola (app y web); la de la otra sección se guarda y se ve en «En cola». El coche tiene una sola.
+- **Corazón en canciones** = nota 8; quitar = sin nota.
+- Android Auto: fila «Añadir a la cola» en álbumes y playlists; tocar canción añade; `TintableAttributionIcon`.
+- Barra de progreso convirtiendo: `estimateContentLength=true` + salto por tasa constante. **Sin confirmar.**

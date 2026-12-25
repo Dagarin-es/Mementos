@@ -43,6 +43,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.dagarin.mementos.app
+import es.dagarin.mementos.playback.ColaGuardada
 import es.dagarin.mementos.playback.QueueEntry
 import es.dagarin.mementos.playback.episodeIdOrNull
 import androidx.compose.runtime.produceState
@@ -60,6 +61,8 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu�
     val shown = r.trabajo ?: queue
     // Lo que suena va siempre el primero, destacado (si es de esta sección)
     val suena = st.mediaId != null && (musica == null || st.mediaId!!.startsWith("song:") == musica)
+    // Con la otra cosa puesta (o nada), se enseña la cola guardada de esta sección
+    if (musica != null && queue.isEmpty() && !suena) { ColaEnEspera(musica, modifier, vacio); return }
     if (queue.isEmpty() && !suena) { Text(vacio, modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
     LazyColumn(modifier, state = estado, contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "suena-ahora") {
@@ -118,6 +121,41 @@ fun ColaLista(modifier: Modifier = Modifier, vacio: String = "No hay nada despu�
                 }
                 IconButton(onClick = { player.removeFromQueue(q.index) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Default.Close, "Quitar de la cola") }
             }
+            }
+        }
+    }
+}
+
+private data class EnEspera(val clave: String, val titulo: String, val sub: String, val caratula: String?)
+
+/** La cola de una sección mientras suena la otra: tocar la pone, la X quita. */
+@Composable
+private fun ColaEnEspera(musica: Boolean, modifier: Modifier, vacio: String) {
+    val app = LocalContext.current.app
+    val cambios by ColaGuardada.cambios.collectAsStateWithLifecycle()
+    val lista by produceState(emptyList<EnEspera>(), musica, cambios) {
+        val prefs = app.getSharedPreferences("playback", android.content.Context.MODE_PRIVATE)
+        value = if (musica) ColaGuardada.musicaDesdeActual(prefs).map { EnEspera(it.id, it.titulo, it.artista, app.musica.caratula(it.caratula, 200)) }
+        else ColaGuardada.visibles(prefs).mapNotNull { id ->
+            val e = app.repo.dao.episode(id) ?: return@mapNotNull null
+            val pod = app.repo.dao.podcastsNow().firstOrNull { it.id == e.podcastId }
+            EnEspera("ep$id", e.title, pod?.title.orEmpty(), e.imageUrl ?: pod?.imageUrl)
+        }
+    }
+    if (lista.isEmpty()) { Text(vacio, modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant); return }
+    LazyColumn(modifier, contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(lista.size, key = { lista[it].clave + "#" + it }) { i ->
+            val x = lista[i]
+            Row(Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp)).padding(vertical = 12.dp, horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { app.player.ponerColaGuardada(musica, i) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Cover(x.caratula, x.titulo, Modifier.size(60.dp), corner = 12.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(x.titulo, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        Text(x.sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                IconButton(onClick = { app.player.quitarDeColaGuardada(musica, i) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Default.Close, "Quitar de la cola") }
             }
         }
     }

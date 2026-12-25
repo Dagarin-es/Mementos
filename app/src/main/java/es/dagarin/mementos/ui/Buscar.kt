@@ -6,7 +6,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -58,7 +60,8 @@ fun BuscarScreen(
     val foco = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
 
-    LaunchedEffect(q, ambito, fuera) {
+    var soloMovil by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(q, ambito, fuera, soloMovil) {
         if (fuera) {
             if (q.trim().length < 2) { fRes = Fuera(); buscando = false; return@LaunchedEffect }
             buscando = true; delay(500)
@@ -77,7 +80,7 @@ fun BuscarScreen(
         val todo = ambito == "todo"
         val pod = if (todo || ambito == "pod") runCatching { dao.buscarPodcasts(like) }.getOrDefault(emptyList()) else emptyList()
         val eps = if (todo || ambito == "pod") runCatching { dao.buscarEpisodios(like) }.getOrDefault(emptyList()) else emptyList()
-        val mus = if ((todo || ambito == "mus") && app.ajustes.musica.configurado) runCatching { app.musica.buscar(q.trim()) }.getOrNull() else null
+        val mus = if ((todo || ambito == "mus") && app.musica.hayMusica) runCatching { app.musica.buscar(q.trim(), soloMovil) }.getOrNull() else null
         val tv = if (todo || ambito == "tv") runCatching { dao.buscarDiario(like, "tv") }.getOrDefault(emptyList()) else emptyList()
         val mv = if (todo || ambito == "movie") runCatching { dao.buscarDiario(like, "movie") }.getOrDefault(emptyList()) else emptyList()
         val lb = if (todo || ambito == "book") runCatching { dao.buscarDiario(like, "book") }.getOrDefault(emptyList()) else emptyList()
@@ -94,6 +97,10 @@ fun BuscarScreen(
         )
         Segmented(listOf(Segmento("Mi contenido"), Segmento("Fuera")), if (fuera) 1 else 0, { fuera = it == 1 }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Con servidor y música en el móvil se puede mirar solo lo del móvil
+            if (!fuera && (ambito == "mus" || ambito == "todo") && app.musica.configurado && app.local.hay) item(key = "solo-movil") {
+                FilterChip(soloMovil, { soloMovil = !soloMovil }, label = { Text("Solo del móvil") }, leadingIcon = { Icon(Icons.Default.PhoneAndroid, null, Modifier.size(16.dp)) })
+            }
             items(ambitos, key = { it.first }) { (k, t) -> FilterChip(ambito == k, { ambito = k }, label = { Text(t) }) }
         }
         if (buscando) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
@@ -111,7 +118,7 @@ fun BuscarScreen(
                 if (m.albumes.isNotEmpty()) { titulo("Álbumes"); items(m.albumes, key = { "al${it.id}" }) { a -> Fila(a.caratula?.let { app.musica.caratula(it, 120) }, a.nombre, a.artista, true) { onAlbum(a.id) } } }
                 if (m.canciones.isNotEmpty()) { titulo("Canciones"); items(m.canciones.size, key = { "s${m.canciones[it].id}" }) { i ->
                     val c = m.canciones[i]
-                    Fila(c.caratula?.let { app.musica.caratula(it, 120) }, c.titulo, listOf(c.artista, c.album).filter { it.isNotBlank() }.joinToString(" · "), true) { app.player.playSongs(m.canciones.map { it.toMediaItem(app.musica) }, i); onPlayer() }
+                    Fila(c.caratula?.let { app.musica.caratula(it, 120) }, c.titulo, listOf(c.artista, c.album).filter { it.isNotBlank() }.joinToString(" · "), true, movil = app.local.gemela(c) != null) { app.player.playSongs(m.canciones.map { it.toMediaItem(app.musica) }, i); onPlayer() }
                 } }
             }
             if (res.series.isNotEmpty()) { titulo("Series"); items(res.series, key = { "tv${it.id}" }) { m -> Fila(m.poster, m.titulo, listOfNotNull(m.anio.takeIf { it > 0 }?.toString(), m.estado).joinToString(" · "), false) { onDiario("tv", m.id) } } }
@@ -122,13 +129,14 @@ fun BuscarScreen(
 }
 
 @Composable
-private fun Fila(imagen: String?, titulo: String, sub: String, cuadrada: Boolean, onClick: () -> Unit) {
+private fun Fila(imagen: String?, titulo: String, sub: String, cuadrada: Boolean, movil: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Cover(imagen, titulo, Modifier.width(48.dp).aspectRatio(if (cuadrada) 1f else 2f / 3f), corner = 8.dp)
         Column(Modifier.weight(1f)) {
             Text(titulo, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
             if (sub.isNotBlank()) Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (movil) IconoMovil()
     }
 }
 

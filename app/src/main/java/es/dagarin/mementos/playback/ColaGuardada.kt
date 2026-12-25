@@ -11,6 +11,65 @@ import android.content.SharedPreferences
  * que decide la sincronización: entre el móvil y la web gana el último cambio. Se comparte lo que se ve: lo cargado y lo de detrás.
  */
 object ColaGuardada {
+    /** Sube cuando se toca una cola guardada sin estar cargada: «En cola» vuelve a leerla. */
+    val cambios = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    // ── Podcasts y música no se mezclan: lo que es de la otra va a su cola guardada ──
+
+    /** Añade episodios a la cola de podcasts guardada: al final o, con [aContinuacion], justo tras el que toca. */
+    fun anadirPodcast(p: SharedPreferences, nuevos: List<Long>, aContinuacion: Boolean = false, ahora: Long = System.currentTimeMillis()) {
+        val visibles = visibles(p)
+        val entran = nuevos.filter { aContinuacion || it !in visibles }
+        if (entran.isEmpty()) return
+        val resto = visibles.filterNot { it in entran }
+        val lista = if (aContinuacion && resto.isNotEmpty()) resto.take(1) + entran + resto.drop(1) else resto + entran
+        guardarPodcast(p, lista, ahora)
+    }
+
+    /** La cola de podcasts guardada, tal como se ve: la primera es la que toca. */
+    fun guardarPodcast(p: SharedPreferences, lista: List<Long>, ahora: Long = System.currentTimeMillis()) {
+        val antes = ids(p.getString("queueIds", null))
+        val detras = antes.take(antes.indexOf(p.getLong("last", -1)).coerceAtLeast(0)).filterNot { it in lista }.takeLast(50)
+        val e = p.edit().putLong("colaAt", ahora).putString("colaFirma", lista.joinToString(","))
+        if (lista.isEmpty()) e.remove("queueIds").remove("last")
+        else e.putString("queueIds", (detras + lista).joinToString(",")).putLong("last", lista.first())
+        e.apply()
+        cambios.value++
+    }
+
+    /** La cola de música guardada desde la canción que toca: la primera es esa. */
+    fun musicaDesdeActual(p: SharedPreferences): List<Cancion> {
+        val todas = musicaCola(p)
+        return todas.drop(p.getInt("musicaIdx", 0).coerceIn(0, (todas.size - 1).coerceAtLeast(0)))
+    }
+
+    /** Guarda la cola de música como lo que viene (la primera es la que toca), por el punto [pos]. */
+    fun guardarMusica(p: SharedPreferences, lista: List<Cancion>, pos: Long, ahora: Long = System.currentTimeMillis()) {
+        val e = p.edit().putLong("musicaAt", ahora)
+        if (lista.isEmpty()) e.remove("musicaCola").remove("musicaIds").remove("musicaIdx").remove("musicaPos").putString("musicaFirma", "")
+        else e.cola(lista, 0, pos)
+        e.apply()
+        cambios.value++
+    }
+
+    /** Añade canciones a la cola de música guardada: al final, a continuación o repartidas. */
+    fun anadirMusica(p: SharedPreferences, nuevas: List<Cancion>, donde: Donde = Donde.FINAL) {
+        val antes = musicaDesdeActual(p)
+        val pos = if (antes.isEmpty()) 0L else p.getLong("musicaPos", 0)
+        val lista = antes.toMutableList()
+        when (donde) {
+            Donde.FINAL -> lista.addAll(nuevas)
+            Donde.DESPUES -> lista.addAll(minOf(1, lista.size), nuevas)
+            Donde.MEZCLADAS -> {
+                val m = (lista.size - 1).coerceAtLeast(0); val k = nuevas.size
+                nuevas.forEachIndexed { j, c -> lista.add((Math.round((j + 1).toDouble() * (m + k + 1) / (k + 1)).toInt()).coerceIn(minOf(1, lista.size), lista.size), c) }
+            }
+        }
+        guardarMusica(p, lista, pos)
+    }
+
+    enum class Donde { FINAL, DESPUES, MEZCLADAS }
+
     private fun ids(s: String?) = s?.split(",")?.mapNotNull { it.toLongOrNull() }.orEmpty()
     fun at(p: SharedPreferences) = p.getLong("colaAt", 0)
     fun musicaAt(p: SharedPreferences) = p.getLong("musicaAt", 0)

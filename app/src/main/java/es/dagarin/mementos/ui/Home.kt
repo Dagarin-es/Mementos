@@ -585,6 +585,7 @@ fun SoonScreen(seccion: Seccion, onSettings: () -> Unit = {}, onConfigurarMusica
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
+    val elegirCarpeta = rememberElegirCarpetaMusica()
     val texto = when (seccion) {
         Seccion.MUSICA -> "Tu biblioteca de música por Subsonic/OpenSubsonic (la misma que lees con Symfonium), con su diario de escuchas."
         Seccion.SERIES -> "El diario de lo que ves: historial y puntuaciones de series."
@@ -598,13 +599,13 @@ fun SoonScreen(seccion: Seccion, onSettings: () -> Unit = {}, onConfigurarMusica
         Spacer(Modifier.height(16.dp))
         if (seccion == Seccion.MUSICA && !musica.configurado) {
             Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Falta configurar el servidor de música", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text("Elige de dónde sale tu música", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Para usar la música hay que configurar tu servidor (Subsonic u OpenSubsonic, como Navidrome) en Ajustes → Música. " +
-                        "Si no sabes cómo hacerlo, pronto te lo explicaremos.",
+                    "Puede ser una carpeta de tu móvil con canciones (solo se leen), tu servidor de música (Subsonic u OpenSubsonic, como Navidrome) o las dos cosas.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Button(onClick = onConfigurarMusica) { Text("Configurar el servidor") }
+                Button(onClick = elegirCarpeta) { Text("Elegir una carpeta del móvil") }
+                OutlinedButton(onClick = onConfigurarMusica) { Text("Configurar el servidor") }
             }
         } else if (seccion == Seccion.MUSICA) {
             Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().tarjeta().padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

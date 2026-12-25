@@ -36,14 +36,17 @@ data class ResultadoBusqueda(val artistas: List<ArtistaM>, val albumes: List<Alb
  * Biblioteca de música por Subsonic/OpenSubsonic. Elige la dirección de casa (si hay wifi y responde) o la de fuera.
  * La sal es fija (guardada) para que las direcciones de carátulas y audio sean estables y se puedan guardar en caché.
  */
-class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
+class MusicaApi(private val context: Context, private val ajustes: Ajustes, val local: MusicaLocal) {
 
     private val prefs = context.getSharedPreferences("musica-api", Context.MODE_PRIVATE)
     private val sal: String get() = prefs.getString("sal", null) ?: Subsonic.sal().also { prefs.edit().putString("sal", it).apply() }
     private var baseElegida: String? = null
     private var baseEn = 0L
 
+    /** Hay servidor de música. */
     val configurado get() = ajustes.musica.configurado
+    /** Hay música que enseñar: del servidor, del móvil o de los dos. */
+    val hayMusica get() = configurado || local.hay || local.carpeta != null
 
     private fun red(): ConnectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     /** Wifi o cable (red sin límite de datos). */
@@ -92,11 +95,18 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
     }
 
     /** Carátula (id de Subsonic) a este tamaño en píxeles. */
-    fun caratula(id: String?, tam: Int = 400): String? = id?.let { url("getCoverArt", urlBase(), mapOf("id" to it, "size" to tam.toString()))?.toString() }
+    fun caratula(id: String?, tam: Int = 400): String? = id?.let {
+        if (esDelMovil(it)) local.uriCaratula(it.removePrefix(PREFIJO_LOCAL))
+        else url("getCoverArt", urlBase(), mapOf("id" to it, "size" to tam.toString()))?.toString()
+    }
 
     /** Audio de una canción con la calidad elegida para la red actual (wifi o datos). */
-    fun streamUrl(id: String): String? =
-        url("stream", urlBase(), mapOf("id" to id) + Subsonic.parametrosCalidad(ajustes.musica, enWifi()))?.toString()
+    fun streamUrl(id: String): String? {
+        val calidad = Subsonic.parametrosCalidad(ajustes.musica, enWifi())
+        // Convertido al vuelo no se sabe cuánto ocupa; pidiendo el tamaño estimado se puede pintar la barra y saltar
+        val estimado = if (calidad.isEmpty()) calidad else calidad + ("estimateContentLength" to "true")
+        return url("stream", urlBase(), mapOf("id" to id) + estimado)?.toString()
+    }
 
     /** El audio de una canción, ya abierto (con la misma conexión y certificado que el resto). Quien lo pide lo cierra. */
     suspend fun abrirAudio(id: String): java.io.InputStream = withContext(Dispatchers.IO) {
@@ -122,7 +132,7 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         o.s("coverArt").ifEmpty { null }, o.i("songCount"), o.i("duration"), o.s("created"),
     )
 
-    suspend fun albumes(): List<AlbumM> {
+    private suspend fun albumesDelServidor(): List<AlbumM> {
         val todos = ArrayList<AlbumM>()
         var off = 0
         while (true) {
@@ -135,31 +145,92 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         return todos
     }
 
+    /** Lo del servidor; si falla (sin red) y hay música en el móvil, se sigue solo con la del móvil. */
+    private suspend fun <T> delServidor(vacio: T, pide: suspend () -> T): T {
+        if (!configurado) return vacio
+        return try { pide() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { if (local.hay) vacio else throw e }
+    }
+
+    // ── La música del móvil, con la misma forma que la del servidor ──
+    private fun albumLocal(grupo: String, c: List<LocalSong>): AlbumM {
+        val artistas = c.map { it.artistaDisco.ifBlank { it.artista } }.distinct()
+        val artista = if (artistas.size == 1) artistas[0] else "Varios artistas"
+        return AlbumM(
+            MusicaLocal.albumLocalId(grupo), c[0].album, artista, MusicaLocal.artistaLocalId(artista), c.maxOf { it.anio },
+            c.firstOrNull { it.caratula.isNotBlank() }?.let { PREFIJO_LOCAL + it.caratula }, c.size, c.sumOf { it.segundos },
+            java.time.Instant.ofEpochMilli(c.maxOf { it.modificado }).toString(),
+        )
+    }
+    private fun claveAlbum(a: AlbumM) = llano(a.nombre) + "|" + llano(a.artista)
+    private fun albumesDelMovil(): List<AlbumM> = local.indice.value.albumes.map { albumLocal(it.key, it.value) }
+    private fun enOrden(c: List<LocalSong>) = c.sortedWith(compareBy<LocalSong> { it.pista }.thenBy { it.ruta.lowercase() }).map { local.cancion(it) }
+
+    /** Todos los álbumes: los del servidor y, además, los del móvil que no estén ya allí. */
+    suspend fun albumes(): List<AlbumM> {
+        local.listo()
+        val suyos = delServidor(emptyList()) { albumesSrv ?: albumesDelServidor().also { albumesSrv = it } }
+        val ya = suyos.mapTo(HashSet()) { claveAlbum(it) }
+        return suyos + albumesDelMovil().filterNot { claveAlbum(it) in ya }
+    }
+
     suspend fun albumesDelAnio(anio: Int): List<AlbumM> =
         llamar("getAlbumList2", mapOf("type" to "byYear", "fromYear" to "$anio", "toYear" to "$anio", "size" to "200"))
             .optJSONObject("albumList2")?.optJSONArray("album").objs().map(::album)
 
-    suspend fun artistas(): List<ArtistaM> =
-        llamar("getArtists").optJSONObject("artists")?.optJSONArray("index").objs()
-            .flatMap { it.optJSONArray("artist").objs() }
-            .map { ArtistaM(it.s("id"), it.s("name"), it.s("coverArt").ifEmpty { null }, it.i("albumCount")) }
+    suspend fun artistas(): List<ArtistaM> {
+        local.listo()
+        val suyos = delServidor(emptyList()) {
+            artistasSrv ?: llamar("getArtists").optJSONObject("artists")?.optJSONArray("index").objs()
+                .flatMap { it.optJSONArray("artist").objs() }
+                .map { ArtistaM(it.s("id"), it.s("name"), it.s("coverArt").ifEmpty { null }, it.i("albumCount")) }.also { artistasSrv = it }
+        }
+        val ya = suyos.mapTo(HashSet()) { llano(it.nombre) }
+        val mios = albumesDelMovil().groupBy { llano(it.artista) }.filterKeys { it !in ya }
+            .map { (_, l) -> ArtistaM(MusicaLocal.artistaLocalId(l[0].artista), l[0].artista, l.firstNotNullOfOrNull { it.caratula }, l.size) }
+        return suyos + mios
+    }
 
     suspend fun albumesDeArtista(id: String): Pair<ArtistaM, List<AlbumM>> {
+        local.listo()
+        if (id.startsWith("loc-ar:")) {
+            val l = albumesDelMovil().filter { MusicaLocal.artistaLocalId(it.artista) == id }
+            val nombre = l.firstOrNull()?.artista ?: "Artista"
+            return ArtistaM(id, nombre, l.firstNotNullOfOrNull { it.caratula }, l.size) to l
+        }
         val a = llamar("getArtist", mapOf("id" to id)).getJSONObject("artist")
-        return ArtistaM(a.s("id"), a.s("name"), a.s("coverArt").ifEmpty { null }, a.i("albumCount")) to a.optJSONArray("album").objs().map(::album)
+        val suyos = a.optJSONArray("album").objs().map(::album)
+        val ya = suyos.mapTo(HashSet()) { llano(it.nombre) }
+        val mios = albumesDelMovil().filter { llano(it.artista) == llano(a.s("name")) && llano(it.nombre) !in ya }
+        return ArtistaM(a.s("id"), a.s("name"), a.s("coverArt").ifEmpty { null }, suyos.size + mios.size) to suyos + mios
     }
 
     suspend fun album(id: String): Pair<AlbumM, List<Cancion>> {
+        local.listo()
+        if (id.startsWith("loc-al:")) {
+            val c = local.indice.value.albumes[id.removePrefix("loc-al:")] ?: error("Ese álbum ya no está en el móvil")
+            return albumLocal(c[0].grupo, c) to enOrden(c)
+        }
         val a = llamar("getAlbum", mapOf("id" to id)).getJSONObject("album")
-        return album(a) to a.optJSONArray("song").objs().map(::cancion)
+        val ficha = album(a)
+        val suyas = a.optJSONArray("song").objs().map(::cancion)
+        // Las del móvil de ese mismo disco que el servidor no tiene, al final
+        val ya = suyas.mapTo(HashSet()) { llano(it.titulo) }
+        val mias = local.indice.value.albumes.values.filter { claveAlbum(albumLocal(it[0].grupo, it)) == claveAlbum(ficha) }.flatten()
+        return ficha to suyas + enOrden(mias.filterNot { llano(it.titulo) in ya })
     }
 
-    suspend fun listas(): List<ListaM> =
+    private suspend fun listasDelServidor(): List<ListaM> =
         llamar("getPlaylists").optJSONObject("playlists")?.optJSONArray("playlist").objs()
             .map { ListaM(it.s("id"), it.s("name"), it.i("songCount"), it.i("duration"), it.s("coverArt").ifEmpty { null }) }
 
+    /** Las playlists del móvil y las del servidor. */
+    suspend fun listas(): List<ListaM> {
+        local.listo()
+        return local.listas() + delServidor(emptyList()) { listasSrv ?: listasDelServidor().also { listasSrv = it } }
+    }
+
     /** Las listas con sus canciones y la ruta de cada una en el servidor, para exportarlas como M3U. */
-    suspend fun listasParaExportar(): List<Pair<String, List<Exportar.CancionLista>>> = listas().map { l ->
+    suspend fun listasParaExportar(): List<Pair<String, List<Exportar.CancionLista>>> = listasDelServidor().map { l ->
         val p = llamar("getPlaylist", mapOf("id" to l.id)).getJSONObject("playlist")
         l.nombre to p.optJSONArray("entry").objs().map { Exportar.CancionLista(it.s("title"), it.s("artist"), it.s("album"), it.i("duration"), it.s("path"), it.s("suffix")) }
     }
@@ -169,6 +240,7 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         llamar("getRandomSongs", mapOf("size" to "$n")).optJSONObject("randomSongs")?.optJSONArray("song").objs().map(::cancion)
 
     suspend fun lista(id: String): Pair<ListaM, List<Cancion>> {
+        if (MusicaLocal.esListaDelMovil(id)) return local.lista(id)
         val p = llamar("getPlaylist", mapOf("id" to id)).getJSONObject("playlist")
         return ListaM(p.s("id"), p.s("name"), p.i("songCount"), p.i("duration"), p.s("coverArt").ifEmpty { null }) to p.optJSONArray("entry").objs().map(::cancion)
     }
@@ -226,15 +298,37 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
 
     suspend fun cancionCruda(id: String): JSONObject = llamar("getSong", mapOf("id" to id)).getJSONObject("song")
 
-    suspend fun cancionPorId(id: String): Cancion = cancion(llamar("getSong", mapOf("id" to id)).getJSONObject("song"))
+    suspend fun cancionPorId(id: String): Cancion {
+        if (esDelMovil(id)) {
+            local.listo()
+            return local.indice.value.porId[id]?.let { local.cancion(it) } ?: error("Esa canción ya no está en el móvil")
+        }
+        return cancion(llamar("getSong", mapOf("id" to id)).getJSONObject("song"))
+    }
 
-    suspend fun buscar(q: String): ResultadoBusqueda {
-        val r = llamar("search3", mapOf("query" to q, "artistCount" to "20", "albumCount" to "40", "songCount" to "60")).optJSONObject("searchResult3")
-        return ResultadoBusqueda(
-            r?.optJSONArray("artist").objs().map { ArtistaM(it.s("id"), it.s("name"), it.s("coverArt").ifEmpty { null }, it.i("albumCount")) },
-            r?.optJSONArray("album").objs().map(::album),
-            r?.optJSONArray("song").objs().map(::cancion),
-        )
+    /** Busca en el servidor y en el móvil; con [soloMovil], solo en el móvil. Lo que está en los dos sale una vez. */
+    suspend fun buscar(q: String, soloMovil: Boolean = false): ResultadoBusqueda {
+        local.listo()
+        val r = if (soloMovil) null else delServidor(null) {
+            llamar("search3", mapOf("query" to q, "artistCount" to "20", "albumCount" to "40", "songCount" to "60")).optJSONObject("searchResult3")
+        }
+        var artistas = r?.optJSONArray("artist").objs().map { ArtistaM(it.s("id"), it.s("name"), it.s("coverArt").ifEmpty { null }, it.i("albumCount")) }
+        var albumes = r?.optJSONArray("album").objs().map(::album)
+        var canciones = r?.optJSONArray("song").objs().map(::cancion)
+        if (soloMovil || local.hay) {
+            val trozos = q.split(' ').map { llano(it) }.filter { it.isNotEmpty() }
+            fun casa(vararg campos: String): Boolean { val t = llano(campos.joinToString(" ")); return trozos.all { it in t } }
+            val indice = local.indice.value
+            val ya = canciones.mapNotNullTo(HashSet()) { local.gemela(it)?.id }
+            canciones = canciones + indice.canciones.filter { it.id !in ya && casa(it.titulo, it.artista, it.album) }.take(60).map { local.cancion(it) }
+            val mios = albumesDelMovil()
+            val yaAl = albumes.mapTo(HashSet()) { claveAlbum(it) }
+            albumes = albumes + mios.filter { claveAlbum(it) !in yaAl && casa(it.nombre, it.artista) }.take(40)
+            val yaAr = artistas.mapTo(HashSet()) { llano(it.nombre) }
+            artistas = artistas + mios.filter { casa(it.artista) }.groupBy { llano(it.artista) }.filterKeys { it !in yaAr }
+                .map { (_, l) -> ArtistaM(MusicaLocal.artistaLocalId(l[0].artista), l[0].artista, l.firstNotNullOfOrNull { it.caratula }, l.size) }.take(20)
+        }
+        return ResultadoBusqueda(artistas, albumes, canciones)
     }
 
     // ── Escritura de playlists (Subsonic) ──
@@ -245,18 +339,30 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
     suspend fun anadirALista(listaId: String, ids: List<String>) {
         llamar("updatePlaylist", mapOf("playlistId" to listaId), ids.map { "songIdToAdd" to it }); olvidarListas()
     }
-    suspend fun renombrarLista(listaId: String, nombre: String) { llamar("updatePlaylist", mapOf("playlistId" to listaId, "name" to nombre)); olvidarListas() }
-    suspend fun quitarDeLista(listaId: String, indice: Int) { llamar("updatePlaylist", mapOf("playlistId" to listaId, "songIndexToRemove" to indice.toString())); olvidarListas() }
+    suspend fun crearListaMovil(nombre: String, canciones: List<Cancion>) { local.crear(nombre, canciones); olvidarListas() }
+    suspend fun anadirAListaMovil(listaId: String, canciones: List<Cancion>) { local.anadir(listaId, canciones); olvidarListas() }
+    suspend fun renombrarLista(listaId: String, nombre: String) {
+        if (MusicaLocal.esListaDelMovil(listaId)) local.renombrar(listaId, nombre) else llamar("updatePlaylist", mapOf("playlistId" to listaId, "name" to nombre))
+        olvidarListas()
+    }
+    suspend fun quitarDeLista(listaId: String, indice: Int) {
+        if (MusicaLocal.esListaDelMovil(listaId)) local.quitar(listaId, indice) else llamar("updatePlaylist", mapOf("playlistId" to listaId, "songIndexToRemove" to indice.toString()))
+        olvidarListas()
+    }
     /** Guardar la playlist entera con el nuevo orden (Subsonic no tiene «mover»). */
     suspend fun ordenarLista(listaId: String, ids: List<String>) {
-        llamar("createPlaylist", mapOf("playlistId" to listaId), ids.map { "songId" to it }); olvidarListas()
+        if (MusicaLocal.esListaDelMovil(listaId)) local.ordenar(listaId, ids) else llamar("createPlaylist", mapOf("playlistId" to listaId), ids.map { "songId" to it })
+        olvidarListas()
     }
-    suspend fun borrarLista(listaId: String) { llamar("deletePlaylist", mapOf("id" to listaId)); olvidarListas() }
+    suspend fun borrarLista(listaId: String) {
+        if (MusicaLocal.esListaDelMovil(listaId)) local.borrar(listaId) else llamar("deletePlaylist", mapOf("id" to listaId))
+        olvidarListas()
+    }
     /** Avisa al servidor de que se ha escuchado una canción. */
     /** De mi escala de 10 a las 5 estrellas de Subsonic: 10→5, 8→4, 1→1; 0 quita la nota. */
     fun notaANavidrome(nota: Int): Int = if (nota <= 0) 0 else ((nota + 1) / 2).coerceIn(1, 5)
     /** Avisa al servidor de música de la nota de una canción. */
-    suspend fun valorar(id: String, nota: Int) { llamar("setRating", mapOf("id" to id, "rating" to notaANavidrome(nota).toString())) }
+    suspend fun valorar(id: String, nota: Int) { if (!esDelMovil(id) && configurado) llamar("setRating", mapOf("id" to id, "rating" to notaANavidrome(nota).toString())) }
 
     /**
      * Guarda la nota de una canción en el móvil (creando su ficha si no existía) y avisa al servidor de música.
@@ -268,7 +374,7 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         return runCatching { valorar(c.id, nota) }.isSuccess
     }
 
-    suspend fun scrobble(id: String) { llamar("scrobble", mapOf("id" to id, "submission" to "true", "time" to System.currentTimeMillis().toString())) }
+    suspend fun scrobble(id: String) { if (!esDelMovil(id)) llamar("scrobble", mapOf("id" to id, "submission" to "true", "time" to System.currentTimeMillis().toString())) }
 
     /** Los ids de canciones de cada playlist (se lee cada una una vez), para saber en cuáles está una canción. */
     private val contenidoListas = HashMap<String, Set<String>>()
@@ -277,7 +383,7 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         todas.filter { it.id !in contenidoListas }.forEach { l -> runCatching { contenidoListas[l.id] = lista(l.id).second.map { it.id }.toSet() } }
         return todas.filter { contenidoListas[it.id]?.contains(songId) == true }.map { it.nombre }
     }
-    private fun olvidarListas() { listasCache = null; contenidoListas.clear(); portadasListas.clear() }
+    private fun olvidarListas() { listasSrv = null; listasCache = null; contenidoListas.clear(); portadasListas.clear() }
 
     // ── Descargas ──
     /** Archivo de una canción descargada, si existe. */
@@ -364,6 +470,14 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
     @Volatile var artistasCache: List<ArtistaM>? = null
     @Volatile var listasCache: List<ListaM>? = null
     private val portadasListas = HashMap<String, List<String>>()
+    @Volatile private var albumesSrv: List<AlbumM>? = null
+    @Volatile private var artistasSrv: List<ArtistaM>? = null
+    @Volatile private var listasSrv: List<ListaM>? = null
+
+    init {
+        // Al cambiar lo del móvil se vuelve a mezclar, sin pedir otra vez lo del servidor
+        local.alCambiar = { albumesCache = null; artistasCache = null; listasCache = null; contenidoListas.clear(); portadasListas.clear() }
+    }
 
     /** Hasta 4 carátulas distintas de los discos de la playlist, para dibujar su mosaico de polaroids. */
     suspend fun portadasDeLista(id: String): List<String> = portadasListas[id] ?: run {
@@ -371,5 +485,5 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes) {
         canciones.mapNotNull { it.caratula }.distinct().take(4).also { portadasListas[id] = it }
     }
 
-    fun olvidar() { contenidoListas.clear(); albumesCache = null; artistasCache = null; listasCache = null; baseElegida = null; portadasListas.clear() }
+    fun olvidar() { albumesSrv = null; artistasSrv = null; listasSrv = null; contenidoListas.clear(); albumesCache = null; artistasCache = null; listasCache = null; baseElegida = null; portadasListas.clear() }
 }

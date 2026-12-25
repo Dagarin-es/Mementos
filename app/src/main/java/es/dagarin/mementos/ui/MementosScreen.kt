@@ -55,6 +55,8 @@ private class Puente(private val ctx: Context, private val web: WebView, private
             val f = File(java.net.URI(url.substringBefore('?'))).canonicalFile
             if (!f.path.startsWith(ctx.filesDir.canonicalPath)) return ""
             f.readBytes()
+        } else if (url.startsWith("content://${ctx.packageName}.caratulas/")) {
+            ctx.contentResolver.openInputStream(android.net.Uri.parse(url))?.use { it.readBytes() } ?: return ""
         } else if (url.startsWith("http")) {
             val c = java.net.URL(url).openConnection().apply { connectTimeout = 5_000; readTimeout = 8_000 }
             c.getInputStream().use { it.readBytes() }
@@ -82,7 +84,7 @@ private class Puente(private val ctx: Context, private val web: WebView, private
     }
 
     // ── Vídeo ──
-    @JavascriptInterface fun hayMusica(): Boolean = ctx.app.musica.configurado
+    @JavascriptInterface fun hayMusica(): Boolean = ctx.app.musica.hayMusica
 
     @JavascriptInterface fun buscar(id: Int, q: String) {
         scope.launch(Dispatchers.IO) {
@@ -163,7 +165,8 @@ private fun cancionParaVideo(ctx: Context, id: String): WebResourceResponse {
     val cors = mapOf("Access-Control-Allow-Origin" to "*")
     return runCatching {
         val local = kotlinx.coroutines.runBlocking { ctx.app.repo.dao.musicSongs(listOf(id)) }.firstOrNull()?.localPath?.let(::File)?.takeIf { it.exists() }
-        val datos = local?.inputStream() ?: kotlinx.coroutines.runBlocking { ctx.app.musica.abrirAudio(id) }
+        val delMovil = ctx.app.local.indice.value.porId[id]?.let { ctx.contentResolver.openInputStream(android.net.Uri.parse(it.uri)) }
+        val datos = delMovil ?: local?.inputStream() ?: kotlinx.coroutines.runBlocking { ctx.app.musica.abrirAudio(id) }
         WebResourceResponse("audio/mpeg", null, 200, "OK", cors, datos)
     }.getOrElse { WebResourceResponse("text/plain", "utf-8", 502, "Sin cancion", cors, java.io.ByteArrayInputStream(ByteArray(0))) }
 }

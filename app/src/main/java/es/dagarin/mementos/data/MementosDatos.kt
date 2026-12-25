@@ -163,7 +163,9 @@ class MementosDatos(private val ctx: Context) {
             ids.map { id ->
                 async {
                     permiso.withPermit {
-                        val x = if (app.ajustes.musica.configurado && fallos < 8) cancion(id).also { if (it == null) fallos++ } else synchronized(guardado) { guardado.optJSONObject("cancion:$id") }
+                        val x = if (esDelMovil(id)) app.local.indice.value.porId[id]?.let { s ->
+                            JSONObject().put("segundos", s.segundos).put("genero", "").put("album", s.album).put("caratula", app.local.cancion(s).caratula.orEmpty())
+                        } else if (app.ajustes.musica.configurado && fallos < 8) cancion(id).also { if (it == null) fallos++ } else synchronized(guardado) { guardado.optJSONObject("cancion:$id") }
                         id to x
                     }
                 }

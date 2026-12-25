@@ -183,7 +183,7 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
         val listas = dao.listsNow()
         val miembros = dao.allListPodcasts()
         val diario = dao.diarioTodo()
-        val notas = dao.musicRatedNow(1)
+        val notas = dao.musicRatedNow(1).filterNot { esDelMovil(it.id) }
 
         val escucha = JSONArray()
         for (t in dao.allListenTime()) {
@@ -213,7 +213,7 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
             }))
             .put("escucha", escucha)
             .put("terminados", terminados)
-            .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).filterNot { it.songId.startsWith("sp:") || it.songId.startsWith("nd:") }.map { JSONObject().put("id", it.songId).put("title", it.titulo).put("artist", it.artista).put("at", it.at) }))
+            .put("musicaEscuchas", JSONArray(dao.musicListensDesde(0).filterNot { it.songId.startsWith("sp:") || it.songId.startsWith("nd:") || esDelMovil(it.songId) }.map { JSONObject().put("id", it.songId).put("title", it.titulo).put("artist", it.artista).put("at", it.at) }))
             .put("musicaNotas", JSONArray(notas.map { JSONObject().put("id", it.id).put("nota", it.rating).put("title", it.titulo).put("artist", it.artista).put("album", it.album) }))
         return Foto(json, pods.associateBy { it.feedUrl }, estados, diario.associateBy { clave(it) }, listas.associateBy { it.name }, notas.associate { it.id to it.rating })
     }
@@ -305,9 +305,11 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
         runCatching {
             val antes = ColaGuardada.musicaAt(colaPrefs)
             val at = ColaGuardada.musicaAtEnvio(colaPrefs)
-            val mias = ColaGuardada.musicaCola(colaPrefs)
+            val todas = ColaGuardada.musicaCola(colaPrefs)
+            val mias = todas.filterNot { esDelMovil(it.id) }
+            val idxMio = todas.take(colaPrefs.getInt("musicaIdx", 0)).count { !esDelMovil(it.id) }.coerceAtMost((mias.size - 1).coerceAtLeast(0))
             val cuerpo = JSONObject().put("at", at).put("canciones", JSONArray(mias.map { it.aJson() }))
-                .put("idx", colaPrefs.getInt("musicaIdx", 0)).put("pos", colaPrefs.getLong("musicaPos", 0)).toString().toRequestBody(tipoJson)
+                .put("idx", idxMio).put("pos", colaPrefs.getLong("musicaPos", 0)).toString().toRequestBody(tipoJson)
             // Un servidor antiguo no tiene esta ruta: se deja para cuando se actualice
             val res = cli.newCall(peticion("$b/api/cola/musica").post(cuerpo).build()).execute().use { r -> if (!r.isSuccessful) return; JSONObject(r.body!!.string()) }
             val suya = res.optLong("at")

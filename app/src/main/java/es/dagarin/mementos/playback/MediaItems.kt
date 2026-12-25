@@ -184,11 +184,28 @@ fun Cancion.toMediaItem(api: MusicaApi): MediaItem {
     extras.putString(EX_CANCION, aJson().toString())
     meta.setExtras(extras)
     val b = MediaItem.Builder().setMediaId(songMediaId(id)).setMediaMetadata(meta.build())
-    // Si está descargada, suena el archivo del móvil (también sin red)
-    val local = api.rutaLocal(id)
-    if (local != null) b.setUri(Uri.fromFile(local)) else api.streamUrl(id)?.let { b.setUri(it) }
+    // Si está en el móvil (en tu carpeta o descargada), suena el archivo (también sin red)
+    val suya = api.local.gemela(this)
+    val bajada = api.rutaLocal(id)
+    when {
+        suya != null -> b.setUri(Uri.parse(suya.uri))
+        bajada != null -> b.setUri(Uri.fromFile(bajada))
+        else -> api.streamUrl(id)?.let { b.setUri(it) }
+    }
     return b.build()
 }
+
+/** El corazón de una canción es «favorita»: 8 estrellas o más. */
+const val NOTA_CORAZON = 8
+
+private const val FILA_ANADIR = "anadir:"
+fun idDeFilaAnadir(mediaId: String): String? = mediaId.takeIf { it.startsWith(FILA_ANADIR) }?.removePrefix(FILA_ANADIR)
+/** Fila de Android Auto al principio de un álbum o playlist. */
+fun filaAnadir(deQue: String, n: Int, art: ByteArray?): MediaItem = MediaItem.Builder().setMediaId(FILA_ANADIR + deQue).setMediaMetadata(
+    MediaMetadata.Builder().setTitle("Añadir a la cola").setArtist(if (n == 1) "1 canción" else "$n canciones")
+        .apply { if (art != null) setArtworkData(art, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
+        .setIsPlayable(true).setIsBrowsable(false).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build(),
+).build()
 
 private fun carpeta(id: String, titulo: String, sub: String?, art: ByteArray?, tipo: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED): MediaItem = MediaItem.Builder()
     .setMediaId(id)
@@ -202,7 +219,7 @@ private fun carpeta(id: String, titulo: String, sub: String?, art: ByteArray?, t
 fun podcastsFolder(art: ByteArray?) = carpeta(PODCASTS_ID, "Podcasts", "Novedades, corazones y tus podcasts", art, MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS)
 
 /** Carpeta «Música» de la raíz de Android Auto. */
-fun musicFolder(art: ByteArray?) = carpeta(MUSIC_ID, "Música", "Tu servidor de música", art)
+fun musicFolder(art: ByteArray?) = carpeta(MUSIC_ID, "Música", "Tu música", art)
 /** «En cola»: lo que suena y lo que viene detrás (la cola del reproductor), como pestaña o carpeta de la raíz. */
 fun colaFolder(count: Int, art: ByteArray?) = carpeta(QUEUE_ID, "En cola", if (count > 0) (if (count == 1) "1 elemento" else "$count elementos") else "Vacía", art)
 fun musicSection(id: String, titulo: String, art: ByteArray?) = carpeta(id, titulo, null, art)

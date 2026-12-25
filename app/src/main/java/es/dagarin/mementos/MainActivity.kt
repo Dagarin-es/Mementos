@@ -73,6 +73,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.ambito.launch { app.sincro.sincronizar(10_000) }
+        // Canciones nuevas en la carpeta de música: se ordenan al abrir la app
+        es.dagarin.mementos.work.CatalogoWorker.pedir(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -262,6 +264,7 @@ private fun Root() {
                 PlayerScreen(abierto = playerVisible, onBack = { playerEn = null }, onSettings = abrirAjustes, onAlbum = { a -> nav.navigate("musica/album/$a") })
             }
         }
+        if (!mementosAbiertos && !playerVisible) es.dagarin.mementos.ui.MunecoOrdenando(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding().padding(end = 10.dp, bottom = 150.dp))
         androidx.compose.material3.SnackbarHost(deshacerHost, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 150.dp))
         }
     }

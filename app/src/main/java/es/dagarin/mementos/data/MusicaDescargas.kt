@@ -19,6 +19,9 @@ object MusicaDescargas {
 
     suspend fun pedir(ctx: Context, grupoId: String, nombre: String, caratula: String?, canciones: List<Cancion>) {
         val dao = ctx.app.repo.dao
+        // Lo que ya es del móvil no hay que bajarlo
+        @Suppress("NAME_SHADOWING") val canciones = canciones.filterNot { esDelMovil(it.id) }
+        if (canciones.isEmpty()) return
         canciones.forEach { c ->
             dao.insertMusicSong(MusicSong(c.id, c.titulo, c.artista, c.album, c.albumId, c.pista, c.anio, c.segundos, c.caratula))
             dao.updateMusicMeta(c.id, c.titulo, c.artista, c.album, c.albumId, c.pista, c.anio, c.segundos, c.caratula)

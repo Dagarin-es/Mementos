@@ -48,6 +48,11 @@ class Ajustes(context: Context) {
     fun setPodcastsEnLista(v: Boolean) { prefs.edit().putBoolean("podcastsEnLista", v).apply(); _podcastsEnLista.value = v }
 
     /** Música (álbumes, artistas, playlists) en mosaico (false) o en lista (true). */
+    /** La carpeta del móvil con la música (permiso de solo lectura dado con el selector de Android). Vacía = ninguna. */
+    var musicaCarpeta: String
+        get() = prefs.getString("musicaCarpeta", "").orEmpty()
+        set(v) { prefs.edit().putString("musicaCarpeta", v).apply() }
+
     private val _musicaEnLista = MutableStateFlow(prefs.getBoolean("musicaEnLista", false))
     val musicaEnLista: StateFlow<Boolean> = _musicaEnLista
     fun setMusicaEnLista(v: Boolean) { prefs.edit().putBoolean("musicaEnLista", v).apply(); _musicaEnLista.value = v }

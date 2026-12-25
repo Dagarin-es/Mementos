@@ -27,6 +27,12 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/compartir" />
         </provider>
 
+        <!-- Carátulas de la música del móvil, para Android Auto y la notificación (solo lectura) -->
+        <provider
+            android:name=".data.CaratulasProvider"
+            android:authorities="${applicationId}.caratulas"
+            android:exported="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -113,6 +119,11 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
+
+        <!-- El icono de Mementos en el panel del coche, junto a lo que suena -->
+        <meta-data
+            android:name="androidx.car.app.TintableAttributionIcon"
+            android:resource="@drawable/ic_atribucion" />
 
         <!-- Descargas en primer plano (WorkManager) -->
         <service

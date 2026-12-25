@@ -28,6 +28,8 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
         private set
     lateinit var musica: es.dagarin.mementos.data.MusicaApi
         private set
+    lateinit var local: es.dagarin.mementos.data.MusicaLocal
+        private set
     lateinit var tmdb: es.dagarin.mementos.data.TmdbApi
     lateinit var libros: es.dagarin.mementos.data.LibrosApi
     lateinit var trakt: es.dagarin.mementos.data.TraktApi
@@ -42,7 +44,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         val db = Room.databaseBuilder(this, MementosDb::class.java, "mementos.db")
-            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7, MementosDb.MIGRATION_7_8, MementosDb.MIGRATION_8_9, MementosDb.MIGRATION_9_10, MementosDb.MIGRATION_10_11, MementosDb.MIGRATION_11_12, MementosDb.MIGRATION_12_13, MementosDb.MIGRATION_13_14)
+            .addMigrations(MementosDb.MIGRATION_1_2, MementosDb.MIGRATION_2_3, MementosDb.MIGRATION_3_4, MementosDb.MIGRATION_4_5, MementosDb.MIGRATION_5_6, MementosDb.MIGRATION_6_7, MementosDb.MIGRATION_7_8, MementosDb.MIGRATION_8_9, MementosDb.MIGRATION_9_10, MementosDb.MIGRATION_10_11, MementosDb.MIGRATION_11_12, MementosDb.MIGRATION_12_13, MementosDb.MIGRATION_13_14, MementosDb.MIGRATION_14_15)
             .build()
         val http = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
@@ -55,7 +57,8 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
         // Por si el icono se cambió con una versión anterior (sin acento guardado)
         ajustes.setIcono(es.dagarin.mementos.ui.AppIcons.current(this))
         player = PlayerHolder(this, repo)
-        musica = es.dagarin.mementos.data.MusicaApi(this, ajustes)
+        local = es.dagarin.mementos.data.MusicaLocal(this, ajustes, db.dao())
+        musica = es.dagarin.mementos.data.MusicaApi(this, ajustes, local)
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default).launch {
             db.dao().news().collect { l -> player.sincronizarNovedades(l.map { it.episode.id }) }
         }

@@ -917,6 +917,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
                     }
                 }
             }
+            if (pestana == 2) item { MusicaMovilCard() }
             if (pestana == 2) item { MusicaCard() }
             if (pestana == 2) item { NavidromeCard() }
             if (pestana == 2) item { SpotifyCard() }

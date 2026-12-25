@@ -159,8 +159,43 @@ fun fechasATexto(m: Map<String, Long>) = m.entries.joinToString(",") { "${it.key
 @Entity(tableName = "music_dl_groups")
 data class MusicDlGroup(@PrimaryKey val id: String, val nombre: String, val caratula: String?, val songIdsJson: String, val addedAt: Long)
 
+/** Una canción del propio móvil, tal como la ha leído el catálogo. `grupo` identifica su disco. */
+@Entity(tableName = "local_songs")
+data class LocalSong(
+    @PrimaryKey val id: String, val uri: String, val ruta: String, val titulo: String, val artista: String, val artistaDisco: String,
+    val album: String, val grupo: String, val pista: Int, val anio: Int, val segundos: Int, val caratula: String, val tam: Long, val modificado: Long,
+)
+
+/** Una playlist que vive solo en el móvil: admite canciones suyas y del servidor. */
+@Entity(tableName = "local_lists")
+data class LocalList(@PrimaryKey(autoGenerate = true) val id: Long = 0, val nombre: String, val cancionesJson: String, val updatedAt: Long = 0)
+
 @Dao
 interface MementosDao {
+    @Query("SELECT * FROM local_songs")
+    suspend fun localSongs(): List<LocalSong>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun ponerLocalSongs(l: List<LocalSong>)
+
+    @Query("DELETE FROM local_songs WHERE id IN (:ids)")
+    suspend fun borrarLocalSongs(ids: List<String>)
+
+    @Query("DELETE FROM local_songs")
+    suspend fun borrarLocalSongs()
+
+    @Query("SELECT * FROM local_lists ORDER BY nombre COLLATE NOCASE")
+    suspend fun localLists(): List<LocalList>
+
+    @Query("SELECT * FROM local_lists WHERE id = :id")
+    suspend fun localList(id: Long): LocalList?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun ponerLocalList(l: LocalList)
+
+    @Query("DELETE FROM local_lists WHERE id = :id")
+    suspend fun borrarLocalList(id: Long)
+
     @Query("SELECT * FROM podcasts ORDER BY title COLLATE NOCASE")
     fun podcasts(): Flow<List<Podcast>>
 
@@ -529,7 +564,7 @@ interface MementosDao {
     suspend fun deleteMusicGroup(id: String)
 }
 
-@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class, MusicListen::class], version = 14, exportSchema = false)
+@Database(entities = [Podcast::class, Episode::class, PodcastList::class, ListPodcast::class, ListenTime::class, Completion::class, MusicSong::class, MusicDlGroup::class, MediaItemDiario::class, MusicListen::class, LocalSong::class, LocalList::class], version = 15, exportSchema = false)
 abstract class MementosDb : RoomDatabase() {
     abstract fun dao(): MementosDao
 
@@ -586,6 +621,14 @@ abstract class MementosDb : RoomDatabase() {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE music_listens ADD COLUMN album TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE music_listens ADD COLUMN ms INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /** 0.34 → 0.35: la música del móvil y sus playlists. */
+        val MIGRATION_14_15 = object : androidx.room.migration.Migration(14, 15) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `local_songs` (`id` TEXT NOT NULL, `uri` TEXT NOT NULL, `ruta` TEXT NOT NULL, `titulo` TEXT NOT NULL, `artista` TEXT NOT NULL, `artistaDisco` TEXT NOT NULL, `album` TEXT NOT NULL, `grupo` TEXT NOT NULL, `pista` INTEGER NOT NULL, `anio` INTEGER NOT NULL, `segundos` INTEGER NOT NULL, `caratula` TEXT NOT NULL, `tam` INTEGER NOT NULL, `modificado` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `local_lists` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nombre` TEXT NOT NULL, `cancionesJson` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL)")
             }
         }
 

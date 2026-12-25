@@ -147,6 +147,8 @@ export const alAvisar = (f: (t: string) => void) => { avisar = f; };
 function conCola(ep: Episode, desde?: number): boolean {
   const cur = state.episode;
   if (!cur || cur.id === ep.id) return false;
+  // Con música sonando, un episodio va a la cola de podcasts, no a la de música
+  if (cur.id < 0 && ep.id > 0 && !audio.paused) { void aColaDePodcasts(ep, false); return true; }
   const k = state.queue.findIndex((e, i) => i > state.index && e.id === ep.id);
   if (k >= 0) { playQueueAt(k - state.index - 1); if (desde !== undefined) seek(desde); return true; }
   // Si había quedado por detrás (ya no se ve en la cola), se trata como uno nuevo
@@ -163,6 +165,32 @@ function conCola(ep: Episode, desde?: number): boolean {
   q.splice(i, 1, ep);
   if (!anterior.played) q.push(anterior);
   load(q, i, ep.podcast_title ?? "", ep.podcast_image ?? null, true, desde);
+  return true;
+}
+
+// ── Podcasts y música no se mezclan: lo que es de la otra va a su cola guardada ──
+
+/** Añade un episodio a la cola de podcasts compartida: al final o, con `aContinuacion`, justo tras el primero. */
+async function aColaDePodcasts(ep: Episode, aContinuacion: boolean) {
+  try {
+    const actual = (await api.cola({ at: 0, items: [] })).episodios.map((e) => e.id).filter((id) => id !== ep.id);
+    const ids = aContinuacion && actual.length ? [actual[0], ep.id, ...actual.slice(1)] : [...actual, ep.id];
+    const at = Date.now();
+    await api.cola({ at, items: ids.map((id) => ({ id })) });
+    marcarCola(ids.join(","), at);
+    avisar("Añadido a la cola de podcasts");
+  } catch { avisar("No se ha podido añadir a la cola"); }
+}
+/** Con un podcast cargado, las canciones van a la cola de música guardada. `false` = no hacía falta. */
+function aColaDeMusica(canciones: Cancion[], aContinuacion: boolean): boolean {
+  if (!state.episode || state.episode.id < 0) return false;
+  let g: { cola: Cancion[]; indice: number; t: number } = { cola: [], indice: 0, t: 0 };
+  try { g = JSON.parse(localStorage.getItem(CLAVE_MUSICA) ?? "null") ?? g; } catch { /* sin almacenamiento */ }
+  const antes = g.cola.slice(g.indice);
+  const cola = aContinuacion ? [...antes.slice(0, 1), ...canciones, ...antes.slice(1)] : [...antes, ...canciones];
+  try { localStorage.setItem(CLAVE_MUSICA, JSON.stringify({ at: Date.now(), cola, indice: 0, t: antes.length ? g.t : 0, shuffle: false })); } catch { /* sin almacenamiento */ }
+  void api.colaMusica({ at: Date.now(), canciones: cola, idx: 0, pos: antes.length ? Math.round(g.t * 1000) : 0 }).catch(() => {});
+  avisar("Añadido a la cola de música");
   return true;
 }
 
@@ -223,6 +251,7 @@ export function playNext(ep: Episode, podcastTitle?: string, podcastImage?: stri
   const e = { ...ep, podcast_title: ep.podcast_title ?? podcastTitle, podcast_image: ep.podcast_image ?? podcastImage };
   if (!state.episode) return void load([e], 0, e.podcast_title ?? "", e.podcast_image ?? null, true);
   if (state.episode.id === ep.id) return;
+  if (state.episode.id < 0 && ep.id > 0) return void aColaDePodcasts(e, true);
   const rest = state.queue.filter((x, i) => i <= state.index || x.id !== ep.id);
   const index = rest.findIndex((x) => x.id === state.episode!.id);
   rest.splice(index + 1, 0, e);
@@ -232,6 +261,7 @@ export function playNext(ep: Episode, podcastTitle?: string, podcastImage?: stri
 export function addToQueue(ep: Episode, podcastTitle?: string, podcastImage?: string | null) {
   const e = { ...ep, podcast_title: ep.podcast_title ?? podcastTitle, podcast_image: ep.podcast_image ?? podcastImage };
   if (!state.episode) return void load([e], 0, e.podcast_title ?? "", e.podcast_image ?? null, true);
+  if (state.episode.id < 0 && ep.id > 0) return void aColaDePodcasts(e, false);
   if (state.queue.some((x) => x.id === ep.id)) return;
   set({ queue: [...state.queue, e] });
 }
@@ -457,16 +487,19 @@ export function playSongs(canciones: Cancion[], i = 0, aleatorio = false) {
   load(q, aleatorio ? 0 : Math.max(0, Math.min(i, q.length - 1)), "", null, true);
 }
 export function songsNext(canciones: Cancion[]) {
+  if (aColaDeMusica(canciones, true)) return;
   const eps = canciones.map(cancionAEpisodio);
   if (!state.episode) return playSongs(canciones);
   const q = [...state.queue]; q.splice(state.index + 1, 0, ...eps); set({ queue: q });
 }
 export function songsLast(canciones: Cancion[]) {
+  if (aColaDeMusica(canciones, false)) return;
   if (!state.episode) return playSongs(canciones);
   set({ queue: [...state.queue, ...canciones.map(cancionAEpisodio)] });
 }
 /** Repartidas a intervalos regulares entre lo que ya hay en la cola. */
 export function songsMix(canciones: Cancion[]) {
+  if (aColaDeMusica(canciones, false)) return;
   if (!state.episode) return playSongs(canciones);
   const eps = canciones.map(cancionAEpisodio);
   const rest = state.queue.slice(state.index + 1);
