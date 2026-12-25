@@ -18,7 +18,13 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Barra de progreso en música** (25-dic): confirmado en Diagnóstico: «el audio dice nada, no se puede saltar» (ficha 4:45). Es el audio convertido al vuelo. Confirmado por Daniel: con formato original la barra sale. La duración de la ficha (0.34.0) no bastó. La barra tiene que salir **también convirtiendo**; si no se consigue, avisar a Daniel (alternativa: usar siempre el original). Arreglo a probar: pedir MP3 con `estimateContentLength=true` y activar el salto por tasa constante en ExoPlayer.
 - [ ] **Música y podcasts sin mezclarse en la cola**: tocar un episodio mientras suena música lo lleva a la cola de podcasts (hoy se añade a la de música). En el coche hay una sola cola.
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
-- [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
+- [ ] **Música local, la del propio móvil** (Daniel, 25-dic). Pedido:
+  - Elegir en la app una carpeta con los MP3 y que Mementos la catalogue.
+  - Puede tardar: se hace en segundo plano y se puede seguir usando la app. Abajo a la derecha, encima de la pantalla sin estorbar, el muñeco del baúl mirando canciones y colocándolas en una estantería, con un mensaje de que está ordenando.
+  - En las listas, las canciones locales llevan un icono (móvil o disco guardado).
+  - La búsqueda enseña las del servidor y las locales; con servidor configurado, filtro «solo locales».
+  - Solo lectura: no se escriben etiquetas.
+  - Sin programar: dudas preguntadas, esperar respuesta.
 - [ ] «Subir todo a Trakt»: sin probar contra Trakt real.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
 

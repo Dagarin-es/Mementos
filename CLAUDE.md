@@ -339,3 +339,6 @@ Dos entregas por versión, con el mismo número:
 ## Hecho en la 0.34.0 (25-dic-2026)
 - Android Auto: con una canción, botones de anterior/siguiente (`refreshButtons` deja la lista vacía); «Para ti» = cola de lo que suena (`onGetLibraryRoot` con `isSuggested` → `SUGGESTED_ID`). Daniel **descartó las 4 pestañas** (Novedades · colas · Biblioteca).
 - Canciones sin duración en el audio: `ChapterPlayer.getDuration` usa la de la ficha. Sin confirmar que fuera la causa de la barra que faltaba.
+
+## Música local del móvil (pedida el 25-dic-2026, sin programar)
+- El usuario elige una carpeta del teléfono y la app la cataloga. **Solo lectura**: sigue descartado escribir etiquetas y MusicBrainz. Lo eliminado en la 0.14 era la carpeta para editar etiquetas, no esto. Detalle en `PENDIENTES.md`.

@@ -96,3 +96,4 @@ Rehecha entera: cuenta por qué nace (varias apps para algo que podía ser una s
 - 24-dic-2026: el cartel «Muy pronto…» del vídeo de Mementos pasará a ser una tarjeta final, no un banner fijo (pendiente de hacer).
 - 25-dic-2026: hechas en `main` (sin versión) las exportaciones, Ajustes → General en Apariencia/Sincronización/Varios y las fichas de páginas y temas de podcasts.
 - 25-dic-2026: 0.32.0 (exportar, pestañas de General, fichas 51–52, enlaces en notas, tarjeta final del vídeo, minirreproductor que se puede quitar).
+- 25-dic-2026: pedida la música local del móvil (carpeta elegida en la app, solo lectura). Detalle en `PENDIENTES.md`.
