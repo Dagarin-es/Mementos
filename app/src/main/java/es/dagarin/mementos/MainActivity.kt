@@ -105,7 +105,12 @@ private fun Root() {
     val nav = rememberNavController()
     val state by app.player.state.collectAsStateWithLifecycle()
     val counts by app.repo.newCountsByPodcast.collectAsStateWithLifecycle(emptyList())
-    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    val entrada = nav.currentBackStackEntryAsState().value
+    val route = entrada?.destination?.route
+    // El reproductor grande es una hoja por encima de todo, no una pantalla más: lo de debajo no cambia al abrirlo ni al cerrarlo
+    var playerEn by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val playerVisible = playerEn != null && playerEn == entrada?.id
+    val abrirPlayer = { playerEn = nav.currentBackStackEntry?.id }
 
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) {
@@ -123,7 +128,7 @@ private fun Root() {
     }
     // Ajustes se abre en la pestaña de la sección en la que estás: Música 2, Podcasts 1, el resto General (el reproductor, según lo que suena)
     var mementosAbiertos by remember { mutableStateOf(false) }
-    val abrirAjustes = { nav.navigate("settings?tab=" + when { seccion == Seccion.MUSICA -> 2; seccion == Seccion.PODCASTS -> 1; seccion == Seccion.SERIES || seccion == Seccion.PELICULAS -> 3; seccion == Seccion.LIBROS -> 4; seccion == Seccion.MEMENTOS -> 5; route == "player" -> if (state.esMusica) 2 else 1; else -> 0 }) }
+    val abrirAjustes = { nav.navigate("settings?tab=" + when { playerVisible -> if (state.esMusica) 2 else 1; seccion == Seccion.MUSICA -> 2; seccion == Seccion.PODCASTS -> 1; seccion == Seccion.SERIES || seccion == Seccion.PELICULAS -> 3; seccion == Seccion.LIBROS -> 4; seccion == Seccion.MEMENTOS -> 5; else -> 0 }) }
     val notasMusica by app.repo.dao.musicRatings().collectAsStateWithLifecycle(emptyList())
     val notasPodcast by app.repo.dao.podcastRatings().collectAsStateWithLifecycle(emptyList())
     val bajadasM by app.repo.dao.musicDownloaded().collectAsStateWithLifecycle(emptyList())
@@ -133,6 +138,7 @@ private fun Root() {
     val elegidas by app.ajustes.pestanas.collectAsStateWithLifecycle()
     val visibles = Seccion.entries.filter { it.name in elegidas }
     val irASeccion: (Seccion) -> Unit = { s ->
+        playerEn = null
         if (s == Seccion.PODCASTS) { nav.popBackStack("home", false) }
         else nav.navigate("seccion/${s.name}") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
     }
@@ -144,6 +150,9 @@ private fun Root() {
     // (listas horizontales, asas de arrastre, deslizadores): se mira en la pasada final, cuando los hijos ya han consumido.
     val deslizar = Modifier
     CompositionLocalProvider(LocalNotasMusica provides mapaMusica, LocalNotasPodcast provides mapaPodcast, es.dagarin.mementos.ui.LocalDescargadas provides idsBajadas) {
+    val abrirVista: (Long, List<Long>, Boolean) -> Unit = { id, cola, nov ->
+        es.dagarin.mementos.ui.PeticionPreview.cola = cola; es.dagarin.mementos.ui.PeticionPreview.deNovedades = nov; nav.navigate("preview/$id")
+    }
     Ambiente {
         val deshacerHost = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
         val deshacerScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -155,20 +164,15 @@ private fun Root() {
         }
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().navigationBarsPadding().then(deslizar)) {
-            androidx.compose.runtime.CompositionLocalProvider(es.dagarin.mementos.ui.LocalAbrirVista provides { id, cola, nov ->
-                es.dagarin.mementos.ui.PeticionPreview.cola = cola; es.dagarin.mementos.ui.PeticionPreview.deNovedades = nov; nav.navigate("preview/$id")
-            }) {
+            CompositionLocalProvider(es.dagarin.mementos.ui.LocalAbrirVista provides abrirVista) {
             NavHost(
                 nav, startDestination = "home", modifier = Modifier.weight(1f),
-                // La pantalla de debajo del reproductor no se funde: se queda mientras él se desliza
-                exitTransition = { if (targetState.destination.route == "player") fadeOut(tween(320), targetAlpha = .99f) else fadeOut(tween(700)) },
-                popEnterTransition = { if (initialState.destination.route == "player") fadeIn(tween(1), initialAlpha = .99f) else fadeIn(tween(700)) },
             ) {
                 composable("home") {
                     if (elegidas.isEmpty()) es.dagarin.mementos.ui.SinPestanas(abrirAjustes) else HomeScreen(
                         onOpen = { nav.navigate("podcast/$it") },
                         onSettings = abrirAjustes,
-                        onPlayer = { nav.navigate("player") },
+                        onPlayer = abrirPlayer,
                         onBuscar = { nav.navigate("buscar?ambito=pod") },
                     )
                 }
@@ -176,7 +180,7 @@ private fun Root() {
                     PodcastScreen(
                         id = it.arguments!!.getLong("id"),
                         onBack = { nav.popBackStack() },
-                        onPlayer = { nav.navigate("player") },
+                        onPlayer = abrirPlayer,
                         onSettings = abrirAjustes,
                     )
                 }
@@ -194,7 +198,7 @@ private fun Root() {
                 composable("buscar?ambito={ambito}", arguments = listOf(navArgument("ambito") { type = NavType.StringType; defaultValue = "todo" })) { e ->
                     es.dagarin.mementos.ui.BuscarScreen(
                         ambitoInicial = e.arguments?.getString("ambito") ?: "todo", onSettings = abrirAjustes,
-                        onPodcast = { nav.navigate("podcast/$it") }, onPlayer = { nav.navigate("player") },
+                        onPodcast = { nav.navigate("podcast/$it") }, onPlayer = abrirPlayer,
                         onAlbum = { nav.navigate("musica/album/$it") }, onArtista = { nav.navigate("musica/artista/$it") },
                         onDiario = { tipo, id ->
                             es.dagarin.mementos.ui.PeticionDiario.id = id
@@ -208,16 +212,11 @@ private fun Root() {
                 composable("musica/lista/{id}") { ListaScreen(it.arguments?.getString("id").orEmpty(), { nav.popBackStack() }, abrirAjustes, { a -> nav.navigate("musica/album/$a") }) }
                 composable("preview/{id}") { e ->
                     es.dagarin.mementos.ui.VistaPreviaScreen(e.arguments?.getString("id")?.toLongOrNull() ?: 0L, { nav.popBackStack() }, abrirAjustes,
-                        { nav.navigate("player") { popUpTo("preview/{id}") { inclusive = true } } })
+                        {
+                        if (nav.currentBackStackEntry?.destination?.route?.startsWith("preview") == true) nav.popBackStack()
+                        abrirPlayer()
+                    })
                 }
-                composable(
-                    "player",
-                    // El reproductor grande sube y baja deslizando
-                    enterTransition = { slideInVertically(tween(320)) { it } },
-                    exitTransition = { fadeOut(tween(250)) },
-                    popEnterTransition = { fadeIn(tween(250)) },
-                    popExitTransition = { slideOutVertically(tween(320)) { it } },
-                ) { Ambiente { PlayerScreen(onBack = { nav.popBackStack() }, onSettings = abrirAjustes, onAlbum = { a -> nav.navigate("musica/album/$a") }) } }
                 composable("settings?tab={tab}", arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) {
                     SettingsScreen(onBack = { nav.popBackStack() }, pestanaInicial = it.arguments?.getInt("tab") ?: 0)
                 }
@@ -228,19 +227,19 @@ private fun Root() {
             var miniQuitado by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
             val pedidas by app.player.pedidas.collectAsStateWithLifecycle()
             var vistas by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(pedidas) }
-            LaunchedEffect(pedidas, route, state.mediaId == null) {
-                if (pedidas != vistas || route == "player" || state.mediaId == null) miniQuitado = false
+            LaunchedEffect(pedidas, playerVisible, state.mediaId == null) {
+                if (pedidas != vistas || playerVisible || state.mediaId == null) miniQuitado = false
                 vistas = pedidas
             }
             val hayDock = (seccion != null || enBuscar) && visibles.isNotEmpty() && !mementosAbiertos
             AnimatedVisibility(
-                visible = state.mediaId != null && route != "player" && !mementosAbiertos && !miniQuitado,
+                visible = state.mediaId != null && !mementosAbiertos && !miniQuitado,
                 // Sube y baja deslizando (sin fundido). Si se quita con el dedo, desaparece sin más: ya la ha bajado el gesto
                 enter = slideInVertically(tween(320)) { it } + expandVertically(tween(320), expandFrom = androidx.compose.ui.Alignment.Top),
                 exit = if (miniQuitado) androidx.compose.animation.ExitTransition.None
                     else slideOutVertically(tween(280)) { it } + shrinkVertically(tween(280), shrinkTowards = androidx.compose.ui.Alignment.Top),
             ) {
-                MiniPlayer(onOpen = { nav.navigate("player") }, onQuitar = if (hayDock && seccionSuena in visibles) ({ miniQuitado = true }) else null)
+                MiniPlayer(onOpen = abrirPlayer, onQuitar = if (hayDock && seccionSuena in visibles) ({ miniQuitado = true }) else null)
             }
             if (hayDock) {
                 Dock(
@@ -251,6 +250,16 @@ private fun Root() {
                     onPlay = { miniQuitado = false },
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
                 )
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = playerVisible,
+            enter = slideInVertically(tween(320)) { it },
+            exit = slideOutVertically(tween(300)) { it },
+        ) {
+            androidx.activity.compose.BackHandler(playerVisible) { playerEn = null }
+            CompositionLocalProvider(es.dagarin.mementos.ui.LocalAbrirVista provides abrirVista) {
+                PlayerScreen(abierto = playerVisible, onBack = { playerEn = null }, onSettings = abrirAjustes, onAlbum = { a -> nav.navigate("musica/album/$a") })
             }
         }
         androidx.compose.material3.SnackbarHost(deshacerHost, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 150.dp))

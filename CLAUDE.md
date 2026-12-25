@@ -312,6 +312,9 @@ Dos entregas por versión, con el mismo número:
 - **Deslizar hacia abajo** en el reproductor = **volver atrás**, sigue sonando (decisión de Daniel). Gesto `bajar`.
 - **Nada de `vh`/`dvh` en `web/src/mementos/`**: en el WebView de la app pueden valer 0 (el panel del vídeo quedaba fuera de la pantalla). El WebView va con `MATCH_PARENT`.
 
+## Reproductor grande como hoja (25-dic-2026, en `main`)
+- No es una ruta del NavHost: es una capa en `MainActivity` (`playerEn` = entrada sobre la que se abrió; se aparta al navegar desde ella y vuelve al regresar). Abrirlo con `abrirPlayer()`, nunca `navigate("player")`. Así lo de debajo no cambia de tamaño durante la animación.
+
 ## Exportar, Ajustes y fichas 51–52 (25-dic-2026, en `main` sin versión)
 - **Exportar** en Ajustes → General → Varios, app (`data/Exportar.kt`, `ui/ExportarCard.kt`, sin servidor) y web (`server/src/exportar.ts`, `GET /api/exportar/…`): mismas reglas en los dos. Al tocar una, tocar la otra.
 - **Subir todo a Trakt**: lee antes lo que Trakt ya tiene, sube solo lo que falta, nunca borra; 420 = límite de cuenta gratuita.

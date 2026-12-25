@@ -1,5 +1,9 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.runtime.rememberUpdatedState
@@ -557,7 +561,7 @@ private val speeds = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 0.8f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (String) -> Unit = {}) {
+fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (String) -> Unit = {}, abierto: Boolean = true) {
     val player = LocalContext.current.app.player
     val s by player.state.collectAsStateWithLifecycle()
     val chapters by player.chapters.collectAsStateWithLifecycle()
@@ -574,7 +578,13 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
     // La imagen del capítulo manda sobre la del episodio
     val art = currentIdx?.let { chapters[it].imageUrl } ?: s.artwork
 
+    // Lo que se ha bajado la hoja con el dedo
+    var bajado by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(abierto) { if (abierto) bajado = 0f }
+    Box(Modifier.fillMaxSize().graphicsLayer { translationY = bajado }.pointerInput(Unit) { detectTapGestures { } }) {
+    Ambiente {
     Scaffold(
+        modifier = Modifier.navigationBarsPadding(),
         containerColor = Color.Transparent,
         contentWindowInsets = topOnly(),
         topBar = {
@@ -609,7 +619,6 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
         val lado = minOf(maxWidth - 48.dp, maxHeight - 362.dp).coerceAtLeast(150.dp)
         // Deslizar hacia abajo estando arriba del todo baja el reproductor (sigue sonando en el pequeño)
         val bajarOff by LocalContext.current.app.ajustes.gestosOff.collectAsStateWithLifecycle()
-        var bajado by remember { mutableFloatStateOf(0f) }
         val umbralBajar = with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.toPx() }
         val cerrar = rememberUpdatedState(onBack)
         val bajar = remember(umbralBajar) {
@@ -628,13 +637,15 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
                 }
                 override suspend fun onPreFling(available: Velocity): Velocity {
                     if (bajado <= 0f) return Velocity.Zero
-                    if (bajado > umbralBajar) cerrar.value() else bajado = 0f
+                    // Lejos o con impulso: se cierra desde donde está; si no, vuelve a su sitio
+                    if (bajado > umbralBajar || available.y > 1500f) cerrar.value()
+                    else animate(bajado, 0f, animationSpec = tween(180)) { v, _ -> bajado = v }
                     return available
                 }
             }
         }
         LazyColumn(
-            Modifier.fillMaxSize().then(if ("bajar" in bajarOff) Modifier else Modifier.nestedScroll(bajar)).graphicsLayer { translationY = bajado * 0.6f },
+            Modifier.fillMaxSize().then(if ("bajar" in bajarOff) Modifier else Modifier.nestedScroll(bajar)),
             state = listState, contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item {
@@ -782,6 +793,8 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
             }
         }
         }
+    }
+    }
     }
 }
 

@@ -8,6 +8,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] Reproductor grande: al bajarlo encogía la carátula y pegaba saltos (25-dic). Ahora es una hoja por encima de todo que sigue al dedo; la barra y el menú de debajo no se mueven. **Hecho en `main`, sale en la siguiente versión; probar abrir, bajar, botón atrás e ir a un álbum y volver.**
 - [ ] Barra pequeña del reproductor: al quitarla con el dedo ya no vuelve a su sitio ni repite la animación (25-dic). **Hecho en `main`, sale en la siguiente versión.**
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
 - [ ] «Subir todo a Trakt»: sin probar contra Trakt real.
