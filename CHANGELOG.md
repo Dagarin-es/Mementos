@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.33.0 — 25-dic-2026
+- Mientras se preparan los Mementos o el vídeo, **alguien rebusca en un baúl** y van saliendo fotos, películas, libros y discos (app y web).
+- **Fichero para Trakt** (Ajustes → General → Sincronización → Exportar, app y web): un CSV con visto, capítulos, notas y pendientes para subirlo tú en app.trakt.tv/settings/data. No lleva las series dejadas (Trakt no las admite por fichero).
+- **Series dejadas y Trakt**: «Subir todo a Trakt» ya las incluye; en Ajustes se ve lo que Trakt contesta al mandarlas (y los fallos), y «Comprobar una serie» (web) dice si está en su lista de dejadas.
+- **Exportar** pasa a Ajustes → General → Sincronización.
+- Web: cabecera de temporada sin el borde redondeado y con el título pegado a la carátula.
+
 ## 0.32.1 — 25-dic-2026
 - App: el reproductor grande baja entero pegado al dedo, sin que la carátula encoja ni dé saltos; detrás se ve la pantalla, ya quieta.
 - App: al quitar la barra pequeña con el dedo ya no vuelve a subir para repetir la animación.

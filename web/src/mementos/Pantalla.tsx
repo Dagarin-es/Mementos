@@ -1,4 +1,5 @@
 // La pantalla Mementos: se elige qué y cuándo, y se encadenan las plantillas. La misma en la web y en la app (WebView).
+import { Baul } from "./Baul";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { QUES, calcular, encadenar, nombrePeriodo, periodo, periodoPorDefecto, type Datos, type Periodo, type Plantilla, type Que, type Resumen, type Tipo } from "./calculo";
 import { Hoja } from "./plantillas";
@@ -145,6 +146,7 @@ export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer
             </div>
           )}
           <button type="button" className="m-boton" disabled={cargando || quiero.length === 0} onClick={generar}>{cargando ? "Revelando…" : "Ver mis mementos"}</button>
+          {cargando && <div className="m-espera" role="status"><Baul /><span className="m-mano">Revelando…</span></div>}
           {error && <p className="m-aviso">{error}</p>}
         </div>
       )}

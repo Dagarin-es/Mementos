@@ -523,6 +523,7 @@ function TraktCard() {
         </div>
       )}
       {st?.conectado && <p className="muted small">Se sincroniza solo cada 6 horas. {st.ultima ? `Última vez: ${new Date(st.ultima).toLocaleString("es-ES")}.` : "Todavía no se ha sincronizado."}</p>}
+      {st?.conectado && st.envio && <p className="muted small">Último envío: {st.envio}</p>}
       {prog && prog.estado !== "libre" && (
         <p className="small">
           {prog.estado === "corriendo" ? `${prog.mensaje || "Trayendo…"} ${prog.total ? `${prog.hechos}/${prog.total}` : ""}`

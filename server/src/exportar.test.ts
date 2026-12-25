@@ -43,6 +43,14 @@ test("opml con carpetas: se vuelve a leer sin repetir", () => {
   assert.match(o, /<outline text="Historia" title="Historia">/);
   assert.equal(parseOpml(o).feeds.length, 2);
 });
+test("fichero para Trakt: capítulos con el id de la serie, sin filas que Trakt daría por vistas", () => {
+  const serie = item({ tipo: "tv", tmdb_id: 5, estado: "dejada", nota: 0, eps: ["1x2"], eps_fechas: {} });
+  const sinNada = item({ tipo: "tv", tmdb_id: 6, estado: "viendo", nota: 0, eps: [], eps_fechas: {} });
+  const filas = x.trakt([serie, sinNada, item({ tmdb_id: 7, estado: "pendiente", nota: 0 })]).trim().split("\r\n");
+  assert.equal(filas.length, 3);
+  assert.match(filas[1], /^5,episode,.*,1,2,unknown,,$/);
+  assert.match(filas[2], /^7,movie,.*,,,,\d{4}-.*Z,$/);
+});
 test("subir a Trakt: solo lo que falta, sin duplicar", () => {
   const vacio = { pelis: new Set<number>(), caps: new Set<string>(), notasPelis: new Set<number>(), notasSeries: new Set<number>(), pendPelis: new Set<number>(), pendSeries: new Set<number>(), series: new Set<number>() };
   const serie = item({ tipo: "tv", tmdb_id: 5, estado: "viendo", nota: 0, eps: ["1x1", "1x2"], eps_fechas: { "1x1": t } });
@@ -50,4 +58,7 @@ test("subir a Trakt: solo lo que falta, sin duplicar", () => {
   assert.deepEqual(s.map((a) => [a.que, a.cuantos]), [["vistos", 2], ["notas", 1], ["pendientes", 1]]);
   assert.deepEqual((s[0].cuerpo.shows[0] as any).seasons, [{ number: 1, episodes: [{ number: 2, watched_at: "released" }] }]);
   assert.equal(porSubir([item({})], { ...vacio, pelis: new Set([603]), notasPelis: new Set([603]) }).length, 0);
+  const dejada = item({ tipo: "tv", tmdb_id: 9, estado: "dejada", nota: 0, eps: [], eps_fechas: {} });
+  assert.deepEqual(porSubir([dejada], vacio).map((a) => [a.que, a.ruta, a.cuantos]), [["dejadas", "/users/hidden/dropped", 1]]);
+  assert.equal(porSubir([dejada], { ...vacio, dejadas: new Set([9]) }).length, 0);
 });

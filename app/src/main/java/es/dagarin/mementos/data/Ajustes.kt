@@ -180,6 +180,10 @@ class Ajustes(context: Context) {
         set(v) { prefs.edit().apply { if (v.isBlank()) remove("trakt.sesion") else putString("trakt.sesion", Secretos.cifrar(v)) }.apply() }
 
     /** Última sincronización con Trakt (ms); 0 = nunca. */
+    /** Lo último que contestó Trakt a un envío (dejadas y fallos). */
+    var traktEnvio: String
+        get() = prefs.getString("trakt.envio", "") ?: ""
+        set(v) { prefs.edit().putString("trakt.envio", v).apply() }
     var traktUltima: Long
         get() = prefs.getLong("trakt.ultima", 0L)
         set(v) { prefs.edit().putLong("trakt.ultima", v).apply() }

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { hacerVideo, type Hecho } from "./video";
+import { Baul } from "./Baul";
 
 export interface CancionV { id: string; titulo: string; artista: string; caratula: string | null; veces?: number }
 export interface PuertoVideo {
@@ -66,6 +67,7 @@ export function VideoPanel({ puerto, hojas, titulo, periodo, acento, tinta, recu
         </div>
         {marcha ? (
           <div className="m-progreso" role="status">
+            <Baul />
             <p>{marcha.que}</p>
             <div className="m-barra"><i style={{ width: `${Math.round(marcha.parte * 100)}%` }} /></div>
             <p className="m-aviso">No cierres ni apagues la pantalla.</p>

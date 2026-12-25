@@ -18,7 +18,7 @@ const secreto = () => { const c = leer("trakt_secret"); return c ? descifrar(c) 
 const leerToken = (): Token | null => { const c = leer("trakt_token"); if (!c) return null; try { return JSON.parse(descifrar(c) ?? "null"); } catch { return null; } };
 const guardarToken = (t: Token | null) => (t ? escribir("trakt_token", cifrar(JSON.stringify(t))) : quitar("trakt_token"));
 
-export const estado = () => ({ tieneApp: clientId() !== "", conectado: leerToken() !== null, usuario: leerToken()?.usuario ?? "", ultima: Number(leer("trakt_ultima") ?? 0) });
+export const estado = () => ({ tieneApp: clientId() !== "", conectado: leerToken() !== null, usuario: leerToken()?.usuario ?? "", ultima: Number(leer("trakt_ultima") ?? 0), envio: (leer("trakt_envio") ?? "").split("|").slice(1).join("|") });
 
 export function guardarApp(id: string, secret: string) {
   const a = id.trim(), b = secret.trim();
@@ -242,6 +242,13 @@ export async function comprobarTitulo(q: string): Promise<string[]> {
   }
   for (const e of notas.filter(coincide)) if (!vistas.some((v: any) => v?.show?.ids?.trakt === e.show?.ids?.trakt)) out.push(`Trakt (solo nota): «${e.show.title}», id TMDB ${e.show?.ids?.tmdb ?? "NINGUNO"}, nota ${e.rating}. No consta con capítulos vistos.`);
   for (const e of pend.filter(coincide)) out.push(`Trakt (pendiente/watchlist): «${e.show.title}», id TMDB ${e.show?.ids?.tmdb ?? "NINGUNO"}.`);
+  try {
+    const dj = await getTodo("/users/hidden/dropped?type=show");
+    const suyas = dj.filter(coincide);
+    for (const e of suyas) out.push(`Trakt (dejadas): «${e.show?.title}» está en la lista de dejadas.`);
+    if (!suyas.length && (mias.length || out.length)) out.push(`Trakt (dejadas): no está en la lista (${dj.length} series dejadas en Trakt).`);
+  } catch (e) { out.push(`Trakt (dejadas) falló: ${e instanceof Error ? e.message : String(e)}`); }
+  if (ultimoEnvio()) out.push(`Último envío a Trakt: ${ultimoEnvio().split("|").slice(1).join("|")}`);
   if (!out.length) out.push("Trakt no tiene ninguna serie con ese título ni con el id de TMDB de la de Mementos (ni vista, ni con nota, ni pendiente).");
   for (const it of mias) out.push(`Mementos: «${it.titulo}» id TMDB ${it.tmdb_id}, estado ${it.estado}, capítulos ${it.eps.length}/${it.total_eps}, nota ${it.nota}.`);
   return out;
@@ -330,26 +337,40 @@ export function cargas(antes: diario.Item | undefined, d: diario.Item) {
   return out;
 }
 
+/** Lo que contesta Trakt, en una línea que se pueda leer en Ajustes. */
+export function respuestaTrakt(titulo: string, ruta: string, status: number, j: any): string {
+  const contar = (o: any) => Object.values(o ?? {}).reduce((a: number, x: any) => a + (Array.isArray(x) ? x.length : Number(x) || 0), 0) as number;
+  const que = ruta === "/users/hidden/dropped" ? "dejada" : ruta === "/users/hidden/dropped/remove" ? "quitar de dejadas" : ruta.includes("ratings") ? "nota" : "visionado";
+  if (status < 200 || status >= 300) return `«${titulo}» (${que}): Trakt ha respondido con el error ${status}.`;
+  if (contar(j?.not_found) > 0) return `«${titulo}» (${que}): Trakt no reconoce el título.`;
+  const n = contar(j?.added) + contar(j?.deleted);
+  return `«${titulo}» (${que}): Trakt la ha aceptado (${status}${j?.added || j?.deleted ? `, cambios: ${n}` : ""}).`;
+}
+export const ultimoEnvio = () => leer("trakt_envio") ?? "";
+
 export async function empujar(antes: diario.Item | undefined, d: diario.Item) {
   if (!leerToken()) return;
+  const apuntar = (texto: string) => escribir("trakt_envio", `${new Date().toISOString()}|${texto}`);
   try {
     const tk = await tokenValido();
     for (const c of cargas(antes, d)) {
       const r = await fetch(API + c.ruta, { method: "POST", headers: cabeceras(clientId(), tk), body: JSON.stringify(c.cuerpo), signal: AbortSignal.timeout(20_000) });
-      // Si Trakt no conoce «dropped», se oculta del progreso (misma idea, otra sección)
-      if (!r.ok && c.ruta.startsWith("/users/hidden/dropped")) await fetch(API + c.ruta.replace("/dropped", "/progress_watched"), { method: "POST", headers: cabeceras(clientId(), tk), body: JSON.stringify(c.cuerpo), signal: AbortSignal.timeout(20_000) });
+      const j = await r.json().catch(() => null);
+      // Se apunta lo de las dejadas siempre, y del resto solo lo que falla
+      const texto = respuestaTrakt(d.titulo, c.ruta, r.status, j);
+      if (c.ruta.startsWith("/users/hidden/dropped") || !r.ok || texto.includes("no reconoce")) apuntar(texto);
     }
-  } catch { /* si Trakt no responde, el diario no se resiente */ }
+  } catch (e) { apuntar(`«${d.titulo}»: no se ha podido enviar a Trakt (${e instanceof Error ? e.message : String(e)}).`); }
 }
 
 
 // ---------- Subir todo (exportar) ----------
-export interface YaEnTrakt { pelis: Set<number>; caps: Set<string>; notasPelis: Set<number>; notasSeries: Set<number>; pendPelis: Set<number>; pendSeries: Set<number>; series: Set<number> }
-export interface Subida { ruta: string; cuerpo: Record<string, unknown[]>; que: "vistos" | "notas" | "pendientes"; cuantos: number }
+export interface YaEnTrakt { pelis: Set<number>; caps: Set<string>; notasPelis: Set<number>; notasSeries: Set<number>; pendPelis: Set<number>; pendSeries: Set<number>; series: Set<number>; dejadas?: Set<number> }
+export interface Subida { ruta: string; cuerpo: Record<string, unknown[]>; que: "vistos" | "notas" | "pendientes" | "dejadas"; cuantos: number }
 
 /** Lo que está en Mementos y no en Trakt, en tandas. Las fechas son las tuyas; un capítulo sin fecha va con la de estreno. */
 export function porSubir(items: diario.Item[], ya: YaEnTrakt, tanda = 100): Subida[] {
-  const hist: { clave: "movies" | "shows"; v: unknown; n: number }[] = [], notas: typeof hist = [], pend: typeof hist = [];
+  const hist: { clave: "movies" | "shows"; v: unknown; n: number }[] = [], notas: typeof hist = [], pend: typeof hist = [], dej: typeof hist = [];
   const cuando = (t: number) => (t ? new Date(t).toISOString() : "released");
   for (const d of items) {
     if (!d.tmdb_id || (d.tipo !== "movie" && d.tipo !== "tv")) continue;
@@ -367,6 +388,7 @@ export function porSubir(items: diario.Item[], ya: YaEnTrakt, tanda = 100): Subi
         (porTemp.get(t) ?? porTemp.set(t, []).get(t)!).push({ number: e, watched_at: cuando(d.eps_fechas[k] ?? 0) }); n++;
       }
       if (n) hist.push({ clave: "shows", v: { ids, seasons: [...porTemp].map(([number, episodes]) => ({ number, episodes })) }, n });
+      if (d.estado === "dejada" && !ya.dejadas?.has(d.tmdb_id)) dej.push({ clave: "shows", v: { ids, hidden_at: new Date().toISOString() }, n: 1 });
       if (d.nota > 0 && !ya.notasSeries.has(d.tmdb_id)) notas.push({ clave: "shows", v: { ids, rating: d.nota }, n: 1 });
       if (d.estado === "pendiente" && d.eps.length === 0 && !ya.pendSeries.has(d.tmdb_id) && !ya.series.has(d.tmdb_id)) pend.push({ clave: "shows", v: { ids }, n: 1 });
     }
@@ -380,7 +402,7 @@ export function porSubir(items: diario.Item[], ya: YaEnTrakt, tanda = 100): Subi
     }
     return out;
   };
-  return [...tandas("/sync/history", "vistos", hist), ...tandas("/sync/ratings", "notas", notas), ...tandas("/sync/watchlist", "pendientes", pend)];
+  return [...tandas("/sync/history", "vistos", hist), ...tandas("/sync/ratings", "notas", notas), ...tandas("/sync/watchlist", "pendientes", pend), ...tandas("/users/hidden/dropped", "dejadas", dej)];
 }
 
 const tmdbDe = (e: any) => Number((e?.movie ?? e?.show)?.ids?.tmdb ?? 0);
@@ -394,17 +416,18 @@ export function subirTodo(): Subiendo {
   if (!leerToken()) throw new Error("Trakt no está conectado: se conecta en Ajustes → Series y pelis");
   subiendo = { estado: "corriendo", hechos: 0, total: 0, mensaje: "Leyendo lo que ya tiene Trakt…" };
   (async () => {
-    const puestos = { vistos: 0, notas: 0, pendientes: 0 };
-    const resumen = () => `Subidos: ${puestos.vistos} visionados, ${puestos.notas} notas y ${puestos.pendientes} pendientes.`;
+    const puestos = { vistos: 0, notas: 0, pendientes: 0, dejadas: 0 };
+    const resumen = () => `Subidos: ${puestos.vistos} visionados, ${puestos.notas} notas, ${puestos.pendientes} pendientes y ${puestos.dejadas} dejadas.`;
     try {
       const [vp, vs, np, ns, pp, ps] = await Promise.all([
         getTodo("/sync/watched/movies"), getTodo("/sync/watched/shows?extended=full"), getTodo("/sync/ratings/movies"), getTodo("/sync/ratings/shows"), getTodo("/sync/watchlist/movies"), getTodo("/sync/watchlist/shows"),
       ]);
       await rellenarSinCapitulos(vs);
+      const dj = await getTodo("/users/hidden/dropped?type=show").catch(() => [] as any[]); // si no se puede leer, se vuelven a mandar: no duplica
       const caps = new Set<string>();
       for (const e of vs) for (const t of e.seasons ?? []) for (const c of t.episodes ?? []) caps.add(`${tmdbDe(e)}:${t.number}x${c.number}`);
       const ids = (l: any[]) => new Set(l.map(tmdbDe));
-      const lista = porSubir([...diario.lista("movie"), ...diario.lista("tv")], { pelis: ids(vp), series: ids(vs), caps, notasPelis: ids(np), notasSeries: ids(ns), pendPelis: ids(pp), pendSeries: ids(ps) });
+      const lista = porSubir([...diario.lista("movie"), ...diario.lista("tv")], { pelis: ids(vp), series: ids(vs), caps, notasPelis: ids(np), notasSeries: ids(ns), pendPelis: ids(pp), pendSeries: ids(ps), dejadas: ids(dj) });
       subiendo = { ...subiendo, total: lista.length, mensaje: "Subiendo…" };
       const limite: string[] = [];
       let noEstan = 0;

@@ -3,6 +3,7 @@ import { api, type SubidaTrakt } from "../api";
 import { confirmar } from "../ui";
 
 const FORMATOS = [
+  { url: "/api/exportar/trakt", nombre: "Series y películas para Trakt", detalle: "CSV para subirlo tú en app.trakt.tv/settings/data, sin conectar la cuenta. Sin las series dejadas.", fichero: "mementos-trakt.csv" },
   { url: "/api/exportar/letterboxd", nombre: "Películas para Letterboxd", detalle: "CSV con fecha, nota y las veces que la has vuelto a ver.", fichero: "mementos-letterboxd.csv" },
   { url: "/api/exportar/goodreads", nombre: "Libros para StoryGraph o Goodreads", detalle: "CSV en formato Goodreads.", fichero: "mementos-libros-goodreads.csv" },
   { url: "/api/opml", nombre: "Podcasts (OPML)", detalle: "Para cualquier app de podcasts, con tus listas como carpetas.", fichero: "mementos.opml" },

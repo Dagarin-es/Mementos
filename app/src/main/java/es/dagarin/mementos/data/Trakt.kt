@@ -319,18 +319,19 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
     suspend fun subirTodo() {
         if (_subida.value.estado == "corriendo") return
         _subida.value = SubidaTrakt("corriendo", mensaje = "Leyendo lo que ya tiene Trakt…")
-        val puestos = mutableMapOf("vistos" to 0, "notas" to 0, "pendientes" to 0)
-        fun resumen() = "Subidos: ${puestos["vistos"]} visionados, ${puestos["notas"]} notas y ${puestos["pendientes"]} pendientes."
+        val puestos = mutableMapOf("vistos" to 0, "notas" to 0, "pendientes" to 0, "dejadas" to 0)
+        fun resumen() = "Subidos: ${puestos["vistos"]} visionados, ${puestos["notas"]} notas, ${puestos["pendientes"]} pendientes y ${puestos["dejadas"]} dejadas."
         try {
             val r = coroutineScope { listOf("/sync/watched/movies", "/sync/watched/shows?extended=full", "/sync/ratings/movies", "/sync/ratings/shows", "/sync/watchlist/movies", "/sync/watchlist/shows").map { async { getTodo(it) } }.map { it.await() } }
             rellenarSinCapitulos(r[1])
+            val dj = runCatching { getTodo("/users/hidden/dropped?type=show") }.getOrDefault(JSONArray()) // si no se puede leer, se vuelven a mandar
             fun tmdbDe(e: JSONObject) = (e.optJSONObject("movie") ?: e.optJSONObject("show"))?.optJSONObject("ids")?.optLong("tmdb") ?: 0L
             fun ids(a: JSONArray) = lista(a).map(::tmdbDe).toSet()
-            val vistasPelis = ids(r[0]); val vistasSeries = ids(r[1]); val notasPelis = ids(r[2]); val notasSeries = ids(r[3]); val pendPelis = ids(r[4]); val pendSeries = ids(r[5])
+            val vistasPelis = ids(r[0]); val vistasSeries = ids(r[1]); val notasPelis = ids(r[2]); val notasSeries = ids(r[3]); val pendPelis = ids(r[4]); val pendSeries = ids(r[5]); val dejadas = ids(dj)
             val caps = mutableSetOf<String>()
             lista(r[1]).forEach { e -> lista(e.optJSONArray("seasons") ?: JSONArray()).forEach { t -> lista(t.optJSONArray("episodes") ?: JSONArray()).forEach { c -> caps += "${tmdbDe(e)}:${t.optInt("number")}x${c.optInt("number")}" } } }
             fun cuando(t: Long) = if (t > 0) Instant.ofEpochMilli(t).toString() else "released"
-            val hist = mutableListOf<Envio>(); val notas = mutableListOf<Envio>(); val pend = mutableListOf<Envio>()
+            val hist = mutableListOf<Envio>(); val notas = mutableListOf<Envio>(); val pend = mutableListOf<Envio>(); val dej = mutableListOf<Envio>()
             for (d in dao.diarioTodo()) {
                 if (d.tmdbId <= 0 || (d.tipo != "movie" && d.tipo != "tv")) continue
                 fun ficha() = JSONObject().put("ids", JSONObject().put("tmdb", d.tmdbId))
@@ -346,6 +347,7 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
                         porTemp.getOrPut(t) { JSONArray() }.put(JSONObject().put("number", e).put("watched_at", cuando(d.fechas[k] ?: 0L))); n++
                     }
                     if (n > 0) hist += Envio("shows", ficha().put("seasons", JSONArray(porTemp.map { (t, eps) -> JSONObject().put("number", t).put("episodes", eps) })), n)
+                    if (d.estado == "dejada" && d.tmdbId !in dejadas) dej += Envio("shows", ficha().put("hidden_at", Instant.now().toString()), 1)
                     if (d.nota > 0 && d.tmdbId !in notasSeries) notas += Envio("shows", ficha().put("rating", d.nota), 1)
                     if (d.estado == "pendiente" && d.capitulos.isEmpty() && d.tmdbId !in pendSeries && d.tmdbId !in vistasSeries) pend += Envio("shows", ficha(), 1)
                 }
@@ -360,7 +362,7 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
                 }
                 return out
             }
-            val envios = tandas("/sync/history", "vistos", hist) + tandas("/sync/ratings", "notas", notas) + tandas("/sync/watchlist", "pendientes", pend)
+            val envios = tandas("/sync/history", "vistos", hist) + tandas("/sync/ratings", "notas", notas) + tandas("/sync/watchlist", "pendientes", pend) + tandas("/users/hidden/dropped", "dejadas", dej)
             _subida.value = SubidaTrakt("corriendo", 0, envios.size, "Subiendo…")
             val limite = mutableSetOf<String>(); var noEstan = 0
             for (s in envios) {
@@ -414,13 +416,25 @@ class TraktApi(private val ajustes: Ajustes, private val tmdb: TmdbApi, private 
         return out
     }
 
-    /** Manda los cambios a Trakt si está conectado. Si Trakt no responde, el diario no se resiente. */
+    /** Lo que contesta Trakt, en una línea que se pueda leer en Ajustes. Mismas reglas que server/src/trakt.ts. */
+    private fun respuesta(titulo: String, ruta: String, codigo: Int, cuerpo: String): String {
+        val j = runCatching { JSONObject(cuerpo) }.getOrNull()
+        fun contar(o: JSONObject?) = o?.keys()?.asSequence()?.sumOf { o.optJSONArray(it)?.length() ?: o.optInt(it) } ?: 0
+        val que = when { ruta == "/users/hidden/dropped" -> "dejada"; ruta == "/users/hidden/dropped/remove" -> "quitar de dejadas"; "ratings" in ruta -> "nota"; else -> "visionado" }
+        if (codigo !in 200..299) return "«$titulo» ($que): Trakt ha respondido con el error $codigo."
+        if (contar(j?.optJSONObject("not_found")) > 0) return "«$titulo» ($que): Trakt no reconoce el título."
+        val cambios = if (j?.has("added") == true || j?.has("deleted") == true) ", cambios: ${contar(j.optJSONObject("added")) + contar(j.optJSONObject("deleted"))}" else ""
+        return "«$titulo» ($que): Trakt la ha aceptado ($codigo$cambios)."
+    }
+
+    /** Manda los cambios a Trakt si está conectado. Si Trakt no responde, el diario no se resiente; lo que conteste queda en Ajustes. */
     suspend fun empujar(antes: MediaItemDiario?, d: MediaItemDiario) {
         if (!conectado) return
         runCatching { val tk = token(); for ((ruta, cuerpo) in cargas(antes, d)) {
-            val r = post(ruta, cuerpo, tk)
-            // Si Trakt no conoce «dropped», se oculta del progreso (misma idea, otra sección)
-            if (r.first !in 200..299 && ruta.startsWith("/users/hidden/dropped")) post(ruta.replace("/dropped", "/progress_watched"), cuerpo, tk)
-        } }
+            val (codigo, texto) = post(ruta, cuerpo, tk)
+            // Se apunta lo de las dejadas siempre, y del resto solo lo que falla
+            val linea = respuesta(d.titulo, ruta, codigo, texto)
+            if (ruta.startsWith("/users/hidden/dropped") || codigo !in 200..299 || "no reconoce" in linea) ajustes.traktEnvio = linea
+        } }.onFailure { ajustes.traktEnvio = "«${d.titulo}»: no se ha podido enviar a Trakt (${it.message})." }
     }
 }

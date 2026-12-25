@@ -587,6 +587,7 @@ app.get("/api/exportar/:que", async (req, reply) => {
   };
   const items = () => [...diario.lista("tv"), ...diario.lista("movie"), ...diario.lista("book")];
   if (que === "letterboxd") return enviar(`mementos-letterboxd-${hoy}.csv`, "text/csv; charset=utf-8", exportar.letterboxd(items()));
+  if (que === "trakt") return enviar(`mementos-trakt-${hoy}.csv`, "text/csv; charset=utf-8", exportar.trakt(items()));
   if (que === "goodreads") return enviar(`mementos-libros-goodreads-${hoy}.csv`, "text/csv; charset=utf-8", exportar.goodreads(items()));
   if (que === "csv") return enviar(`mementos-hojas-${hoy}.zip`, "application/zip", exportar.zip(exportar.hojas(items(), escuchasParaHoja())));
   if (que === "m3u") return envolver(async () => {

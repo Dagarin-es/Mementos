@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 
 private class Formato(val id: String, val nombre: String, val detalle: String, val fichero: String, val mime: String)
 private val FORMATOS = listOf(
+    Formato("trakt", "Series y películas para Trakt", "CSV para subirlo tú en app.trakt.tv/settings/data, sin conectar la cuenta. Sin las series dejadas.", "mementos-trakt.csv", "text/csv"),
     Formato("letterboxd", "Películas para Letterboxd", "CSV con fecha, nota y las veces que la has vuelto a ver.", "mementos-letterboxd.csv", "text/csv"),
     Formato("goodreads", "Libros para StoryGraph o Goodreads", "CSV en formato Goodreads.", "mementos-libros-goodreads.csv", "text/csv"),
     Formato("opml", "Podcasts (OPML)", "Para cualquier app de podcasts, con tus listas como carpetas.", "mementos.opml", "text/x-opml"),

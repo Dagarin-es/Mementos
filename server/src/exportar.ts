@@ -21,6 +21,33 @@ export function letterboxd(items: Item[]): string {
   return csv(filas);
 }
 
+/** CSV del importador de Trakt (app.trakt.tv/settings/data). Los capítulos van con el id de la serie + temporada y número
+ *  (`media_type` hace que Trakt lo lea así). Trakt no importa las series dejadas. Una fila sin fecha, nota ni pendiente la
+ *  daría por vista, así que nunca se escribe. */
+export function trakt(items: Item[], ahora = Date.now()): string {
+  const filas: (string | number)[][] = [["tmdb_id", "media_type", "title", "year", "season", "episode", "watched_at", "watchlisted_at", "rating"]];
+  const cuando = (t: number) => (t ? new Date(t).toISOString() : "unknown");
+  for (const x of items) {
+    if (x.tipo !== "movie" && x.tipo !== "tv") continue;
+    if (!x.tmdb_id && !x.anio) continue; // sin id ni año Trakt no puede saber cuál es
+    const fila = (tipo: string, t: string | number, e: string | number, visto: string, pendiente: string, nota: string | number) =>
+      filas.push([x.tmdb_id || "", tipo, x.titulo, x.anio || "", t, e, visto, pendiente, nota]);
+    const pendiente = x.estado === "pendiente" ? new Date(x.updated_at || ahora).toISOString() : "";
+    if (x.tipo === "movie") {
+      if (x.estado === "visto") [x.visto_en, ...x.revistas].forEach((t, i) => fila("movie", "", "", cuando(t), "", i === 0 ? x.nota || "" : ""));
+      else if (pendiente || x.nota) fila("movie", "", "", "", pendiente, x.nota || "");
+    } else {
+      for (const k of x.eps) {
+        const [t, e] = k.split("x").map(Number);
+        if (t && e) fila("episode", t, e, cuando(x.eps_fechas[k] ?? 0), "", "");
+      }
+      const enEspera = x.eps.length === 0 ? pendiente : "";
+      if (x.nota || enEspera) fila("show", "", "", "", enEspera, x.nota || "");
+    }
+  }
+  return csv(filas);
+}
+
 const ESTANTE: Record<string, string> = { visto: "read", viendo: "currently-reading", pendiente: "to-read", dejada: "did-not-finish" };
 /** Formato de Goodreads (lo importa StoryGraph). La nota de 10 pasa a estrellas de 5. */
 export function goodreads(items: Item[]): string {

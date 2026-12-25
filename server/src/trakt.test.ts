@@ -13,7 +13,7 @@ const d = await import("./diario.js");
 const vacio = { vistasPelis: [], vistasSeries: [], notasPelis: [], notasSeries: [], pendPelis: [], pendSeries: [] };
 
 test("la aplicación y el token no salen en claro y se puede desconectar", async () => {
-  assert.deepEqual(t.estado(), { tieneApp: false, conectado: false, usuario: "", ultima: 0 });
+  assert.deepEqual(t.estado(), { tieneApp: false, conectado: false, usuario: "", ultima: 0, envio: "" });
   t.guardarApp(" id1 ", " sec1 ");
   assert.equal(t.estado().tieneApp, true);
   t.guardarApp("", "");

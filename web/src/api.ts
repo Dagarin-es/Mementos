@@ -60,7 +60,7 @@ export interface ResultadoLibro { extId: string; titulo: string; autor: string; 
 export interface ResultadoDisco { id: string; titulo: string; artista: string; anio: number; tipo: string; caratula: string }
 export interface AjustesCalibre { url: string; urlFuera: string; usuario: string; tieneClave: boolean; auto: number; ultima: number; ultimoDetalle: string }
 export interface ResultadoTmdb { tmdbId: number; tipo: TipoMedia; titulo: string; anio: number; poster: string | null; sinopsis: string; estreno: string }
-export interface EstadoTrakt { tieneApp: boolean; conectado: boolean; usuario: string; ultima?: number }
+export interface EstadoTrakt { tieneApp: boolean; conectado: boolean; usuario: string; ultima?: number; envio?: string }
 export interface CodigoTrakt { device_code: string; user_code: string; verification_url: string; interval: number; expires_in: number }
 export interface EstadoJellyfin { urlCasa: string; urlFuera: string; tieneClave: boolean; usuarioId: string; usuarioNombre: string; bibliotecas: string[]; auto: boolean; ultima: number }
 export interface BibliotecaJellyfin { id: string; nombre: string; tipo: "movie" | "tv" }

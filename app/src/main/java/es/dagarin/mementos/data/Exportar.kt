@@ -34,6 +34,32 @@ object Exportar {
         return csv(filas)
     }
 
+    /** CSV del importador de Trakt. Mismas reglas que server/src/exportar.ts. */
+    fun trakt(items: List<MediaItemDiario>, ahora: Long = System.currentTimeMillis()): String {
+        val filas = mutableListOf<List<Any?>>(listOf("tmdb_id", "media_type", "title", "year", "season", "episode", "watched_at", "watchlisted_at", "rating"))
+        fun cuando(t: Long) = if (t > 0) Instant.ofEpochMilli(t).toString() else "unknown"
+        for (x in items) {
+            if (x.tipo != "movie" && x.tipo != "tv") continue
+            if (x.tmdbId <= 0 && x.anio <= 0) continue // sin id ni año Trakt no puede saber cuál es
+            fun fila(tipo: String, t: Any, e: Any, visto: String, pendiente: String, nota: Any) {
+                filas += listOf(num(x.tmdbId), tipo, x.titulo, num(x.anio), t, e, visto, pendiente, nota)
+            }
+            val pendiente = if (x.estado == "pendiente") Instant.ofEpochMilli(if (x.updatedAt > 0) x.updatedAt else ahora).toString() else ""
+            if (x.tipo == "movie") {
+                if (x.estado == "visto") (listOf(x.vistoEn) + x.volverAVer).forEachIndexed { i, t -> fila("movie", "", "", cuando(t), "", if (i == 0) num(x.nota) else "") }
+                else if (pendiente.isNotEmpty() || x.nota > 0) fila("movie", "", "", "", pendiente, num(x.nota))
+            } else {
+                for (k in x.capitulos) {
+                    val t = k.substringBefore('x').toIntOrNull() ?: 0; val e = k.substringAfter('x').toIntOrNull() ?: 0
+                    if (t != 0 && e != 0) fila("episode", t, e, cuando(x.fechas[k] ?: 0L), "", "")
+                }
+                val enEspera = if (x.capitulos.isEmpty()) pendiente else ""
+                if (x.nota > 0 || enEspera.isNotEmpty()) fila("show", "", "", "", enEspera, num(x.nota))
+            }
+        }
+        return csv(filas)
+    }
+
     private val estante = mapOf("visto" to "read", "viendo" to "currently-reading", "pendiente" to "to-read", "dejada" to "did-not-finish")
     /** Formato de Goodreads (lo importa StoryGraph). La nota de 10 pasa a estrellas de 5. */
     fun goodreads(items: List<MediaItemDiario>): String {
@@ -100,11 +126,12 @@ object Exportar {
         return b.toByteArray()
     }
 
-    /** El contenido del fichero elegido: "letterboxd", "goodreads", "csv" o "m3u". */
+    /** El contenido del fichero elegido: "trakt", "letterboxd", "goodreads", "csv" o "m3u". */
     suspend fun crear(ctx: Context, que: String): ByteArray = withContext(Dispatchers.IO) {
         val app = ctx.app
         val dao = app.repo.dao
         when (que) {
+            "trakt" -> trakt(dao.diarioTodo()).toByteArray()
             "letterboxd" -> letterboxd(dao.diarioTodo()).toByteArray()
             "goodreads" -> goodreads(dao.diarioTodo()).toByteArray()
             "m3u" -> {

@@ -210,3 +210,32 @@
 .m-diapo .m-ficha { margin-bottom: 14px; }
 .m-diapo .m-hoja { padding-bottom: 8px; }
 .m-escenario img { -webkit-user-drag: none; }
+
+/* La espera del baúl (0.33) */
+.m-baul { position: relative; width: 260px; height: 190px; margin: 0 auto; flex: none; }
+.m-baul svg { display: block; overflow: visible; }
+.m-baul-tapa { position: absolute; left: 24px; bottom: 58px; width: 130px; }
+.m-baul-caja { position: absolute; left: 24px; bottom: 4px; width: 130px; }
+.m-baul-pieza { position: absolute; left: 64px; bottom: 34px; width: 50px; height: 50px; opacity: 0; animation: m-baul-salir 4s ease-out infinite both; will-change: transform, opacity; }
+.m-baul-pieza.p0 { --x: -58px; --y: -92px; --g: -16deg; }
+.m-baul-pieza.p1 { --x: -16px; --y: -108px; --g: 8deg; }
+.m-baul-pieza.p2 { --x: 34px; --y: -104px; --g: -8deg; }
+.m-baul-pieza.p3 { --x: -46px; --y: -78px; --g: 40deg; }
+.m-baul-pieza.p4 { --x: 16px; --y: -86px; --g: 14deg; }
+@keyframes m-baul-salir {
+  0% { transform: translate(0, 10px) scale(.4) rotate(0); opacity: 0; }
+  12% { opacity: 1; }
+  40% { transform: translate(var(--x), var(--y)) scale(1.05) rotate(var(--g)); opacity: 1; }
+  62% { transform: translate(var(--x), calc(var(--y) - 8px)) scale(1) rotate(var(--g)); opacity: 1; }
+  80%, 100% { transform: translate(var(--x), calc(var(--y) - 22px)) scale(.85) rotate(var(--g)); opacity: 0; }
+}
+.m-baul-nino { position: absolute; right: 26px; bottom: 2px; width: 80px; height: 114px; transform-origin: 60% 90%; animation: m-baul-rebuscar 1.6s ease-in-out infinite; }
+.m-baul-cuerpo { position: absolute; inset: 0; width: 80px; height: 114px; }
+.m-baul-brazo { position: absolute; left: -16px; top: 57px; width: 58px; transform-origin: 88% 50%; animation: m-baul-brazo .8s ease-in-out infinite alternate; }
+@keyframes m-baul-rebuscar { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-9deg); } }
+@keyframes m-baul-brazo { from { transform: rotate(28deg); } to { transform: rotate(56deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .m-baul-pieza, .m-baul-nino, .m-baul-brazo { animation: none; }
+  .m-baul-pieza { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--g)); }
+}
+.m-espera { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: color-mix(in srgb, #17141f 82%, transparent); color: #fff; font-size: 28px; }

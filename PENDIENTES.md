@@ -1,19 +1,16 @@
-# Pendientes (al 25-dic-2026, tras la 0.32.1)
+# Pendientes (al 25-dic-2026, tras la 0.33.0)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.32.1 generada (25-dic): arreglos de las animaciones del reproductor. **Sin probar por Daniel** (su checklist en PDF incluye lo de la 0.32.0).
-- 0.31.0 y 0.30.1 probadas (24-dic), todo bien. Sin marcar desde antes: la carátula en el coche (0.27.0).
+- 0.33.0 generada (25-dic): baúl de espera, fichero para Trakt, dejadas en Trakt, Exportar en Sincronización y cabecera de temporada. **Sin probar por Daniel.**
+- 0.32.1 y anteriores probadas y bien (Daniel, 25-dic), **salvo las carátulas en Android Auto** (0.27.0), que aún no ha probado.
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [x] Web: en la cabecera de temporada el título va pegado a la carátula. En `main` (25-dic), sin versión.
-- [ ] **Series dejadas y Trakt** (25-dic): no se sincronizan bien. Sentido: dejadas en Mementos que no aparecen en Trakt (quizá las que no tienen capítulos vistos, sin confirmar). Visto en el código: «Subir todo a Trakt» no sube las dejadas, y las marcadas antes de conectar Trakt no llegan nunca; los errores al leer o mandar las dejadas se callan. Al hacerlo: que «Subir todo» las incluya, que se vea lo que contesta Trakt y que «Comprobar una serie» mire la lista de dejadas. Daniel ya las corrigió a mano en Trakt: lo probará la próxima vez que deje una serie (25-dic).
-- [ ] **Fichero para Trakt** (25-dic): en Exportar (app y web), un fichero para subirlo en el importador de Trakt, sin conectar. Admite CSV (`tmdb_id`, `watched_at`, `watchlisted_at`, `rating`, `rated_at`); confirmar el formato de los capítulos y probarlo con un fichero real.
-- [ ] **Animación mientras se genera el memento** (25-dic): un muñequito buscando en un baúl de recuerdos y sacando fotos, vídeos, libros… (`web/src/mementos/`, vale para app y web).
-- [x] Exportar pasa a Ajustes → General → **Sincronización** (app y web). Hecho en `main` (25-dic), **sin versión**.
-- [x] Web: la cabecera de temporada en la ficha de una serie salía con el borde inferior redondeado. Arreglado en `main` (25-dic), **sin versión**: irá en la próxima.
+- [ ] Carátulas en Android Auto (0.27.0): sin probar en el coche.
+- [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
+- [ ] **Fichero para Trakt** (0.33.0): probar una subida real en app.trakt.tv/settings/data.
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
 - [ ] «Subir todo a Trakt»: sin probar contra Trakt real.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
