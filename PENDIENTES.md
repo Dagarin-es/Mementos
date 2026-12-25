@@ -13,7 +13,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Muñeco de «Ordenando tu música»** (le gusta): más pequeño y con el fondo transparente, sin recuadro encima de la interfaz.
 - [ ] **Propuesto por Claude, sin confirmar:** canción del móvil borrada que sigue en cola, playlist del móvil o ♥: saltarla al reproducir, marcarla «ya no está» y usar la del servidor si la tiene (hoy no suena).
 
-**Camino a la 1.0 (Daniel, 25-dic):** antes de la 1.0, una versión con el **diario unificado** (línea de tiempo con podcasts, música, series, películas y libros, con las fechas de visionado/escucha). Diseño decidido (25-dic): pestañas Agenda · Álbum · Resumen en Mementos; ver `diseno/diario/README.md` (nombres por confirmar). Lo de arriba y Android Auto, también antes de la 1.0.
+**Camino a la 1.0 (Daniel, 25-dic):** antes de la 1.0, una versión con el **diario unificado** (línea de tiempo con podcasts, música, series, películas y libros, con las fechas de visionado/escucha). Diseño decidido (25-dic): pestañas Agenda · Álbum · Resumen en Mementos; ver `diseno/diario/README.md` (nombres confirmados). Lo de arriba y Android Auto, también antes de la 1.0.
 
 **Por comprobar:**
 - [ ] **Android Auto (0.35.0)**: añadir a la cola, corazón, icono del panel, «Para ti», canciones del móvil, anterior/siguiente.
