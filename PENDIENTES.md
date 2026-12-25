@@ -3,11 +3,17 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.35.0 generada (25-dic): música del móvil, playlists del móvil, colas separadas, corazón en canciones y cambios del coche. **Sin probar por Daniel.**
+- 0.35.0 generada (25-dic): música del móvil, playlists del móvil, colas separadas, corazón en canciones y cambios del coche. **Probada por Daniel (25-dic): todo bien salvo lo apuntado abajo; Android Auto sin probar.**
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
-## Abierto (por comprobar)
-- [ ] 0.35.0 en el móvil y en el coche (ver el PDF de comprobaciones). Sin confirmar: barra de progreso convirtiendo, «Para ti», icono del panel.
+## Abierto
+**Pedido el 25-dic para la siguiente versión (sin programar, esperar «genera»):**
+- [ ] **Web: ventana «Tu nota»** (al pulsar las estrellas): sobra la barra de desplazamiento lateral.
+- [ ] **Ventana «Añadir a una playlist»**: diseño anticuado, sin cristal en ningún botón. Rehacerla con las piezas de cristal (app y web).
+- [ ] **Propuesto por Claude, sin confirmar:** canción del móvil borrada que sigue en cola, playlist del móvil o ♥: saltarla al reproducir, marcarla «ya no está» y usar la del servidor si la tiene (hoy no suena).
+
+**Por comprobar:**
+- [ ] **Android Auto (0.35.0)**: añadir a la cola, corazón, icono del panel, «Para ti», canciones del móvil, anterior/siguiente.
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
 - [ ] «Subir todo a Trakt»: sin probar contra Trakt real.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
