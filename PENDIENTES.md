@@ -10,6 +10,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 **Pedido el 25-dic para la siguiente versión (sin programar, esperar «genera»):**
 - [ ] **Web: ventana «Tu nota»** (al pulsar las estrellas): sobra la barra de desplazamiento lateral.
 - [ ] **Ventana «Añadir a una playlist»**: diseño anticuado, sin cristal en ningún botón. Rehacerla con las piezas de cristal (app y web).
+- [ ] **Muñeco de «Ordenando tu música»** (le gusta): más pequeño y con el fondo transparente, sin recuadro encima de la interfaz.
 - [ ] **Propuesto por Claude, sin confirmar:** canción del móvil borrada que sigue en cola, playlist del móvil o ♥: saltarla al reproducir, marcarla «ya no está» y usar la del servidor si la tiene (hoy no suena).
 
 **Por comprobar:**
