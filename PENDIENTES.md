@@ -1,14 +1,15 @@
-# Pendientes (al 25-dic-2026, tras la 0.33.0)
+# Pendientes (al 25-dic-2026, tras la 0.33.1)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
+- 0.33.1 generada (25-dic): punto de escucha en la cola. **Sin probar por Daniel.**
 - **0.33.0 terminada y dada por buena por Daniel (25-dic).** Siguiente versión, en un chat nuevo.
 - Carátulas en Android Auto: bien (Daniel, 25-dic). Sin probar aún: las series dejadas en Trakt (cuando deje una).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] **Cola: se pierde el punto de escucha** (Daniel, 25-dic, sobre la 0.33.0): suena A (3 min), toca B en la cola, vuelve a A y A empieza desde el principio. Sin reproducir ni localizar aún; falta saber dónde le pasa (app, coche, widget, web) y si con podcast o música.
+- [ ] **Cola: se pierde el punto de escucha** (Daniel, 25-dic; app y coche, podcasts, volviendo tocando en la cola). Arreglada en la 0.33.1, una causa vista en el código: los episodios ya marcados como escuchados empezaban siempre de cero al volver (app y web). Sin reproducir: falta saber si era su caso. Añadido «Puntos de escucha» en Ajustes → General → Diagnóstico para verlo si vuelve a pasar.
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
 - [ ] «Subir todo a Trakt»: sin probar contra Trakt real.

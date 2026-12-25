@@ -1,5 +1,6 @@
 package es.dagarin.mementos.ui
 
+import es.dagarin.mementos.data.puntoMs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -138,7 +139,7 @@ private fun TiempoCola(mediaId: String, duracionMs: Long, clave: Int, actual: Bo
         if (id == null) { value = if (duracionMs > 0) duracionCola(duracionMs, true) else ""; return@produceState }
         val ep = app.repo.dao.episode(id) ?: return@produceState
         val total = if (ep.durationSec > 0) ep.durationSec * 1000L else duracionMs
-        val pos = if (actual && app.player.position() > 0) app.player.position() else if (ep.played) 0L else ep.positionMs
+        val pos = if (actual && app.player.position() > 0) app.player.position() else ep.puntoMs
         value = when {
             total <= 0 -> ""
             pos > 5_000 && total - pos > 5_000 -> "${duracionCola(total, false)} · quedan ${duracionCola(total - pos, false)}"

@@ -57,6 +57,12 @@ data class Episode(
     @ColumnInfo(defaultValue = "0") val changedAt: Long = 0,
 )
 
+/**
+ * Por dónde seguir. Un episodio ya escuchado también guarda el punto si lo estás oyendo otra vez (al terminarlo vuelve a 0);
+ * los últimos 30 s cuentan como terminado.
+ */
+val Episode.puntoMs: Long get() = if (!played || durationSec <= 0 || positionMs < durationSec * 1000L - 30_000) positionMs else 0L
+
 /** Tiempo escuchado de verdad (reproduciendo), por día y episodio. `day` = días desde 1970 en hora local. */
 @Entity(tableName = "listen_time", primaryKeys = ["day", "episodeId"], indices = [Index("podcastId")])
 data class ListenTime(val day: Long, val episodeId: Long, val podcastId: Long, val ms: Long = 0)
@@ -299,7 +305,7 @@ interface MementosDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertEpisodes(list: List<Episode>): List<Long>
 
-    @Query("UPDATE episodes SET positionMs = :pos, played = (played OR :played), isNew = CASE WHEN :played THEN 0 ELSE isNew END, changedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = :id")
+    @Query("UPDATE episodes SET positionMs = CASE WHEN :played THEN 0 ELSE :pos END, played = (played OR :played), isNew = CASE WHEN :played THEN 0 ELSE isNew END, changedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = :id")
     suspend fun savePosition(id: Long, pos: Long, played: Boolean)
 
     @Query("UPDATE episodes SET played = :played, positionMs = 0, isNew = 0, listenedAt = CASE WHEN :played THEN listenedAt ELSE 0 END, changedAt = CAST(strftime('%s','now') AS INTEGER) * 1000 WHERE id = :id")

@@ -323,6 +323,9 @@ Dos entregas por versión, con el mismo número:
 - **Ajustes → General** en tres pestañas: Apariencia, Sincronización, Varios.
 - Mementos: 52 plantillas. «paginas» (Google Books/Open Library) y «temas» (`itunes:category` del feed). Sin cambios de base de datos.
 
+## Hecho en la 0.33.1 (25-dic-2026)
+- **Punto de escucha**: se usa `Episode.puntoMs` (web `puntoSeg`), no `if (!played) positionMs else 0`: lo ya escuchado también conserva el punto al oírlo otra vez; al terminar se guarda 0 (`savePosition`). Daniel vio que se perdía al cambiar en la cola (app y coche); **causa sin confirmar en su caso**: si vuelve a pasar, mirar Diagnóstico → «Puntos de escucha».
+
 ## Hecho en la 0.33.0 (25-dic-2026)
 - **Dejadas en Trakt**: «Subir todo» las incluye (`/users/hidden/dropped`, mismas reglas en `trakt.ts` y `Trakt.kt`). Quitado el plan B `progress_watched` (no es «dejar» y tapaba el fallo; sustituye a lo dicho en la 0.18.8). Lo que contesta Trakt queda en `trakt_envio` / `trakt.envio` y se ve en Ajustes. **Sin confirmar** que Trakt muestre como dejada una serie sin capítulos vistos.
 - **Fichero para Trakt** (`exportar.trakt` / `Exportar.trakt`): formato sacado del código del importador de trakt-web (`media_type` movie|episode|show; en episodios `tmdb_id` es el de la serie; `watched_at` ISO o `unknown`). Nunca una fila sin fecha, nota ni pendiente (Trakt la daría por vista). Sin dejadas: no las importa. **Sin probar con una subida real.**

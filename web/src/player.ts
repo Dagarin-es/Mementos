@@ -65,6 +65,9 @@ function tick(stillPlaying: boolean) {
   playingSince = stillPlaying ? now : null;
 }
 
+/** Por dónde seguir (segundos). Lo ya escuchado también guarda el punto si se está oyendo otra vez; los últimos 30 s, no. */
+export const puntoSeg = (e: Episode) => (!e.played || !e.duration_sec || e.position_ms < e.duration_sec * 1000 - 30_000 ? e.position_ms / 1000 : 0);
+
 let lastSaved = 0;
 /** En esta pestaña se ha escuchado o movido algo desde la última vez que se guardó. */
 let movido = false;
@@ -76,7 +79,7 @@ async function refrescarPosicion() {
   try {
     const e = await api.episodio(ep.id);
     if (state.episode?.id !== ep.id || Math.abs(audio.currentTime - desde) > 8) return;
-    const pos = (e.played ? 0 : e.position_ms) / 1000;
+    const pos = puntoSeg(e);
     ep.position_ms = e.position_ms; ep.played = e.played;
     if (pos > 0 && Math.abs(audio.currentTime - pos) > 5 && audio.readyState > 0) { audio.currentTime = pos; set({ time: pos }); }
   } catch { /* sin conexión: se queda como está */ }
@@ -201,7 +204,7 @@ function load(queue: Episode[], index: number, podcastTitle: string, podcastImag
     duration: ep.duration_sec, loading: autoplay, error: null });
   audio.src = ep.audio_url;
   if (ep.id > 0) { try { localStorage.removeItem(CLAVE_MUSICA); } catch { /* sin almacenamiento */ } } else guardarMusica(true);
-  const start = desde ?? (ep.played ? 0 : ep.position_ms / 1000);
+  const start = desde ?? puntoSeg(ep);
   audio.addEventListener("loadedmetadata", () => {
     if (start > 0 && (!audio.duration || start < audio.duration - 5)) audio.currentTime = start;
   }, { once: true });

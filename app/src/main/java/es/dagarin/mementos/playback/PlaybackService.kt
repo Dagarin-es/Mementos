@@ -24,6 +24,7 @@ import androidx.media3.session.SessionResult
 import es.dagarin.mementos.data.Cancion
 import es.dagarin.mementos.data.Chapter
 import es.dagarin.mementos.data.Episode
+import es.dagarin.mementos.data.puntoMs
 import es.dagarin.mementos.data.MusicListen
 import es.dagarin.mementos.data.Ordenar
 import es.dagarin.mementos.data.Podcast
@@ -281,6 +282,7 @@ class PlaybackService : MediaLibraryService() {
                 if (!aplicandoCola && viejo != null && viejo != nuevo && reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION && oldPosition.positionMs > 3_000) {
                     val dur = oldPosition.mediaItem?.mediaMetadata?.durationMs
                     val casiFin = dur != null && dur > 0 && oldPosition.positionMs > dur - 20_000
+                    Diag.registrar(applicationContext, "punto", "Dejo «${oldPosition.mediaItem?.mediaMetadata?.title?.toString().orEmpty().take(30)}» en ${mmss(oldPosition.positionMs)}${if (casiFin) " (casi al final: no se guarda)" else ""}")
                     if (!casiFin) scope.launch(Dispatchers.IO) { repo.savePosition(viejo, oldPosition.positionMs, false) }
                 }
             }
@@ -320,8 +322,9 @@ class PlaybackService : MediaLibraryService() {
                 val entra = currentId
                 if (entra != null && entra != prev && mediaItem != null) scope.launch(Dispatchers.IO) {
                     val ep = repo.dao.episode(entra) ?: return@launch
-                    if (!ep.played && ep.positionMs > 5_000) kotlinx.coroutines.withContext(Dispatchers.Main) {
-                        if (player.currentMediaItem?.mediaId == mediaItem.mediaId && player.currentPosition < 2_000) player.seekTo(ep.positionMs)
+                    Diag.registrar(applicationContext, "punto", "Entra «${ep.title.take(30)}»: guardado ${mmss(ep.positionMs)}${if (ep.played) ", ya escuchado" else ""}")
+                    if (ep.puntoMs > 5_000) kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        if (player.currentMediaItem?.mediaId == mediaItem.mediaId && player.currentPosition < 2_000) player.seekTo(ep.puntoMs)
                     }
                 }
                 loadChaptersAndLike(currentId)
@@ -699,7 +702,7 @@ class PlaybackService : MediaLibraryService() {
         val nearEnd = dur != C.TIME_UNSET && dur > 0 && pos > dur - 20_000
         scope.launch(Dispatchers.IO) {
             // Recién cargado (posición ~0) no se pisa un punto guardado: se perdía lo escuchado al añadir un episodio a medias
-            if (pos < 3_000 && !nearEnd) { val ep = repo.dao.episode(id); if (ep != null && !ep.played && ep.positionMs > 10_000) return@launch }
+            if (pos < 3_000 && !nearEnd) { val ep = repo.dao.episode(id); if (ep != null && ep.puntoMs > 10_000) return@launch }
             repo.savePosition(id, pos, nearEnd)
         }
         prefs.edit().putLong("last", id).apply()
@@ -731,7 +734,7 @@ class PlaybackService : MediaLibraryService() {
         val p = repo.dao.podcastNow(ep.podcastId) ?: return null
         val all = repo.dao.episodesAsc(p.id)
         val idx = all.indexOfFirst { it.id == ep.id }.coerceAtLeast(0)
-        val pos = if (startPosMs != C.TIME_UNSET) startPosMs else if (ep.played) 0 else ep.positionMs
+        val pos = if (startPosMs != C.TIME_UNSET) startPosMs else ep.puntoMs
         prefs.edit().remove("queueIds").apply()
         return MediaSession.MediaItemsWithStartPosition(all.map { it.toMediaItem(p) }, idx, pos)
     }
@@ -752,7 +755,7 @@ class PlaybackService : MediaLibraryService() {
             items.add(ep.toMediaItem(p))
         }
         val first = startEp ?: return null
-        val pos = if (startPosMs != C.TIME_UNSET) startPosMs else if (first.played) 0 else first.positionMs
+        val pos = if (startPosMs != C.TIME_UNSET) startPosMs else first.puntoMs
         // Por si el servicio se reinicia: al reanudar se vuelve a armar esta misma cola
         prefs.edit().putString("queueIds", ids.joinToString(",")).apply()
         return MediaSession.MediaItemsWithStartPosition(items, start, pos)
@@ -968,7 +971,7 @@ class PlaybackService : MediaLibraryService() {
                     val visibles = cola.map { it.first }
                     val detras = (0 until pl.mediaItemCount).filter { it !in visibles }
                     val orden = detras + k + visibles.filter { it != k && it != actual } + actual
-                    val pos = if (ep != null && !ep.played) ep.positionMs else 0L
+                    val pos = ep?.puntoMs ?: 0L
                     pl.shuffleModeEnabled = false
                     return@future MediaSession.MediaItemsWithStartPosition(orden.map { pl.getMediaItemAt(it) }, detras.size, pos)
                 }
@@ -999,7 +1002,7 @@ class PlaybackService : MediaLibraryService() {
                     val elegido = todos.removeAt(k)
                     val viejo = todos.removeAt(ahora)
                     todos.add(ahora, elegido); todos.add(viejo)
-                    return@future MediaSession.MediaItemsWithStartPosition(todos, ahora, if (ep != null && !ep.played) ep.positionMs else 0L)
+                    return@future MediaSession.MediaItemsWithStartPosition(todos, ahora, ep?.puntoMs ?: 0L)
                 }
                 if (k >= 0) todos.removeAt(k)
                 val q = queueFor(single, C.TIME_UNSET)
@@ -1039,6 +1042,8 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 }
+
+private fun mmss(ms: Long) = "%d:%02d".format(ms / 60_000, ms / 1000 % 60)
 
 private val CMD_BACK = SessionCommand("mementos.back10", Bundle.EMPTY)
 private val CMD_FORWARD = SessionCommand("mementos.forward30", Bundle.EMPTY)

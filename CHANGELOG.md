@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.33.1 — 25-dic-2026
+- **Cola**: un episodio ya marcado como escuchado, al oírlo otra vez, volvía siempre al principio. Ahora sigue por donde lo dejaste (app, coche y web). Los últimos 30 segundos cuentan como terminado.
+- Ajustes → General → Diagnóstico muestra los **puntos de escucha** (lo que se deja y lo que se recupera).
+
 ## 0.33.0 — 25-dic-2026
 - Mientras se preparan los Mementos o el vídeo, **alguien rebusca en un baúl** y van saliendo fotos, películas, libros y discos (app y web).
 - **Fichero para Trakt** (Ajustes → General → Sincronización → Exportar, app y web): un CSV con visto, capítulos, notas y pendientes para subirlo tú en app.trakt.tv/settings/data. No lleva las series dejadas (Trakt no las admite por fichero).

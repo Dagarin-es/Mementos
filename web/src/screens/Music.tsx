@@ -545,7 +545,7 @@ export function ColaVista({ musica }: { musica: boolean }) {
                 <span className="asa" role="button" aria-label="Arrastrar para reordenar" title="Arrastra para reordenar" {...ro.asa(i)}>{ASA_ICONO}</span>
                 <button className="upnext-play" onClick={() => P.playQueueAt(i)} title="Reproducir ahora">
                   <Cover src={e.image_url ?? e.podcast_image} alt={e.title} size={36} />
-                  <span><strong>{e.title}</strong><span className="muted small">{e.podcast_title}</span><Tiempo sec={e.duration_sec} pos={e.played ? 0 : e.position_ms / 1000} cancion={musica} /></span>
+                  <span><strong>{e.title}</strong><span className="muted small">{e.podcast_title}</span><Tiempo sec={e.duration_sec} pos={P.puntoSeg(e)} cancion={musica} /></span>
                 </button>
                 <button className="icon" onClick={() => P.removeFromQueue(i)} title="Quitar de la cola" aria-label="Quitar de la cola"><Close /></button>
               </li>
