@@ -8,6 +8,10 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [x] Web: en la cabecera de temporada el título va pegado a la carátula. En `main` (25-dic), sin versión.
+- [ ] **Series dejadas y Trakt** (25-dic): no se sincronizan bien. Falta que Daniel diga en qué sentido y un ejemplo. Visto en el código: «Subir todo a Trakt» no sube las dejadas, y las marcadas antes de conectar Trakt no llegan nunca; los errores al leer o mandar las dejadas se callan.
+- [ ] **Fichero para Trakt** (25-dic): en Exportar (app y web), un fichero para subirlo en el importador de Trakt, sin conectar. Admite CSV (`tmdb_id`, `watched_at`, `watchlisted_at`, `rating`, `rated_at`); confirmar el formato de los capítulos y probarlo con un fichero real.
+- [ ] **Animación mientras se genera el memento** (25-dic): un muñequito buscando en un baúl de recuerdos y sacando fotos, vídeos, libros… (`web/src/mementos/`, vale para app y web).
 - [x] Exportar pasa a Ajustes → General → **Sincronización** (app y web). Hecho en `main` (25-dic), **sin versión**.
 - [x] Web: la cabecera de temporada en la ficha de una serie salía con el borde inferior redondeado. Arreglado en `main` (25-dic), **sin versión**: irá en la próxima.
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.

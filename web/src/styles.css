@@ -901,7 +901,7 @@ dialog.modal.calendario[open] { display: flex; flex-direction: column; }
 @media (max-width: 480px) { .barra-pestanas { gap: .3rem; } .barra-pestanas .segmented { gap: 0; } .barra-pestanas .seg { padding-left: 5px; padding-right: 5px; font-size: 12.5px; letter-spacing: -.01em; } .barra-pestanas .seg-icon { padding: 7px 4px; } .barra-pestanas .glass-btn { min-width: 34px; width: 34px; padding: 0; justify-content: center; } }
 @media (max-width: 380px) { .barra-pestanas .seg { padding-left: 3px; padding-right: 3px; font-size: 12px; } .barra-pestanas .seg-icon { padding: 7px 2px; } .barra-pestanas .seg svg { width: 17px; height: 17px; } }
 .temporada-poster { width: 30px; height: 45px; object-fit: cover; border-radius: 5px; margin-right: .6rem; background: color-mix(in oklab, var(--text) 10%, transparent); }
-.temporada-cab { align-items: center; }
+.temporada-cab { align-items: center; justify-content: flex-start; text-align: left; } .temporada-cab > span:last-child { margin-left: auto; }
 .temporada-cab-fila { display: flex; align-items: center; gap: .25rem; } .temporada-cab-fila .icon { flex: none; }
 
 /* Calendario (0.22): filtros en una línea, mes pulsable, día e iconos más grandes */
