@@ -4,11 +4,11 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 ## Estado
 - **0.33.0 terminada y dada por buena por Daniel (25-dic).** Siguiente versión, en un chat nuevo.
-- Sin probar aún: carátulas en Android Auto (0.27.0) y las series dejadas en Trakt (cuando deje una).
+- Carátulas en Android Auto: bien (Daniel, 25-dic). Sin probar aún: las series dejadas en Trakt (cuando deje una).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] Carátulas en Android Auto (0.27.0): sin probar en el coche.
+- [ ] **Cola: se pierde el punto de escucha** (Daniel, 25-dic, sobre la 0.33.0): suena A (3 min), toca B en la cola, vuelve a A y A empieza desde el principio. Sin reproducir ni localizar aún; falta saber dónde le pasa (app, coche, widget, web) y si con podcast o música.
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
 - [ ] «Subir todo a Trakt»: sin probar contra Trakt real.
