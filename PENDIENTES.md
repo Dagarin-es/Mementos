@@ -10,7 +10,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-**Para la siguiente versión (0.34.1), apuntado por Daniel el 25-dic. Todo lo de abajo hasta «Barra de progreso» entra en ella.** (Anterior/siguiente en canciones ya va en la 0.34.0.)
+**Para la siguiente versión (0.35.0, decidido el 25-dic): todo lo de abajo hasta «Música local» entra junto.** (Anterior/siguiente en canciones ya va en la 0.34.0.)
 - [ ] **Coche: añadir a la cola** (Daniel, 25-dic): una playlist o una canción a la cola de música, un episodio a la de podcasts. Hoy tocar un episodio con algo sonando ya lo añade; tocar una canción sustituye la cola por el álbum. Las acciones propias en las listas suelen no estar disponibles en Android Auto del móvil. Hacer: fila «Añadir a la cola» al principio de cada álbum y playlist, y que tocar una canción la añada.
 - [ ] **Corazón en canciones** (Daniel, 25-dic): no hace nada (solo está programado para episodios, en móvil y coche). En la 0.34.0 desaparece del coche con canciones. Propuesta: corazón = nota 8 (favorita); quitarlo = sin nota; si ya tiene 8 o más sale lleno.
 - [ ] **Coche: icono de Mementos en la tarjeta del panel** (Daniel, 25-dic; como Symfonium): ahora sale un play genérico. Falta `androidx.car.app.TintableAttributionIcon` en el manifiesto con un vectorial monocromo.
@@ -24,7 +24,9 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
   - En las listas, las canciones locales llevan un icono (móvil o disco guardado).
   - La búsqueda enseña las del servidor y las locales; con servidor configurado, filtro «solo locales».
   - Solo lectura: no se escriben etiquetas.
-  - Sin programar: dudas preguntadas, esperar respuesta.
+  - Decidido (25-dic): canciones locales **mezcladas** en Álbumes y Artistas; si está en el servidor y en el móvil sale **una sola vez** y suena la del móvil; **playlists con canciones del móvil ya en esta versión**.
+  - Propuesto por Claude (cambiable): carpeta en Ajustes → Música, con subcarpetas; MP3, FLAC, M4A y similares; nuevas al abrir la app; icono de móvil; catalogación también con la app cerrada; sin servidor, Música funciona solo con lo local; cola, notas, corazón, historial y coche como las demás; las playlists del móvil admiten locales y del servidor, y entran en la copia de seguridad; las del servidor solo canciones del servidor; a la web no viajan las canciones que solo están en el móvil.
+  - Sin programar: esperar «genera».
 - [ ] «Subir todo a Trakt»: sin probar contra Trakt real.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
 
