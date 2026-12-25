@@ -15,6 +15,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Corazón en canciones** (Daniel, 25-dic): no hace nada (solo está programado para episodios, en móvil y coche). En la 0.34.0 desaparece del coche con canciones. Propuesta: corazón = nota 8 (favorita); quitarlo = sin nota; si ya tiene 8 o más sale lleno.
 - [ ] **Coche: icono de Mementos en la tarjeta del panel** (Daniel, 25-dic; como Symfonium): ahora sale un play genérico. Falta `androidx.car.app.TintableAttributionIcon` en el manifiesto con un vectorial monocromo.
 - [ ] **Coche: «Para ti» sigue sin enseñar la cola** (0.34.0, Daniel 25-dic). No se sabe si el coche pide la raíz de sugerencias: añadir registro en Diagnóstico. Según Google, «Para ti» son recomendaciones para cuando no suena nada.
+- [ ] **Coche: barra de progreso en música**: con la 0.34.0 sigue sin salir (Daniel, 25-dic, foto). El arreglo de la duración no bastó. Falta ver Diagnóstico → «Duración de la canción» (si dice que no se puede saltar, probablemente sea el audio convertido al vuelo).
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
 - [ ] «Subir todo a Trakt»: sin probar contra Trakt real.
