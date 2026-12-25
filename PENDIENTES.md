@@ -3,14 +3,13 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.33.0 generada (25-dic): baúl de espera, fichero para Trakt, dejadas en Trakt, Exportar en Sincronización y cabecera de temporada. **Sin probar por Daniel.**
-- 0.32.1 y anteriores probadas y bien (Daniel, 25-dic), **salvo las carátulas en Android Auto** (0.27.0), que aún no ha probado.
+- **0.33.0 terminada y dada por buena por Daniel (25-dic).** Siguiente versión, en un chat nuevo.
+- Sin probar aún: carátulas en Android Auto (0.27.0) y las series dejadas en Trakt (cuando deje una).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
 - [ ] Carátulas en Android Auto (0.27.0): sin probar en el coche.
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
-- [ ] **Fichero para Trakt** (0.33.0): probar una subida real en app.trakt.tv/settings/data.
 - [ ] **Música del propio móvil** (los archivos que hay en el teléfono): anunciada en la página como «Próximamente» (24-dic). **Daniel quiere hacerlo en breve.** Sin diseñar; preguntar antes.
 - [ ] «Subir todo a Trakt»: sin probar contra Trakt real.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
