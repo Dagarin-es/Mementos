@@ -3,7 +3,7 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.39.0 generada (26-dic): **sin probar en el móvil**. La 0.38.0, comprobada en móvil y web; Android Auto, sin confirmar.
+- 0.39.0 probada en móvil (26-dic), Android Auto incluido; solo fallan las notas del podcast.
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
@@ -11,12 +11,20 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 - [ ] **Fallo: lo que entra en Novedades tiene que entrar en la cola** (Daniel, 26-dic). Con esto **no quiere el interruptor «A la cola»**: sigue valiendo «todo lo de Novedades va a la cola». Diagnóstico de su móvil (26-dic 20:55): «Novedades 1, nuevas 0, en la cola había 1», o sea, dado por visto sin estar en la cola; causa sin confirmar. Arreglo: apuntar lo nuevo al actualizar los feeds; no darlo por hecho hasta comprobar que está en la cola (también tras restaurarla o recibir la de la web); en la web, sin necesidad de abrir Novedades; lo que él quite de la cola no vuelve; al instalar, meter una vez lo que ya esté en Novedades y falte.
 - [ ] **Carátula del episodio → su podcast** (Daniel, 26-dic): al pulsarla en el reproductor o en la vista del episodio. App y web.
+- [ ] **Widget «En cola»** (Daniel, 26-dic):
+  - Icono de Mementos arriba a la izquierda, en la barra de título; al pulsarlo abre la app en la cola.
+  - Barra de título más grande y, en general, todas las letras.
+  - A la derecha de la barra, un icono que diga si es el de podcasts o el de música.
+  - **Segundo widget igual para la cola de música.**
+  - Fallo: el play/pausa sobre la carátula no cambia de icono (sí reproduce y pausa). Causa probable: `provideGlance` lee el estado fuera de `provideContent` y Glance no lo relee; leerlo dentro (observable).
+- [ ] **Botón «Copiar» en Ajustes → General → Varios → Diagnóstico** (Daniel, 26-dic).
+- [ ] **Notas de «Nadie Sabe Nada» siguen mal tras la 0.39.0** (Daniel, 26-dic). El feed trae HTML de Word escapado (`span` con `data-contrast`, `style` largos). Falta una muestra exacta: pedido el XML del feed (`https://fapi-top.prisasd.com/podcast/playser/nadie_sabe_nada/itunestfp/podcast.xml`) y dónde lo ve. Además, la descripción de un episodio ya guardado nunca se actualiza desde el feed (mirar si hay que hacerlo).
 
-**Camino a la 1.0 (Daniel, 25-dic):** falta dar por bueno Android Auto.
+**Camino a la 1.0 (Daniel, 25-dic):** Android Auto ya dado por bueno (26-dic).
 
 **Por comprobar:**
-- [ ] **0.39.0:** la app entera en Android 16 (abrir, reproducir, notificación, widget, descargas, «atrás»); notas de «Nadie Sabe Nada» 14x17; chinchetas; nota del día en dos líneas; polaroids con texto y su subida a Navidrome.
-- [ ] **Android Auto (0.37.0)**: cuatro pestañas y sus iconos; la cola que no suena se ve; tocar en ella la pone y guarda la otra; no sale «Episodio siguiente»; botón con nota o micrófono; al pasar de una a otra sigue en su punto; sin nada en la otra cola no sale el botón.
+- [x] **0.39.0** probada (26-dic): todo correcto menos las notas del podcast.
+- [x] **Android Auto** dado por bueno (26-dic).
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
 
 ## Aparcado / descartado
