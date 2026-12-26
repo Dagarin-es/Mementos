@@ -11,6 +11,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 - [ ] **Android Auto, dos colas (Daniel, 26-dic):** una pestaña para la cola de podcasts y otra para la de música (hoy «En cola» solo le enseña la de podcasts). La de la sección que no suena sale de la cola guardada. Quedan cuatro pestañas: Podcasts, Música y las dos colas, con icono de silueta blanca.
 - [ ] **Android Auto, quitar el botón «Episodio siguiente» (Daniel, 26-dic):** el de abajo a la derecha (`CMD_NEXT_EPISODE` en `refreshButtons`); despista. Anterior/siguiente del volante siguen igual.
+- [ ] **Android Auto, botón para alternar (Daniel, 26-dic):** en el hueco de «Episodio siguiente», uno que cambie entre podcasts y música. Sonando un podcast, icono de nota: pasa a la cola de música. Sonando música, icono de micrófono: pasa a la de podcasts. Sigue en el punto donde estaba y deja guardada la otra cola. Si la otra está vacía, no sale.
 
 **Camino a la 1.0 (Daniel, 25-dic):** el diario unificado ya está (0.36.0). Falta probarlo y Android Auto.
 

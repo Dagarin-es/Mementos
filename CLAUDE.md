@@ -358,3 +358,4 @@ Dos entregas por versión, con el mismo número:
 ## Android Auto (26-dic-2026, para la siguiente versión)
 - **Una pestaña por cola** (podcasts y música): sustituye a la única «En cola» (y a «El coche tiene una sola» de la 0.35.0, en lo que se enseña).
 - **Sin botón «Episodio siguiente»** en el reproductor del coche.
+- En su hueco, **botón que alterna podcasts ↔ música**, con el icono de la sección a la que se pasa.
