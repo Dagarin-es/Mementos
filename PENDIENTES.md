@@ -3,7 +3,7 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.39.0 probada en móvil (26-dic), Android Auto incluido; solo fallan las notas del podcast.
+- 0.39.0 probada en móvil (26-dic); fallan las notas del podcast en la web. Android Auto sin probar.
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
@@ -18,13 +18,13 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
   - **Segundo widget igual para la cola de música.**
   - Fallo: el play/pausa sobre la carátula no cambia de icono (sí reproduce y pausa). Causa probable: `provideGlance` lee el estado fuera de `provideContent` y Glance no lo relee; leerlo dentro (observable).
 - [ ] **Botón «Copiar» en Ajustes → General → Varios → Diagnóstico** (Daniel, 26-dic).
-- [ ] **Notas de «Nadie Sabe Nada» siguen mal tras la 0.39.0** (Daniel, 26-dic). El feed trae HTML de Word escapado (`span` con `data-contrast`, `style` largos). Falta una muestra exacta: pedido el XML del feed (`https://fapi-top.prisasd.com/podcast/playser/nadie_sabe_nada/itunestfp/podcast.xml`) y dónde lo ve. Además, la descripción de un episodio ya guardado nunca se actualiza desde el feed (mirar si hay que hacerlo).
+- [ ] **Notas de «Nadie Sabe Nada» mal solo en la web** (Daniel, 26-dic; en la app bien). **Causa confirmada** con el feed: la SER corta la descripción a unos 5.000 caracteres, a mitad de una etiqueta, y `htmlToText` deja ese trozo sin cerrar. Arreglo: quitar la etiqueta sin terminar del final en `server/src/feed.ts` y en `limpiarNotas` (lo ya guardado). Probado sobre los 525 episodios: de 70 con restos a 0 con `/<\/?[a-z][a-z0-9]{0,11}(?:\s+[a-z-]+\s*=[^<>]*)?$|<\/?$/i`.
 
-**Camino a la 1.0 (Daniel, 25-dic):** Android Auto ya dado por bueno (26-dic).
+**Camino a la 1.0 (Daniel, 25-dic):** falta dar por bueno Android Auto (sin probar; es lo único).
 
 **Por comprobar:**
-- [x] **0.39.0** probada (26-dic): todo correcto menos las notas del podcast.
-- [x] **Android Auto** dado por bueno (26-dic).
+- [x] **0.39.0** probada (26-dic): todo correcto menos las notas del podcast en la web.
+- [ ] **Android Auto (0.37.0)**: sin probar todavía. Cuatro pestañas y sus iconos; la cola que no suena se ve; tocar en ella la pone y guarda la otra; no sale «Episodio siguiente»; botón con nota o micrófono; cada cola sigue en su punto.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
 
 ## Aparcado / descartado
