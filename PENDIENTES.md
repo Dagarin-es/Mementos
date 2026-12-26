@@ -6,8 +6,9 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - 0.38.0 generada (26-dic). **Sin probar en el móvil ni en el coche.**
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
-## Abierto
-- (nada)
+## Abierto (para la siguiente versión; no generar hasta que Daniel diga «genera»)
+- [ ] **Polaroids de playlist que salen mal (Daniel, 26-dic):** algunas composiciones no salen bien a la primera; tuvo que volver a entrar y refrescar la página (web). Sin diagnosticar: mirar si se dibuja antes de que carguen las portadas o si falla alguna y no se reintenta. Revisar también la app y la imagen que se sube a Navidrome.
+- [ ] **Texto en las polaroids (Daniel, 26-dic), app y web:** aprovechar el margen de abajo con el nombre de la canción y/o el artista. Propuesta: canción y, debajo, artista, escritos a mano (Caveat), recortados si no caben; en las miniaturas de las listas, sin texto (no se leería). También en la imagen que se sube a Navidrome.
 
 **Camino a la 1.0 (Daniel, 25-dic):** falta dar por bueno Android Auto.
 
