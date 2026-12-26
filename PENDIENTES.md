@@ -12,6 +12,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **La nota del día no llega a la web (Daniel, 26-dic):** posible causa, sin confirmar: al escribirla, la app no lanza ninguna sincronización y la nota espera a la siguiente.
 - [ ] **Nota del día sin rótulo (Daniel, 26-dic):** quitar «Mi nota del día» y dejar solo «Apunta algo de este día…».
 - [ ] **Web, botón «Cap. N» del reproductor (Daniel, 26-dic):** el texto se parte en dos líneas («Cap.» / «9») y se sale del círculo. Tiene que caber en una.
+- [ ] **Botón Sincronizar de Series y Películas (Daniel, 26-dic), app y web:** que lo haga todo de una vez: sincronizar app ↔ web, traer de Jellyfin, traer de Trakt y subir a Trakt lo que falte (lógica de «Subir todo»: vistos, notas, pendientes y dejadas; nunca borra). Lo que no esté configurado se salta sin error. En la web, el botón usa las conexiones del servidor y no puede lanzar la sincronización desde el móvil. En Libros sigue importando de Calibre-Web.
 
 **Camino a la 1.0 (Daniel, 25-dic):** el diario unificado ya está (0.36.0). Falta Android Auto y lo de arriba.
 
