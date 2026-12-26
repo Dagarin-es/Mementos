@@ -3,17 +3,19 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.37.0 generada (26-dic): en Android Auto, una pestaña por cola, fuera «Episodio siguiente» y botón pódcast ↔ música; canciones borradas del móvil; menú de Mementos como el resto. **Sin probar por Daniel** (la 0.36.0 tampoco).
+- 0.37.0 generada e instalada (26-dic). Daniel ha dado por bueno todo lo del móvil (0.36.0 y 0.37.0) y Android Auto de la 0.35.0, salvo lo de abajo. **Android Auto de la 0.37.0, sin probar.**
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
-## Abierto
-**Camino a la 1.0 (Daniel, 25-dic):** el diario unificado ya está (0.36.0). Falta probarlo y Android Auto.
+## Abierto (para la siguiente versión; no generar hasta que Daniel diga «genera»)
+- [ ] **Animación mientras se preparan los resúmenes (Daniel, 26-dic):** abajo, el muñeco que saca cosas del baúl y las va poniendo en un corcho colgado en la pared (la carga a veces tarda). **Fondo transparente.** Parte de `web/src/mementos/Baul.tsx`.
+- [ ] **Agenda sin selección de tipo (Daniel, 26-dic):** fuera los botones Todo / podcast / música / series / películas / libros; sale siempre todo. La selección se queda solo en el Resumen («¿qué quieres recordar?»).
+- [ ] **La nota del día no llega a la web (Daniel, 26-dic):** posible causa, sin confirmar: al escribirla, la app no lanza ninguna sincronización y la nota espera a la siguiente.
+- [ ] **Nota del día sin rótulo (Daniel, 26-dic):** quitar «Mi nota del día» y dejar solo «Apunta algo de este día…».
+
+**Camino a la 1.0 (Daniel, 25-dic):** el diario unificado ya está (0.36.0). Falta Android Auto y lo de arriba.
 
 **Por comprobar:**
-- [ ] **0.37.0 en el coche**: las cuatro pestañas y sus iconos, tocar en la cola que no suena, botón pódcast ↔ música, que ya no salga «Episodio siguiente».
-- [ ] **0.37.0 en el móvil**: canción borrada (con y sin servidor) y menú de Mementos.
-- [ ] **0.36.0 en el móvil**: diario, notas, corcho, «atrás», carátulas del calendario, ventana de playlist y muñeco.
-- [ ] **Android Auto (0.35.0)**: añadir a la cola, corazón, icono del panel, «Para ti», canciones del móvil, anterior/siguiente.
+- [ ] **Android Auto (0.37.0)**: cuatro pestañas y sus iconos; la cola que no suena se ve; tocar en ella la pone y guarda la otra; no sale «Episodio siguiente»; botón con nota o micrófono; al pasar de una a otra sigue en su punto; sin nada en la otra cola no sale el botón.
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
 
