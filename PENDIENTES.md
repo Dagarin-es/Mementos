@@ -3,17 +3,18 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.38.0 generada (26-dic). **Sin probar en el móvil ni en el coche.**
+- 0.38.0 instalada y comprobada por Daniel (26-dic): móvil y web, correcto. **Android Auto, sin confirmar.**
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto (para la siguiente versión; no generar hasta que Daniel diga «genera»)
+- [ ] **Chinchetas del corcho (Daniel, 26-dic):** la cabeza sale recta y la aguja, inclinada. Inclinar la chincheta entera para que cabeza y aguja vayan en el mismo eje (`Chincheta` en `Diario.tsx`), app y web.
+- [ ] **Nota del día en dos líneas (Daniel, 26-dic):** sin barra de desplazamiento. Limitar lo que se puede escribir (unas 70 letras, un salto de línea como mucho) y ajustar letra o papel para que quepa en dos líneas en móvil y web. Las notas ya escritas más largas no se recortan: se ven enteras y sin barra.
 - [ ] **Polaroids de playlist que salen mal (Daniel, 26-dic):** algunas composiciones no salen bien a la primera; tuvo que volver a entrar y refrescar la página (web). Sin diagnosticar: mirar si se dibuja antes de que carguen las portadas o si falla alguna y no se reintenta. Revisar también la app y la imagen que se sube a Navidrome.
 - [ ] **Texto en las polaroids (Daniel, 26-dic), app y web:** aprovechar el margen de abajo con el nombre de la canción y/o el artista. Propuesta: canción y, debajo, artista, escritos a mano (Caveat), recortados si no caben; en las miniaturas de las listas, sin texto (no se leería). También en la imagen que se sube a Navidrome.
 
 **Camino a la 1.0 (Daniel, 25-dic):** falta dar por bueno Android Auto.
 
 **Por comprobar:**
-- [ ] **0.38.0**: animación al preparar los resúmenes; Agenda sin selector; nota del día en la web; botón Sincronizar de Series y Películas; «Cap. N» de la web.
 - [ ] **Android Auto (0.37.0)**: cuatro pestañas y sus iconos; la cola que no suena se ve; tocar en ella la pone y guarda la otra; no sale «Episodio siguiente»; botón con nota o micrófono; al pasar de una a otra sigue en su punto; sin nada en la otra cola no sale el botón.
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
