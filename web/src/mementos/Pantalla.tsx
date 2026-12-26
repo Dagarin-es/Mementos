@@ -163,7 +163,7 @@ export function PantallaMementos({ fuente, acento, compartir, nombre = "", traer
             </div>
           )}
           <button type="button" className="m-boton" disabled={cargando || quiero.length === 0} onClick={generar}>{cargando ? "Revelando…" : "Ver mis mementos"}</button>
-          {cargando && <div className="m-espera" role="status"><Baul /><span className="m-mano">Revelando…</span></div>}
+          {cargando && <div className="m-espera" role="status"><Baul /></div>}
           {error && <p className="m-aviso">{error}</p>}
         </div>
           )}

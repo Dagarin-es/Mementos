@@ -1,4 +1,4 @@
-// La espera: alguien rebusca en un baúl y van saliendo fotos, películas, libros y discos.
+// La espera: alguien saca fotos, películas, libros y discos de un baúl y los va clavando en un corcho de la pared.
 // Cada pieza es una capa HTML que solo se mueve con transform/opacity: así sigue fluida aunque el vídeo esté ocupando al navegador.
 import type { ReactNode } from "react";
 
@@ -15,12 +15,22 @@ const PIEZAS: ReactNode[] = [
   <><rect x="4" y="12" width="42" height="28" rx="4" fill="#E0A030" /><rect x="10" y="17" width="30" height="13" rx="6" fill="#FBF8F1" /><circle cx="18" cy="23.5" r="4" fill="#1D1B16" /><circle cx="32" cy="23.5" r="4" fill="#1D1B16" /><path d="M14 40l3-7h16l3 7Z" fill="#B57D1E" /></>,
 ];
 
+const CHINCHETAS = ["#DC2626", "#2563EB", "#16A34A", "#F0B33C", "#DC2626"];
+
 export function Baul() {
   return (
     <div className="m-baul" aria-hidden="true">
+      <svg className="m-baul-corcho" viewBox="0 0 196 136">
+        <path d="M58 10 98 1l40 9" fill="none" stroke="#8d8578" strokeWidth="1.5" /><circle cx="98" cy="2" r="2.5" fill="#6b6459" />
+        <rect x="2" y="9" width="192" height="125" rx="5" fill="#8A5530" /><rect x="8" y="15" width="180" height="113" rx="2" fill="#C49059" />
+        {Array.from({ length: 70 }, (_, i) => <circle key={i} cx={12 + ((i * i * 37 + i * 61) % 172)} cy={19 + ((i * i * 53 + i * 31) % 105)} r={i % 3 ? 1 : 1.6} fill={i % 2 ? "#A87442" : "#D9AC78"} />)}
+      </svg>
       <svg className="m-baul-tapa" viewBox="0 0 110 50"><path d="M5 48 12 12Q55-6 98 12l7 36Z" fill="#6E4426" /><path d="M14 46 19 17Q55 3 91 17l5 29Z" fill="#4A2C18" /><path d="M30 8v40M80 8v40" stroke="#D9A441" strokeWidth="5" /></svg>
       {PIEZAS.map((p, i) => (
-        <span key={i} className={`m-baul-pieza p${i}`} style={{ animationDelay: `${i * 0.8}s` }}><svg viewBox="0 0 50 50">{p}</svg></span>
+        <span key={i} className={`m-baul-pieza p${i}`}>
+          <svg viewBox="0 0 50 50">{p}</svg>
+          <i style={{ background: CHINCHETAS[i] }} />
+        </span>
       ))}
       <svg className="m-baul-caja" viewBox="0 0 110 62"><rect x="3" y="4" width="104" height="54" rx="7" fill="#8A5530" /><path d="M3 22h104M3 40h104" stroke="#6E4426" strokeWidth="2" /><rect x="1" y="2" width="108" height="9" rx="4" fill="#D9A441" /><rect x="22" y="4" width="8" height="54" fill="#D9A441" /><rect x="80" y="4" width="8" height="54" fill="#D9A441" /><rect x="46" y="9" width="18" height="17" rx="3" fill="#F0C460" /><circle cx="55" cy="16" r="3" fill="#4A2C18" /><path d="M55 17v5" stroke="#4A2C18" strokeWidth="2.5" /></svg>
       <div className="m-baul-nino">

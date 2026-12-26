@@ -85,7 +85,10 @@ private class Puente(private val ctx: Context, private val web: WebView, private
     }
 
     // ── Diario ──
-    @JavascriptInterface fun guardarNota(dia: String, texto: String) { ctx.app.notasDia.poner(dia, texto) }
+    @JavascriptInterface fun guardarNota(dia: String, texto: String) {
+        ctx.app.notasDia.poner(dia, texto)
+        ctx.app.ambito.launch { ctx.app.sincro.sincronizarSoloNotas() }
+    }
     /** «Abrir ficha»: un episodio, un podcast o una ficha de series, películas o libros. */
     @JavascriptInterface fun abrir(tipo: String, id: String, clase: String) { id.toLongOrNull()?.let { n -> web.post { alAbrir(tipo, n, clase) } } }
     /** Hay algo abierto en el diario: «atrás» lo cierra. */

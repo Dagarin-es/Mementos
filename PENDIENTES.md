@@ -1,22 +1,18 @@
-# Pendientes (al 26-dic-2026, tras la 0.37.0)
+# Pendientes (al 26-dic-2026, tras la 0.38.0)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.37.0 generada e instalada (26-dic). Daniel ha dado por bueno todo lo del móvil (0.36.0 y 0.37.0) y Android Auto de la 0.35.0, salvo lo de abajo. **Android Auto de la 0.37.0, sin probar.**
+- 0.38.0 generada (26-dic). **Sin probar en el móvil ni en el coche.**
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
-## Abierto (para la siguiente versión; no generar hasta que Daniel diga «genera»)
-- [ ] **Animación mientras se preparan los resúmenes (Daniel, 26-dic):** abajo, el muñeco que saca cosas del baúl y las va poniendo en un corcho colgado en la pared (la carga a veces tarda). **Fondo transparente.** Parte de `web/src/mementos/Baul.tsx`.
-- [ ] **Agenda sin selección de tipo (Daniel, 26-dic):** fuera los botones Todo / podcast / música / series / películas / libros; sale siempre todo. La selección se queda solo en el Resumen («¿qué quieres recordar?»).
-- [ ] **La nota del día no llega a la web (Daniel, 26-dic):** posible causa, sin confirmar: al escribirla, la app no lanza ninguna sincronización y la nota espera a la siguiente.
-- [ ] **Nota del día sin rótulo (Daniel, 26-dic):** quitar «Mi nota del día» y dejar solo «Apunta algo de este día…».
-- [ ] **Web, botón «Cap. N» del reproductor (Daniel, 26-dic):** el texto se parte en dos líneas («Cap.» / «9») y se sale del círculo. Tiene que caber en una.
-- [ ] **Botón Sincronizar de Series y Películas (Daniel, 26-dic), app y web:** que lo haga todo de una vez: sincronizar app ↔ web, traer de Jellyfin, traer de Trakt y subir a Trakt lo que falte (lógica de «Subir todo»: vistos, notas, pendientes y dejadas; nunca borra). Lo que no esté configurado se salta sin error. En la web, el botón usa las conexiones del servidor y no puede lanzar la sincronización desde el móvil. En Libros sigue importando de Calibre-Web.
+## Abierto
+- (nada)
 
-**Camino a la 1.0 (Daniel, 25-dic):** el diario unificado ya está (0.36.0). Falta Android Auto y lo de arriba.
+**Camino a la 1.0 (Daniel, 25-dic):** falta dar por bueno Android Auto.
 
 **Por comprobar:**
+- [ ] **0.38.0**: animación al preparar los resúmenes; Agenda sin selector; nota del día en la web; botón Sincronizar de Series y Películas; «Cap. N» de la web.
 - [ ] **Android Auto (0.37.0)**: cuatro pestañas y sus iconos; la cola que no suena se ve; tocar en ella la pone y guarda la otra; no sale «Episodio siguiente»; botón con nota o micrófono; al pasar de una a otra sigue en su punto; sin nada en la otra cola no sale el botón.
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**

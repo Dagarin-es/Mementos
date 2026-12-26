@@ -363,3 +363,9 @@ Dos entregas por versión, con el mismo número:
 - Botón `CMD_CAMBIAR_COLA` (`ic_coche_musica` / `ic_coche_podcast`).
 - Canción del móvil borrada: `recuperarCancion` (al fallar la carga) → `igualEnServidor` o «Ya no está» (`MusicaLocal.marcarPerdida`).
 - Menú de Mementos (`diario.css`): copia las piezas `.segmented` de la web; si cambian esas, cambiar también estas.
+
+## Hecho en la 0.38.0 (26-dic-2026)
+- **Sincronizar (Series y Películas)** lo hace todo: servidor → Jellyfin → Trakt traer → Trakt subir lo que falta → servidor (app `data/SincroTodo.kt`; web, en `screens/Diario.tsx`, sin los pasos del servidor). Daniel sabe que lo borrado a mano en Trakt se vuelve a subir.
+- **Nota del día**: la app la manda al escribirla (`sincronizarSoloNotas`); el diario se relee al volver a la pantalla.
+- La Agenda no tiene selector de tipo (solo el Resumen).
+- Espera de los resúmenes: `Baul.tsx` clava en un corcho lo que saca del baúl, abajo y sin fondo (`.m-espera`).

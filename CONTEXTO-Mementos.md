@@ -107,3 +107,6 @@ Mementos cataloga también la música guardada en el móvil (solo lectura), mezc
 ## 26-dic-2026 — 0.37.0
 - Android Auto: una pestaña por cola (pódcast y música), fuera «Episodio siguiente» y botón para pasar de una sección a otra.
 - Canciones del móvil borradas: suena la del servidor o se marcan «Ya no está». Menú de Mementos como el de las demás secciones.
+
+## 0.38.0 (26-dic-2026)
+- Sincronizar completo en Series y Películas, nota del día al momento, Agenda sin selector, nueva animación de espera y botón «Cap. N» de la web.

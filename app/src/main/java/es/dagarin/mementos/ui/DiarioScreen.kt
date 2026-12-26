@@ -108,7 +108,8 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
     var lista by remember { mutableStateOf(app.ajustes.diarioEnLista) }
     val ctx = LocalContext.current
     val prog by app.trakt.progreso.collectAsStateWithLifecycle()
-    val sincronizando = prog.estado == "corriendo"
+    val todo by app.sincroTodo.enMarcha.collectAsStateWithLifecycle()
+    val sincronizando = todo || prog.estado == "corriendo"
     val info = remember { mutableStateMapOf<Long, InfoSerie>() }
     // Lo que está a medias en Jellyfin: se vuelve a leer al entrar y al abrir una ficha
     val puntos by app.jellyfin.puntos.collectAsStateWithLifecycle()
@@ -122,14 +123,10 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
             coroutineScope { faltan.chunked(4).forEach { g -> g.map { id -> async { app.tmdb.infoSerie(id)?.let { info[id] = it } } }.forEach { it.await() } } }
         }
     }
-    @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
     fun sincronizar() {
-        if (!app.trakt.conectado) { aviso(ctx, "Trakt no está conectado: se conecta en Ajustes → Series y películas."); onAjustesGenerales(); return }
-        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            app.trakt.traer()
-            val p = app.trakt.progreso.value
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { aviso(ctx, if (p.estado == "error") p.mensaje else "Trakt: ${p.nuevos} nuevos y ${p.actualizados} actualizados.") }
-        }
+        if (!app.sincroTodo.hayAlgo) { aviso(ctx, "No hay nada que sincronizar: conecta Trakt o Jellyfin en Ajustes → Series y películas."); onAjustesGenerales(); return }
+        val c = ctx.applicationContext
+        app.sincroTodo.lanzar { if (it.isNotBlank()) android.widget.Toast.makeText(c, it, android.widget.Toast.LENGTH_LONG).show() }
     }
     var importando by remember { mutableStateOf(false) }
     fun importarCalibre() {
@@ -168,7 +165,7 @@ fun DiarioScreen(seccion: Seccion, onSettings: () -> Unit, onAjustesGenerales: (
             GlassIconButton(if (lista) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList, if (lista) "Ver en mosaico" else "Ver en lista") { lista = !lista; app.ajustes.diarioEnLista = lista }
             if (sincronizando || importando) Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
             else if (tipo == "book") GlassIconButton(Icons.Default.Sync, "Importar de Calibre-Web") { importarCalibre() }
-            else GlassIconButton(Icons.Default.Sync, "Sincronizar con Trakt") { sincronizar() }
+            else GlassIconButton(Icons.Default.Sync, "Sincronizar") { sincronizar() }
             GlassIconButton(Icons.Default.Add, "Añadir $uno") { anadiendo = true }
             GlassIconButton(Icons.Default.CalendarMonth, "Calendario") { calendarioDe = true }
         }

@@ -1,5 +1,19 @@
 # Cambios
 
+## 0.38.0 — 2026-12-26
+
+### Series y Películas (app y web)
+- El botón **Sincronizar** lo hace todo de una vez: trae de **Jellyfin** y de **Trakt** y sube a Trakt lo que falte (vistos, notas, pendientes y dejadas), sin borrar nada. En la app, además, sincroniza con la web antes y después.
+
+### Mementos (app y web)
+- Mientras se preparan los resúmenes, abajo, el muñeco **saca cosas del baúl y las clava en el corcho**, sin tapar la pantalla.
+- La **Agenda** enseña siempre todo: los tipos se eligen solo en el Resumen.
+- La **nota del día** se manda a la web en cuanto la escribes, y la pantalla se relee al volver a ella.
+- Fuera el rótulo «Mi nota del día».
+
+### Web
+- El botón **«Cap. N»** del reproductor cabe en una línea.
+
 ## 0.37.0 — 2026-12-26
 
 ### Android Auto

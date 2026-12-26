@@ -79,14 +79,36 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
       catch (e) { const m = errorTxt(e); notify(m); if (/Falta la direcci/i.test(m)) location.hash = "#/ajustes/libros"; }
       setSinc(false); return;
     }
+    // Todo de una vez: Jellyfin, traer de Trakt y subir a Trakt lo que falte. Lo que no está configurado se salta
+    const esperar = async <T extends { estado: string }>(p: T, mirar: () => Promise<T>) => {
+      while (p.estado === "corriendo") { await new Promise((r) => setTimeout(r, 1500)); p = await mirar(); }
+      return p;
+    };
     try {
-      const t = await api.trakt();
-      if (!t.conectado) { notify("Trakt no está conectado: se conecta en Ajustes → Trakt."); location.hash = "#/ajustes"; return; }
       setSinc(true);
-      let p = await api.traktTraer();
-      while (p.estado === "corriendo") { await new Promise((r) => setTimeout(r, 1500)); p = await api.traktProgreso(); }
+      const [j, t] = await Promise.all([api.jellyfin().catch(() => null), api.trakt().catch(() => null)]);
+      const jf = !!j && j.tieneClave && !!j.usuarioId && j.bibliotecas.length > 0;
+      if (!jf && !t?.conectado) { setSinc(false); notify("No hay nada que sincronizar: conecta Trakt o Jellyfin en Ajustes."); location.hash = "#/ajustes"; return; }
+      const partes: string[] = [];
+      if (jf) {
+        try {
+          const p = await esperar(await api.jellyfinTraer(), api.jellyfinProgreso);
+          partes.push(p.estado === "error" ? `Jellyfin: ${p.mensaje}` : `Jellyfin: ${p.nuevos} nuevos y ${p.actualizados} actualizados`);
+        } catch (e) { partes.push(`Jellyfin: ${errorTxt(e)}`); }
+      }
+      if (t?.conectado) {
+        try {
+          const p = await esperar(await api.traktTraer(), api.traktProgreso);
+          if (p.estado === "error") partes.push(`Trakt: ${p.mensaje}`);
+          else {
+            partes.push(`Trakt: ${p.nuevos} nuevos y ${p.actualizados} actualizados`);
+            const s = await esperar(await api.traktSubirTodo(), api.traktSubida);
+            partes.push(s.mensaje);
+          }
+        } catch (e) { partes.push(`Trakt: ${errorTxt(e)}`); }
+      }
       await cargar();
-      notify(p.estado === "error" ? p.mensaje : `Trakt: ${p.nuevos} nuevos y ${p.actualizados} actualizados.`);
+      notify(partes.filter(Boolean).join(" · "));
     } catch (e) { notify(errorTxt(e)); }
     setSinc(false);
   };
@@ -115,7 +137,7 @@ export function Diario({ tipo }: { tipo: TipoMedia }) {
   return (
     <div>
       <CabAcciones>
-        <button className={`glass-btn glass${sinc ? " girando" : ""}`} onClick={sincronizar} disabled={sinc} title={tipo === "book" ? "Importar de Calibre-Web" : "Sincronizar con Trakt"} aria-label={tipo === "book" ? "Importar de Calibre-Web" : "Sincronizar con Trakt"}><Sync /></button>
+        <button className={`glass-btn glass${sinc ? " girando" : ""}`} onClick={sincronizar} disabled={sinc} title={tipo === "book" ? "Importar de Calibre-Web" : "Sincronizar"} aria-label={tipo === "book" ? "Importar de Calibre-Web" : "Sincronizar"}><Sync /></button>
         <button className="glass-btn glass" onClick={() => setCalendario(true)} title="Calendario" aria-label="Calendario"><Calendar /></button>
         <button className="glass-btn glass" onClick={cambiarVista} title={lista ? "Ver en mosaico" : "Ver en lista"} aria-label={lista ? "Ver en mosaico" : "Ver en lista"}>{lista ? <Grid /> : <Rows />}</button>
         <button className="glass-btn glass pill" onClick={() => setAnadiendo(true)}><Plus /> Añadir</button>

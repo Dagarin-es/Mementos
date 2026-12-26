@@ -211,31 +211,33 @@
 .m-diapo .m-hoja { padding-bottom: 8px; }
 .m-escenario img { -webkit-user-drag: none; }
 
-/* La espera del baúl (0.33) */
-.m-baul { position: relative; width: 260px; height: 190px; margin: 0 auto; flex: none; }
+/* La espera del baúl: saca cosas y las clava en el corcho (0.38). Sin fondo: se ve lo de detrás. */
+.m-baul { position: relative; width: 326px; max-width: 100%; height: 190px; margin: 0 auto; flex: none; }
 .m-baul svg { display: block; overflow: visible; }
-.m-baul-tapa { position: absolute; left: 24px; bottom: 58px; width: 130px; }
-.m-baul-caja { position: absolute; left: 24px; bottom: 4px; width: 130px; }
-.m-baul-pieza { position: absolute; left: 64px; bottom: 34px; width: 50px; height: 50px; opacity: 0; animation: m-baul-salir 4s ease-out infinite both; will-change: transform, opacity; }
-.m-baul-pieza.p0 { --x: -58px; --y: -92px; --g: -16deg; }
-.m-baul-pieza.p1 { --x: -16px; --y: -108px; --g: 8deg; }
-.m-baul-pieza.p2 { --x: 34px; --y: -104px; --g: -8deg; }
-.m-baul-pieza.p3 { --x: -46px; --y: -78px; --g: 40deg; }
-.m-baul-pieza.p4 { --x: 16px; --y: -86px; --g: 14deg; }
-@keyframes m-baul-salir {
-  0% { transform: translate(0, 10px) scale(.4) rotate(0); opacity: 0; }
-  12% { opacity: 1; }
-  40% { transform: translate(var(--x), var(--y)) scale(1.05) rotate(var(--g)); opacity: 1; }
-  62% { transform: translate(var(--x), calc(var(--y) - 8px)) scale(1) rotate(var(--g)); opacity: 1; }
-  80%, 100% { transform: translate(var(--x), calc(var(--y) - 22px)) scale(.85) rotate(var(--g)); opacity: 0; }
-}
-.m-baul-nino { position: absolute; right: 26px; bottom: 2px; width: 80px; height: 114px; transform-origin: 60% 90%; animation: m-baul-rebuscar 1.6s ease-in-out infinite; }
-.m-baul-cuerpo { position: absolute; inset: 0; width: 80px; height: 114px; }
-.m-baul-brazo { position: absolute; left: -16px; top: 57px; width: 58px; transform-origin: 88% 50%; animation: m-baul-brazo .8s ease-in-out infinite alternate; }
-@keyframes m-baul-rebuscar { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-9deg); } }
-@keyframes m-baul-brazo { from { transform: rotate(28deg); } to { transform: rotate(56deg); } }
+.m-baul-corcho { position: absolute; left: 0; top: 0; width: 196px; height: 136px; }
+.m-baul-tapa { position: absolute; right: 0; bottom: 45px; width: 98px; }
+.m-baul-caja { position: absolute; right: 0; bottom: 2px; width: 98px; }
+.m-baul-pieza { position: absolute; width: 46px; height: 46px; opacity: 0; will-change: transform, opacity; }
+.m-baul-pieza svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 2px #0005); }
+.m-baul-pieza i { position: absolute; left: 19px; top: -2px; width: 9px; height: 9px; border-radius: 50%; box-shadow: 1px 2px 2px #0007; }
+.m-baul-pieza.p0 { left: 18px; top: 26px; animation: m-baul-p0 10s linear infinite; }
+.m-baul-pieza.p1 { left: 74px; top: 21px; animation: m-baul-p1 10s linear infinite; }
+.m-baul-pieza.p2 { left: 132px; top: 28px; animation: m-baul-p2 10s linear infinite; }
+.m-baul-pieza.p3 { left: 42px; top: 76px; animation: m-baul-p3 10s linear infinite; }
+.m-baul-pieza.p4 { left: 108px; top: 73px; animation: m-baul-p4 10s linear infinite; }
+@keyframes m-baul-p0 { 0% { transform: translate(237px, 92px) scale(.4); opacity: 0; } 4% { transform: translate(237px, 60px) scale(.9) rotate(12deg); opacity: 1; } 9% { transform: translate(164px, 52px) scale(.9) rotate(-6deg); opacity: 1; } 14% { transform: translate(0, 0) scale(1.15) rotate(-7deg); opacity: 1; } 16%, 93% { transform: translate(0, 0) scale(1) rotate(-7deg); opacity: 1; } 98%, 100% { transform: translate(0, 0) scale(1) rotate(-7deg); opacity: 0; } }
+@keyframes m-baul-p1 { 0%, 17.9% { transform: translate(181px, 97px) scale(.4); opacity: 0; } 18% { transform: translate(181px, 97px) scale(.4); opacity: 0; } 22% { transform: translate(181px, 65px) scale(.9) rotate(12deg); opacity: 1; } 27% { transform: translate(108px, 57px) scale(.9) rotate(-6deg); opacity: 1; } 32% { transform: translate(0, 0) scale(1.15) rotate(5deg); opacity: 1; } 34%, 93% { transform: translate(0, 0) scale(1) rotate(5deg); opacity: 1; } 98%, 100% { transform: translate(0, 0) scale(1) rotate(5deg); opacity: 0; } }
+@keyframes m-baul-p2 { 0%, 35.9% { transform: translate(123px, 90px) scale(.4); opacity: 0; } 36% { transform: translate(123px, 90px) scale(.4); opacity: 0; } 40% { transform: translate(123px, 58px) scale(.9) rotate(12deg); opacity: 1; } 45% { transform: translate(50px, 50px) scale(.9) rotate(-6deg); opacity: 1; } 50% { transform: translate(0, 0) scale(1.15) rotate(-4deg); opacity: 1; } 52%, 93% { transform: translate(0, 0) scale(1) rotate(-4deg); opacity: 1; } 98%, 100% { transform: translate(0, 0) scale(1) rotate(-4deg); opacity: 0; } }
+@keyframes m-baul-p3 { 0%, 53.9% { transform: translate(213px, 42px) scale(.4); opacity: 0; } 54% { transform: translate(213px, 42px) scale(.4); opacity: 0; } 58% { transform: translate(213px, 10px) scale(.9) rotate(12deg); opacity: 1; } 63% { transform: translate(140px, 2px) scale(.9) rotate(-6deg); opacity: 1; } 68% { transform: translate(0, 0) scale(1.15) rotate(6deg); opacity: 1; } 70%, 93% { transform: translate(0, 0) scale(1) rotate(6deg); opacity: 1; } 98%, 100% { transform: translate(0, 0) scale(1) rotate(6deg); opacity: 0; } }
+@keyframes m-baul-p4 { 0%, 71.9% { transform: translate(147px, 45px) scale(.4); opacity: 0; } 72% { transform: translate(147px, 45px) scale(.4); opacity: 0; } 76% { transform: translate(147px, 13px) scale(.9) rotate(12deg); opacity: 1; } 81% { transform: translate(74px, 5px) scale(.9) rotate(-6deg); opacity: 1; } 86% { transform: translate(0, 0) scale(1.15) rotate(-5deg); opacity: 1; } 88%, 93% { transform: translate(0, 0) scale(1) rotate(-5deg); opacity: 1; } 98%, 100% { transform: translate(0, 0) scale(1) rotate(-5deg); opacity: 0; } }
+.m-baul-nino { position: absolute; left: 196px; bottom: 2px; width: 66px; height: 94px; transform-origin: 50% 92%; animation: m-baul-nino 10s ease-in-out infinite; }
+.m-baul-cuerpo { position: absolute; inset: 0; width: 66px; height: 94px; }
+.m-baul-brazo { position: absolute; left: -13px; top: 47px; width: 48px; transform-origin: 88% 50%; animation: m-baul-brazo .9s ease-in-out infinite alternate; }
+@keyframes m-baul-nino { 0% { transform: translateX(8px) scaleX(-1) rotate(-13deg); } 4% { transform: translateX(8px) scaleX(-1) rotate(0deg); } 4.1% { transform: translateX(0) scaleX(1) rotate(0deg); } 13% { transform: translateX(-30px) scaleX(1) rotate(-6deg); } 17.9% { transform: translateX(0) scaleX(1) rotate(0deg); } 18% { transform: translateX(8px) scaleX(-1) rotate(-13deg); } 22% { transform: translateX(8px) scaleX(-1) rotate(0deg); } 22.1% { transform: translateX(0) scaleX(1) rotate(0deg); } 31% { transform: translateX(-30px) scaleX(1) rotate(-6deg); } 35.9% { transform: translateX(0) scaleX(1) rotate(0deg); } 36% { transform: translateX(8px) scaleX(-1) rotate(-13deg); } 40% { transform: translateX(8px) scaleX(-1) rotate(0deg); } 40.1% { transform: translateX(0) scaleX(1) rotate(0deg); } 49% { transform: translateX(-30px) scaleX(1) rotate(-6deg); } 53.9% { transform: translateX(0) scaleX(1) rotate(0deg); } 54% { transform: translateX(8px) scaleX(-1) rotate(-13deg); } 58% { transform: translateX(8px) scaleX(-1) rotate(0deg); } 58.1% { transform: translateX(0) scaleX(1) rotate(0deg); } 67% { transform: translateX(-30px) scaleX(1) rotate(-6deg); } 71.9% { transform: translateX(0) scaleX(1) rotate(0deg); } 72% { transform: translateX(8px) scaleX(-1) rotate(-13deg); } 76% { transform: translateX(8px) scaleX(-1) rotate(0deg); } 76.1% { transform: translateX(0) scaleX(1) rotate(0deg); } 85% { transform: translateX(-30px) scaleX(1) rotate(-6deg); } 89.9% { transform: translateX(0) scaleX(1) rotate(0deg); } 90%, 100% { transform: translateX(0) scaleX(1) rotate(0deg); } }
+@keyframes m-baul-brazo { from { transform: rotate(18deg); } to { transform: rotate(58deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .m-baul-pieza, .m-baul-nino, .m-baul-brazo { animation: none; }
-  .m-baul-pieza { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--g)); }
+  .m-baul-pieza, .m-baul-nino, .m-baul-brazo { animation: none !important; }
+  .m-baul-pieza { opacity: 1; }
 }
-.m-espera { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: color-mix(in srgb, #17141f 82%, transparent); color: #fff; font-size: 28px; }
+.m-espera { position: fixed; left: 0; right: 0; bottom: 8px; z-index: 30; display: flex; justify-content: center; pointer-events: none; }
+.content .m-espera { bottom: 82px; }

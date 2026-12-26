@@ -280,6 +280,12 @@ class SincroApi(private val ajustes: Ajustes, private val repo: Repository) {
     private val colaPrefs get() = ajustes.prefsCola
 
     /** Cuando cambia la cola (o empieza a sonar algo): solo se manda ella, sin esperar a la sincronización completa. */
+    /** Al escribir la nota de un día se manda ya, sin esperar a la siguiente sincronización. */
+    suspend fun sincronizarSoloNotas() {
+        if (!conectado) return
+        cerrojo.withLock { runCatching { withContext(Dispatchers.IO) { sincronizarNotas(base(ajustes.sincroUrlCasa, ajustes.sincroUrlFuera)) } } }
+    }
+
     suspend fun sincronizarSoloCola() {
         if (!conectado) return
         cerrojo.withLock { runCatching { withContext(Dispatchers.IO) { val b = base(ajustes.sincroUrlCasa, ajustes.sincroUrlFuera); sincronizarCola(b); sincronizarColaMusica(b) } } }

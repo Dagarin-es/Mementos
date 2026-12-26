@@ -89,12 +89,15 @@ function Nota({ dia, texto, guardarNota, corcho }: { dia: string; texto: string;
   const volcar = () => { clearTimeout(reloj.current); if (pendiente.current !== null) { guardarNota(pendiente.current); pendiente.current = null; } };
   const ref = useRef(volcar);
   ref.current = volcar;
-  useEffect(() => () => ref.current(), []);
+  useEffect(() => {
+    const ya = () => ref.current();
+    document.addEventListener("visibilitychange", ya);
+    return () => { document.removeEventListener("visibilitychange", ya); ya(); };
+  }, []);
   useEffect(() => { if (pendiente.current === null) setT(texto); }, [texto]);
   return (
     <label className="md-notadia">
       {corcho ? <Chincheta color="#1F9D55" /> : <span className="md-cinta" aria-hidden="true" />}
-      <span className="md-rotulo">Mi nota del día</span>
       <textarea aria-label={`Nota del ${dia}`} rows={Math.max(2, Math.min(8, t.split("\n").length + Math.floor(t.length / 34)))} maxLength={2000} value={t} placeholder="Apunta algo de este día…"
         onChange={(e) => { setT(e.target.value); pendiente.current = e.target.value; clearTimeout(reloj.current); reloj.current = window.setTimeout(() => ref.current(), 800); }} onBlur={() => ref.current()} />
     </label>
@@ -141,7 +144,6 @@ export function Diario({ fuente, puerto, vista, verAlbum, botonArriba }: {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notas, setNotas] = useState<Record<string, string>>({});
-  const [filtro, setFiltro] = useState<Clase | null>(null);
   const [abierta, setAbierta] = useState<Entrada | null>(null);
   const [mes, setMes] = useState<string | null>(null);
   const [dia, setDia] = useState<string>(() => {
@@ -152,15 +154,26 @@ export function Diario({ fuente, puerto, vista, verAlbum, botonArriba }: {
   const [vuelta, setVuelta] = useState(0);
   const hoy = iso(new Date());
 
+  // Al volver a la pantalla se relee: la nota (o lo visto) puede haber llegado desde otro sitio
+  const [refresco, setRefresco] = useState(0);
+  useEffect(() => {
+    const alVolver = () => { if (document.visibilityState === "visible") setRefresco((n) => n + 1); };
+    document.addEventListener("visibilitychange", alVolver);
+    addEventListener("focus", alVolver);
+    return () => { document.removeEventListener("visibilitychange", alVolver); removeEventListener("focus", alVolver); };
+  }, []);
+  // Lo recién escrito aquí manda sobre lo que se lea, mientras se termina de guardar
+  const recientes = useRef<Record<string, { t: string; en: number }>>({});
+
   useEffect(() => {
     let vivo = true;
     setError(null);
     fuente(desdeDe(alcance), Date.now() + 86_400_000).then(
-      (d) => { if (!vivo) return; setDatos(d); setNotas((n) => ({ ...(d.notas ?? {}), ...n })); },
+      (d) => { if (!vivo) return; setDatos(d); setNotas({ ...(d.notas ?? {}), ...Object.fromEntries(Object.entries(recientes.current).filter(([, r]) => Date.now() - r.en < 15_000).map(([k, r]) => [k, r.t])) }); },
       (e) => vivo && setError((e as Error).message || "No se han podido leer los datos"),
     );
     return () => { vivo = false; };
-  }, [alcance, fuente]);
+  }, [alcance, fuente, refresco]);
 
   const dias: Dias = useMemo(() => (datos ? diasDe(datos, desdeDe(alcance), Date.now() + 86_400_000) : {}), [datos, alcance]);
   // Los días que se pueden hojear: los que tienen algo (o una nota) y hoy, para poder escribirla
@@ -191,7 +204,7 @@ export function Diario({ fuente, puerto, vista, verAlbum, botonArriba }: {
   // El mes puede quedar por detrás de lo leído
   useEffect(() => { if (mes && masAtras && fechaDe(mes + "-01").getTime() < desdeDe(alcance)) setAlcance(alcance + 1); }, [mes, alcance]);
 
-  const escribir = (d: string, t: string) => { setNotas((n) => ({ ...n, [d]: t.trim() })); puerto.guardarNota(d, t); };
+  const escribir = (d: string, t: string) => { recientes.current[d] = { t: t.trim(), en: Date.now() }; setNotas((n) => ({ ...n, [d]: t.trim() })); puerto.guardarNota(d, t); };
 
   const toque = useRef<{ x: number; y: number } | null>(null);
   const tablero = useRef<HTMLDivElement>(null);
@@ -263,15 +276,9 @@ export function Diario({ fuente, puerto, vista, verAlbum, botonArriba }: {
   }
 
   if (vista === "agenda") {
-    const lista = conAlgo.map((d) => ({ d, items: (dias[d] ?? []).filter((e) => !filtro || e.clase === filtro) })).filter((x) => x.items.length || (!filtro && notas[x.d]));
+    const lista = conAlgo.map((d) => ({ d, items: dias[d] ?? [] })).filter((x) => x.items.length || notas[x.d]);
     return (
       <div className="md">
-        <div className="md-chips" role="group" aria-label="Qué enseñar">
-          <button type="button" aria-pressed={!filtro} onClick={() => setFiltro(null)}>Todo</button>
-          {CLASES.map((c) => (
-            <button key={c.id} type="button" aria-pressed={filtro === c.id} aria-label={c.nombre} title={c.nombre} onClick={() => setFiltro(filtro === c.id ? null : c.id)}><Dibujo c={c.id} t={18} /></button>
-          ))}
-        </div>
         {lista.length === 0 && <p className="md-vacio">Todavía no hay nada apuntado.</p>}
         {lista.map(({ d, items }) => (
           <section key={d} className="md-dia">
