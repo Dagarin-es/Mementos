@@ -354,3 +354,7 @@ Dos entregas por versión, con el mismo número:
 - Puente de la app: `guardarNota`, `abrir(tipo,id,clase)`, `atras(si)`.
 - Calendario: las canciones llevan carátula (`MementosDatos.caratulas`, `/api/escuchas`). Nunca la habían tenido.
 - Canciones locales borradas (Daniel, 25-dic; para la siguiente versión): sonar la del servidor si la tiene; si no, saltarla y marcarla «ya no está».
+
+## Android Auto (26-dic-2026, para la siguiente versión)
+- **Una pestaña por cola** (podcasts y música): sustituye a la única «En cola» (y a «El coche tiene una sola» de la 0.35.0, en lo que se enseña).
+- **Sin botón «Episodio siguiente»** en el reproductor del coche.

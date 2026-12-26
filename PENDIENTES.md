@@ -9,6 +9,9 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 - [ ] **Próxima versión (Daniel, 25-dic):** canción del móvil borrada que sigue en cola, playlist del móvil o ♥: si el servidor la tiene, suena la del servidor; si no, se salta y se marca «ya no está» (hoy no suena).
 
+- [ ] **Android Auto, dos colas (Daniel, 26-dic):** una pestaña para la cola de podcasts y otra para la de música (hoy «En cola» solo le enseña la de podcasts). La de la sección que no suena sale de la cola guardada. Quedan cuatro pestañas: Podcasts, Música y las dos colas, con icono de silueta blanca.
+- [ ] **Android Auto, quitar el botón «Episodio siguiente» (Daniel, 26-dic):** el de abajo a la derecha (`CMD_NEXT_EPISODE` en `refreshButtons`); despista. Anterior/siguiente del volante siguen igual.
+
 **Camino a la 1.0 (Daniel, 25-dic):** el diario unificado ya está (0.36.0). Falta probarlo y Android Auto.
 
 **Por comprobar:**
