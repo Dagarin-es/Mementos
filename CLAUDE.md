@@ -355,7 +355,11 @@ Dos entregas por versión, con el mismo número:
 - Calendario: las canciones llevan carátula (`MementosDatos.caratulas`, `/api/escuchas`). Nunca la habían tenido.
 - Canciones locales borradas (Daniel, 25-dic; para la siguiente versión): sonar la del servidor si la tiene; si no, saltarla y marcarla «ya no está».
 
-## Android Auto (26-dic-2026, para la siguiente versión)
+## Hecho en la 0.37.0: Android Auto (26-dic-2026)
 - **Una pestaña por cola** (podcasts y música): sustituye a la única «En cola» (y a «El coche tiene una sola» de la 0.35.0, en lo que se enseña).
 - **Sin botón «Episodio siguiente»** en el reproductor del coche.
 - En su hueco, **botón que alterna podcasts ↔ música**, con el icono de la sección a la que se pasa.
+- Raíz con música: Podcasts, Música, **Cola pódcast** (`QUEUE_ID`) y **Cola música** (`SONG_QUEUE_ID`). La que no está cargada sale de `ColaGuardada`; al cambiar, `apuntarSaliente` guarda el punto. Sin música, «En cola» como antes.
+- Botón `CMD_CAMBIAR_COLA` (`ic_coche_musica` / `ic_coche_podcast`).
+- Canción del móvil borrada: `recuperarCancion` (al fallar la carga) → `igualEnServidor` o «Ya no está» (`MusicaLocal.marcarPerdida`).
+- Menú de Mementos (`diario.css`): copia las piezas `.segmented` de la web; si cambian esas, cambiar también estas.

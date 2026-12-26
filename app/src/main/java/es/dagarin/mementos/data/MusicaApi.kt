@@ -306,6 +306,19 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes, val 
         return cancion(llamar("getSong", mapOf("id" to id)).getJSONObject("song"))
     }
 
+    /** La misma canción en el servidor (para una del móvil que ya no está). `null` si no la tiene; falla si no se puede preguntar. */
+    suspend fun igualEnServidor(c: Cancion): Cancion? {
+        if (!configurado) return null
+        val l = llamar("search3", mapOf("query" to c.titulo, "artistCount" to "0", "albumCount" to "0", "songCount" to "60"))
+            .optJSONObject("searchResult3")?.optJSONArray("song").objs().map(::cancion)
+            .filter { c.segundos <= 0 || it.segundos <= 0 || kotlin.math.abs(it.segundos - c.segundos) <= 3 }
+        return l.firstOrNull { claveCancion(it.titulo, it.artista, it.album) == claveCancion(c.titulo, c.artista, c.album) }
+            ?: l.firstOrNull { claveCancion(it.titulo, it.artista, "") == claveCancion(c.titulo, c.artista, "") }
+    }
+
+    /** Una canción del móvil que ya no se puede oír: ni el archivo ni (si ya se probó, o no hay servidor) la del servidor. */
+    fun yaNoEsta(c: Cancion): Boolean = esDelMovil(c.id) && local.gemela(c) == null && (!configurado || local.marcadaPerdida(c.id))
+
     /** Busca en el servidor y en el móvil; con [soloMovil], solo en el móvil. Lo que está en los dos sale una vez. */
     suspend fun buscar(q: String, soloMovil: Boolean = false): ResultadoBusqueda {
         local.listo()

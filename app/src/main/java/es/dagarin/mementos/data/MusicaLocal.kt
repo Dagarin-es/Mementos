@@ -101,6 +101,11 @@ class MusicaLocal(private val context: Context, private val ajustes: Ajustes, pr
     }
     fun gemela(c: Cancion) = gemela(c.id, c.titulo, c.artista, c.album, c.segundos)
 
+    private val prefsPerdidas by lazy { context.getSharedPreferences("perdidas", Context.MODE_PRIVATE) }
+    /** Canciones del móvil que ya se intentaron y no estaban ni aquí ni en el servidor. */
+    fun marcarPerdida(id: String) { prefsPerdidas.edit().putBoolean(id, true).apply() }
+    fun marcadaPerdida(id: String): Boolean = prefsPerdidas.getBoolean(id, false)
+
     fun uriCaratula(nombre: String): String = "content://${context.packageName}.caratulas/$nombre"
 
     // ── Catalogar ──

@@ -103,3 +103,7 @@ Mementos cataloga también la música guardada en el móvil (solo lectura), mezc
 
 ## 25-dic-2026 — 0.36.0
 - Diario unificado dentro de Mementos: Agenda · Álbum · Resumen, con notas del día y el mes. Es la versión previa a la 1.0.
+
+## 26-dic-2026 — 0.37.0
+- Android Auto: una pestaña por cola (pódcast y música), fuera «Episodio siguiente» y botón para pasar de una sección a otra.
+- Canciones del móvil borradas: suena la del servidor o se marcan «Ya no está». Menú de Mementos como el de las demás secciones.

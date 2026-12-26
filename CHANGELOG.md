@@ -1,5 +1,18 @@
 # Cambios
 
+## 0.37.0 — 2026-12-26
+
+### Android Auto
+- **Dos colas**: una pestaña para la de pódcast y otra para la de música, suene lo que suene. Tocar en una la pone a sonar por donde toques y guarda la otra.
+- Fuera el botón **«Episodio siguiente»**, que despistaba.
+- En su hueco, un botón para **pasar de los pódcast a la música y al revés**, cada uno por donde se quedó. El icono es el de la sección a la que vas; si allí no hay nada, no sale.
+
+### Música del móvil (app)
+- Una canción **borrada del móvil** que siga en una cola, playlist o ♥ suena desde el servidor si la tiene. Si no, se salta y se marca **«Ya no está»**.
+
+### Mementos (app y web)
+- El menú Agenda · Álbum · Resumen y el botón del corcho tienen el mismo diseño que los de las demás secciones.
+
 ## 0.36.0 — 2026-12-25
 
 ### El diario de Mementos (app y web)

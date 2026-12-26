@@ -1,22 +1,17 @@
-# Pendientes (al 25-dic-2026, tras la 0.36.0)
+# Pendientes (al 26-dic-2026, tras la 0.37.0)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.36.0 generada (25-dic): diario de Mementos (Agenda · Álbum · Resumen), notas del día, carátulas en el calendario y tres arreglos (ventana «Tu nota», «Añadir a una playlist», muñeco). **Sin probar por Daniel.** La 0.35.0 la dio por buena salvo lo arreglado aquí; Android Auto sin probar.
+- 0.37.0 generada (26-dic): en Android Auto, una pestaña por cola, fuera «Episodio siguiente» y botón pódcast ↔ música; canciones borradas del móvil; menú de Mementos como el resto. **Sin probar por Daniel** (la 0.36.0 tampoco).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] **Próxima versión (Daniel, 25-dic):** canción del móvil borrada que sigue en cola, playlist del móvil o ♥: si el servidor la tiene, suena la del servidor; si no, se salta y se marca «ya no está» (hoy no suena).
-
-- [ ] **Android Auto, dos colas (Daniel, 26-dic):** una pestaña para la cola de podcasts y otra para la de música (hoy «En cola» solo le enseña la de podcasts). La de la sección que no suena sale de la cola guardada. Quedan cuatro pestañas: Podcasts, Música y las dos colas, con icono de silueta blanca.
-- [ ] **Android Auto, quitar el botón «Episodio siguiente» (Daniel, 26-dic):** el de abajo a la derecha (`CMD_NEXT_EPISODE` en `refreshButtons`); despista. Anterior/siguiente del volante siguen igual.
-- [ ] **Android Auto, botón para alternar (Daniel, 26-dic):** en el hueco de «Episodio siguiente», uno que cambie entre podcasts y música. Sonando un podcast, icono de nota: pasa a la cola de música. Sonando música, icono de micrófono: pasa a la de podcasts. Sigue en el punto donde estaba y deja guardada la otra cola. Si la otra está vacía, no sale.
-- [ ] **Mementos, menú de arriba (Daniel, 26-dic):** Agenda · Álbum · Resumen y su botón, con el mismo diseño que el de Música (app y web). Va en la 0.37.0.
-
 **Camino a la 1.0 (Daniel, 25-dic):** el diario unificado ya está (0.36.0). Falta probarlo y Android Auto.
 
 **Por comprobar:**
+- [ ] **0.37.0 en el coche**: las cuatro pestañas y sus iconos, tocar en la cola que no suena, botón pódcast ↔ música, que ya no salga «Episodio siguiente».
+- [ ] **0.37.0 en el móvil**: canción borrada (con y sin servidor) y menú de Mementos.
 - [ ] **0.36.0 en el móvil**: diario, notas, corcho, «atrás», carátulas del calendario, ventana de playlist y muñeco.
 - [ ] **Android Auto (0.35.0)**: añadir a la cola, corazón, icono del panel, «Para ti», canciones del móvil, anterior/siguiente.
 - [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.

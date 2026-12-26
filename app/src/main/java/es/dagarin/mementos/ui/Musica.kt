@@ -624,7 +624,8 @@ private fun FilaCancion(
         else Cover(caratula, null, Modifier.size(44.dp).then(if (onAlbum != null && c.albumId != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAlbum(c.albumId) } else Modifier), corner = 8.dp)
         Column(Modifier.weight(1f)) {
             Text(c.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (sonando) FontWeight.Bold else FontWeight.Normal, color = if (sonando) LocalAcentoTexto.current else MaterialTheme.colorScheme.onSurface)
-            Text(if (conPista) c.artista else listOf(c.artista, c.album).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val perdida = api.yaNoEsta(c)
+            Text((if (perdida) "Ya no está · " else "") + if (conPista) c.artista else listOf(c.artista, c.album).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (edicion != null) {
             IconButton(onClick = { edicion.sube?.invoke() }, enabled = edicion.sube != null, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.KeyboardArrowUp, "Subir") }

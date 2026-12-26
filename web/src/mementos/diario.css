@@ -1,18 +1,25 @@
 /* El diario de Mementos (Agenda, Álbum y mes). Sin vh: en el WebView de la app pueden valer 0. */
 .md { --c: #fff; --c2: #eef1f8; --bd: #e2e8f0; --sb: #5b677c; --nota: #8a5a00; color: #0f172a; }
-html.dark .md, html.dark .md-pestanas { --c: #151b2e; --c2: #1e2640; --bd: #263049; --sb: #94a3b8; --nota: #f5c563; }
+html.dark .md { --c: #151b2e; --c2: #1e2640; --bd: #263049; --sb: #94a3b8; --nota: #f5c563; }
 html.dark .md { color: #f1f5f9; }
 .md button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; -webkit-tap-highlight-color: transparent; }
 .md button:disabled { cursor: default; }
 .md h2, .md h3, .md p { margin: 0; }
 
-/* Pestañas Agenda · Álbum · Resumen */
-.md-pestanas { --c: #fff; --c2: #eef1f8; --bd: #e2e8f0; display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
-.md-pestanas nav { flex: 1; display: flex; padding: 3px; border-radius: 999px; background: var(--c2); border: 1px solid var(--bd); }
-.md-pestanas nav button { flex: 1; height: 38px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
-.md-pestanas nav button[aria-pressed="true"] { background: var(--a); color: var(--tinta); font-weight: 700; box-shadow: 0 4px 10px #0003; }
-.md-tablero-btn { flex: none; width: 46px; height: 46px; border: 1px solid var(--bd); border-radius: 999px; display: grid; place-items: center; padding: 0; cursor: pointer; background: var(--c2); color: #7a869c; box-shadow: inset 0 2px 6px #0003; }
-.md-tablero-btn[aria-pressed="true"] { background: #F0B33C; color: #1d1b16; box-shadow: 0 6px 14px #0004; }
+/* Pestañas Agenda · Álbum · Resumen: las mismas piezas que el menú de Música (carril hundido, pieza elevada y botón de cristal) */
+.md-pestanas { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: #0f172a; }
+.md-pestanas nav { flex: 1; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgb(15 23 42 / .10); box-shadow: inset 0 2px 4px rgb(0 0 0 / .18); }
+.md-pestanas nav button { flex: 1; height: 40px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: rgb(15 23 42 / .82); cursor: pointer; }
+.md-pestanas nav button[aria-pressed="true"] { background: #fff; color: var(--accent-text, color-mix(in oklab, var(--a) 68%, #000)); font-weight: 700; box-shadow: 0 2px 6px rgb(0 0 0 / .22); }
+.md-tablero-btn { flex: none; width: 44px; height: 44px; border: 1px solid #fff; border-radius: 999px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  background: linear-gradient(180deg, #fff 0%, #fff 45%, #e9ecf8 100%); color: #0f172a; box-shadow: 0 6px 16px rgb(58 76 176 / .18), inset 0 -2px 4px rgb(58 76 176 / .12); }
+.md-tablero-btn[aria-pressed="true"] { color: var(--accent-text, color-mix(in oklab, var(--a) 68%, #000)); }
+html.dark .md-pestanas { color: #f1f5f9; }
+html.dark .md-pestanas nav { background: #0b0c1f; box-shadow: inset 0 2px 5px rgb(0 0 0 / .7), 0 1px 0 rgb(255 255 255 / .10); }
+html.dark .md-pestanas nav button { color: rgb(241 245 249 / .82); }
+html.dark .md-pestanas nav button[aria-pressed="true"] { background: var(--a); color: var(--tinta); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 2px 8px color-mix(in oklab, var(--a) 55%, transparent); }
+html.dark .md-tablero-btn { border-color: rgb(255 255 255 / .14); background: linear-gradient(180deg, #2a3052, #171b33); color: #f1f5f9; box-shadow: 0 6px 16px rgb(0 0 0 / .45), inset 0 1px 0 rgb(255 255 255 / .18); }
+html.dark .md-tablero-btn[aria-pressed="true"] { color: color-mix(in oklab, var(--a) 60%, #fff); }
 
 .md-vacio { text-align: center; padding: 30px 16px; color: var(--sb); }
 .md .md-mas { display: block; margin: 16px auto 4px; height: 44px; padding: 0 20px; border-radius: 999px; background: var(--c2); border: 1px solid var(--bd); font-size: 14px; }
