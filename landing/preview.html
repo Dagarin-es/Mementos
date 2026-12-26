@@ -42,6 +42,9 @@
 .mm .pola.cinta::before{content:"";position:absolute;top:-13px;left:50%;width:92px;height:26px;transform:translateX(-50%) rotate(-3deg);background:rgb(240 179 60/.6);box-shadow:0 1px 3px rgb(0 0 0/.12)}
 /* héroe */
 .mm .hero{padding:66px 0 40px}
+.mm a.daga{display:inline-flex;align-items:center;gap:9px;margin:0 0 18px;padding:7px 16px 7px 10px;border-radius:999px;border:1px solid var(--linea);background:var(--carta);color:var(--tinta);font-size:.9rem;font-weight:500;line-height:1.2;text-decoration:none}
+.mm a.daga img{width:26px;height:26px;object-fit:contain;margin:0}
+.mm a.daga:hover,.mm a.daga:focus{border-color:var(--ambar);color:var(--tinta)}
 .mm .hero .g{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
 .mm .chips{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0}
 .mm .chip{font:500 .76rem/1 "DM Mono",monospace;letter-spacing:.04em;text-transform:uppercase;border:1px dashed var(--suave);border-radius:999px;padding:8px 12px;color:var(--suave)}
@@ -173,6 +176,7 @@
 
 <header class="hero" id="mm-top"><div class="wrap g">
  <div>
+  <a class="daga" href="https://dagarin.es/dagalab"><img src="uploads/mementos/dagalab-icono.png" alt="" width="26" height="26"><span>Parte de <b>DagaLab</b></span></a>
   <span class="mano">Muy pronto en Android</span>
   <h1>Lo que escuchas, ves y lees. <span class="marca">Para recordarlo.</span></h1>
   <p class="lead">Pódcast, música, series, películas y libros en una sola app. Y cuando quieras mirar atrás, tus recuerdos, tus <b>Mementos</b>: tu año (o tu semana) contado con tus propios datos.</p>
