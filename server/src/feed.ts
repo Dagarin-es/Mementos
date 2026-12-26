@@ -94,14 +94,21 @@ const ENTIDADES: Record<string, string> = {
   nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
 };
 
+/** Etiquetas que vienen escapadas dos veces («&lt;span style=…&gt;»): se devuelven a etiquetas para poder quitarlas. */
+const ESCAPADA = /&lt;(\/?(?:a|b|i|u|p|br|hr|em|ul|ol|li|div|img|pre|sub|sup|font|span|table|tbody|tr|td|th|small|strong|figure|iframe|blockquote|h[1-6])(?![\w-])(?:(?!&gt;|<)[\s\S])*?)&gt;/gi;
+const desescapar = (html: string) => html.replace(ESCAPADA, (_, t: string) => `<${t.replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&")}>`);
+/** Una etiqueta entera, aunque lleve «>» dentro de un atributo. */
+const ETIQUETA = /<[\/!?]?[a-zA-Z][^\s\/<>]*(?:"[^"]*"|'[^']*'|=(?=\s*[^"'\s])|[^"'<>=]|=)*>/g;
+
 /** Quita el HTML de las descripciones y deja texto con saltos de línea. */
 export function htmlToText(html: string | null): string | null {
   if (!html) return null;
-  const t = html
+  const t = desescapar(html)
+    .replace(/<!--(?![^<>]*["'])[\s\S]*?-->/g, "")
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
     // Los enlaces con texto no pierden la dirección: quedan como [texto](dirección) y la web los pinta pulsables
     .replace(/<a\b[^>]*?\bhref\s*=\s*["']((?:https?:|mailto:)[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, url: string, dentro: string) => {
-      const txt = dentro.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().replace(/\[/g, "(").replace(/\]/g, ")");
+      const txt = dentro.replace(ETIQUETA, "").replace(/\s+/g, " ").trim().replace(/\[/g, "(").replace(/\]/g, ")");
       const limpia = url.trim().replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29");
       const pelado = (s: string) => s.toLowerCase().replace(/^(https?:\/\/|mailto:)(www\.)?|^www\./, "").replace(/\/$/, "");
       if (!txt) return dentro.includes("<img") ? "" : limpia;
@@ -110,7 +117,7 @@ export function htmlToText(html: string | null): string | null {
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
     .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<[^>]+>/g, "")
+    .replace(ETIQUETA, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")

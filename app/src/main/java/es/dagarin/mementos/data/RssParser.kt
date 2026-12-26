@@ -237,3 +237,10 @@ object RssParser {
         return ParsedFeed(title, author, image, desc, episodes, packTags(cTags, cInfo))
     }
 }
+
+private val ESCAPADA = Regex("""&lt;(/?(?:a|b|i|u|p|br|hr|em|ul|ol|li|div|img|pre|sub|sup|font|span|table|tbody|tr|td|th|small|strong|figure|iframe|blockquote|h[1-6])(?![\w-])(?:(?!&gt;|<)[\s\S])*?)&gt;""", RegexOption.IGNORE_CASE)
+
+/** Etiquetas que vienen escapadas dos veces («&lt;span style=…&gt;») vuelven a ser etiquetas, para que no se lean como texto. */
+fun limpiarHtml(html: String): String = ESCAPADA.replace(html) { m ->
+    "<" + m.groupValues[1].replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&") + ">"
+}

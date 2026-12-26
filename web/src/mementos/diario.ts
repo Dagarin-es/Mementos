@@ -152,3 +152,13 @@ export function cifrasMes(dias: Dias, mes: string): CifrasMes {
   const top = [...porTitulo].filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1])[0];
   return { total, media: con.length ? total / con.length : 0, racha, dias: con.length, porClase, top: top ? { titulo: top[0], min: top[1] } : null };
 }
+
+/** La nota del día cabe en dos líneas: unas 70 letras y un salto de línea como mucho. */
+export const NOTA_MAX = 70;
+/** Lo que queda al escribir `nuevo` sobre `antes`. Una nota antigua más larga no se recorta: solo deja de crecer. */
+export function limitarNota(nuevo: string, antes: string): string {
+  if (nuevo.length <= antes.length) return nuevo;
+  if (antes.length >= NOTA_MAX) return antes;
+  let saltos = 0;
+  return nuevo.replace(/\n/g, () => (++saltos > 1 ? " " : "\n")).slice(0, NOTA_MAX);
+}

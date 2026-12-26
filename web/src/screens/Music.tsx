@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { api, type AlbumM, type ArtistaM, type Cancion, type ListaM, duracion, duracionLarga } from "../api";
 import { Back, Calendar as IcoCal, Grid, Heart, QueueNext, Refresh, Rows, Search, Close, Subtitles } from "../icons";
 import { CabAcciones } from "../cabecera";
@@ -74,31 +74,76 @@ const M = {
   },
 };
 
-const portadasListas = new Map<string, string[]>();
+const portadasListas = new Map<string, Polaroid[]>();
 const mmss = (s: number) => (s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "");
 const duracionTxt = (s: number) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} h ${m} min` : `${m} min`; };
 const nCanciones = (n: number) => (n === 1 ? "1 canción" : `${n} canciones`);
 
 // ───────── Carátula de playlist: montón de polaroids (opción A) ─────────
+interface Polaroid { caratula: string; titulo: string; artista: string }
+/** Hasta 4 portadas distintas, cada una con la primera canción que la lleva. */
+function polaroidsDe(canciones: Cancion[]): Polaroid[] {
+  const vistas = new Map<string, Polaroid>();
+  for (const c of canciones) if (c.caratula && !vistas.has(c.caratula)) vistas.set(c.caratula, { caratula: c.caratula, titulo: c.titulo, artista: c.artista });
+  return [...vistas.values()].slice(0, 4);
+}
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Lo que falle a la primera (el servidor de música aún preparando) se vuelve a pedir dos veces. */
+async function insistir<T>(pedir: (intento: number) => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await pedir(i); } catch (e) { if (i >= 2) throw e; await espera(700 * (i + 1)); }
+  }
+}
+async function leerPolaroids(id: string): Promise<Polaroid[]> {
+  const ya = portadasListas.get(id);
+  if (ya) return ya;
+  const p = polaroidsDe((await insistir(() => M.lista(id)))[1]);
+  portadasListas.set(id, p);
+  return p;
+}
+function cargarImagen(src: string): Promise<HTMLImageElement> {
+  return new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error("No se pudo cargar una portada")); i.src = src; });
+}
+const portada = (c: string) => insistir((i) => cargarImagen(P.caratulaUrl(c, 300)! + (i ? `&r=${i}` : "")));
+/** Las que de verdad se han podido cargar: el montón se dibuja entero, sin huecos. */
+async function fotosDe(id: string) {
+  const fotos = await Promise.all((await leerPolaroids(id)).map((p) => portada(p.caratula).then((img) => ({ ...p, img }), () => null)));
+  return fotos.filter((f): f is Polaroid & { img: HTMLImageElement } => !!f);
+}
+
+/** Dónde cae cada una (en partes del cuadro) y su giro, según cuántas haya. Igual que en la app (`Polaroids.kt`). */
+const POSICIONES: number[][][] = [
+  [[0, 0, -4]],
+  [[-.19, -.14, -7], [.19, .14, 6]],
+  [[-.22, -.17, -7], [.22, -.13, 6], [0, .19, -3]],
+  [[-.238, -.17, -4], [.238, -.155, 3.5], [-.21, .18, 4], [.22, .17, -5]],
+];
+const LADO = .5, LADO_SOLA = .72, BORDE = .06, MARGEN = .26;
+/** Las de abajo primero, para que las de arriba no pierdan el texto. */
+const orden = (n: number) => { const t = Array.from({ length: n }, (_, i) => i); return [...t.slice(2), ...t.slice(0, 2).reverse()]; };
+
 export function PortadaLista({ l }: { l: ListaM }) {
   const delServidor = localStorage.getItem("musicaCaratulaServidor") === "1";
-  const [urls, setUrls] = useState<string[] | null>(delServidor ? [] : portadasListas.get(l.id) ?? null);
+  const [fotos, setFotos] = useState<(Polaroid & { img: HTMLImageElement })[] | null>(null);
   useEffect(() => {
-    if (urls) return;
     let vivo = true;
-    M.lista(l.id).then(([, cs]) => {
-      const u = [...new Set(cs.map((c) => c.caratula).filter((x): x is string => !!x))].slice(0, 4);
-      portadasListas.set(l.id, u);
-      if (vivo) setUrls(u);
-    }, () => vivo && setUrls([]));
+    setFotos(null);
+    if (!delServidor) fotosDe(l.id).then((f) => { if (vivo) setFotos(f); }, () => {});
     return () => { vivo = false; };
-  }, [l.id, urls]);
-  if (!urls || urls.length === 0) return <span className="glass-art"><Cover src={P.caratulaUrl(l.caratula)} alt={l.nombre} /></span>;
+  }, [l.id, delServidor]);
+  if (!fotos || fotos.length === 0) return <span className="glass-art"><Cover src={P.caratulaUrl(l.caratula)} alt={l.nombre} /></span>;
+  const n = fotos.length, lado = (n === 1 ? LADO_SOLA : LADO) * 100;
   return (
     <span className="glass-art polaroids" aria-label={l.nombre}>
-      {urls.map((u, i) => (
-        <span key={u} className={`pola pola-${urls.length === 1 ? "solo" : i}`}><img src={P.caratulaUrl(u, 300)!} alt="" loading="lazy" /></span>
-      ))}
+      {orden(n).map((i) => {
+        const f = fotos[i], [x, y, giro] = POSICIONES[n - 1][i];
+        return (
+          <span key={f.caratula} className="pola" style={{ width: `${lado}%`, left: `${50 + x * 100 - lado / 2}%`, top: `${50 + y * 100 - lado / 2}%`, transform: `rotate(${giro}deg)`, "--lado": lado } as CSSProperties}>
+            <img src={f.img.src} alt="" />
+            <span className="pola-texto"><b>{f.titulo}</b><small>{f.artista}</small></span>
+          </span>
+        );
+      })}
       <span className="glass-cover-shine" aria-hidden="true" />
     </span>
   );
@@ -107,30 +152,37 @@ export function PortadaLista({ l }: { l: ListaM }) {
 export const listasMusica = () => M.listas();
 
 // ───────── Carátula de playlist al servidor ─────────
-function cargarImagen(src: string): Promise<HTMLImageElement> {
-  return new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error("No se pudo cargar una portada")); i.src = src; });
+/** Recorta el texto con puntos suspensivos para que quepa en el margen. */
+function recortar(c: CanvasRenderingContext2D, t: string, ancho: number): string {
+  if (c.measureText(t).width <= ancho) return t;
+  while (t.length > 1 && c.measureText(`${t}…`).width > ancho) t = t.slice(0, -1);
+  return `${t.trimEnd()}…`;
 }
 
 /** Dibuja el montón de polaroids (600×600) y lo sube a Navidrome por el servidor de Mementos. Devuelve lo que contestó Navidrome. */
 export async function subirPolaroids(l: ListaM): Promise<string> {
-  const ids = (portadasListas.get(l.id) ?? [...new Set((await M.lista(l.id))[1].map((c) => c.caratula).filter((x): x is string => !!x))].slice(0, 4)).slice(0, 4);
-  if (!ids.length) return "Sin portadas con las que dibujarla";
-  const imgs = await Promise.all(ids.map((u) => cargarImagen(P.caratulaUrl(u, 300)!)));
+  const fotos = await fotosDe(l.id);
+  if (!fotos.length) return "Sin portadas con las que dibujarla";
+  await document.fonts.load("600 32px Caveat").catch(() => {});
   const t = 600, cv = document.createElement("canvas");
   cv.width = cv.height = t;
   const c = cv.getContext("2d")!;
   c.clearRect(0, 0, t, t); // fondo transparente
-  const pos = [[-.17, -.15, -9], [.17, -.11, 7], [-.11, .15, 4], [.12, .13, -5]];
-  const lado = t * .56, m = lado * .06;
-  imgs.forEach((img, i) => {
-    const [fx, fy, ang] = imgs.length === 1 ? [0, 0, -4] : pos[i];
+  const n = fotos.length, lado = t * (n === 1 ? LADO_SOLA : LADO), m = lado * BORDE, ancho = lado - 2 * m;
+  for (const i of orden(n)) {
+    const { img, titulo, artista } = fotos[i], [fx, fy, ang] = POSICIONES[n - 1][i];
     c.save(); c.translate(t / 2 + t * fx, t / 2 + t * fy); c.rotate((ang * Math.PI) / 180);
     c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 10; c.shadowOffsetY = 4;
     c.fillStyle = "#FFFDF8"; c.fillRect(-lado / 2, -lado / 2, lado, lado);
     c.shadowColor = "transparent";
-    c.drawImage(img, -lado / 2 + m, -lado / 2 + m, lado - 2 * m, lado * .74 - m);
+    const abajo = lado / 2 - lado * MARGEN, alto = abajo - (-lado / 2 + m);
+    const ch = Math.min(img.height, (img.width * alto) / ancho);
+    c.drawImage(img, 0, (img.height - ch) / 2, img.width, ch, -lado / 2 + m, -lado / 2 + m, ancho, alto);
+    c.textAlign = "center";
+    c.fillStyle = "#1D1B16"; c.font = `600 ${lado * .12}px Caveat, cursive`; c.fillText(recortar(c, titulo, ancho), 0, abajo + lado * .12);
+    c.fillStyle = "#5B554A"; c.font = `600 ${lado * .095}px Caveat, cursive`; c.fillText(recortar(c, artista, ancho), 0, abajo + lado * .22);
     c.restore();
-  });
+  }
   const png = await new Promise<Blob>((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error("No se pudo dibujar"))), "image/png"));
   return (await api.subirCaratulaLista(l.id, png)).texto;
 }

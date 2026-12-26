@@ -92,3 +92,10 @@ test("los enlaces de las notas no pierden la dirección", () => {
   assert.equal(htmlToText('Ver <a href="https://a.es/x_(1)">la <b>web</b></a> y <a href="https://www.b.es/">b.es</a>'), "Ver [la web](https://a.es/x_%281%29) y https://www.b.es/");
   assert.equal(htmlToText('<a href="mailto:x@a.es">Escríbenos</a> <a href="/relativo">aquí</a>'), "[Escríbenos](mailto:x@a.es) aquí");
 });
+
+test("quita etiquetas escapadas y atributos con «>» dentro", () => {
+  assert.equal(htmlToText('&lt;span style=&quot;--x: eyJhIjoxfQ==&quot;&gt;Hola&lt;/span&gt; &lt;b&gt;mundo&lt;/b&gt;'), "Hola mundo");
+  assert.equal(htmlToText('<span data-metadata="<!--(figmeta)eyJh(/figmeta)-->"></span><p>Hola</p>'), "Hola");
+  assert.equal(htmlToText('<span style="a: \'>\'">Uno</span> <!-- fuera --> dos'), "Uno  dos");
+  assert.equal(htmlToText("2 &lt; 3 y 5 &gt; 4"), "2 < 3 y 5 > 4");
+});

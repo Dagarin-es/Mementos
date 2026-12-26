@@ -583,7 +583,7 @@ fun TogglePill(opciones: List<Interruptor>, modifier: Modifier = Modifier) {
 /** Quita el HTML; algunos feeds codifican dos veces las tildes («&amp;iacute;»), así que se repite si queda alguna entidad. */
 fun htmlATexto(html: String?): String {
     if (html.isNullOrBlank()) return ""
-    var t = androidx.core.text.HtmlCompat.fromHtml(html, androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT).toString()
+    var t = androidx.core.text.HtmlCompat.fromHtml(es.dagarin.mementos.data.limpiarHtml(html), androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT).toString()
     if (Regex("&#?[a-zA-Z0-9]+;").containsMatchIn(t)) t = androidx.core.text.HtmlCompat.fromHtml(t, androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT).toString()
     return t.trim()
 }

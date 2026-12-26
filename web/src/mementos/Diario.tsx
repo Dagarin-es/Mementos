@@ -1,8 +1,8 @@
 // El diario de Mementos: la Agenda (línea de tiempo), el Álbum (las fotos de cada día, con o sin tablero de corcho)
 // y el mes con sus cifras. Misma pieza en la web y en la app (WebView).
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Datos } from "./calculo";
-import { CLASES, cifrasMes, diasDe, minutos, type Clase, type Destino, type Dias, type Entrada } from "./diario";
+import { CLASES, cifrasMes, diasDe, minutos, type Clase, type Destino, type Dias, type Entrada, limitarNota, NOTA_MAX } from "./diario";
 import type { Fuente } from "./Pantalla";
 import "./diario.css";
 
@@ -53,17 +53,21 @@ function Caratula({ e, clase, src }: { e?: Entrada; clase: Clase; src?: string |
   );
 }
 
-/** Una chincheta vista de lado, con su sombra. */
-const Chincheta = ({ color }: { color: string }) => (
+/** Una chincheta clavada de lado: cabeza y aguja van en el mismo eje y se inclina entera sobre la punta. */
+const Chincheta = ({ color, giro }: { color: string; giro: number }) => (
   <svg className="md-chincheta" width="34" height="40" viewBox="0 0 34 40" aria-hidden="true">
-    <ellipse cx="24" cy="31" rx="9" ry="3.5" fill="#000" opacity=".22" /><ellipse cx="22" cy="30" rx="5" ry="2" fill="#000" opacity=".4" />
-    <path d="M17 22L21.5 31" stroke="#8d949c" strokeWidth="2.4" strokeLinecap="round" /><path d="M17 22L21 30" stroke="#f1f3f5" strokeWidth=".8" />
-    <ellipse cx="16" cy="21" rx="10" ry="5" fill={color} /><ellipse cx="16" cy="21" rx="10" ry="5" fill="#000" opacity=".28" /><ellipse cx="16" cy="19.5" rx="9" ry="3.8" fill={color} />
-    <path d="M11 10Q14 15 12 20Q16 22.5 20 20Q18 15 21 10Z" fill={color} /><path d="M17 11Q17.5 16 17 21Q19 21 20 20Q18 15 21 10Z" fill="#000" opacity=".25" />
-    <ellipse cx="16" cy="9.5" rx="10" ry="6" fill={color} /><ellipse cx="16" cy="9.5" rx="10" ry="6" fill="none" stroke="#000" strokeOpacity=".25" />
-    <ellipse cx="12.5" cy="7.3" rx="3.8" ry="2" fill="#fff" opacity=".75" transform="rotate(-18 12.5 7.3)" />
+    <ellipse cx={16 - giro / 5} cy="32" rx="8" ry="3" fill="#000" opacity=".22" /><ellipse cx={16 - giro / 14} cy="32" rx="3.5" ry="1.6" fill="#000" opacity=".4" />
+    <g transform={`rotate(${giro} 16 32)`}>
+      <path d="M16 22L16 32" stroke="#8d949c" strokeWidth="2.4" strokeLinecap="round" /><path d="M15.6 22L15.6 31" stroke="#f1f3f5" strokeWidth=".8" />
+      <ellipse cx="16" cy="21" rx="10" ry="5" fill={color} /><ellipse cx="16" cy="21" rx="10" ry="5" fill="#000" opacity=".28" /><ellipse cx="16" cy="19.5" rx="9" ry="3.8" fill={color} />
+      <path d="M11 10Q14 15 12 20Q16 22.5 20 20Q18 15 21 10Z" fill={color} /><path d="M17 11Q17.5 16 17 21Q19 21 20 20Q18 15 21 10Z" fill="#000" opacity=".25" />
+      <ellipse cx="16" cy="9.5" rx="10" ry="6" fill={color} /><ellipse cx="16" cy="9.5" rx="10" ry="6" fill="none" stroke="#000" strokeOpacity=".25" />
+      <ellipse cx="12.5" cy="7.3" rx="3.8" ry="2" fill="#fff" opacity=".75" transform="rotate(-18 12.5 7.3)" />
+    </g>
   </svg>
 );
+/** Cada chincheta hacia un lado: fijo según su sitio, para que no cambie al redibujar. */
+const INCLINACIONES = [-28, 21, -13, 31, 14, -34, 25];
 const CHINCHETAS = ["#DC2626", "#2563EB", "#F0B33C", "#16A34A"];
 const GIROS = [-3, 2.5, 2, -2];
 
@@ -95,11 +99,32 @@ function Nota({ dia, texto, guardarNota, corcho }: { dia: string; texto: string;
     return () => { document.removeEventListener("visibilitychange", ya); ya(); };
   }, []);
   useEffect(() => { if (pendiente.current === null) setT(texto); }, [texto]);
+  const caja = useRef<HTMLTextAreaElement>(null);
+  // Siempre sin barra: la letra encoge lo justo para caber en dos líneas; una nota antigua más larga crece y se ve entera.
+  useLayoutEffect(() => {
+    const c = caja.current;
+    if (!c) return;
+    const ajustar = () => {
+      const probar = (px: number) => { c.style.fontSize = `${px}px`; c.style.height = "0px"; return c.scrollHeight; };
+      let px = 21;
+      let h = probar(px);
+      while (px > 15 && h > px * 2.2 + 2) h = probar(--px);
+      if (h > px * 2.2 + 2) h = probar((px = 21));
+      c.style.height = `${Math.max(h, Math.ceil(px * 2.2))}px`;
+    };
+    ajustar();
+    let ancho = c.clientWidth;
+    const mirar = new ResizeObserver(() => { if (c.clientWidth !== ancho) { ancho = c.clientWidth; ajustar(); } });
+    mirar.observe(c);
+    document.fonts?.ready.then(ajustar);
+    return () => mirar.disconnect();
+  }, [t]);
   return (
     <label className="md-notadia">
-      {corcho ? <Chincheta color="#1F9D55" /> : <span className="md-cinta" aria-hidden="true" />}
-      <textarea aria-label={`Nota del ${dia}`} rows={Math.max(2, Math.min(8, t.split("\n").length + Math.floor(t.length / 34)))} maxLength={2000} value={t} placeholder="Apunta algo de este día…"
-        onChange={(e) => { setT(e.target.value); pendiente.current = e.target.value; clearTimeout(reloj.current); reloj.current = window.setTimeout(() => ref.current(), 800); }} onBlur={() => ref.current()} />
+      {corcho ? <Chincheta color="#1F9D55" giro={-19} /> : <span className="md-cinta" aria-hidden="true" />}
+      <textarea ref={caja} aria-label={`Nota del ${dia}`} rows={2} value={t} placeholder="Apunta algo de este día…"
+        onChange={(e) => { const v = limitarNota(e.target.value, t); if (v === t) return; setT(v); pendiente.current = v; clearTimeout(reloj.current); reloj.current = window.setTimeout(() => ref.current(), 800); }} onBlur={() => ref.current()} />
+      {t.length >= NOTA_MAX - 15 && t.length <= NOTA_MAX && <small className="md-quedan">{NOTA_MAX - t.length}</small>}
     </label>
   );
 }
@@ -333,7 +358,7 @@ export function Diario({ fuente, puerto, vista, verAlbum, botonArriba }: {
           <div className="md-polas" key={`${actual}-${vuelta}`}>
             {items.map((e, j) => (
               <button key={e.clave} type="button" className="md-pola" style={{ "--r": `${GIROS[j % 4]}deg`, animationDelay: `${Math.min(j, 8) * 0.16}s` } as CSSProperties} onClick={() => setAbierta(e)}>
-                {corcho ? <Chincheta color={CHINCHETAS[j % 4]} /> : <span className="md-cinta" aria-hidden="true" />}
+                {corcho ? <Chincheta color={CHINCHETAS[j % 4]} giro={INCLINACIONES[j % 7]} /> : <span className="md-cinta" aria-hidden="true" />}
                 <Caratula e={e} clase={e.clase} />
                 <span className="md-pie">{e.titulo}</span>
                 <span className="md-sub">{e.detalle}</span>

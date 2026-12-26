@@ -51,7 +51,7 @@ fun htmlAnotado(html: String?): AnnotatedString {
     val color = LocalAcentoTexto.current
     return remember(html, color) {
         if (html.isNullOrBlank()) AnnotatedString("") else {
-            val sp = androidx.core.text.HtmlCompat.fromHtml(html, androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT)
+            val sp = androidx.core.text.HtmlCompat.fromHtml(limpiarHtml(html), androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT)
             val raw = sp.toString()
             val lead = raw.length - raw.trimStart().length
             val text = raw.trim()

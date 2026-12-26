@@ -1,5 +1,21 @@
 # Cambios
 
+## 0.39.0 — 2026-12-26
+
+### Android 16
+- La app pasa a **Android 16 (API 36)**, lo que Google Play exige para publicarla. Reproductor **Media3 1.10.2** y otras librerías al día.
+
+### Notas de episodios (app y web)
+- Ya no salen **etiquetas HTML** sueltas (`<span style=…>` con letras raras) en las notas, tampoco en las ya guardadas. Las palabras muy largas no se salen de ancho.
+
+### Mementos (app y web)
+- Las **chinchetas** se clavan inclinadas, cabeza y aguja en el mismo eje, cada una hacia un lado.
+- La **nota del día** cabe en dos líneas sin barra: hasta 70 letras y un salto de línea. Las notas antiguas más largas se ven enteras.
+
+### Carátulas de playlist (app, web y Navidrome)
+- Las polaroids llevan **canción y artista** escritos a mano (en las miniaturas, sin texto).
+- Si una portada falla a la primera, se **vuelve a pedir** sola; ya no quedan huecos hasta refrescar.
+
 ## 0.38.0 — 2026-12-26
 
 ### Series y Películas (app y web)

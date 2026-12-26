@@ -1,5 +1,7 @@
 package es.dagarin.mementos.ui
 
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -86,42 +88,84 @@ private fun songsN(n: Int) = if (n == 1) "1 canción" else "$n canciones"
 
 // ───────────────────────── Carátula de playlist: montón de polaroids (opción A) ─────────────────────────
 
-private val POLAROIDS = listOf(
-    Triple(-0.17f, -0.15f, -9f), Triple(0.17f, -0.11f, 7f), Triple(-0.11f, 0.15f, 4f), Triple(0.12f, 0.13f, -5f),
-)
+private val letraMano = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(es.dagarin.mementos.R.font.caveat))
 
-/** Playlist sin carátula propia: cuatro «fotos» de sus discos apiladas en ángulos distintos dentro de un marco de cristal. */
+/** La portada de una polaroid; si falla (el servidor aún la está preparando), se vuelve a pedir. */
+@Composable
+private fun FotoPolaroid(url: String?, modifier: Modifier) {
+    var intento by remember(url) { mutableIntStateOf(0) }
+    var fallo by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(url, fallo) { if (fallo && intento < 3) { kotlinx.coroutines.delay(700L shl intento); intento++; fallo = false } }
+    val direccion = if (intento > 0 && url?.startsWith("http") == true) "$url&r=$intento" else url
+    AsyncImage(direccion, null, modifier.background(Color(0xFFE5E1D8)), contentScale = ContentScale.Crop, onError = { fallo = true })
+}
+
+/**
+ * Playlist sin carátula propia: cuatro «fotos» de sus discos apiladas en ángulos distintos dentro de un marco de cristal,
+ * con la canción y el artista escritos en el margen (en las miniaturas, sin texto).
+ */
 @Composable
 fun PortadaLista(lista: ListaM, modifier: Modifier = Modifier, corner: androidx.compose.ui.unit.Dp = 16.dp) {
     val api = LocalContext.current.app.musica
     val delServidor by LocalContext.current.app.ajustes.musicaCaratulaServidor.collectAsStateWithLifecycle()
-    val portadas by produceState<List<String>?>(null, lista.id, delServidor) {
-        value = if (delServidor) emptyList() else runCatching { api.portadasDeLista(lista.id) }.getOrDefault(emptyList())
+    val portadas by produceState<List<PortadaCancion>?>(null, lista.id, delServidor) {
+        if (delServidor) { value = emptyList(); return@produceState }
+        for (espera in longArrayOf(0, 800, 2500)) {
+            kotlinx.coroutines.delay(espera)
+            val leidas = runCatching { api.portadasDeLista(lista.id) }.getOrNull() ?: continue
+            value = leidas
+            return@produceState
+        }
+        value = emptyList()
     }
-    val urls = portadas
+    val fotos = portadas
     val oscuro = LocalCristal.current.oscuro
-    if (urls == null || urls.isEmpty()) {
+    if (fotos == null || fotos.isEmpty()) {
         GlassTile(api.caratula(lista.caratula, 400), lista.nombre, modifier, corner)
         return
     }
     val inner = RoundedCornerShape(corner)
     Box(modifier.glass(RoundedCornerShape(corner + 5.dp)).padding(5.dp).clip(inner)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(if (oscuro) Color(0xFF1B1B30) else Color(0xFFEDE9FB))) {
-            val lado = maxWidth * .56f
-            val n = urls.size.coerceAtMost(4)
-            // La primera queda al fondo y la última, encima
-            (0 until n).forEach { i ->
-                val (fx, fy, ang) = if (n == 1) Triple(0f, 0f, -4f) else POLAROIDS[i]
-                Box(
+            val n = fotos.size.coerceAtMost(4)
+            val lado = maxWidth * if (n == 1) POLA_LADO_SOLA else POLA_LADO
+            val conTexto = maxWidth >= 110.dp
+            val pos = posicionesPolaroid(n)
+            // Las de abajo primero, para que las de arriba no pierdan su texto
+            ordenPolaroid(n).forEach { i ->
+                val (fx, fy, ang) = pos[i]
+                Column(
                     Modifier.align(Alignment.Center).offset(x = maxWidth * fx, y = maxHeight * fy).size(lado)
                         .graphicsLayer { rotationZ = ang }
                         .shadow(5.dp, RoundedCornerShape(3.dp))
                         .background(Color(0xFFFFFDF8), RoundedCornerShape(3.dp))
-                        .padding(start = lado * .06f, end = lado * .06f, top = lado * .06f, bottom = lado * .2f),
-                ) { Cover(api.caratula(urls[i], 300), null, Modifier.fillMaxSize(), corner = 1.dp) }
+                        .padding(start = lado * POLA_BORDE, end = lado * POLA_BORDE, top = lado * POLA_BORDE),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    FotoPolaroid(api.caratula(fotos[i].caratula, 300), Modifier.fillMaxWidth().height(lado * (1f - POLA_BORDE - POLA_MARGEN)))
+                    if (conTexto) with(androidx.compose.ui.platform.LocalDensity.current) {
+                        // El tamaño va con la polaroid, no con la letra grande del sistema
+                        TextoPolaroid(fotos[i].titulo, (lado * .125f).toSp(), Color(0xFF1D1B16), lado * .135f)
+                        TextoPolaroid(fotos[i].artista, (lado * .1f).toSp(), Color(0xFF5B554A), lado * .11f)
+                    }
+                }
             }
             Box(Modifier.fillMaxSize().reflejo(inner))
         }
+    }
+}
+
+@Composable
+private fun TextoPolaroid(texto: String, tam: androidx.compose.ui.unit.TextUnit, color: Color, alto: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.fillMaxWidth().height(alto), contentAlignment = Alignment.Center) {
+        Text(
+            texto, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, color = color,
+            style = androidx.compose.ui.text.TextStyle(
+                fontFamily = letraMano, fontSize = tam, lineHeight = tam,
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+            ),
+        )
     }
 }
 

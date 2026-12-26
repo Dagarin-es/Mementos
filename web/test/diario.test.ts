@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diasDe, cifrasMes, primero } from "../src/mementos/diario.ts";
+import { diasDe, cifrasMes, primero, limitarNota } from "../src/mementos/diario.ts";
 import type { Datos, Ficha } from "../src/mementos/calculo.ts";
 
 const t = (d: number, h = 18, m = 30) => new Date(2026, 11, d, h, m).getTime();
@@ -44,4 +44,12 @@ test("las cifras del mes", () => {
   assert.equal(c.porClase.s.min, 90);
   assert.equal(c.top?.titulo, "Faro");
   assert.ok(primero(datos) < t(20));
+});
+
+test("la nota del día no pasa de 70 letras ni de un salto de línea, y las antiguas no se recortan", () => {
+  assert.equal(limitarNota("a".repeat(100), "").length, 70);
+  assert.equal(limitarNota("uno\ndos\ntres", "uno\ndos\n"), "uno\ndos tres");
+  const vieja = "b".repeat(200);
+  assert.equal(limitarNota(vieja + "c", vieja), vieja);
+  assert.equal(limitarNota(vieja.slice(1), vieja), vieja.slice(1));
 });

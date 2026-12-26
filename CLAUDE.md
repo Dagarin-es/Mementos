@@ -8,7 +8,7 @@ Habla en castellano (de España), sin florituras. Él **no programa** y no insta
 - Anota los cambios pedidos en `PENDIENTES.md`; **no generes versión hasta que diga «genera»**.
 - Compilar y probar: `./gradlew testDebugUnitTest assembleRelease --no-daemon` **aquí mismo** (no hace falta esperar a GitHub).
   El entorno permite dl.google.com y su script de arranque deja el SDK en `/opt/android-sdk` y `local.properties` (no se sube).
-  Si faltara: cmdline-tools + `platforms;android-35`, `build-tools;35.0.0` y `34.0.0`.
+  Si faltara: cmdline-tools + `platforms;android-36` y `build-tools;35.0.0`.
   Antes de entregar, compilar siempre; las pruebas del parser (`RssParserTest`) deben pasar.
 - Web: `npm ci && npm run build && npm test` (raíz). Zip: `bash tools/zip-web.sh`. Detalles en `WEB.md`.
 - Una versión = mismo número en `app/build.gradle.kts` (versionName/versionCode), `package.json` (raíz, server, web) y `CHANGELOG.md`.
@@ -369,3 +369,11 @@ Dos entregas por versión, con el mismo número:
 - **Nota del día**: la app la manda al escribirla (`sincronizarSoloNotas`); el diario se relee al volver a la pantalla.
 - La Agenda no tiene selector de tipo (solo el Resumen).
 - Espera de los resúmenes: `Baul.tsx` clava en un corcho lo que saca del baúl, abajo y sin fondo (`.m-espera`).
+
+## Hecho en la 0.39.0 (26-dic-2026)
+- **Android 16**: `compileSdk`/`targetSdk` 36, AGP 8.13.2, Gradle 8.14.9, Kotlin 2.0.21. Media3 1.10.2, core 1.17.0, activity 1.12.4, lifecycle 2.9.4, navigation 2.9.8, Room 2.8.4, WorkManager 2.11.2. Compose BOM sigue en 2026.06.01: desde 2026.08 pide AGP 9.1 y compileSdk 37.
+- Con poca memoria, compilar con `--max-workers=2 -Dorg.gradle.jvmargs=-Xmx1800m -Pkotlin.compiler.execution.strategy=in-process`.
+- **Notas con HTML**: `limpiarHtml` (app, `RssParser.kt`), `htmlToText` (servidor) y `limpiarNotas` (web, al pintar lo ya guardado).
+- **Chinchetas**: giro fijo por posición (`INCLINACIONES`, `Diario.tsx`). **Nota del día**: `limitarNota` (70 letras, un salto); la letra encoge hasta 15 px para caber en dos líneas.
+- **Polaroids**: posiciones y medidas iguales en `data/Polaroids.kt` y `screens/Music.tsx` (tocar las dos). Canción y artista en Caveat (`res/font/caveat.ttf`); sin texto en miniaturas. Portadas con reintento; el servidor no guarda en caché un error de portada.
+- Daniel descartó (26-dic) «Tu año en Mementos», las estadísticas unidas por origen y el minirreproductor web en ventana propia.

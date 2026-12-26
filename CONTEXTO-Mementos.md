@@ -27,13 +27,13 @@ Resumen para que cualquier chat nuevo arranque sabiendo todo. Detalle de decisio
 - Las **fechas de visionado/escucha son la base del diario**: no perderlas ni sobrescribirlas (Trakt solo rellena huecos), conservarlas en copias y sincronización.
 - Todo cambio de estilo va a la vez en la app y en la web. Libros llevará corazón.
 - Podcasts: feed pegado o búsqueda por título (Apple Podcasts y fyyd); Podcast Index descartado.
-- Dependencias congeladas: Media3 1.9.4, Compose BOM 2026.06.01, Glance 1.1.1 (subir exige AGP 9.1, versión propia).
+- Dependencias (0.39.0): Android 36, Media3 1.10.2, AGP 8.13.2; Compose BOM 2026.06.01 (el siguiente pide AGP 9.1), Glance 1.1.1.
 
 ## Estado a 20 dic 2026
 - 0.22.0 entregada (ver abajo); 0.20.0 entregada y subida a `main` (zip + PDF de comprobaciones); pendiente la pantalla Mementos y el aviso de estreno (opcional). Daniel confirmó que la importación de series de Trakt ya funciona (0.18.7).
 - Sin confirmar contra servicios reales: orden de Trakt para ocultar series dejadas (`POST /users/hidden/dropped`, con alternativa `progress_watched`), subida de carátula de playlist a Navidrome 0.65.
 - **Android Auto entero sin probar** (apartado aparte en el PDF).
-- Pendientes de futuro: diario/línea de tiempo unida, app de Windows, episodio de «Están locos estos romanos» que no suena en la web (aparcado).
+- Pendientes de futuro (lista antigua, ver `PENDIENTES.md`): diario/línea de tiempo unida, app de Windows, episodio de «Están locos estos romanos» que no suena en la web (aparcado).
 
 ## 0.21.0 (20-dic-2026)
 Versión de arreglos tras la revisión de la 0.20.0: gestos (dibujado y nuevos), descargas de música con marcas y selección múltiple, calendario a pantalla completa con Agenda, estrenos con fecha de temporada («prevista», caso Silo), botón Seguir, avisos de estreno solo en la app, copia automática con hora y día, y carátula propia por temporada. Detalle en `CHANGELOG.md` y `CLAUDE.md`. Daniel confirmó antes: Agenda correcta, series dejadas de Trakt funcionando, checklists 0.18.8–0.20.0 cerrados.
@@ -110,3 +110,7 @@ Mementos cataloga también la música guardada en el móvil (solo lectura), mezc
 
 ## 0.38.0 (26-dic-2026)
 - Sincronizar completo en Series y Películas, nota del día al momento, Agenda sin selector, nueva animación de espera y botón «Cap. N» de la web.
+
+## 0.39.0 (26-dic-2026)
+- Android 16 (API 36), requisito de Google Play. Notas sin etiquetas HTML, chinchetas inclinadas, nota del día en dos líneas y polaroids con canción y artista.
+- Descartado por Daniel todo lo que estaba «sin fecha» (incluido «Tu año en Mementos»). Series dejadas en Trakt: dadas por buenas.

@@ -450,6 +450,11 @@ app.get("/api/musica/rest/:metodo", async (req, reply) => {
   if (!musica.METODOS_BIBLIOTECA.has(metodo)) throw new HttpError(404, "Método desconocido");
   try {
     const r = await musica.biblioteca(metodo, req.query as Record<string, unknown>, req.headers.range);
+    // Subsonic contesta sus errores con 200 y texto: una portada así no se da por buena ni se guarda en el navegador
+    if (metodo === "getCoverArt" && (r.status !== 200 || !r.headers["content-type"]?.startsWith("image/"))) {
+      r.stream.resume();
+      return reply.status(502).header("Cache-Control", "no-store").send({ error: "Portada no disponible" });
+    }
     reply.code(r.status);
     for (const [k, v] of Object.entries(r.headers)) reply.header(k, v);
     reply.header("Cache-Control", metodo === "getCoverArt" ? "private, max-age=86400" : "no-store");

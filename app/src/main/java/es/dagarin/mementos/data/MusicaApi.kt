@@ -20,6 +20,9 @@ data class Cancion(
 )
 data class AlbumM(val id: String, val nombre: String, val artista: String, val artistaId: String?, val anio: Int, val caratula: String?, val canciones: Int, val segundos: Int, val creado: String = "")
 data class ArtistaM(val id: String, val nombre: String, val caratula: String?, val albumes: Int)
+/** Una portada del montón de polaroids, con la primera canción de la playlist que la lleva. */
+data class PortadaCancion(val caratula: String, val titulo: String, val artista: String)
+
 data class ListaM(val id: String, val nombre: String, val canciones: Int, val segundos: Int, val caratula: String?)
 /** La ficha de una canción en JSON, con los mismos nombres que en la web: así viaja en la cola compartida. */
 fun Cancion.aJson(): JSONObject = JSONObject().put("id", id).put("titulo", titulo).put("artista", artista).put("album", album)
@@ -464,12 +467,14 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes, val 
         cli.newCall(subida).execute().use { r -> "HTTP ${r.code}: " + r.body?.string().orEmpty().take(200) }
     }
 
+    private fun letraPolaroid(): android.graphics.Typeface? =
+        runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, es.dagarin.mementos.R.font.caveat) }.getOrNull()
+
     /** Dibuja el montón de polaroids de una playlist y lo sube a Navidrome. Devuelve la respuesta del servidor (empieza por «HTTP 2» si salió bien). */
     suspend fun subirPolaroids(lista: ListaM): String {
-        val ids = portadasDeLista(lista.id)
-        val imgs = ids.mapNotNull { bytesCaratula(it) }
-        if (imgs.isEmpty()) return "Sin portadas con las que dibujarla"
-        return subirCaratulaLista(lista.id, componerPolaroids(imgs))
+        val fotos = portadasDeLista(lista.id).mapNotNull { p -> (bytesCaratula(p.caratula) ?: bytesCaratula(p.caratula))?.let { p to it } }
+        if (fotos.isEmpty()) return "Sin portadas con las que dibujarla"
+        return subirCaratulaLista(lista.id, componerPolaroids(fotos, letraPolaroid()))
     }
 
     /** Bytes de una carátula (para componer la de una playlist). */
@@ -482,7 +487,7 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes, val 
     @Volatile var albumesCache: List<AlbumM>? = null
     @Volatile var artistasCache: List<ArtistaM>? = null
     @Volatile var listasCache: List<ListaM>? = null
-    private val portadasListas = HashMap<String, List<String>>()
+    private val portadasListas = HashMap<String, List<PortadaCancion>>()
     @Volatile private var albumesSrv: List<AlbumM>? = null
     @Volatile private var artistasSrv: List<ArtistaM>? = null
     @Volatile private var listasSrv: List<ListaM>? = null
@@ -493,9 +498,10 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes, val 
     }
 
     /** Hasta 4 carátulas distintas de los discos de la playlist, para dibujar su mosaico de polaroids. */
-    suspend fun portadasDeLista(id: String): List<String> = portadasListas[id] ?: run {
+    suspend fun portadasDeLista(id: String): List<PortadaCancion> = portadasListas[id] ?: run {
         val (_, canciones) = lista(id)
-        canciones.mapNotNull { it.caratula }.distinct().take(4).also { portadasListas[id] = it }
+        canciones.mapNotNull { c -> c.caratula?.let { PortadaCancion(it, c.titulo, c.artista) } }
+            .distinctBy { it.caratula }.take(4).also { portadasListas[id] = it }
     }
 
     fun olvidar() { albumesSrv = null; artistasSrv = null; listasSrv = null; contenidoListas.clear(); albumesCache = null; artistasCache = null; listasCache = null; baseElegida = null; portadasListas.clear() }
