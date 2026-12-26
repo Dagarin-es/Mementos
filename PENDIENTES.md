@@ -11,6 +11,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Agenda sin selección de tipo (Daniel, 26-dic):** fuera los botones Todo / podcast / música / series / películas / libros; sale siempre todo. La selección se queda solo en el Resumen («¿qué quieres recordar?»).
 - [ ] **La nota del día no llega a la web (Daniel, 26-dic):** posible causa, sin confirmar: al escribirla, la app no lanza ninguna sincronización y la nota espera a la siguiente.
 - [ ] **Nota del día sin rótulo (Daniel, 26-dic):** quitar «Mi nota del día» y dejar solo «Apunta algo de este día…».
+- [ ] **Web, botón «Cap. N» del reproductor (Daniel, 26-dic):** el texto se parte en dos líneas («Cap.» / «9») y se sale del círculo. Tiene que caber en una.
 
 **Camino a la 1.0 (Daniel, 25-dic):** el diario unificado ya está (0.36.0). Falta Android Auto y lo de arriba.
 
