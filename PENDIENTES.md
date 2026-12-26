@@ -13,21 +13,16 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Polaroids de playlist que salen mal (Daniel, 26-dic):** algunas composiciones no salen bien a la primera; tuvo que volver a entrar y refrescar la página (web). Sin diagnosticar: mirar si se dibuja antes de que carguen las portadas o si falla alguna y no se reintenta. Revisar también la app y la imagen que se sube a Navidrome.
 - [ ] **Texto en las polaroids (Daniel, 26-dic), app y web:** aprovechar el margen de abajo con el nombre de la canción y/o el artista. Propuesta: canción y, debajo, artista, escritos a mano (Caveat), recortados si no caben; en las miniaturas de las listas, sin texto (no se leería). También en la imagen que se sube a Navidrome.
 
+- [ ] **Android 36 (Daniel, 26-dic):** `targetSdk`/`compileSdk` 36, necesario para Google Play. Va en la 0.39.0.
+
 **Camino a la 1.0 (Daniel, 25-dic):** falta dar por bueno Android Auto.
 
 **Por comprobar:**
 - [ ] **Android Auto (0.37.0)**: cuatro pestañas y sus iconos; la cola que no suena se ve; tocar en ella la pone y guarda la otra; no sale «Episodio siguiente»; botón con nota o micrófono; al pasar de una a otra sigue en su punto; sin nada en la otra cola no sale el botón.
-- [ ] **Series dejadas y Trakt** (0.33.0): probar la próxima vez que Daniel deje una serie y mirar en Ajustes → Trakt lo que contesta.
 - [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
 
-## Ideas y futuro (sin fecha, solo cuando Daniel lo pida)
-- Estadísticas unidas con el origen de cada escucha.
-- Minirreproductor web como ventana propia con el audio (aparcado).
-- Subir Media3 y Compose (piden AGP 9.1: versión propia); hoy Media3 1.9.5, BOM 2026.06.01, Glance 1.1.1.
-
-- **Tu año en Mementos** (resumen anual): de podcasts, música, series, películas…, **por separado y todo junto**. Se calcula con las fechas del diario (por eso conviene guardar cada escucha de música con su fecha cuanto antes).
-
 ## Aparcado / descartado
+- Descartado el 26-dic-2026 todo lo que estaba «sin fecha»: estadísticas unidas con el origen de cada escucha, minirreproductor web en ventana propia y «Tu año en Mementos». No volver a proponerlo.
 - **App de Windows** propia: descartada (25-dic); la web se instala como app desde Edge o Chrome (también en Mac).
 - **Alexa** (skill para pedir música y podcasts): olvidada por Daniel (25-dic).
 - Descartados el 20-dic-2026: botón «+1 capítulo» en la lista de series (no se ven series en Mementos); notificaciones de episodios nuevos (se usa Novedades + contador de nuevos).
