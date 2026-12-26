@@ -11,6 +11,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 - [ ] **Fallo: lo que entra en Novedades tiene que entrar en la cola** (Daniel, 26-dic). Con esto **no quiere el interruptor «A la cola»**: sigue valiendo «todo lo de Novedades va a la cola». Diagnóstico de su móvil (26-dic 20:55): «Novedades 1, nuevas 0, en la cola había 1», o sea, dado por visto sin estar en la cola; causa sin confirmar. Arreglo: apuntar lo nuevo al actualizar los feeds; no darlo por hecho hasta comprobar que está en la cola (también tras restaurarla o recibir la de la web); en la web, sin necesidad de abrir Novedades; lo que él quite de la cola no vuelve; al instalar, meter una vez lo que ya esté en Novedades y falte.
 - [ ] **Carátula del episodio → su podcast** (Daniel, 26-dic): al pulsarla en el reproductor o en la vista del episodio. App y web.
+- [ ] **Carátulas de lo importado de Spotify** (Daniel, 27-dic): faltan muchas, también de canciones que tiene en su biblioteca (p. ej. «Theme From Shaft - Remastered 2009», Isaac Hayes, disco «Shaft»). Causa vista en el código (`caratulas`/`datos` en `mementos.ts` y `MementosDatos.kt`): se busca solo por disco exacto, solo los 80 discos más oídos del periodo y con tope de consultas a Apple (18 en el resumen, 6 en el calendario); su historial tiene unos 10.000 discos. Arreglo (app y web): cruzar primero **por canción** (artista + título sin «- Remastered…», «(feat. …)») contra un índice de toda su biblioteca (y la música del móvil); luego por disco; Apple solo para lo que se está viendo, a poco ritmo y guardándolo.
 - [ ] **Widget «En cola»** (Daniel, 26-dic):
   - Icono de Mementos arriba a la izquierda, en la barra de título; al pulsarlo abre la app en la cola.
   - Barra de título más grande y, en general, todas las letras.
@@ -25,7 +26,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 **Por comprobar:**
 - [x] **0.39.0** probada (26-dic): todo correcto menos las notas del podcast en la web.
 - [ ] **Android Auto (0.37.0)**: sin probar todavía. Cuatro pestañas y sus iconos; la cola que no suena se ve; tocar en ella la pone y guarda la otra; no sale «Episodio siguiente»; botón con nota o micrófono; cada cola sigue en su punto.
-- [ ] Spotify: probar con el fichero real de Daniel. **Esperar a que él avise; no recordárselo.**
+- [x] **Spotify**: importado con el historial real (27-dic); faltan carátulas (ver Abierto).
 
 ## Aparcado / descartado
 - Descartado el 26-dic-2026 todo lo que estaba «sin fecha»: estadísticas unidas con el origen de cada escucha, minirreproductor web en ventana propia y «Tu año en Mementos». No volver a proponerlo.
