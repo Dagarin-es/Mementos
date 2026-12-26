@@ -9,8 +9,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [ ] **Ficha de podcast: «A la cola»** (Daniel, 26-dic). Interruptor junto a «Ocultar escuchados» y «En Novedades»: los episodios nuevos de ese podcast entran solos al final de la cola. App y web. Debe sincronizarse y entrar en la copia como «En Novedades». **Decidido:** va aparte de «En Novedades» (sustituye a «todo lo de Novedades entra en la cola»), apagado al empezar.
-- [ ] **Fallo: lo nuevo sale en Novedades pero no entra en la cola** (Daniel, 26-dic). Causa sin confirmar. Visto en el código: la web solo lo añade al abrir Novedades; la app depende de que el reproductor esté listo. Al hacer «A la cola», apuntar lo nuevo al actualizar los feeds, sin depender de pantallas ni del reproductor.
+- [ ] **Fallo: lo que entra en Novedades tiene que entrar en la cola** (Daniel, 26-dic). Con esto **no quiere el interruptor «A la cola»**: sigue valiendo «todo lo de Novedades va a la cola». Diagnóstico de su móvil (26-dic 20:55): «Novedades 1, nuevas 0, en la cola había 1», o sea, dado por visto sin estar en la cola; causa sin confirmar. Arreglo: apuntar lo nuevo al actualizar los feeds; no darlo por hecho hasta comprobar que está en la cola (también tras restaurarla o recibir la de la web); en la web, sin necesidad de abrir Novedades; lo que él quite de la cola no vuelve; al instalar, meter una vez lo que ya esté en Novedades y falte.
 - [ ] **Carátula del episodio → su podcast** (Daniel, 26-dic): al pulsarla en el reproductor o en la vista del episodio. App y web.
 
 **Camino a la 1.0 (Daniel, 25-dic):** falta dar por bueno Android Auto.
