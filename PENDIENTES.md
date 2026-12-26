@@ -7,7 +7,10 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-(Nada por hacer. No generar versión hasta que Daniel diga «genera».)
+(No generar versión hasta que Daniel diga «genera».)
+
+- [ ] **Ficha de podcast: «A la cola»** (Daniel, 26-dic). Interruptor junto a «Ocultar escuchados» y «En Novedades»: los episodios nuevos de ese podcast entran solos al final de la cola. App y web. Debe sincronizarse y entrar en la copia como «En Novedades». *Por decidir: hoy todo lo de Novedades ya entra en la cola.*
+- [ ] **Carátula del episodio → su podcast** (Daniel, 26-dic): al pulsarla en el reproductor o en la vista del episodio. App y web.
 
 **Camino a la 1.0 (Daniel, 25-dic):** falta dar por bueno Android Auto.
 
