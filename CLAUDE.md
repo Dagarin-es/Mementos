@@ -305,7 +305,8 @@ Dos entregas por versión, con el mismo número:
 - `/api/escuchas` devuelve todo (antes 800 días).
 
 
-## Página web (dagarin.es/mementos), rehecha el 24-dic-2026
+## Página web (dagalab.es/mementos; antes en dagarin.es), rehecha el 24-dic-2026
+- 27-dic-2026 (Daniel): la tarjeta final del vídeo pasa a decir «dagalab.es/mementos» (sustituye a «el texto no cambia»; pendiente de hacer).
 - Fuente `landing/plantilla.html` → `cd landing && python3 construir.py`. Imágenes nuevas `landing/uploads/mementos/v2-*.webp` (datos inventados).
 - **No mencionar autoalojado, servidor propio ni Docker**: Mementos vive en el móvil; la web es opcional. Datos a mi alcance, sincronizados solos o metidos a mano. Estilo polaroid + datos + pódcast, en primera persona.
 

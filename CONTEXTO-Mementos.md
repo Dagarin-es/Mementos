@@ -114,3 +114,5 @@ Mementos cataloga también la música guardada en el móvil (solo lectura), mezc
 ## 0.39.0 (26-dic-2026)
 - Android 16 (API 36), requisito de Google Play. Notas sin etiquetas HTML, chinchetas inclinadas, nota del día en dos líneas y polaroids con canción y artista.
 - Descartado por Daniel todo lo que estaba «sin fecha» (incluido «Tu año en Mementos»). Series dejadas en Trakt: dadas por buenas.
+
+- 27-dic-2026: la web de Mementos está en dagalab.es/mementos; la tarjeta final del vídeo debe decir esa dirección (pendiente, ver `PENDIENTES.md`).
