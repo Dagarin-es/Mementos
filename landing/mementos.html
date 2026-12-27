@@ -180,7 +180,7 @@
   <span class="mano">Muy pronto en Android</span>
   <h1>Lo que escuchas, ves y lees. <span class="marca">Para recordarlo.</span></h1>
   <p class="lead">Pódcast, música, series, películas y libros en una sola app. Y cuando quieras mirar atrás, tus recuerdos, tus <b>Mementos</b>: tu año (o tu semana) contado con tus propios datos.</p>
-  <div class="acciones"><a class="btn" href="#avisame">Avísame cuando salga →</a><a class="btn sec" href="#recap">Ver los mementos</a></div>
+  <div class="acciones"><a class="btn" href="#avisame">Avísame cuando salga →</a><a class="btn sec" href="#recap">Ver los mementos</a><a class="btn sec" href="https://dagalab.es/mementos/manual/Mementos-Manual.pdf">Descargar el manual (PDF)</a></div>
   <div class="chips"><span class="chip">🎙 pódcast</span><span class="chip">♫ música</span><span class="chip">📺 series</span><span class="chip">🎬 películas</span><span class="chip">📖 libros</span></div>
  </div>
  <div class="collage" aria-label="Ejemplo de mementos">
@@ -373,7 +373,7 @@
   <label class="chk"><input type="checkbox" id="mm-ok" required><span>Acepto que uses mi correo solo para contactar conmigo sobre Mementos.</span></label>
   <input class="hp" type="text" id="mm-web" tabindex="-1" autocomplete="off" aria-hidden="true">
   <button class="btn" type="submit">Enviar mi correo ✉️</button>
-  <p class="aviso" id="mm-aviso">Al pulsar se abrirá tu programa de correo con el mensaje listo para enviar a <b>mementos@dagarin.com</b>.</p>
+  <p class="aviso" id="mm-aviso">Al pulsar se abrirá tu programa de correo con el mensaje listo para enviar a <b>mementos@dagalab.es</b>.</p>
  </form>
 </div></section>
 
@@ -393,7 +393,7 @@
  <strong>Mementos</strong>
  Lo que escuchas, ves y lees. Para recordarlo.<br>
  Un proyecto de <a href="https://dagarin.es" style="margin:0">dagarin.es</a> · Hecho en España con ♥
- <p style="margin:18px 0 0"><a href="#avisame">Avísame</a><a href="#preguntas">Preguntas</a><a href="mailto:mementos@dagarin.com">mementos@dagarin.com</a></p>
+ <p style="margin:18px 0 0"><a href="#avisame">Avísame</a><a href="#preguntas">Preguntas</a><a href="https://dagalab.es/mementos/manual/Mementos-Manual.pdf">Manual (PDF)</a><a href="mailto:mementos@dagalab.es">mementos@dagalab.es</a></p>
 </div></footer>
 </div>
 
@@ -429,8 +429,8 @@ var l=document.createElement("link");l.rel=a[0];if(a[1])l.type=a[1];l.sizes=a[2]
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(co.value.trim())){av.innerHTML="⚠️ Escribe un correo válido para que pueda contestarte.";co.focus();return}
   if(!ok.checked){av.innerHTML="⚠️ Marca la casilla para que pueda usar tu correo.";return}
   var cuerpo="Nombre: "+document.getElementById("mm-nombre").value.trim()+"\nCorreo: "+co.value.trim()+"\nQuiero: "+tipo+"\n\n"+document.getElementById("mm-msg").value.trim()+"\n\n(Acepto que uses mi correo solo para contactar conmigo sobre Mementos.)";
-  location.href="mailto:mementos@dagarin.com?subject="+encodeURIComponent("Mementos: "+tipo)+"&body="+encodeURIComponent(cuerpo);
-  av.innerHTML="✅ Si no se ha abierto tu correo, escríbeme a <b>mementos@dagarin.com</b>. ¡Gracias!";
+  location.href="mailto:mementos@dagalab.es?subject="+encodeURIComponent("Mementos: "+tipo)+"&body="+encodeURIComponent(cuerpo);
+  av.innerHTML="✅ Si no se ha abierto tu correo, escríbeme a <b>mementos@dagalab.es</b>. ¡Gracias!";
  });
 })();
 </script>

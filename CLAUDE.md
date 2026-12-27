@@ -392,3 +392,10 @@ Dos entregas por versión, con el mismo número:
 - **Chinchetas**: giro fijo por posición (`INCLINACIONES`, `Diario.tsx`). **Nota del día**: `limitarNota` (70 letras, un salto); la letra encoge hasta 15 px para caber en dos líneas.
 - **Polaroids**: posiciones y medidas iguales en `data/Polaroids.kt` y `screens/Music.tsx` (tocar las dos). Canción y artista en Caveat (`res/font/caveat.ttf`); sin texto en miniaturas. Portadas con reintento; el servidor no guarda en caché un error de portada.
 - Daniel descartó (26-dic) «Tu año en Mementos», las estadísticas unidas por origen y el minirreproductor web en ventana propia.
+
+## Manual y correo de soporte (27-dic-2026)
+- Manual de usuario en `landing/manual/`: `cd landing/manual && python3 generar.py` → `Mementos-Manual.pdf` (texto en `texto.py`; capturas en `capturas/`, de la web con datos inventados, aplanadas con `preparar.py <carpeta de originales>`: **sin transparencias ni sombras**, para Vista Previa de Mac).
+- Dice **versión 1.0** aunque la app aún no se haya publicado (Daniel): no subir ese número sin que lo pida.
+- Portada: manda el logo de Mementos; DagaLab solo como «Parte de DagaLab», pequeño.
+- Publicado en `dagalab.es/mementos/manual/Mementos-Manual.pdf` (lo copia `migrar.py` de dagalab) y enlazado desde la página.
+- Correo de soporte y contacto: **mementos@dagalab.es** (página y manual).

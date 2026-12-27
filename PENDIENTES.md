@@ -38,7 +38,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Episodio «Exceso en la cadena de subcontratación» de «Están locos estos romanos» que no suena en la web (en la app sí): aparcado por Daniel.
 - Descartados: nivelar volumen, saltar silencios, velocidad por podcast, capítulos incrustados en MP3, escribir etiquetas en archivos de música / carpeta de música / MusicBrainz (no volver a proponerlo).
 - Música suelta del móvil **como fondo del vídeo** de Mementos: descartada (24-dic).
-- Contacto de la landing: `mementos@dagarin.com`.
+- Contacto de la landing: `mementos@dagalab.es`.
 
 ## Antes de publicar en Google Play (Daniel quiere publicarla; revisado el 22-dic-2026)
 - [x] «Certificado propio» por huella (0.26.0).
