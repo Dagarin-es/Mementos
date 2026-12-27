@@ -16,6 +16,20 @@ Habla en castellano (de España), sin florituras. Él **no programa** y no insta
 
 - **Las pruebas del servidor solo pueden usar Node** (nada de `python3`, `unzip`…): se ejecutan dentro de la imagen Alpine al instalar. GitHub construye esa imagen (`docker build .`) en cada subida: comprobar que pasa antes de entregar el zip.
 
+## «Actualiza la web» / «actualiza los manuales» (Daniel, 27-dic-2026)
+Hacerlo entero y **publicarlo**, sin pedirle que suba nada. La orden ya es su permiso para los push de abajo.
+1. `git pull` y editar las fuentes en este repo (landing, imágenes y manual). Regenerar el manual si ha cambiado.
+2. Commit y push de esos cambios en este repo.
+3. Añadir y clonar `Dagarin-es/dagalab` junto a este repo (este, en la carpeta `mementos`), leer su `CLAUDE.md`,
+   ejecutar antes `cd landing && python3 construir.py` (en `mementos`) y después, en `dagalab`,
+   `python3 _herramientas/migrar.py mementos`.
+4. Comprobar que no hay imágenes ni enlaces rotos, commit y push en `dagalab`, y decirle **en dos líneas** qué ha cambiado.
+
+Límites:
+- No editar a mano las páginas generadas en `dagalab` ni tocar las carpetas de otros proyectos.
+- **No es generar una versión**: no cambiar números de versión ni crear etiquetas.
+- No tocar nada de dagarin.es.
+
 ## Cómo se entrega una versión («genera»), igual que Agendario
 Dos entregas por versión, con el mismo número:
 1. **Docker (servidor + web), al momento**: compilar y probar aquí (`npm ci && npm run build && npm test`, prueba en navegador),
