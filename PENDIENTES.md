@@ -43,12 +43,22 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Música suelta del móvil **como fondo del vídeo** de Mementos: descartada (24-dic).
 - Contacto de la landing: `mementos@dagalab.es`.
 
-## Antes de publicar en Google Play (Daniel quiere publicarla; revisado el 22-dic-2026)
-- [x] «Certificado propio» por huella (0.26.0).
-- [x] `targetSdk`/`compileSdk` 36 (0.39.0, con AGP 8.13.2).
-- [ ] Generar `.aab` además de la APK.
-- [ ] Política de privacidad en una web pública y formulario de «Seguridad de los datos».
-- [ ] Atribución de TMDB en la app (logo y aviso); app gratis y sin anuncios (si no, acuerdo comercial con TMDB).
-- [ ] Cuenta de desarrollador: si es personal y nueva, prueba cerrada con 12 personas durante 14 días antes de publicar.
-- Sincronización: sin registro de cuentas en la app (así no se exige borrado de cuenta); recomendar HTTPS.
+## Antes de publicar en Google Play (revisado el 28-dic-2026; Daniel: 1.0 con lo de Android Auto y enviarla)
+Hecho: `targetSdk`/`compileSdk` 36, certificado propio por huella, librerías nativas alineadas a 16 KB, sin cuentas en la app.
 
+**En la app (para la 1.0):**
+- [ ] **Órdenes de voz en el coche** (requisito VC-1 de Android Auto; no hay nada hecho): «pon X en Mementos» (`searchQuery` en `onSetMediaItems`, «pon Mementos» a secas reanuda, `MEDIA_PLAY_FROM_SEARCH`) y búsqueda (`onSearch`/`onGetSearchResult`).
+- [ ] Atribución de TMDB (logo y aviso).
+- [ ] Enlace a la política de privacidad dentro de la app.
+- [ ] Generar `.aab` en GitHub Actions además de la APK.
+
+**Fuera de la app (lo preparo yo):**
+- [ ] Política de privacidad en dagalab.es/mementos y respuestas de «Seguridad de los datos» (incluye que se permite HTTP sin cifrar).
+- [ ] Ficha de la tienda: textos, icono 512, gráfico 1024x500 y capturas de móvil con datos inventados.
+- [ ] Textos y guion del vídeo de los servicios en primer plano (`mediaPlayback` y `dataSync`).
+
+**Daniel en Play Console:**
+- [ ] Cuenta de desarrollador verificada. Si es personal y nueva: prueba cerrada con 12 personas durante 14 días.
+- [ ] Al subir la primera vez, elegir **usar la clave de firma actual** (no la que genera Google), para que la app instalada se pueda actualizar encima.
+- [ ] Declarar servicios en primer plano (con vídeo), clasificación de contenido, público objetivo, anuncios (no) y activar Android Auto en «Factores de forma».
+- App gratis y sin anuncios (si no, acuerdo comercial con TMDB). Recomendar HTTPS para los servidores propios.
