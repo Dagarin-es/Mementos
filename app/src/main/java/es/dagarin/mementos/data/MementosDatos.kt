@@ -58,7 +58,11 @@ class MementosDatos(private val ctx: Context) {
     }
 
     private suspend fun extra(clave: String, pedir: suspend () -> JSONObject): JSONObject? {
-        synchronized(guardado) { guardado.optJSONObject(clave) }?.let { if (System.currentTimeMillis() - it.optLong("_en") < 30L * 86_400_000) return it }
+        // Las carátulas de disco del servidor de música cambian si se reorganiza: se vuelven a mirar a diario
+        synchronized(guardado) { guardado.optJSONObject(clave) }?.let {
+            val dias = if (it.optString("caratula").startsWith("sub:")) 1L else 30L
+            if (System.currentTimeMillis() - it.optLong("_en") < dias * 86_400_000) return it
+        }
         val v = runCatching { pedir() }.getOrNull() ?: return synchronized(guardado) { guardado.optJSONObject(clave) }
         v.put("_en", System.currentTimeMillis())
         synchronized(guardado) { guardado.put(clave, v) }
@@ -136,6 +140,10 @@ class MementosDatos(private val ctx: Context) {
         return l.firstOrNull { it.caratula != null && it.album.equals(m.album, ignoreCase = true) } ?: l.firstOrNull { it.caratula != null }
     }
 
+    /** La carátula que cada canción tiene ahora en el servidor de música. Manda sobre cualquiera guardada de antes. */
+    private fun actuales(mios: Map<String, List<Cancion>>): Map<String, String> =
+        mios.values.flatten().mapNotNull { c -> c.caratula?.takeIf { it.isNotBlank() && !esDelMovil(c.id) }?.let { c.id to it } }.toMap()
+
     /**
      * El servidor de música puede cambiar el identificador de una canción (al reorganizar la biblioteca). Lo apuntado con el
      * antiguo, y lo guardado sobre él, ya no vale: se busca la misma por artista y título. `null` = el identificador sigue valiendo.
@@ -154,13 +162,14 @@ class MementosDatos(private val ctx: Context) {
         val fallos = java.util.concurrent.atomic.AtomicInteger(0)
         val mios = if (unicas.isNotEmpty()) app.musica.bibliotecaPorTitulo() else emptyMap()
         val cambiada = relevo(mios)
+        val hoy = actuales(mios)
         val salida = coroutineScope {
             // Lo de Spotify se cruza sin red: va todo. Lo demás pregunta al servidor de música, con tope
             (unicas.filter { it.songId.startsWith("sp:") } + unicas.filter { !it.songId.startsWith("sp:") }.take(200)).map { m ->
                 async {
                     permiso.withPermit {
                         val id = m.songId
-                        val arte: String? = cambiada(m)?.caratula?.let { app.musica.caratula(it, 300) } ?: when {
+                        val arte: String? = (hoy[id] ?: cambiada(m)?.caratula)?.let { app.musica.caratula(it, 300) } ?: when {
                             esDelMovil(id) -> app.local.indice.value.porId[id]?.let { app.local.cancion(it).caratula }?.let { app.musica.caratula(it, 300) }
                             id.startsWith("sp:") -> enBiblioteca(mios, m)?.let { app.musica.caratula(it.caratula, 300) } ?: if (m.album.isBlank()) null else disco(m.artista, m.album, apple)?.optString("caratula")?.ifBlank { null }
                                 ?.let { if (it.startsWith("sub:")) app.musica.caratula(it.removePrefix("sub:"), 300) else it }
@@ -242,6 +251,7 @@ class MementosDatos(private val ctx: Context) {
         fun mia(m: MusicListen) = halladas.getOrPut(Triple(m.artista, m.titulo, m.album)) { java.util.Optional.ofNullable(enBiblioteca(mios, m)) }.orElse(null)
 
         val cambiada = relevo(mios)
+        val hoy = actuales(mios)
         val relevos = HashMap<String, Cancion?>()
         fun nueva(m: MusicListen): Cancion? = if (relevos.containsKey(m.songId)) relevos[m.songId] else cambiada(m).also { relevos[m.songId] = it }
         val ids = escuchas.asReversed().filter { en(it.at) && !it.songId.startsWith("sp:") && nueva(it) == null }.map { it.songId }.distinct()
@@ -260,7 +270,7 @@ class MementosDatos(private val ctx: Context) {
             }.awaitAll().toMap()
         }
         val locales = ids.chunked(500).flatMap { dao.musicSongs(it) }.associateBy { it.id }
-        fun suArte(m: MusicListen) = nueva(m)?.caratula ?: canciones[m.songId]?.optString("caratula")?.ifBlank { null } ?: locales[m.songId]?.caratula ?: mia(m)?.caratula
+        fun suArte(m: MusicListen) = hoy[m.songId] ?: nueva(m)?.caratula ?: canciones[m.songId]?.optString("caratula")?.ifBlank { null } ?: locales[m.songId]?.caratula ?: mia(m)?.caratula
         // Lo que sigue sin carátula (Spotify, o canciones que ya no tienen ese id): por disco, empezando por lo más escuchado
         val porDisco = escuchas.filter { en(it.at) && it.album.isNotBlank() && suArte(it) == null }
             .groupingBy { it.artista to it.album }.eachCount().entries.sortedByDescending { it.value }

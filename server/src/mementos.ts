@@ -11,9 +11,9 @@ import { claveCancion, claveEnDisco } from "./casar.js";
 
 const DIA = 86_400_000;
 
-async function guardado<T>(clave: string, caduca: number, pedir: () => Promise<T>): Promise<T | undefined> {
+async function guardado<T>(clave: string, caduca: number | ((v: T) => number), pedir: () => Promise<T>): Promise<T | undefined> {
   const f = db.prepare("SELECT json, at FROM extra WHERE clave = ?").get(clave) as { json: string; at: number } | undefined;
-  if (f && Date.now() - f.at < caduca) return JSON.parse(f.json) as T;
+  if (f && Date.now() - f.at < (typeof caduca === "number" ? caduca : caduca(JSON.parse(f.json) as T))) return JSON.parse(f.json) as T;
   try {
     const v = await pedir();
     db.prepare("INSERT INTO extra (clave, json, at) VALUES (?,?,?) ON CONFLICT(clave) DO UPDATE SET json = excluded.json, at = excluded.at").run(clave, JSON.stringify(v), Date.now());
@@ -53,7 +53,9 @@ async function cancion(id: string): Promise<Cancion | undefined> {
 interface Disco { caratula: string; genero: string }
 const llano = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
 async function disco(artista: string, album: string, hayMusica: boolean, apple: { quedan: number }, nuevas = { quedan: Infinity }, plazo = Infinity): Promise<Disco | undefined> {
-  return guardado(`sp-disco:${artista}|${album}`.slice(0, 300), 90 * DIA, async () => {
+  // Las carátulas del servidor de música cambian de dirección si se reorganiza: se vuelven a mirar a diario. Las de Apple, no.
+  const vida = (d: Disco) => (d.caratula.startsWith("/api/musica/") ? DIA : 90 * DIA);
+  return guardado(`sp-disco:${artista}|${album}`.slice(0, 300), vida, async () => {
     if (Date.now() > plazo || nuevas.quedan-- <= 0) throw new Error("Otro día");
     if (hayMusica) {
       try {
@@ -122,6 +124,9 @@ function enBiblioteca(mapa: Map<string, Cancion[]>, artista: string, titulo: str
   return l?.find((c) => c.caratula && llano(c.album) === llano(album)) ?? l?.find((c) => c.caratula);
 }
 
+/** La carátula que cada canción tiene ahora en el servidor de música. Manda sobre cualquiera guardada de antes. */
+const actuales = (mios: Map<string, Cancion[]>) => new Map([...mios.values()].flat().map((c) => [c.id, c.caratula]));
+
 /**
  * Navidrome puede cambiar el identificador de una canción (al reorganizar la biblioteca). Lo apuntado con el antiguo, y lo guardado
  * sobre él, ya no vale: se busca la misma canción por artista y título. `undefined` = el identificador sigue valiendo.
@@ -162,9 +167,11 @@ export async function caratulas(escuchas: { id: string; artista: string; album: 
   const apple = { quedan: 6 };
   let fallos = 0;
   const mios = hayMusica && unicas.length ? await biblioteca() : new Map<string, Cancion[]>();
-  const cambiada = relevo(mios);
+  const cambiada = relevo(mios), hoy = actuales(mios);
   await store.pool(unicas, 4, async (m) => {
     const mia = m.titulo ? (m.id.startsWith("sp:") ? enBiblioteca(mios, m.artista, m.titulo, m.album) : cambiada({ ...m, titulo: m.titulo })) : undefined;
+    const suya = hoy.get(m.id);
+    if (suya) { salida.set(m.id, `/api/musica/rest/getCoverArt?id=${encodeURIComponent(suya)}&size=300`); return; }
     if (mia) { salida.set(m.id, `/api/musica/rest/getCoverArt?id=${encodeURIComponent(mia.caratula)}&size=300`); return; }
     if (m.id.startsWith("sp:")) {
       const d = m.album ? await disco(m.artista, m.album, hayMusica, apple) : undefined;
@@ -233,7 +240,7 @@ export async function datos(desde: number, hasta: number) {
     if (!halladas.has(k)) halladas.set(k, enBiblioteca(mios, m.artist, m.title, m.album));
     return halladas.get(k);
   };
-  const cambiada = relevo(mios);
+  const cambiada = relevo(mios), hoy = actuales(mios);
   const nueva = (m: (typeof escuchas)[number]) => cambiada({ id: m.id, artista: m.artist, titulo: m.title, album: m.album });
   const ids = [...new Set(escuchas.filter((m) => en(m.at) && !m.id.startsWith("sp:") && !nueva(m)).map((m) => m.id).reverse())];
   const canciones = new Map<string, Cancion>();
@@ -246,7 +253,7 @@ export async function datos(desde: number, hasta: number) {
     });
   }
   // Con su id o, si ya no vale (o es de Spotify o del móvil), la misma canción de la biblioteca
-  const suArte = (m: (typeof escuchas)[number]) => nueva(m)?.caratula || canciones.get(m.id)?.caratula || mia(m)?.caratula || "";
+  const suArte = (m: (typeof escuchas)[number]) => hoy.get(m.id) || nueva(m)?.caratula || canciones.get(m.id)?.caratula || mia(m)?.caratula || "";
   const portada = (arte: string) => `/api/musica/rest/getCoverArt?id=${encodeURIComponent(arte)}&size=400`;
   const veces = new Map<string, { artista: string; album: string; n: number }>();
   for (const m of escuchas) if (m.album && en(m.at) && !suArte(m)) {
