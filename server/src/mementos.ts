@@ -74,6 +74,24 @@ async function disco(artista: string, album: string, hayMusica: boolean, apple: 
   });
 }
 
+/** Apple solo admite unas 20 consultas por minuto: lo que falta se completa por detrás y sale la próxima vez que se abra. */
+const pendientes = new Map<string, { artista: string; album: string }>();
+let rellenando = false;
+async function rellenar(hayMusica: boolean) {
+  if (rellenando) return;
+  rellenando = true;
+  let fallos = 0;
+  for (const [k, v] of pendientes) {
+    pendientes.delete(k);
+    const apple = { quedan: 1 };
+    const d = await disco(v.artista, v.album, hayMusica, apple).catch(() => undefined);
+    fallos = d ? 0 : fallos + 1;
+    if (fallos >= 5) break; // Apple o la red no responden: otro día
+    if (apple.quedan < 1) await new Promise((ok) => setTimeout(ok, 3_500).unref());
+  }
+  rellenando = false;
+}
+
 /** Todas las canciones de la biblioteca, por artista y título, para reconocer lo escuchado en Spotify. Se relee cada 6 h. */
 let indice: { at: number; de: string; mapa: Map<string, Cancion[]> } | null = null;
 async function biblioteca(): Promise<Map<string, Cancion[]>> {
@@ -231,6 +249,8 @@ export async function datos(desde: number, hasta: number) {
     const d = await disco(v.artista, v.album, hayMusica, apple, nuevas, plazo);
     if (d) discos.set(k, d);
   });
+  for (const [k, v] of veces) if (!discos.has(k)) pendientes.set(k, v);
+  void rellenar(hayMusica);
   const musicaLista = escuchas.map((m) => {
     const c = canciones.get(m.id) ?? mia(m);
     const d = discos.get(`${m.artist}|${m.album}`);

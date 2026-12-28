@@ -420,3 +420,7 @@ Dos entregas por versión, con el mismo número:
 - TMDB exige su logo además del aviso (FAQ de developer.themoviedb.org): pendiente del fichero.
 - **Diario con historial grande**: de `musica` solo viaja el periodo y el año anterior; lo antiguo, resumido en `artistas`. La app pasa los datos a la página como fichero (`datos.mementos`), nunca en `evaluateJavascript`, y las carátulas tienen plazo de espera (lo que no llegue, otro día).
 - Logo de TMDB («blue square 1»): `res/drawable/tmdb.xml` y `web/public/tmdb.svg`.
+
+## Carátulas de lo de Spotify (28-dic, en `main` sin versión)
+- Diagnóstico en el servidor de Daniel: Navidrome 638/638 con carátula; Spotify 398 de 2325 sin ella. Causas: el cruce no quitaba «(2011 Remix)» ni el «The» del artista, y Apple solo se consultaba 18 discos por apertura. Ahora lo pendiente se completa por detrás (una consulta cada 3,5 s), en servidor y app.
+- Las reglas de cruce están en tres sitios: `server/src/casar.ts`, `web/src/mementos/buscarCancion.ts`, `data/Casar.kt`.

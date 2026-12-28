@@ -30,7 +30,7 @@ Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - App gratis y sin anuncios (condición de TMDB).
 
 ## Pedido el 28-dic (tras la 1.0.1)
-- [ ] Siguen faltando carátulas, incluso de lo escuchado desde Navidrome. Causa sin saber: esperando la salida del diagnóstico que Daniel ejecuta en su servidor.
+- [x] Carátulas: lo de Navidrome las tiene todas (diagnóstico 28-dic: 638/638); faltaban en lo de Spotify. Se casa «(2011 Remix)» y «The Jackson 5», y lo que no está en la biblioteca se completa por detrás con Apple (hecho en `main`; probar en la próxima versión).
 - [x] Vídeo para compartir: las tarjetas cortaban títulos o se salían (hecho en `main`, sale en la próxima versión).
 - [x] Agenda y álbum: tocar canción o episodio lo pone a sonar y abre el reproductor; serie, peli o libro, su ficha (hecho en `main`; falta probarlo en el móvil).
 - [x] Web en pantalla estrecha: la carátula tapaba la X del reproductor (hecho en `main`).

@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -23,7 +24,38 @@ class MementosDatos(private val ctx: Context) {
     private val PLAZO_MUSICA = 8_000L
     private val app get() = ctx.app
     private val fichero get() = File(ctx.filesDir, "mementos-extra.json")
-    private val guardado: JSONObject by lazy { runCatching { JSONObject(fichero.readText()) }.getOrDefault(JSONObject()) }
+    /** Lo ya consultado, común a todas las pantallas: la búsqueda por detrás sigue aunque se salga de Mementos. */
+    private val guardado: JSONObject by lazy { synchronized(Companion) { comun ?: runCatching { JSONObject(fichero.readText()) }.getOrDefault(JSONObject()).also { comun = it } } }
+
+    private companion object {
+        var comun: JSONObject? = null
+        val rellenando = java.util.concurrent.atomic.AtomicBoolean(false)
+    }
+
+    private fun guardar() = synchronized(guardado) { runCatching { fichero.writeText(guardado.toString()) } }
+
+    /** Apple solo admite unas 20 consultas por minuto: lo que falta se completa por detrás y sale la próxima vez que se abra. */
+    private fun rellenar(faltan: List<Pair<String, String>>) {
+        if (faltan.isEmpty() || !rellenando.compareAndSet(false, true)) return
+        app.ambito.launch(Dispatchers.IO) {
+            var fallos = 0
+            var consultas = 0
+            try {
+                for ((artista, album) in faltan) {
+                    val apple = java.util.concurrent.atomic.AtomicInteger(1)
+                    fallos = if (disco(artista, album, apple) == null) fallos + 1 else 0
+                    if (fallos >= 5) break // Apple o la red no responden: otro día
+                    if (apple.get() < 1) {
+                        if (++consultas % 10 == 0) guardar()
+                        kotlinx.coroutines.delay(3_500)
+                    }
+                }
+            } finally {
+                guardar()
+                rellenando.set(false)
+            }
+        }
+    }
 
     private suspend fun extra(clave: String, pedir: suspend () -> JSONObject): JSONObject? {
         synchronized(guardado) { guardado.optJSONObject(clave) }?.let { if (System.currentTimeMillis() - it.optLong("_en") < 30L * 86_400_000) return it }
@@ -224,6 +256,7 @@ class MementosDatos(private val ctx: Context) {
         val discos = coroutineScope {
             porDisco.map { (k, _) -> async { permiso.withPermit { k to disco(k.first, k.second, apple, nuevas, plazo) } } }.awaitAll().toMap()
         }
+        rellenar(porDisco.map { it.key }.filter { discos[it] == null })
         val direcciones = HashMap<String, String?>()
         fun direccion(arte: String?) = if (arte == null) null else direcciones.getOrPut(arte) { app.musica.caratula(arte, 400) }
         fun portada(m: MusicListen): String? = direccion(suArte(m))
