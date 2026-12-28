@@ -3,7 +3,7 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 1.0.0 generada el 28-dic-2026, **sin probar en móvil ni coche** (lista en el PDF de comprobaciones).
+- 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Falta borrar a mano la Release y etiqueta `v1.0.0` antiguas y relanzar GitHub, probar los arreglos y Android Auto.
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
