@@ -28,3 +28,8 @@ Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - [ ] Vídeo de los servicios en primer plano (guion en `tienda/google-play.md`), lo graba Daniel.
 - [ ] Daniel en Play Console: cuenta verificada (personal nueva: 12 personas 14 días), subir el `.aab` eligiendo **su clave de firma actual**, declaraciones y activar Android Auto.
 - App gratis y sin anuncios (condición de TMDB).
+
+## Pedido el 28-dic (tras la 1.0.1)
+- [ ] Siguen faltando carátulas, incluso de lo escuchado desde Navidrome.
+- [ ] Vídeo para compartir: las tarjetas de canciones cortan títulos o se salen.
+- [ ] Agenda: pulsar una canción o pódcast abre el reproductor con ella; serie o peli, su ficha.
