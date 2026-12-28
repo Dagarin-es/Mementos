@@ -9,7 +9,7 @@ export const CLASES: { id: Clase; nombre: string; uno: string }[] = [
 ];
 /** Adónde lleva «Abrir ficha». */
 export interface Destino { tipo: "episodio" | "podcast" | "ficha"; id: number; clase: Clase }
-export interface Sonada { titulo: string; artista: string; caratula: string | null; veces: number; spotify?: boolean }
+export interface Sonada { id: string; titulo: string; artista: string; caratula: string | null; veces: number; spotify?: boolean }
 export interface Entrada {
   clave: string; clase: Clase; titulo: string; detalle: string; imagen: string | null;
   /** Momento, para ordenar el día. */
@@ -72,7 +72,7 @@ export function diasDe(datos: Datos, desde: number, hasta: number): Dias {
     for (const m of l) {
       const deSpotify = !!m.id?.startsWith("sp:");
       const k = `${m.titulo}|${m.artista}`, v = canciones.get(k);
-      if (v) { v.veces++; v.caratula ??= m.caratula; if (deSpotify) v.spotify = true; } else canciones.set(k, { titulo: m.titulo, artista: m.artista, caratula: m.caratula, veces: 1, spotify: deSpotify });
+      if (v) { v.veces++; v.caratula ??= m.caratula; if (deSpotify) v.spotify = true; else if (!v.id || v.id.startsWith("sp:")) v.id = m.id ?? ""; } else canciones.set(k, { id: m.id ?? "", titulo: m.titulo, artista: m.artista, caratula: m.caratula, veces: 1, spotify: deSpotify });
       artistas.set(m.artista, (artistas.get(m.artista) ?? 0) + 1);
     }
     const lista = [...canciones.values()].sort((a, b) => b.veces - a.veces);

@@ -30,6 +30,7 @@ Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - App gratis y sin anuncios (condición de TMDB).
 
 ## Pedido el 28-dic (tras la 1.0.1)
-- [ ] Siguen faltando carátulas, incluso de lo escuchado desde Navidrome.
-- [ ] Vídeo para compartir: las tarjetas de canciones cortan títulos o se salen.
-- [ ] Agenda: pulsar una canción o pódcast abre el reproductor con ella; serie o peli, su ficha.
+- [ ] Siguen faltando carátulas, incluso de lo escuchado desde Navidrome. Causa sin saber: esperando la salida del diagnóstico que Daniel ejecuta en su servidor.
+- [x] Vídeo para compartir: las tarjetas cortaban títulos o se salían (hecho en `main`, sale en la próxima versión).
+- [x] Agenda y álbum: tocar canción o episodio lo pone a sonar y abre el reproductor; serie, peli o libro, su ficha (hecho en `main`; falta probarlo en el móvil).
+- [x] Web en pantalla estrecha: la carátula tapaba la X del reproductor (hecho en `main`).

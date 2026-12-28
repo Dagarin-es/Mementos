@@ -41,7 +41,7 @@ function Estado<T>({ c, reintentar, children }: { c: Carga<T>; reintentar?: () =
 // ───────── Lectura de la API Subsonic ─────────
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
-const cancion = (o: any): Cancion => ({
+export const cancion = (o: any): Cancion => ({
   id: String(o.id), titulo: o.title ?? "", artista: o.artist ?? "", album: o.album ?? "", albumId: o.albumId ?? null,
   pista: num(o.track), anio: num(o.year), segundos: num(o.duration), caratula: o.coverArt ?? String(o.id),
 });

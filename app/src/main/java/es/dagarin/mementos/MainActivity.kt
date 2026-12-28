@@ -213,7 +213,8 @@ private fun Root() {
                         onBuscar = { nav.navigate("buscar?ambito=" + when (s) { Seccion.SERIES -> "tv"; Seccion.LIBROS -> "book"; else -> "movie" }) }, abrirId = es.dagarin.mementos.ui.PeticionDiario.id.also { es.dagarin.mementos.ui.PeticionDiario.id = 0L })
                     else if (s == Seccion.MEMENTOS) es.dagarin.mementos.ui.MementosScreen(abrirAjustes, onAbrir = { tipo, id, clase ->
                         when (tipo) {
-                            "episodio" -> abrirVista(id, listOf(id), false)
+                            "episodio" -> { app.player.playAhora(id); abrirPlayer() }
+                            "reproductor" -> abrirPlayer()
                             "podcast" -> nav.navigate("podcast/$id")
                             else -> {
                                 es.dagarin.mementos.ui.PeticionDiario.id = id

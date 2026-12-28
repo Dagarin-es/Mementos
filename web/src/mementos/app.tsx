@@ -9,7 +9,7 @@ import type { CancionV, PuertoVideo } from "./VideoPanel";
 declare global {
   interface Window {
     Mementos: { pedir(id: number, desde: string, hasta: string): void; compartir(png: string): void; icono(): string; oscuro(): boolean; nombre(): string; imagen(url: string): string;
-      guardarNota(dia: string, texto: string): void; abrir(tipo: string, id: string, clase: string): void; atras(si: boolean): void;
+      guardarNota(dia: string, texto: string): void; abrir(tipo: string, id: string, clase: string): void; atras(si: boolean): void; sonar(id: string, titulo: string, artista: string): void;
       hayMusica(): boolean; buscar(id: number, q: string): void; videoInicio(): void; videoTrozo(b64: string): boolean; videoFin(accion: string): string; historia(abierta: boolean): void };
     mementosAtras(): void;
     mementosBusqueda(id: number, canciones: CancionV[] | null): void;
@@ -57,6 +57,7 @@ document.documentElement.classList.toggle("dark", window.Mementos.oscuro());
 const diario: PuertoDiario = {
   guardarNota: (dia, texto) => window.Mementos.guardarNota(dia, texto),
   abrir: (d) => window.Mementos.abrir(d.tipo, String(d.id), d.clase),
+  sonar: (c) => window.Mementos.sonar(c.id, c.titulo, c.artista),
   hondo: (si) => window.Mementos.atras(si),
 };
 createRoot(document.getElementById("root")!).render(

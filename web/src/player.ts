@@ -139,6 +139,28 @@ export function playKeeping(ep: Episode, lista: Episode[] = [], desde?: number) 
 /** Lo que se avisa al usuario (lo pone la aplicación). */
 let avisar: (t: string) => void = () => {};
 export const alAvisar = (f: (t: string) => void) => { avisar = f; };
+export { avisar };
+/** Pide abrir el reproductor grande (lo atiende PlayerBar). */
+export const abrirReproductor = () => { window.dispatchEvent(new Event("mementos-reproductor")); };
+/** Suena ya (desde el diario), sin perder ninguna cola: lo que sonaba pasa al final de la suya. */
+export function sonarAhora(ep: Episode) {
+  const cur = state.episode;
+  if (cur?.id === ep.id) return void audio.play().catch(() => {});
+  if (cur) { save(true); audio.pause(); }
+  // De canción a episodio: la cola de música queda guardada y se trae la de pódcast
+  if (cur && cur.id < 0 && ep.id > 0) {
+    return void api.cola({ at: 0, items: [] }).then((r) => r.episodios, () => [] as Episode[])
+      .then((eps) => load([ep, ...eps.filter((e) => e.id !== ep.id)], 0, ep.podcast_title ?? "", ep.podcast_image ?? null, true));
+  }
+  if (cur && cur.id > 0 && ep.id < 0) {
+    let g: Cancion[] = [];
+    try { const m = JSON.parse(localStorage.getItem(CLAVE_MUSICA) ?? "null"); g = m?.cola.slice(m.indice) ?? []; } catch { /* sin almacenamiento */ }
+    const resto = g.map(cancionAEpisodio).filter((e) => e.id !== ep.id);
+    set({ shuffle: false });
+    return void load([ep, ...resto], 0, "", null, true);
+  }
+  playQueue(ep, [ep]);
+}
 
 /**
  * Habiendo algo cargado, tocar un episodio nunca sustituye la cola: si ya está, se salta a él; si no y suena algo, se añade

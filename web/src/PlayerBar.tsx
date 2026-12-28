@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { duracion } from "./api";
 import * as P from "./player";
 import { Cover } from "./ui";
@@ -20,6 +20,11 @@ export function PlayerBar() {
   const [info, setInfo] = useState(false);
   const [nota, setNota] = useState(false);
   const ro = useReordenar((a, b) => P.moveQueueTo(a, b));
+  useEffect(() => {
+    const abrir = () => setOpen(true);
+    window.addEventListener("mementos-reproductor", abrir);
+    return () => window.removeEventListener("mementos-reproductor", abrir);
+  }, []);
   // El botón de subtítulos abre el panel del reproductor y baja hasta ellos
   const irASubtitulos = () => {
     setOpen(true);

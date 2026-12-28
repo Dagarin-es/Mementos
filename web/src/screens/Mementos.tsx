@@ -4,7 +4,9 @@ import type { PuertoVideo } from "../mementos/VideoPanel";
 import { PantallaMementos, acentoDeIcono } from "../mementos/Pantalla";
 import { useTema } from "../theme";
 import type { PuertoDiario } from "../mementos/Diario";
-import { abrirVistaPrevia } from "../VistaPrevia";
+import { abrirReproductor, avisar, cancionAEpisodio, sonarAhora } from "../player";
+import { enTuBiblioteca } from "../mementos/buscarCancion";
+import { cancion } from "./Music";
 
 /** Comparte la imagen si el navegador sabe; si no, la descarga. */
 async function compartir(png: string) {
@@ -66,13 +68,23 @@ export function Mementos({ user }: { user: string }) {
   const diario = useMemo<PuertoDiario>(() => ({
     guardarNota: (dia, texto) => { void api.ponerNota(dia, texto).catch(() => {}); },
     abrir: (d) => {
-      if (d.tipo === "episodio") void api.episodio(d.id).then((e) => abrirVistaPrevia(e)).catch(() => {});
+      if (d.tipo === "episodio") void api.episodio(d.id).then((e) => { sonarAhora(e); abrirReproductor(); }).catch(() => {});
       else if (d.tipo === "podcast") location.hash = `#/podcast/${d.id}`;
       else {
         try { sessionStorage.setItem("abrirDiario", String(d.id)); } catch { /* sin almacenamiento */ }
         location.hash = d.clase === "s" ? "#/series" : d.clase === "l" ? "#/libros" : "#/peliculas";
       }
     },
-  }), []);
+    sonar: (c) => {
+      void (async () => {
+        // Lo de Spotify se busca por título y artista en tu música
+        const id = c.id && !c.id.startsWith("sp:") ? c.id : (await enTuBiblioteca(c, video.buscar))?.id;
+        const s = id ? ((await api.sub("getSong", { id })) as any).song : null;
+        if (!s) throw new Error("no está");
+        sonarAhora(cancionAEpisodio(cancion(s)));
+        abrirReproductor();
+      })().catch(() => avisar(`«${c.titulo}» no está en tu música`));
+    },
+  }), [video]);
   return <PantallaMementos diario={diario} fuente={api.mementos} acento={acentoDeIcono(tema.icono)} compartir={compartir} nombre={user} traer={traer} video={video} />;
 }

@@ -262,6 +262,12 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         it.play()
     }
 
+    /** Suena ya (desde el diario): se pausa lo que haya para que pase al final de su cola, sin perder su punto. */
+    fun playAhora(id: Long) {
+        withController { if (it.currentMediaItem?.mediaId != episodeMediaId(id)) it.pause() }
+        playEpisode(id)
+    }
+
     /**
      * Empieza [id] con [ids] como cola, en ese orden (p. ej. Novedades tal como se ven): al terminar suena el siguiente
      * de esa lista. Con un solo episodio, sigue la cola normal del podcast.

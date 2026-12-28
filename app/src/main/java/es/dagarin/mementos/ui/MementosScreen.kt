@@ -21,6 +21,9 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
+import es.dagarin.mementos.data.claveCancion
+import es.dagarin.mementos.playback.toMediaItem
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
@@ -93,6 +96,25 @@ private class Puente(private val ctx: Context, private val web: WebView, private
     }
     /** «Abrir ficha»: un episodio, un podcast o una ficha de series, películas o libros. */
     @JavascriptInterface fun abrir(tipo: String, id: String, clase: String) { id.toLongOrNull()?.let { n -> web.post { alAbrir(tipo, n, clase) } } }
+    /** Una canción del diario: suena y se abre el reproductor. Lo de Spotify (o un id que ya no vale) se busca por título y artista. */
+    @JavascriptInterface fun sonar(id: String, titulo: String, artista: String) {
+        scope.launch {
+            val musica = ctx.app.musica
+            val cancion = runCatching {
+                val propia = id.removePrefix("nd:").takeIf { it.isNotBlank() && !it.startsWith("sp:") }
+                propia?.let { runCatching { musica.cancionPorId(it) }.getOrNull() } ?: run {
+                    val halladas = musica.buscar(titulo).canciones
+                    val clave = claveCancion(titulo, artista, "")
+                    halladas.firstOrNull { claveCancion(it.titulo, it.artista, "") == clave }
+                }
+            }.getOrNull()
+            if (cancion == null) Toast.makeText(ctx, "«$titulo» no está en tu música", Toast.LENGTH_SHORT).show()
+            else {
+                ctx.app.player.songsNow(listOf(cancion.toMediaItem(musica)))
+                alAbrir("reproductor", 0L, "")
+            }
+        }
+    }
     /** Hay algo abierto en el diario: «atrás» lo cierra. */
     @JavascriptInterface fun atras(si: Boolean) { web.post { alAtras(si) } }
 

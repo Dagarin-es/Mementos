@@ -3,13 +3,16 @@
 import { Baul } from "./Baul";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Datos } from "./calculo";
-import { CLASES, cifrasMes, diasDe, minutos, type Clase, type Destino, type Dias, type Entrada, limitarNota, NOTA_MAX } from "./diario";
+import { CLASES, cifrasMes, diasDe, minutos, type Clase, type Destino, type Dias, type Entrada, type Sonada, limitarNota, NOTA_MAX } from "./diario";
 import type { Fuente } from "./Pantalla";
 import "./diario.css";
 
 export interface PuertoDiario {
   guardarNota(dia: string, texto: string): void;
+  /** Un episodio suena y abre el reproductor; una serie, película, libro o pódcast abre su ficha. */
   abrir(destino: Destino): void;
+  /** Pone a sonar una canción del diario y abre el reproductor. */
+  sonar(cancion: { id: string; titulo: string; artista: string }): void;
   /** Hay algo abierto encima (el mes o una ficha): el «atrás» del móvil tiene que cerrarlo. */
   hondo?(si: boolean): void;
 }
@@ -139,7 +142,7 @@ function Nota({ dia, texto, guardarNota, corcho }: { dia: string; texto: string;
   );
 }
 
-function Ficha({ e, cerrar, abrir }: { e: Entrada; cerrar: () => void; abrir: (d: Destino) => void }) {
+function Ficha({ e, cerrar, abrir, sonar }: { e: Entrada; cerrar: () => void; abrir: (d: Destino) => void; sonar: (c: Sonada) => void }) {
   return (
     <div className="md-velo" onClick={cerrar}>
       <div className="md-ficha" role="dialog" aria-label={e.titulo} onClick={(x) => x.stopPropagation()}>
@@ -157,7 +160,7 @@ function Ficha({ e, cerrar, abrir }: { e: Entrada; cerrar: () => void; abrir: (d
         {e.canciones && (
           <ul className="md-canciones">
             {e.canciones.map((c) => (
-              <li key={`${c.titulo}|${c.artista}`}><Caratula clase="m" src={c.caratula} /><span><b>{c.titulo}</b><small>{c.artista}{c.spotify && <i className="md-sp">Spotify</i>}</small></span>{c.veces > 1 && <em>×{c.veces}</em>}</li>
+              <li key={`${c.titulo}|${c.artista}`}><button type="button" onClick={() => sonar(c)} aria-label={`Escuchar ${c.titulo}`}><Caratula clase="m" src={c.caratula} /><span><b>{c.titulo}</b><small>{c.artista}{c.spotify && <i className="md-sp">Spotify</i>}</small></span>{c.veces > 1 && <em>×{c.veces}</em>}</button></li>
             ))}
           </ul>
         )}
@@ -254,7 +257,13 @@ export function Diario({ fuente, puerto, vista, verAlbum, botonArriba }: {
   if (error) return <div className="md"><p className="md-vacio">{error}</p></div>;
   if (!datos) return <div className="md md-cargando"><p className="md-vacio" role="status">Abriendo el diario…</p><div className="m-espera"><Baul /></div></div>;
 
-  const ficha = abierta && <Ficha e={abierta} cerrar={() => setAbierta(null)} abrir={(d) => { setAbierta(null); puerto.abrir(d); }} />;
+  const ficha = abierta && <Ficha e={abierta} cerrar={() => setAbierta(null)} abrir={(d) => { setAbierta(null); puerto.abrir(d); }} sonar={(c) => { setAbierta(null); puerto.sonar(c); }} />;
+  // Tocar una entrada va directo a lo suyo; solo se enseña el detalle si hay varias canciones que elegir o no hay a dónde ir
+  const tocar = (e: Entrada) => {
+    if (e.canciones?.length === 1) puerto.sonar(e.canciones[0]);
+    else if (!e.canciones && e.destino) puerto.abrir(e.destino);
+    else setAbierta(e);
+  };
   const mas = masAtras && <button type="button" className="md-mas" onClick={() => setAlcance(alcance + 1)}>Ver meses anteriores</button>;
 
   if (mes) {
@@ -324,7 +333,7 @@ export function Diario({ fuente, puerto, vista, verAlbum, botonArriba }: {
             </header>
             {notas[d] && <button type="button" className="md-apunte" onClick={() => { irA(d); verAlbum(); }}>{notas[d]}</button>}
             {items.map((e) => (
-              <button key={e.clave} type="button" className="md-fila" onClick={() => setAbierta(e)}>
+              <button key={e.clave} type="button" className="md-fila" onClick={() => tocar(e)}>
                 <Caratula e={e} clase={e.clase} />
                 <span className="md-fila-txt"><strong>{e.titulo}</strong><small>{e.detalle}</small></span>
                 <span className="md-fila-fin"><i className={`md-c-${e.clase}`}><Dibujo c={e.clase} t={18} /></i>{e.hora}</span>
@@ -367,7 +376,7 @@ export function Diario({ fuente, puerto, vista, verAlbum, botonArriba }: {
           </div>
           <div className="md-polas" key={`${actual}-${vuelta}`}>
             {items.map((e, j) => (
-              <button key={e.clave} type="button" className="md-pola" style={{ "--r": `${GIROS[j % 4]}deg`, animationDelay: `${Math.min(j, 8) * 0.16}s` } as CSSProperties} onClick={() => setAbierta(e)}>
+              <button key={e.clave} type="button" className="md-pola" style={{ "--r": `${GIROS[j % 4]}deg`, animationDelay: `${Math.min(j, 8) * 0.16}s` } as CSSProperties} onClick={() => tocar(e)}>
                 {corcho ? <Chincheta color={CHINCHETAS[j % 4]} giro={INCLINACIONES[j % 7]} /> : <span className="md-cinta" aria-hidden="true" />}
                 <Caratula e={e} clase={e.clase} />
                 <span className="md-pie">{e.titulo}</span>
