@@ -11,7 +11,6 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 - [ ] Comprobar la 1.0.0 en móvil y coche.
 - [ ] Logo oficial de TMDB en Ajustes (el aviso ya está): la sesión no puede descargarlo; que Daniel adjunte el fichero.
-- [ ] Publicar la política de privacidad (`landing/privacidad/index.html`) en dagalab.es/mementos/privacidad/ cuando Daniel dé el visto bueno (la app ya enlaza ahí).
 
 ## Aparcado / descartado
 - Descartado el 26-dic-2026 todo lo que estaba «sin fecha»: estadísticas unidas con el origen de cada escucha, minirreproductor web en ventana propia y «Tu año en Mementos». No volver a proponerlo.

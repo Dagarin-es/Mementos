@@ -400,7 +400,10 @@ Dos entregas por versión, con el mismo número:
 - Publicado en `dagalab.es/mementos/manual/Mementos-Manual.pdf` (lo copia `migrar.py` de dagalab) y enlazado desde la página.
 - Correo de soporte y contacto: **mementos@dagalab.es** (página y manual).
 
-## Android Auto: cambiar de tipo (Daniel, 28-dic-2026; pendiente de hacer)
+## Política de privacidad (28-dic-2026)
+- Fuente `landing/privacidad/index.html`; `migrar.py mementos` (dagalab) la publica en dagalab.es/mementos/privacidad/. La app y el pie de la página enlazan ahí. Si cambia a qué servicios se conecta la app, actualizarla.
+
+## Android Auto: cambiar de tipo (Daniel, 28-dic-2026; hecho en la 1.0.0)
 - En el coche, elegir algo del otro tipo (pódcast sonando música, o al revés) suena al momento y lo anterior guarda su punto. Dentro del mismo tipo, la regla de la cola no cambia. Solo en el coche: móvil, web y widget siguen como están.
 
 ## Hecho en la 1.0.0 (28-dic-2026)
