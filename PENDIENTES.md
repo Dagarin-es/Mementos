@@ -9,7 +9,9 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [ ] **Android Auto: pasar de música a pódcast con la música sonando no va** (Daniel, 28-dic): tiene que pararla antes. De pódcast a música sí va sin parar. Arreglo: que funcione igual en los dos sentidos. Causa sin mirar a fondo; falta saber si falla el botón de alternar o tocar en «Cola pódcast».
+- [ ] **Android Auto: pasar de música a pódcast con la música sonando** (Daniel, 28-dic). Con la música en pausa sí va. Dos cosas:
+  - El botón de alternar (micrófono) sale pero no hace nada. Causa sin encontrar leyendo el código: reproducirlo y apuntarlo en Diagnóstico.
+  - Elegir un pódcast no hace nada a la vista. Causa vista: es la regla actual (`onSetMediaItems`, `PlaybackService.kt`): sonando música, el episodio solo se añade a la cola de pódcast. Arreglo propuesto: en el coche, elegir algo del otro tipo suena al momento y la música se guarda en su punto (igual de pódcast a música); dentro del mismo tipo, como ahora.
 - [ ] **Tarjeta final del vídeo de Mementos: dirección nueva** (Daniel, 27-dic): donde pone «dagarin.es/mementos» debe poner **«dagalab.es/mementos»** (`web/src/mementos/video.ts`; después `npm run build:app -w web`). Vale para app y web.
 - [ ] **Fallo: lo que entra en Novedades tiene que entrar en la cola** (Daniel, 26-dic). Con esto **no quiere el interruptor «A la cola»**: sigue valiendo «todo lo de Novedades va a la cola». Diagnóstico de su móvil (26-dic 20:55): «Novedades 1, nuevas 0, en la cola había 1», o sea, dado por visto sin estar en la cola; causa sin confirmar. Arreglo: apuntar lo nuevo al actualizar los feeds; no darlo por hecho hasta comprobar que está en la cola (también tras restaurarla o recibir la de la web); en la web, sin necesidad de abrir Novedades; lo que él quite de la cola no vuelve; al instalar, meter una vez lo que ya esté en Novedades y falte.
 - [ ] **Carátula del episodio → su podcast** (Daniel, 26-dic): al pulsarla en el reproductor o en la vista del episodio. App y web.
