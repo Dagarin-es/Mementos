@@ -54,7 +54,8 @@ class MementosDatos(private val ctx: Context) {
     }
 
     /** Carátula y género de un disco escuchado en Spotify: primero el servidor de música y, si no está, Apple. */
-    private suspend fun disco(artista: String, album: String, apple: java.util.concurrent.atomic.AtomicInteger): JSONObject? = extra("sp-disco:$artista|$album") {
+    private suspend fun disco(artista: String, album: String, apple: java.util.concurrent.atomic.AtomicInteger, nuevas: java.util.concurrent.atomic.AtomicInteger? = null): JSONObject? = extra("sp-disco:$artista|$album") {
+        check(nuevas == null || nuevas.getAndDecrement() > 0) { "Otro día" }
         fun llano(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).filter { it in 'a'..'z' || it in '0'..'9' }
         if (app.ajustes.musica.configurado) {
             val a = runCatching { app.musica.disco(artista, album) { llano(it) } }.getOrNull()
@@ -97,7 +98,7 @@ class MementosDatos(private val ctx: Context) {
 
     /** La de la biblioteca que es esa canción: la del mismo disco si está; si no, cualquiera con carátula. */
     private fun enBiblioteca(mapa: Map<String, List<Cancion>>, m: MusicListen): Cancion? {
-        val l = mapa[Casar.clave(m.artista, m.titulo)] ?: return null
+        val l = mapa[Casar.clave(m.artista, m.titulo)] ?: (if (m.album.isBlank()) null else mapa[Casar.claveEnDisco(m.album, m.titulo)]) ?: return null
         return l.firstOrNull { it.caratula != null && it.album.equals(m.album, ignoreCase = true) } ?: l.firstOrNull { it.caratula != null }
     }
 
@@ -110,7 +111,8 @@ class MementosDatos(private val ctx: Context) {
         val fallos = java.util.concurrent.atomic.AtomicInteger(0)
         val mios = if (unicas.any { it.songId.startsWith("sp:") }) app.musica.bibliotecaPorTitulo() else emptyMap()
         val salida = coroutineScope {
-            unicas.take(200).map { m ->
+            // Lo de Spotify se cruza sin red: va todo. Lo demás pregunta al servidor de música, con tope
+            (unicas.filter { it.songId.startsWith("sp:") } + unicas.filter { !it.songId.startsWith("sp:") }.take(200)).map { m ->
                 async {
                     permiso.withPermit {
                         val id = m.songId
@@ -190,10 +192,12 @@ class MementosDatos(private val ctx: Context) {
         // Lo de Spotify: primero la canción en tu biblioteca; lo que no esté, por disco, empezando por lo más escuchado
         val mios = if (escuchas.any { en(it.at) && it.songId.startsWith("sp:") }) app.musica.bibliotecaPorTitulo() else emptyMap()
         val porDisco = escuchas.filter { en(it.at) && it.songId.startsWith("sp:") && it.album.isNotBlank() && enBiblioteca(mios, it) == null }
-            .groupingBy { it.artista to it.album }.eachCount().entries.sortedByDescending { it.value }.take(80)
+            .groupingBy { it.artista to it.album }.eachCount().entries.sortedByDescending { it.value }
         val apple = java.util.concurrent.atomic.AtomicInteger(18)
+        // Lo ya buscado sale de lo guardado; consultas nuevas, unas pocas cada vez para no hacer esperar
+        val nuevas = java.util.concurrent.atomic.AtomicInteger(80)
         val discos = coroutineScope {
-            porDisco.map { (k, _) -> async { permiso.withPermit { k to disco(k.first, k.second, apple) } } }.awaitAll().toMap()
+            porDisco.map { (k, _) -> async { permiso.withPermit { k to disco(k.first, k.second, apple, nuevas) } } }.awaitAll().toMap()
         }
         val canciones = coroutineScope {
             var fallos = 0

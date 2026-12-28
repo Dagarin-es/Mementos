@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { claveCancion } from "./casar.js";
+import { claveCancion, claveEnDisco } from "./casar.js";
 
 test("casa las canciones aunque Spotify añada coletillas", () => {
   assert.equal(claveCancion("Isaac Hayes", "Theme From Shaft - Remastered 2009"), claveCancion("Isaac Hayes", "Theme from Shaft"));
@@ -11,4 +11,8 @@ test("casa las canciones aunque Spotify añada coletillas", () => {
 test("no confunde títulos distintos", () => {
   assert.notEqual(claveCancion("Queen", "Play the Game"), claveCancion("Queen", "The Game"));
   assert.notEqual(claveCancion("A", "Uno - Dos"), claveCancion("A", "Uno"));
+});
+
+test("segunda oportunidad por disco y título", () => {
+  assert.equal(claveEnDisco("Shaft (Deluxe Edition)", "Theme From Shaft - Remastered 2009"), claveEnDisco("Shaft", "Theme from Shaft"));
 });

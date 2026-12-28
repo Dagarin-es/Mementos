@@ -12,6 +12,10 @@ class CasarTest {
         assertEquals(Casar.clave("Queen & David Bowie", "Under Pressure"), Casar.clave("Queen", "Under Pressure - Remastered"))
     }
 
+    @Test fun segundaOportunidadPorDisco() {
+        assertEquals(Casar.claveEnDisco("Shaft", "Theme from Shaft"), Casar.claveEnDisco("Shaft (Deluxe Edition)", "Theme From Shaft - Remastered 2009"))
+    }
+
     @Test fun noConfundeTitulosDistintos() {
         assertNotEquals(Casar.clave("Queen", "The Game"), Casar.clave("Queen", "Play the Game"))
         assertNotEquals(Casar.clave("A", "Uno"), Casar.clave("A", "Uno - Dos"))

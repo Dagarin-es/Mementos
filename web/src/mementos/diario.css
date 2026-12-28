@@ -139,3 +139,6 @@ html.dark .md-c-p { color: #2dd4bf; } html.dark .md-c-m { color: #a5b4fc; } html
 .md-pestanas nav button, .md .md-redondo, .md .md-flecha, .md .md-mas, .md .md-botones button, .md .md-dia header button, .md-tablero-btn { display: flex; align-items: center; justify-content: center; min-width: 0; }
 .md .md-mas { margin: 16px auto 4px; width: max-content; }
 .md .md-casilla { min-width: 0; }
+
+.md-sp { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid #1DB954; color: #1DB954; font-style: normal; font-size: 10px; line-height: 15px; vertical-align: 1px; }
+.md-cargando .m-espera { position: static; margin-top: 8px; }

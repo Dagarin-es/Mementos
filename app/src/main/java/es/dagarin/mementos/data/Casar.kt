@@ -10,4 +10,6 @@ object Casar {
     fun titulo(t: String) = llano(t.replace(PARENTESIS, "").replace(COLA, "")).ifEmpty { llano(t) }
     fun artista(a: String) = llano(a.split(SEPARA).first()).ifEmpty { llano(a) }
     fun clave(artista: String, titulo: String) = artista(artista) + "|" + titulo(titulo)
+    /** Segunda oportunidad: mismo disco y título. Spotify da el artista del disco («Various Artists» en recopilatorios). */
+    fun claveEnDisco(album: String, titulo: String) = "disco|" + titulo(album) + "|" + titulo(titulo)
 }

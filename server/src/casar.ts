@@ -6,3 +6,5 @@ const PARENTESIS = /\s*[([][^)\]]*\b(remaster(ed|izado)?|feat\.?|ft\.?|with|con|
 export const tituloLimpio = (t: string) => llano(t.replace(PARENTESIS, "").replace(COLA, "")) || llano(t);
 export const artistaPrincipal = (a: string) => llano(a.split(/\s+(?:feat\.?|ft\.?|featuring)\s+|[;,/&•]/i)[0]) || llano(a);
 export const claveCancion = (artista: string, titulo: string) => `${artistaPrincipal(artista)}|${tituloLimpio(titulo)}`;
+/** Segunda oportunidad: mismo disco y título. Spotify da el artista del disco («Various Artists» en recopilatorios). */
+export const claveEnDisco = (album: string, titulo: string) => `disco|${tituloLimpio(album)}|${tituloLimpio(titulo)}`;

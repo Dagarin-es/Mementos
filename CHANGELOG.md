@@ -22,6 +22,11 @@
 - La web ya no enseña restos de etiquetas al final de algunas notas.
 - El vídeo de Mementos termina con «dagalab.es/mementos».
 - Atribución de TMDB y enlace a la política de privacidad.
+- Widgets: la cola de pódcast y la de música vuelven a ser distintas.
+- Spotify: aparecen muchas más carátulas en el diario, y sus canciones van marcadas.
+- Vídeo: una canción escuchada en Spotify se busca en tu música.
+- El diario enseña la animación mientras carga.
+
 
 ## 0.39.0 — 2026-12-26
 

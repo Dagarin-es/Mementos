@@ -3,8 +3,9 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import { createPortal } from "react-dom";
 import { hacerVideo, type Hecho } from "./video";
 import { Baul } from "./Baul";
+import { enTuBiblioteca } from "./buscarCancion";
 
-export interface CancionV { id: string; titulo: string; artista: string; caratula: string | null; veces?: number }
+export interface CancionV { id: string; titulo: string; artista: string; caratula: string | null; veces?: number; audio?: string }
 export interface PuertoVideo {
   /** Hay música configurada en Mementos. */
   hayMusica: boolean;
@@ -28,6 +29,19 @@ export function VideoPanel({ puerto, hojas, titulo, periodo, acento, tinta, recu
   const [hecho, setHecho] = useState<(Hecho & { url: string }) | null>(null);
   const [nota, setNota] = useState("");
   const cancelado = useRef(false);
+  const pedida = useRef("");
+  // Lo apuntado desde Spotify no se puede reproducir tal cual: se busca la misma canción en tu música
+  const elegir = async (c: CancionV) => {
+    pedida.current = c.id;
+    setAvisado(false); setNota("");
+    if (!c.id.startsWith("sp:")) { setElegida(c); return; }
+    setElegida(null); setNota("Buscando en tu música…");
+    const mia = await enTuBiblioteca(c, puerto.buscar).catch(() => null);
+    if (pedida.current !== c.id) return;
+    setNota(mia === null ? `«${c.titulo}» no está en tu música: elige otra.` : "");
+    // Se conserva el id de la lista para que se vea marcada
+    if (mia) setElegida({ ...c, caratula: mia.caratula ?? c.caratula, audio: mia.id });
+  };
   useEffect(() => () => { cancelado.current = true; }, []);
   useEffect(() => () => { if (hecho) URL.revokeObjectURL(hecho.url); }, [hecho]);
   useEffect(() => {
@@ -42,7 +56,7 @@ export function VideoPanel({ puerto, hojas, titulo, periodo, acento, tinta, recu
     cancelado.current = false;
     setNota(""); setMarcha({ parte: 0, que: elegida ? "Trayendo la canción…" : "Preparando…" });
     try {
-      const cancion = elegida ? await puerto.audio(elegida.id).catch(() => { throw new Error("No se ha podido traer la canción del servidor de música."); }) : undefined;
+      const cancion = elegida ? await puerto.audio(elegida.audio ?? elegida.id).catch(() => { throw new Error("No se ha podido traer la canción del servidor de música."); }) : undefined;
       const r = await hacerVideo({ hojas: hojas.current, titulo, periodo, acento, cancion, traer, recuerdos, cancelado: () => cancelado.current, avance: (parte, que) => setMarcha({ parte, que }) });
       setHecho({ ...r, url: URL.createObjectURL(r.video) });
     } catch (e) {
@@ -82,14 +96,14 @@ export function VideoPanel({ puerto, hojas, titulo, periodo, acento, tinta, recu
           </>
         ) : (
           <>
-            <button type="button" className={`m-silencio${elegida ? "" : " is-on"}`} aria-pressed={!elegida} onClick={() => { setElegida(null); setAvisado(false); }}>🔇 Sin sonido</button>
+            <button type="button" className={`m-silencio${elegida ? "" : " is-on"}`} aria-pressed={!elegida} onClick={() => { pedida.current = ""; setElegida(null); setAvisado(false); setNota(""); }}>🔇 Sin sonido</button>
             {puerto.hayMusica ? (
               <>
                 <input type="search" className="m-busca" placeholder="Buscar otra canción en tu música" value={q} onChange={(e) => setQ(e.target.value)} />
                 <p className="m-aviso">{halladas ? (halladas.length ? "Resultados" : "No encuentro esa canción.") : escuchadas.length ? "Lo que más has escuchado en este periodo" : "En este periodo no hay canciones apuntadas: búscala arriba."}</p>
                 <div className="m-canciones">
                   {lista.map((c) => (
-                    <button key={c.id} type="button" className={elegida?.id === c.id ? "is-on" : ""} aria-pressed={elegida?.id === c.id} onClick={() => { setElegida(c); setAvisado(false); }}>
+                    <button key={c.id} type="button" className={elegida?.id === c.id ? "is-on" : ""} aria-pressed={elegida?.id === c.id} onClick={() => void elegir(c)}>
                       <span className="m-tapa">{c.caratula && <img src={c.caratula} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />}♪</span>
                       <b>{c.titulo}</b><small>{c.artista}{c.veces && c.veces > 1 ? ` · ${c.veces} veces` : ""}</small>
                     </button>

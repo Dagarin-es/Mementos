@@ -9,7 +9,7 @@ export const CLASES: { id: Clase; nombre: string; uno: string }[] = [
 ];
 /** Adónde lleva «Abrir ficha». */
 export interface Destino { tipo: "episodio" | "podcast" | "ficha"; id: number; clase: Clase }
-export interface Sonada { titulo: string; artista: string; caratula: string | null; veces: number }
+export interface Sonada { titulo: string; artista: string; caratula: string | null; veces: number; spotify?: boolean }
 export interface Entrada {
   clave: string; clase: Clase; titulo: string; detalle: string; imagen: string | null;
   /** Momento, para ordenar el día. */
@@ -70,8 +70,9 @@ export function diasDe(datos: Datos, desde: number, hasta: number): Dias {
     const canciones = new Map<string, Sonada>();
     const artistas = new Map<string, number>();
     for (const m of l) {
+      const deSpotify = !!m.id?.startsWith("sp:");
       const k = `${m.titulo}|${m.artista}`, v = canciones.get(k);
-      if (v) { v.veces++; v.caratula ??= m.caratula; } else canciones.set(k, { titulo: m.titulo, artista: m.artista, caratula: m.caratula, veces: 1 });
+      if (v) { v.veces++; v.caratula ??= m.caratula; if (deSpotify) v.spotify = true; } else canciones.set(k, { titulo: m.titulo, artista: m.artista, caratula: m.caratula, veces: 1, spotify: deSpotify });
       artistas.set(m.artista, (artistas.get(m.artista) ?? 0) + 1);
     }
     const lista = [...canciones.values()].sort((a, b) => b.veces - a.veces);
@@ -79,7 +80,7 @@ export function diasDe(datos: Datos, desde: number, hasta: number): Dias {
     const ultima = Math.max(...l.map((m) => m.at));
     meter(dia, {
       clave: `m:${dia}`, clase: "m", titulo: l.length === 1 ? l[0].titulo : `${l.length} canciones`,
-      detalle: `${l.length === 1 || artistas.size === 1 ? artista : `Sobre todo ${artista}`} · ${minutos(min)}`,
+      detalle: `${l.length === 1 || artistas.size === 1 ? artista : `Sobre todo ${artista}`} · ${minutos(min)}${l.every((m) => m.id?.startsWith("sp:")) ? " · de Spotify" : ""}`,
       imagen: (lista.find((c) => c.artista === artista && c.caratula) ?? lista.find((c) => c.caratula))?.caratula ?? null,
       at: ultima, hora: hora(ultima), min, canciones: lista,
     });

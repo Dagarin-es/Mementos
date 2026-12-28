@@ -1,5 +1,6 @@
 // El diario de Mementos: la Agenda (línea de tiempo), el Álbum (las fotos de cada día, con o sin tablero de corcho)
 // y el mes con sus cifras. Misma pieza en la web y en la app (WebView).
+import { Baul } from "./Baul";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Datos } from "./calculo";
 import { CLASES, cifrasMes, diasDe, minutos, type Clase, type Destino, type Dias, type Entrada, limitarNota, NOTA_MAX } from "./diario";
@@ -147,7 +148,7 @@ function Ficha({ e, cerrar, abrir }: { e: Entrada; cerrar: () => void; abrir: (d
         {e.canciones && (
           <ul className="md-canciones">
             {e.canciones.map((c) => (
-              <li key={`${c.titulo}|${c.artista}`}><Caratula clase="m" src={c.caratula} /><span><b>{c.titulo}</b><small>{c.artista}</small></span>{c.veces > 1 && <em>×{c.veces}</em>}</li>
+              <li key={`${c.titulo}|${c.artista}`}><Caratula clase="m" src={c.caratula} /><span><b>{c.titulo}</b><small>{c.artista}{c.spotify && <i className="md-sp">Spotify</i>}</small></span>{c.veces > 1 && <em>×{c.veces}</em>}</li>
             ))}
           </ul>
         )}
@@ -242,7 +243,7 @@ export function Diario({ fuente, puerto, vista, verAlbum, botonArriba }: {
   }, [vista, mes, datos, corcho]);
 
   if (error) return <div className="md"><p className="md-vacio">{error}</p></div>;
-  if (!datos) return <div className="md"><p className="md-vacio" role="status">Abriendo el diario…</p></div>;
+  if (!datos) return <div className="md md-cargando"><p className="md-vacio" role="status">Abriendo el diario…</p><div className="m-espera"><Baul /></div></div>;
 
   const ficha = abierta && <Ficha e={abierta} cerrar={() => setAbierta(null)} abrir={(d) => { setAbierta(null); puerto.abrir(d); }} />;
   const mas = masAtras && <button type="button" className="md-mas" onClick={() => setAlcance(alcance + 1)}>Ver meses anteriores</button>;

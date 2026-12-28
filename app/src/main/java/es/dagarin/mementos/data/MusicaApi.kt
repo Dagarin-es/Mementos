@@ -308,7 +308,8 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes, val 
             }
         }.isSuccess
         todas += local.indice.value.canciones.map { local.cancion(it) }
-        val mapa = todas.groupBy { Casar.clave(it.artista, it.titulo) }
+        val mapa = todas.flatMap { c -> listOf(Casar.clave(c.artista, c.titulo) to c, Casar.claveEnDisco(c.album, c.titulo) to c) }
+            .groupBy({ it.first }, { it.second })
         if (delServidorOk && todas.isNotEmpty()) indiceBiblioteca = System.currentTimeMillis() to mapa
         return mapa
     }

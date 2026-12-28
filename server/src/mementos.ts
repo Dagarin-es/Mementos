@@ -7,7 +7,7 @@ import * as notas from "./notas.js";
 import * as store from "./store.js";
 import * as libros from "./libros.js";
 import { fetchText } from "./net.js";
-import { claveCancion } from "./casar.js";
+import { claveCancion, claveEnDisco } from "./casar.js";
 
 const DIA = 86_400_000;
 
@@ -52,8 +52,9 @@ async function cancion(id: string): Promise<Cancion | undefined> {
 /** Carátula y género de un disco escuchado en Spotify: primero el servidor de música y, si no está, Apple. */
 interface Disco { caratula: string; genero: string }
 const llano = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
-async function disco(artista: string, album: string, hayMusica: boolean, apple: { quedan: number }): Promise<Disco | undefined> {
+async function disco(artista: string, album: string, hayMusica: boolean, apple: { quedan: number }, nuevas = { quedan: Infinity }): Promise<Disco | undefined> {
   return guardado(`sp-disco:${artista}|${album}`.slice(0, 300), 90 * DIA, async () => {
+    if (nuevas.quedan-- <= 0) throw new Error("Otro día");
     if (hayMusica) {
       try {
         const r = await musica.biblioteca("search3", { query: album, albumCount: "10", songCount: "0", artistCount: "0" }, undefined, true);
@@ -87,10 +88,9 @@ async function biblioteca(): Promise<Map<string, Cancion[]>> {
       for await (const c of r.stream) t += c;
       const l = (JSON.parse(t)["subsonic-response"]?.searchResult3?.song ?? []) as any[];
       for (const s of l) {
-        const k = claveCancion(String(s.artist ?? ""), String(s.title ?? ""));
+        const claves = [claveCancion(String(s.artist ?? ""), String(s.title ?? "")), claveEnDisco(String(s.album ?? ""), String(s.title ?? ""))];
         const c = { segundos: Number(s.duration) || 0, genero: String(s.genre ?? ""), album: String(s.album ?? ""), caratula: String(s.coverArt ?? "") };
-        const v = mapa.get(k);
-        if (v) v.push(c); else mapa.set(k, [c]);
+        for (const k of claves) { const v = mapa.get(k); if (v) v.push(c); else mapa.set(k, [c]); }
       }
       if (l.length < 500) break;
     }
@@ -100,7 +100,7 @@ async function biblioteca(): Promise<Map<string, Cancion[]>> {
 }
 /** La de la biblioteca que es esa canción: la del mismo disco si está; si no, cualquiera con carátula. */
 function enBiblioteca(mapa: Map<string, Cancion[]>, artista: string, titulo: string, album: string): Cancion | undefined {
-  const l = mapa.get(claveCancion(artista, titulo));
+  const l = mapa.get(claveCancion(artista, titulo)) ?? (album ? mapa.get(claveEnDisco(album, titulo)) : undefined);
   return l?.find((c) => c.caratula && llano(c.album) === llano(album)) ?? l?.find((c) => c.caratula);
 }
 
@@ -128,7 +128,9 @@ const categoria = (feed: string) => guardado(`categoria:${feed}`.slice(0, 500), 
 export async function caratulas(escuchas: { id: string; artista: string; album: string; titulo?: string }[]): Promise<Map<string, string>> {
   const cfg = musica.config();
   const hayMusica = !!cfg.usuario && !!(cfg.urlLocal || cfg.urlExterna) && musica.tienePassword();
-  const unicas = [...new Map(escuchas.map((m) => [m.id, m])).values()].slice(0, 200);
+  const unicas = [...new Map(escuchas.map((m) => [m.id, m])).values()]
+    // Lo de Spotify se cruza sin red: va todo. Lo demás pregunta al servidor de música, con tope
+    .filter((m, i) => m.id.startsWith("sp:") || i < 200);
   const salida = new Map<string, string>();
   const apple = { quedan: 6 };
   let fallos = 0;
@@ -202,8 +204,10 @@ export async function datos(desde: number, hasta: number) {
   }
   const discos = new Map<string, Disco>();
   const apple = { quedan: 18 };
-  await store.pool([...veces].sort((a, b) => b[1].n - a[1].n).slice(0, 80), 3, async ([k, v]) => {
-    const d = await disco(v.artista, v.album, hayMusica, apple);
+  // Lo ya buscado sale de lo guardado; consultas nuevas, unas pocas cada vez para no hacer esperar
+  const nuevas = { quedan: 80 };
+  await store.pool([...veces].sort((a, b) => b[1].n - a[1].n), 3, async ([k, v]) => {
+    const d = await disco(v.artista, v.album, hayMusica, apple, nuevas);
     if (d) discos.set(k, d);
   });
   const canciones = new Map<string, Cancion>();

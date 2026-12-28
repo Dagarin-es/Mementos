@@ -412,3 +412,9 @@ Dos entregas por versión, con el mismo número:
 - **Dos widgets**: Cola pódcast y Cola música.
 - **Spotify**: carátulas cruzando por canción contra la biblioteca (`casar.ts` / `data/Casar.kt`, mismas reglas).
 - Google Play: `.aab` en la Release, enlace de privacidad, aviso TMDB, materiales en `tienda/`.
+
+## 1.0.0 rehecha (28-dic-2026)
+- Daniel: mientras no esté publicada en Google Play, las correcciones rehacen la 1.0.0 (se borran Release y etiqueta `v1.0.0` y se vuelve a subir); versionCode sí sube (58).
+- **Widgets**: R8 fundía las dos clases de cola y salían iguales; regla `-keep class * extends …GlanceAppWidget` en `proguard-rules.pro`. No quitarla.
+- **Spotify**: se casa también por disco+título (el export da el artista del disco); las carátulas ya buscadas no tienen tope; sus canciones van marcadas en el diario; en el vídeo se busca la canción en tu música (`buscarCancion.ts`).
+- TMDB exige su logo además del aviso (FAQ de developer.themoviedb.org): pendiente del fichero.
