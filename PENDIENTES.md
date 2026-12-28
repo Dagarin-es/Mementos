@@ -3,12 +3,13 @@
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 0.39.0 probada en móvil (26-dic); fallan las notas del podcast en la web. Android Auto sin probar.
+- 0.39.0 probada en móvil (26-dic); fallan las notas del podcast en la web. Android Auto probado (28-dic): todo correcto menos pasar de música a pódcast mientras suena.
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
+- [ ] **Android Auto: pasar de música a pódcast con la música sonando no va** (Daniel, 28-dic): tiene que pararla antes. De pódcast a música sí va sin parar. Arreglo: que funcione igual en los dos sentidos. Causa sin mirar a fondo; falta saber si falla el botón de alternar o tocar en «Cola pódcast».
 - [ ] **Tarjeta final del vídeo de Mementos: dirección nueva** (Daniel, 27-dic): donde pone «dagarin.es/mementos» debe poner **«dagalab.es/mementos»** (`web/src/mementos/video.ts`; después `npm run build:app -w web`). Vale para app y web.
 - [ ] **Fallo: lo que entra en Novedades tiene que entrar en la cola** (Daniel, 26-dic). Con esto **no quiere el interruptor «A la cola»**: sigue valiendo «todo lo de Novedades va a la cola». Diagnóstico de su móvil (26-dic 20:55): «Novedades 1, nuevas 0, en la cola había 1», o sea, dado por visto sin estar en la cola; causa sin confirmar. Arreglo: apuntar lo nuevo al actualizar los feeds; no darlo por hecho hasta comprobar que está en la cola (también tras restaurarla o recibir la de la web); en la web, sin necesidad de abrir Novedades; lo que él quite de la cola no vuelve; al instalar, meter una vez lo que ya esté en Novedades y falte.
 - [ ] **Carátula del episodio → su podcast** (Daniel, 26-dic): al pulsarla en el reproductor o en la vista del episodio. App y web.
@@ -23,11 +24,11 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] **Botón «Copiar» en Ajustes → General → Varios → Diagnóstico** (Daniel, 26-dic).
 - [ ] **Notas de «Nadie Sabe Nada» mal solo en la web** (Daniel, 26-dic; en la app bien). **Causa confirmada** con el feed: la SER corta la descripción a unos 5.000 caracteres, a mitad de una etiqueta, y `htmlToText` deja ese trozo sin cerrar. Arreglo: quitar la etiqueta sin terminar del final en `server/src/feed.ts` y en `limpiarNotas` (lo ya guardado). Probado sobre los 525 episodios: de 70 con restos a 0 con `/<\/?[a-z][a-z0-9]{0,11}(?:\s+[a-z-]+\s*=[^<>]*)?$|<\/?$/i`.
 
-**Camino a la 1.0 (Daniel, 25-dic):** falta dar por bueno Android Auto (sin probar; es lo único).
+**Camino a la 1.0 (Daniel, 25-dic):** falta dar por bueno Android Auto; solo queda el paso de música a pódcast.
 
 **Por comprobar:**
 - [x] **0.39.0** probada (26-dic): todo correcto menos las notas del podcast en la web.
-- [ ] **Android Auto (0.37.0)**: sin probar todavía. Cuatro pestañas y sus iconos; la cola que no suena se ve; tocar en ella la pone y guarda la otra; no sale «Episodio siguiente»; botón con nota o micrófono; cada cola sigue en su punto.
+- [x] **Android Auto** probado en el coche (28-dic): pestañas, colas, botón de alternar, barra, carátulas y reanudar, correcto. Falla solo lo apuntado en Abierto.
 - [x] **Spotify**: importado con el historial real (27-dic); faltan carátulas (ver Abierto).
 
 ## Aparcado / descartado
