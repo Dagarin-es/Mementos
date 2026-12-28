@@ -9,7 +9,8 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [ ] Probar la 1.0.2: tocar en la agenda (móvil y web), carátulas de Spotify pasados unos 25 minutos y tarjetas del vídeo.
+- [x] Probada la 1.0.2 (28-dic): todo bien salvo carátulas; Android Auto pendiente.
+- [ ] Carátulas (28-dic, hecho en `main`, sin versión): canciones que cambiaron de identificador en Navidrome («Rojitas las orejas») seguían pidiendo la carátula antigua. Comprobar en web y app tras la próxima versión.
 - [ ] Comprobar Android Auto (29-dic, en el coche). El resto de la 1.0.0 está probado y bien.
 
 ## Aparcado / descartado

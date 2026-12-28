@@ -78,8 +78,10 @@ export function Mementos({ user }: { user: string }) {
     sonar: (c) => {
       void (async () => {
         // Lo de Spotify se busca por título y artista en tu música
-        const id = c.id && !c.id.startsWith("sp:") ? c.id : (await enTuBiblioteca(c, video.buscar))?.id;
-        const s = id ? ((await api.sub("getSong", { id })) as any).song : null;
+        const pedir = async (id?: string) => (id ? ((await api.sub("getSong", { id })) as any).song : null);
+        let s = c.id && !c.id.startsWith("sp:") ? await pedir(c.id).catch(() => null) : null;
+        // Sin identificador o ya no vale: la misma canción, por título y artista
+        s ??= await pedir((await enTuBiblioteca(c, video.buscar))?.id);
         if (!s) throw new Error("no está");
         sonarAhora(cancionAEpisodio(cancion(s)));
         abrirReproductor();

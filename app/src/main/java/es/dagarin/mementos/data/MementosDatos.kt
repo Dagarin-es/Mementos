@@ -136,6 +136,15 @@ class MementosDatos(private val ctx: Context) {
         return l.firstOrNull { it.caratula != null && it.album.equals(m.album, ignoreCase = true) } ?: l.firstOrNull { it.caratula != null }
     }
 
+    /**
+     * El servidor de música puede cambiar el identificador de una canción (al reorganizar la biblioteca). Lo apuntado con el
+     * antiguo, y lo guardado sobre él, ya no vale: se busca la misma por artista y título. `null` = el identificador sigue valiendo.
+     */
+    private fun relevo(mios: Map<String, List<Cancion>>): (MusicListen) -> Cancion? {
+        val vivas = mios.values.flatten().mapTo(HashSet()) { it.id }
+        return { m -> if (vivas.isEmpty() || m.songId.startsWith("sp:") || esDelMovil(m.songId) || m.songId in vivas) null else enBiblioteca(mios, m) }
+    }
+
     /** Carátula de cada canción escuchada (para el calendario): la del móvil, la apuntada, la del servidor de música o, en Spotify, la del disco. */
     suspend fun caratulas(escuchas: List<MusicListen>): Map<String, String> = withContext(Dispatchers.IO) {
         val unicas = escuchas.distinctBy { it.songId }
@@ -143,14 +152,15 @@ class MementosDatos(private val ctx: Context) {
         val permiso = Semaphore(4)
         val apple = java.util.concurrent.atomic.AtomicInteger(6)
         val fallos = java.util.concurrent.atomic.AtomicInteger(0)
-        val mios = if (unicas.any { it.songId.startsWith("sp:") }) app.musica.bibliotecaPorTitulo() else emptyMap()
+        val mios = if (unicas.isNotEmpty()) app.musica.bibliotecaPorTitulo() else emptyMap()
+        val cambiada = relevo(mios)
         val salida = coroutineScope {
             // Lo de Spotify se cruza sin red: va todo. Lo demás pregunta al servidor de música, con tope
             (unicas.filter { it.songId.startsWith("sp:") } + unicas.filter { !it.songId.startsWith("sp:") }.take(200)).map { m ->
                 async {
                     permiso.withPermit {
                         val id = m.songId
-                        val arte: String? = when {
+                        val arte: String? = cambiada(m)?.caratula?.let { app.musica.caratula(it, 300) } ?: when {
                             esDelMovil(id) -> app.local.indice.value.porId[id]?.let { app.local.cancion(it).caratula }?.let { app.musica.caratula(it, 300) }
                             id.startsWith("sp:") -> enBiblioteca(mios, m)?.let { app.musica.caratula(it.caratula, 300) } ?: if (m.album.isBlank()) null else disco(m.artista, m.album, apple)?.optString("caratula")?.ifBlank { null }
                                 ?.let { if (it.startsWith("sub:")) app.musica.caratula(it.removePrefix("sub:"), 300) else it }
@@ -231,7 +241,10 @@ class MementosDatos(private val ctx: Context) {
         val halladas = HashMap<Triple<String, String, String>, java.util.Optional<Cancion>>()
         fun mia(m: MusicListen) = halladas.getOrPut(Triple(m.artista, m.titulo, m.album)) { java.util.Optional.ofNullable(enBiblioteca(mios, m)) }.orElse(null)
 
-        val ids = escuchas.asReversed().filter { en(it.at) && !it.songId.startsWith("sp:") }.map { it.songId }.distinct()
+        val cambiada = relevo(mios)
+        val relevos = HashMap<String, Cancion?>()
+        fun nueva(m: MusicListen): Cancion? = if (relevos.containsKey(m.songId)) relevos[m.songId] else cambiada(m).also { relevos[m.songId] = it }
+        val ids = escuchas.asReversed().filter { en(it.at) && !it.songId.startsWith("sp:") && nueva(it) == null }.map { it.songId }.distinct()
         val canciones = coroutineScope {
             val fallos = java.util.concurrent.atomic.AtomicInteger(0)
             ids.map { id ->
@@ -247,7 +260,7 @@ class MementosDatos(private val ctx: Context) {
             }.awaitAll().toMap()
         }
         val locales = ids.chunked(500).flatMap { dao.musicSongs(it) }.associateBy { it.id }
-        fun suArte(m: MusicListen) = canciones[m.songId]?.optString("caratula")?.ifBlank { null } ?: locales[m.songId]?.caratula ?: mia(m)?.caratula
+        fun suArte(m: MusicListen) = nueva(m)?.caratula ?: canciones[m.songId]?.optString("caratula")?.ifBlank { null } ?: locales[m.songId]?.caratula ?: mia(m)?.caratula
         // Lo que sigue sin carátula (Spotify, o canciones que ya no tienen ese id): por disco, empezando por lo más escuchado
         val porDisco = escuchas.filter { en(it.at) && it.album.isNotBlank() && suArte(it) == null }
             .groupingBy { it.artista to it.album }.eachCount().entries.sortedByDescending { it.value }
@@ -265,9 +278,10 @@ class MementosDatos(private val ctx: Context) {
         for (m in escuchas) {
             val c = canciones[m.songId]
             val l = locales[m.songId]
-            musica.put(JSONObject().put("id", m.songId).put("titulo", m.titulo).put("artista", m.artista).put("album", m.album.ifBlank { null } ?: l?.album?.ifBlank { null } ?: c?.optString("album").orEmpty())
+            val relevada = nueva(m)
+            musica.put(JSONObject().put("id", relevada?.id ?: m.songId).put("titulo", m.titulo).put("artista", m.artista).put("album", m.album.ifBlank { null } ?: l?.album?.ifBlank { null } ?: c?.optString("album").orEmpty())
                 .put("genero", c?.optString("genero")?.ifBlank { null } ?: discos[m.artista to m.album]?.optString("genero").orEmpty()).put("at", m.at)
-                .put("segundos", (m.ms / 1000).toInt().takeIf { it > 0 } ?: c?.optInt("segundos")?.takeIf { it > 0 } ?: l?.segundos ?: 0)
+                .put("segundos", (m.ms / 1000).toInt().takeIf { it > 0 } ?: relevada?.segundos?.takeIf { it > 0 } ?: c?.optInt("segundos")?.takeIf { it > 0 } ?: l?.segundos ?: 0)
                 .put("caratula", portada(m) ?: JSONObject.NULL))
         }
         val artistas = JSONArray(todas.groupBy { it.artista }.map { (a, l) ->

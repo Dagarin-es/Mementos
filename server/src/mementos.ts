@@ -37,7 +37,7 @@ export function extraDeTmdb(j: any, tipo: "tv" | "movie"): ExtraFicha {
 const temporada = (id: number, n: number) => guardado(`temp:${id}:${n}`, 7 * DIA, async () =>
   (((await diario.tmdb(`/tv/${id}/season/${n}`)).episodes ?? []) as any[]).map((e) => ({ n: Number(e.episode_number), fecha: String(e.air_date ?? ""), min: Number(e.runtime) || 0 })));
 
-interface Cancion { segundos: number; genero: string; album: string; caratula: string }
+interface Cancion { id?: string; segundos: number; genero: string; album: string; caratula: string }
 async function cancion(id: string): Promise<Cancion | undefined> {
   return guardado(`cancion:${id}`, 90 * DIA, async () => {
     const r = await musica.biblioteca("getSong", { id }, undefined, true);
@@ -107,7 +107,7 @@ async function biblioteca(): Promise<Map<string, Cancion[]>> {
       const l = (JSON.parse(t)["subsonic-response"]?.searchResult3?.song ?? []) as any[];
       for (const s of l) {
         const claves = [claveCancion(String(s.artist ?? ""), String(s.title ?? "")), claveEnDisco(String(s.album ?? ""), String(s.title ?? ""))];
-        const c = { segundos: Number(s.duration) || 0, genero: String(s.genre ?? ""), album: String(s.album ?? ""), caratula: String(s.coverArt ?? "") };
+        const c = { id: String(s.id ?? ""), segundos: Number(s.duration) || 0, genero: String(s.genre ?? ""), album: String(s.album ?? ""), caratula: String(s.coverArt ?? "") };
         for (const k of claves) { const v = mapa.get(k); if (v) v.push(c); else mapa.set(k, [c]); }
       }
       if (l.length < 500) break;
@@ -120,6 +120,15 @@ async function biblioteca(): Promise<Map<string, Cancion[]>> {
 function enBiblioteca(mapa: Map<string, Cancion[]>, artista: string, titulo: string, album: string): Cancion | undefined {
   const l = mapa.get(claveCancion(artista, titulo)) ?? (album ? mapa.get(claveEnDisco(album, titulo)) : undefined);
   return l?.find((c) => c.caratula && llano(c.album) === llano(album)) ?? l?.find((c) => c.caratula);
+}
+
+/**
+ * Navidrome puede cambiar el identificador de una canción (al reorganizar la biblioteca). Lo apuntado con el antiguo, y lo guardado
+ * sobre él, ya no vale: se busca la misma canción por artista y título. `undefined` = el identificador sigue valiendo.
+ */
+function relevo(mios: Map<string, Cancion[]>): (m: { id: string; artista: string; titulo: string; album: string }) => Cancion | undefined {
+  const vivas = new Set([...mios.values()].flatMap((l) => l.map((c) => c.id)));
+  return (m) => (!vivas.size || m.id.startsWith("sp:") || m.id.startsWith("loc:") || vivas.has(m.id) ? undefined : enBiblioteca(mios, m.artista, m.titulo, m.album));
 }
 
 const sinTildes = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
@@ -153,8 +162,9 @@ export async function caratulas(escuchas: { id: string; artista: string; album: 
   const apple = { quedan: 6 };
   let fallos = 0;
   const mios = hayMusica && unicas.length ? await biblioteca() : new Map<string, Cancion[]>();
+  const cambiada = relevo(mios);
   await store.pool(unicas, 4, async (m) => {
-    const mia = m.id.startsWith("sp:") && m.titulo ? enBiblioteca(mios, m.artista, m.titulo, m.album) : undefined;
+    const mia = m.titulo ? (m.id.startsWith("sp:") ? enBiblioteca(mios, m.artista, m.titulo, m.album) : cambiada({ ...m, titulo: m.titulo })) : undefined;
     if (mia) { salida.set(m.id, `/api/musica/rest/getCoverArt?id=${encodeURIComponent(mia.caratula)}&size=300`); return; }
     if (m.id.startsWith("sp:")) {
       const d = m.album ? await disco(m.artista, m.album, hayMusica, apple) : undefined;
@@ -223,7 +233,9 @@ export async function datos(desde: number, hasta: number) {
     if (!halladas.has(k)) halladas.set(k, enBiblioteca(mios, m.artist, m.title, m.album));
     return halladas.get(k);
   };
-  const ids = [...new Set(escuchas.filter((m) => en(m.at) && !m.id.startsWith("sp:")).map((m) => m.id).reverse())];
+  const cambiada = relevo(mios);
+  const nueva = (m: (typeof escuchas)[number]) => cambiada({ id: m.id, artista: m.artist, titulo: m.title, album: m.album });
+  const ids = [...new Set(escuchas.filter((m) => en(m.at) && !m.id.startsWith("sp:") && !nueva(m)).map((m) => m.id).reverse())];
   const canciones = new Map<string, Cancion>();
   if (hayMusica) {
     let fallos = 0;
@@ -234,7 +246,7 @@ export async function datos(desde: number, hasta: number) {
     });
   }
   // Con su id o, si ya no vale (o es de Spotify o del móvil), la misma canción de la biblioteca
-  const suArte = (m: (typeof escuchas)[number]) => canciones.get(m.id)?.caratula || mia(m)?.caratula || "";
+  const suArte = (m: (typeof escuchas)[number]) => nueva(m)?.caratula || canciones.get(m.id)?.caratula || mia(m)?.caratula || "";
   const portada = (arte: string) => `/api/musica/rest/getCoverArt?id=${encodeURIComponent(arte)}&size=400`;
   const veces = new Map<string, { artista: string; album: string; n: number }>();
   for (const m of escuchas) if (m.album && en(m.at) && !suArte(m)) {
@@ -252,11 +264,12 @@ export async function datos(desde: number, hasta: number) {
   for (const [k, v] of veces) if (!discos.has(k)) pendientes.set(k, v);
   void rellenar(hayMusica);
   const musicaLista = escuchas.map((m) => {
-    const c = canciones.get(m.id) ?? mia(m);
+    const relevada = nueva(m);
+    const c = relevada ?? canciones.get(m.id) ?? mia(m);
     const d = discos.get(`${m.artist}|${m.album}`);
     const arte = suArte(m);
     return {
-      id: m.id, titulo: m.title, artista: m.artist, album: m.album || c?.album || "", genero: c?.genero || d?.genero || "", at: m.at, segundos: m.ms ? Math.round(m.ms / 1000) : c?.segundos ?? 0,
+      id: relevada?.id || m.id, titulo: m.title, artista: m.artist, album: m.album || c?.album || "", genero: c?.genero || d?.genero || "", at: m.at, segundos: m.ms ? Math.round(m.ms / 1000) : c?.segundos ?? 0,
       caratula: arte ? portada(arte) : d?.caratula || null,
     };
   });
