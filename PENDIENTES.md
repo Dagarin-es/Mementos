@@ -9,7 +9,9 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [ ] Logo oficial de TMDB junto al aviso (app y web): sus condiciones lo exigen; falta que Daniel adjunte el fichero.
+- [ ] Logo oficial de TMDB (el «blue square 1», adjuntado el 28-dic) junto al aviso, app y web, más pequeño que el de Mementos.
+- [ ] App: Agenda y Álbum del diario se quedan cargando (3 min) y no sale nada. Debe salir con lo que haya.
+- [ ] Web: siguen faltando carátulas, también de música escuchada desde Navidrome.
 - [ ] Comprobar Android Auto (29-dic, en el coche). El resto de la 1.0.0 está probado y bien.
 
 ## Aparcado / descartado
