@@ -9,6 +9,8 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
+**La próxima es la 1.0 (Daniel, 28-dic):** entra todo lo de «Abierto» y lo de «Antes de publicar en Google Play» (app y lo que se prepara fuera).
+
 - [ ] **Android Auto: pasar de música a pódcast con la música sonando** (Daniel, 28-dic). Con la música en pausa sí va. Dos cosas:
   - El botón de alternar (micrófono) sale pero no hace nada. Causa sin encontrar leyendo el código: reproducirlo y apuntarlo en Diagnóstico.
   - Elegir un pódcast no hace nada a la vista. Causa vista: es la regla actual (`onSetMediaItems`, `PlaybackService.kt`): sonando música, el episodio solo se añade a la cola de pódcast. Arreglo **decidido** (Daniel, 28-dic): en el coche, elegir algo del otro tipo suena al momento y la música se guarda en su punto (igual de pódcast a música); dentro del mismo tipo, como ahora.
