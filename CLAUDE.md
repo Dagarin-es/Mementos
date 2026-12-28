@@ -421,6 +421,9 @@ Dos entregas por versión, con el mismo número:
 - **Diario con historial grande**: de `musica` solo viaja el periodo y el año anterior; lo antiguo, resumido en `artistas`. La app pasa los datos a la página como fichero (`datos.mementos`), nunca en `evaluateJavascript`, y las carátulas tienen plazo de espera (lo que no llegue, otro día).
 - Logo de TMDB («blue square 1»): `res/drawable/tmdb.xml` y `web/public/tmdb.svg`.
 
-## Carátulas de lo de Spotify (28-dic, en `main` sin versión)
+## Carátulas de lo de Spotify (28-dic, hecho en la 1.0.2)
 - Diagnóstico en el servidor de Daniel: Navidrome 638/638 con carátula; Spotify 398 de 2325 sin ella. Causas: el cruce no quitaba «(2011 Remix)» ni el «The» del artista, y Apple solo se consultaba 18 discos por apertura. Ahora lo pendiente se completa por detrás (una consulta cada 3,5 s), en servidor y app.
 - Las reglas de cruce están en tres sitios: `server/src/casar.ts`, `web/src/mementos/buscarCancion.ts`, `data/Casar.kt`.
+
+## Hecho en la 1.0.2 (28-dic-2026)
+- Diario (Agenda y Álbum, app y web): tocar una canción o un episodio lo pone a sonar y abre el reproductor (lo que sonaba pasa al final de su cola); serie, peli, libro o pódcast abren su ficha; un día con varias canciones enseña la lista. App: `Puente.sonar` y `PlayerHolder.playAhora`; web: `sonarAhora` y evento `mementos-reproductor`.

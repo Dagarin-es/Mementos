@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.0.2 (28-dic-2026)
+
+- En el diario, tocar una canción o un episodio lo pone a sonar y abre el reproductor; una serie, película o libro abre su ficha.
+- Más carátulas de lo escuchado en Spotify. Las que faltan se van completando solas.
+- Vídeo para compartir: las tarjetas de canciones ya no cortan los títulos ni se salen.
+- En la web del móvil, la carátula ya no tapa el botón de cerrar el reproductor.
+
 ## 1.0.1 (28-dic-2026)
 
 - El diario ya no se queda cargando en la app con un historial grande.

@@ -1,15 +1,15 @@
-# Pendientes (al 28-dic-2026, tras la 1.0.1)
+# Pendientes (al 28-dic-2026, tras la 1.0.2)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicada después la 1.0.1.
+- 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicadas después la 1.0.1 y la 1.0.2.
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [ ] Probar la 1.0.1 en el móvil y la web (diario de la app, carátulas, logo TMDB).
+- [ ] Probar la 1.0.2: tocar en la agenda (móvil y web), carátulas de Spotify pasados unos 25 minutos y tarjetas del vídeo.
 - [ ] Comprobar Android Auto (29-dic, en el coche). El resto de la 1.0.0 está probado y bien.
 
 ## Aparcado / descartado
@@ -28,9 +28,3 @@ Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - [ ] Vídeo de los servicios en primer plano (guion en `tienda/google-play.md`), lo graba Daniel.
 - [ ] Daniel en Play Console: cuenta verificada (personal nueva: 12 personas 14 días), subir el `.aab` eligiendo **su clave de firma actual**, declaraciones y activar Android Auto.
 - App gratis y sin anuncios (condición de TMDB).
-
-## Pedido el 28-dic (tras la 1.0.1)
-- [x] Carátulas: lo de Navidrome las tiene todas (diagnóstico 28-dic: 638/638); faltaban en lo de Spotify. Se casa «(2011 Remix)» y «The Jackson 5», y lo que no está en la biblioteca se completa por detrás con Apple (hecho en `main`; probar en la próxima versión).
-- [x] Vídeo para compartir: las tarjetas cortaban títulos o se salían (hecho en `main`, sale en la próxima versión).
-- [x] Agenda y álbum: tocar canción o episodio lo pone a sonar y abre el reproductor; serie, peli o libro, su ficha (hecho en `main`; falta probarlo en el móvil).
-- [x] Web en pantalla estrecha: la carátula tapaba la X del reproductor (hecho en `main`).
