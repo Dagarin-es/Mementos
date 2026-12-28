@@ -117,3 +117,6 @@ Mementos cataloga también la música guardada en el móvil (solo lectura), mezc
 
 - 27-dic-2026: la web de Mementos está en dagalab.es/mementos; la tarjeta final del vídeo debe decir esa dirección (pendiente, ver `PENDIENTES.md`).
 - 28-dic-2026: Android Auto probado en el coche, correcto salvo pasar de música a pódcast sonando. Decidido: en el coche, elegir algo del otro tipo suena al momento (ver `CLAUDE.md`).
+
+## 28-dic-2026 · 1.0.0
+Primera versión 1.0, pensada para enviarla a Google Play: Android Auto (cambio de tipo, voz y opciones), Novedades siempre a la cola, dos widgets, carátulas de lo importado de Spotify, notas web y preparación de la tienda (`tienda/`). Pendiente: probarla, logo de TMDB, publicar la privacidad y los pasos de Play Console.

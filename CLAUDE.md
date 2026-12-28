@@ -402,3 +402,10 @@ Dos entregas por versión, con el mismo número:
 
 ## Android Auto: cambiar de tipo (Daniel, 28-dic-2026; pendiente de hacer)
 - En el coche, elegir algo del otro tipo (pódcast sonando música, o al revés) suena al momento y lo anterior guarda su punto. Dentro del mismo tipo, la regla de la cola no cambia. Solo en el coche: móvil, web y widget siguen como están.
+
+## Hecho en la 1.0.0 (28-dic-2026)
+- **Android Auto**: elegir algo del otro tipo suena al momento y lo anterior guarda su punto (se pausa antes de cambiar de cola). Órdenes de voz (`data/Voz.kt`, `onSearch`). Ajustes → General → Varios → Android Auto (`ui/CocheAjustes.kt`): carátula adaptada/completa, al arrancar (lo último/pódcast/música), saltos, álbumes en mosaico/lista. Miniaturas (`data/Miniaturas.kt`). **Sin probar en el coche.**
+- **Novedades → En cola**: solo se da por hecho lo comprobado en la cola (`sincronizarNovedades`); sin interruptor. Web igual, sin abrir Novedades.
+- **Dos widgets**: Cola pódcast y Cola música.
+- **Spotify**: carátulas cruzando por canción contra la biblioteca (`casar.ts` / `data/Casar.kt`, mismas reglas).
+- Google Play: `.aab` en la Release, enlace de privacidad, aviso TMDB, materiales en `tienda/`.
