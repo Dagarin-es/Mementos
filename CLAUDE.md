@@ -399,3 +399,6 @@ Dos entregas por versión, con el mismo número:
 - Portada: manda el logo de Mementos; DagaLab solo como «Parte de DagaLab», pequeño.
 - Publicado en `dagalab.es/mementos/manual/Mementos-Manual.pdf` (lo copia `migrar.py` de dagalab) y enlazado desde la página.
 - Correo de soporte y contacto: **mementos@dagalab.es** (página y manual).
+
+## Android Auto: cambiar de tipo (Daniel, 28-dic-2026; pendiente de hacer)
+- En el coche, elegir algo del otro tipo (pódcast sonando música, o al revés) suena al momento y lo anterior guarda su punto. Dentro del mismo tipo, la regla de la cola no cambia. Solo en el coche: móvil, web y widget siguen como están.

@@ -116,3 +116,4 @@ Mementos cataloga también la música guardada en el móvil (solo lectura), mezc
 - Descartado por Daniel todo lo que estaba «sin fecha» (incluido «Tu año en Mementos»). Series dejadas en Trakt: dadas por buenas.
 
 - 27-dic-2026: la web de Mementos está en dagalab.es/mementos; la tarjeta final del vídeo debe decir esa dirección (pendiente, ver `PENDIENTES.md`).
+- 28-dic-2026: Android Auto probado en el coche, correcto salvo pasar de música a pódcast sonando. Decidido: en el coche, elegir algo del otro tipo suena al momento (ver `CLAUDE.md`).
