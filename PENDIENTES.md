@@ -13,8 +13,10 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 - [ ] **Ajustes → General → Varios → sección «Android Auto»** (Daniel, 28-dic; va en la 1.0, solo app).
   - «Carátula en el coche»: **Adaptada** (la actual, `CaratulaCoche.kt`) o **Completa** (la portada original), con una muestra de cada una al lado.
-  - Opciones propuestas, sin decidir: qué queda preparado al abrir en el coche (lo último / pódcast / música, en pausa: la norma MA-1 no deja que suene solo), segundos de los saltos y álbumes en mosaico o lista.
-- [ ] **Las carátulas de la cola cargan algo lentas** (Daniel, 28-dic). Falta saber si en el coche o en el móvil. Causa probable en el coche: las filas llevan la dirección de la imagen original, a tamaño completo; servir miniaturas guardadas.
+  - **«Al arrancar solo en el coche»** (decidido): lo último / pódcast / música. Es lo que arranca cuando Android Auto tiene activada su reanudación automática. Solo en el coche; si la cola elegida está vacía, lo último.
+  - **Saltos de los pódcast** en el coche (decidido): elegir los segundos atrás y adelante (hoy 10 y 30).
+  - **Álbumes en mosaico o en lista** (decidido).
+- [ ] **Las carátulas de la cola cargan algo lentas** (Daniel, 28-dic). Solo pasa en el coche (en el móvil bien). Causa probable en el coche: las filas llevan la dirección de la imagen original, a tamaño completo; servir miniaturas guardadas.
 - [ ] **Android Auto: pasar de música a pódcast con la música sonando** (Daniel, 28-dic). Con la música en pausa sí va. Dos cosas:
   - El botón de alternar (micrófono) sale pero no hace nada. Causa sin encontrar leyendo el código: reproducirlo y apuntarlo en Diagnóstico.
   - Elegir un pódcast no hace nada a la vista. Causa vista: es la regla actual (`onSetMediaItems`, `PlaybackService.kt`): sonando música, el episodio solo se añade a la cola de pódcast. Arreglo **decidido** (Daniel, 28-dic): en el coche, elegir algo del otro tipo suena al momento y la música se guarda en su punto (igual de pódcast a música); dentro del mismo tipo, como ahora.
