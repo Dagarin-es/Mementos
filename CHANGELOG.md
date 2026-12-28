@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.0.1 (28-dic-2026)
+
+- El diario ya no se queda cargando en la app con un historial grande.
+- Más carátulas en la web, también de lo escuchado en Navidrome.
+- Logo de TMDB junto a su aviso.
+
 ## 1.0.0 — 2026-12-28
 
 ### Android Auto
@@ -26,9 +32,6 @@
 - Spotify: aparecen muchas más carátulas en el diario, y sus canciones van marcadas.
 - Vídeo: una canción escuchada en Spotify se busca en tu música.
 - El diario enseña la animación mientras carga.
-- El diario ya no se queda cargando en la app con un historial grande.
-- Más carátulas en la web, también de lo escuchado en Navidrome.
-- Logo de TMDB junto a su aviso.
 
 
 ## 0.39.0 — 2026-12-26

@@ -122,3 +122,4 @@ Mementos cataloga también la música guardada en el móvil (solo lectura), mezc
 Primera versión 1.0, pensada para enviarla a Google Play: Android Auto (cambio de tipo, voz y opciones), Novedades siempre a la cola, dos widgets, carátulas de lo importado de Spotify, notas web y preparación de la tienda (`tienda/`). Pendiente: probarla, logo de TMDB, publicar la privacidad y los pasos de Play Console.
 
 - 28-dic-2026: 1.0.0 rehecha sin subir de número (nada publicado aún en Google Play). Detalle en `CLAUDE.md`.
+- 28-dic-2026: 1.0.1 (diario de la app, carátulas en web, logo TMDB).
