@@ -9,7 +9,8 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [ ] Comprobar la 1.0.0 en móvil y coche.
+- [ ] 28-dic (rehacer la 1.0.0): los dos widgets salen como el de pódcast · carátulas de Spotify que faltan en la agenda y marcar que vienen de Spotify · animación del corcho si el diario tarda · en el vídeo, buscar en la biblioteca la canción de Spotify.
+- [ ] Comprobar Android Auto (29-dic, en el coche). El resto de la 1.0.0 está probado y bien.
 - [ ] Logo oficial de TMDB en Ajustes (el aviso ya está): la sesión no puede descargarlo; que Daniel adjunte el fichero.
 
 ## Aparcado / descartado
