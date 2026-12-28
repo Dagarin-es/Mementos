@@ -418,3 +418,5 @@ Dos entregas por versión, con el mismo número:
 - **Widgets**: R8 fundía las dos clases de cola y salían iguales; regla `-keep class * extends …GlanceAppWidget` en `proguard-rules.pro`. No quitarla.
 - **Spotify**: se casa también por disco+título (el export da el artista del disco); las carátulas ya buscadas no tienen tope; sus canciones van marcadas en el diario; en el vídeo se busca la canción en tu música (`buscarCancion.ts`).
 - TMDB exige su logo además del aviso (FAQ de developer.themoviedb.org): pendiente del fichero.
+- **Diario con historial grande**: de `musica` solo viaja el periodo y el año anterior; lo antiguo, resumido en `artistas`. La app pasa los datos a la página como fichero (`datos.mementos`), nunca en `evaluateJavascript`, y las carátulas tienen plazo de espera (lo que no llegue, otro día).
+- Logo de TMDB («blue square 1»): `res/drawable/tmdb.xml` y `web/public/tmdb.svg`.
