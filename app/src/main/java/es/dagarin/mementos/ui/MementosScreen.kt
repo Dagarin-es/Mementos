@@ -76,8 +76,10 @@ private class Puente(private val ctx: Context, private val web: WebView, private
     @JavascriptInterface fun pedir(id: Int, desde: String, hasta: String) {
         scope.launch(Dispatchers.IO) {
             val js = try {
-                "window.mementosDatos($id, ${datos.datos(desde.toDouble().toLong(), hasta.toDouble().toLong())})"
-            } catch (e: Exception) {
+                // Los datos pueden ocupar muchos megas: la página los recoge como un fichero, no van dentro de la orden
+                archivoDatos(ctx, id.toString()).writeText(datos.datos(desde.toDouble().toLong(), hasta.toDouble().toLong()))
+                "window.mementosListo($id)"
+            } catch (e: Throwable) { // también si falta memoria: que se vea el aviso y no se quede esperando
                 "window.mementosDatos($id, null, ${JSONObject.quote(e.message ?: "No se han podido leer los datos")})"
             }
             web.post { web.evaluateJavascript(js, null) }
@@ -168,6 +170,15 @@ private class Puente(private val ctx: Context, private val web: WebView, private
     }
 }
 
+private fun archivoDatos(ctx: Context, id: String) = File(File(ctx.cacheDir, "mementos").apply { mkdirs() }, "datos-${id.filter(Char::isDigit)}.json")
+
+private fun datosParaPagina(ctx: Context, id: String): WebResourceResponse {
+    val cors = mapOf("Access-Control-Allow-Origin" to "*")
+    val f = archivoDatos(ctx, id)
+    return if (f.exists()) WebResourceResponse("application/json", "utf-8", 200, "OK", cors, f.inputStream())
+    else WebResourceResponse("text/plain", "utf-8", 404, "Sin datos", cors, java.io.ByteArrayInputStream(ByteArray(0)))
+}
+
 /**
  * La canción elegida para el vídeo, servida a la página en una dirección que no sale a internet: la descargada si la hay;
  * si no, del servidor de música con la calidad de Ajustes.
@@ -221,7 +232,11 @@ fun MementosScreen(onSettings: () -> Unit, onAbrir: (String, Long, String) -> Un
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true // no se navega a ningún sitio
                             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                                 val u = request.url
-                                return if (u.host == "cancion.mementos") cancionParaVideo(c, u.lastPathSegment.orEmpty()) else null
+                                return when (u.host) {
+                                    "cancion.mementos" -> cancionParaVideo(c, u.lastPathSegment.orEmpty())
+                                    "datos.mementos" -> datosParaPagina(c, u.lastPathSegment.orEmpty())
+                                    else -> null
+                                }
                             }
                         }
                         pagina = this

@@ -53,6 +53,8 @@ fun TmdbCard() {
             if (tiene) OutlinedButton(onClick = { ajustes.tmdbClave = ""; tiene = false }) { Text("Borrar clave") }
         }
         // Atribución que exige TMDB (el texto va en inglés, tal como lo piden)
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(es.dagarin.mementos.R.drawable.tmdb), contentDescription = "TMDB",
+            modifier = Modifier.height(22.dp).width(52.dp).clickable { uri.openUri("https://www.themoviedb.org/") })
         Text("Los datos y las carátulas de series y películas vienen de TMDB.\nThis product uses the TMDB API but is not endorsed or certified by TMDB.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.clickable { uri.openUri("https://www.themoviedb.org/") })

@@ -25,6 +25,8 @@ export interface Datos {
   terminados: { epId?: number; feed: string; titulo: string; at: number; publicado: number; imagen: string | null }[];
   escucha: { feed: string; dia: string; ms: number }[];
   musica: { id?: string; titulo: string; artista: string; album: string; genero: string; caratula: string | null; at: number; segundos: number }[];
+  /** Resumen de todo lo escuchado, por artista: las canciones de arriba pueden no llegar tan atrás. */
+  artistas?: { artista: string; n: number; primero: number; ultimo: number; caratula: string | null }[];
   fichas: Ficha[];
   /** La nota escrita de cada día («AAAA-MM-DD» → texto). */
   notas?: Record<string, string>;
@@ -236,9 +238,10 @@ export function calcular(datos: Datos, p: Periodo, quiero: Que[], ahora = Date.n
     libros: pend.filter((f) => f.tipo === "book").length, pelis: pend.filter((f) => f.tipo === "movie").length, series: pend.filter((f) => f.tipo === "tv").length,
     masViejo: viejo ? top(viejo.titulo, Math.floor((ahora - viejo.updatedAt) / 86_400_000), "días", viejo.poster, viejo.tipo === "book" ? "libro" : "planeta", `esperando desde el ${fechaCorta(viejo.updatedAt)}`) : null,
   };
-  const olvidados = agrupa(q("musica") ? datos.musica : [], (x) => x.artista)
-    .filter(([, l]) => l.length >= 5 && Math.max(...l.map((x) => x.at)) < ahora - 60 * 86_400_000).sort((a, b) => b[1].length - a[1].length)[0];
-  const olvidado = olvidados ? top(olvidados[0], olvidados[1].length, olvidados[1].length === 1 ? "canción" : "canciones", olvidados[1].find((x) => x.caratula)?.caratula ?? null, "disco", `no suena desde el ${fechaCorta(Math.max(...olvidados[1].map((x) => x.at)))}`) : null;
+  const historia = !q("musica") ? [] : datos.artistas ?? agrupa(datos.musica, (x) => x.artista).map(([artista, l]) => ({
+    artista, n: l.length, primero: Math.min(...l.map((x) => x.at)), ultimo: Math.max(...l.map((x) => x.at)), caratula: l.find((x) => x.caratula)?.caratula ?? null }));
+  const olvidados = historia.filter((a) => a.artista && a.n >= 5 && a.ultimo < ahora - 60 * 86_400_000).sort((a, b) => b.n - a.n)[0];
+  const olvidado = olvidados ? top(olvidados.artista, olvidados.n, olvidados.n === 1 ? "canción" : "canciones", olvidados.caratula, "disco", `no suena desde el ${fechaCorta(olvidados.ultimo)}`) : null;
 
   // Páginas: solo de los libros en los que se sabe cuántas tienen
   const conPag = libros.filter((x) => (x.f.paginas ?? 0) > 0);
@@ -301,7 +304,7 @@ export function calcular(datos: Datos, p: Periodo, quiero: Que[], ahora = Date.n
       if (en(primero)) nuevos.push({ nombre: n, at: primero, imagen: l.map(imagen).find(Boolean) ?? null, arte, tono: tono(n) });
     }
   };
-  estrenar(q("musica") ? datos.musica : [], (m) => m.artista, (m) => m.at, (m) => m.caratula, "disco");
+  estrenar(historia, (a) => a.artista, (a) => a.primero, (a) => datos.musica.find((m) => m.artista === a.artista && m.caratula)?.caratula ?? a.caratula, "disco");
   estrenar(q("podcasts") ? datos.terminados : [], (t) => pods.get(t.feed)?.titulo ?? "", (t) => t.at, (t) => pods.get(t.feed)?.imagen ?? t.imagen, "onda");
   estrenar(series.flatMap((f) => Object.entries(f.epsFechas).filter(([k, at]) => f.emision?.[k] !== diaDe(at)).map(([, at]) => ({ f, at }))), (x) => x.f.titulo, (x) => x.at, (x) => x.f.poster, "silo");
   // Frente al periodo anterior de la misma duración

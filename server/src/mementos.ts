@@ -52,9 +52,9 @@ async function cancion(id: string): Promise<Cancion | undefined> {
 /** Carátula y género de un disco escuchado en Spotify: primero el servidor de música y, si no está, Apple. */
 interface Disco { caratula: string; genero: string }
 const llano = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
-async function disco(artista: string, album: string, hayMusica: boolean, apple: { quedan: number }, nuevas = { quedan: Infinity }): Promise<Disco | undefined> {
+async function disco(artista: string, album: string, hayMusica: boolean, apple: { quedan: number }, nuevas = { quedan: Infinity }, plazo = Infinity): Promise<Disco | undefined> {
   return guardado(`sp-disco:${artista}|${album}`.slice(0, 300), 90 * DIA, async () => {
-    if (nuevas.quedan-- <= 0) throw new Error("Otro día");
+    if (Date.now() > plazo || nuevas.quedan-- <= 0) throw new Error("Otro día");
     if (hayMusica) {
       try {
         const r = await musica.biblioteca("search3", { query: album, albumCount: "10", songCount: "0", artistCount: "0" }, undefined, true);
@@ -134,7 +134,7 @@ export async function caratulas(escuchas: { id: string; artista: string; album: 
   const salida = new Map<string, string>();
   const apple = { quedan: 6 };
   let fallos = 0;
-  const mios = hayMusica && unicas.some((m) => m.id.startsWith("sp:")) ? await biblioteca() : new Map<string, Cancion[]>();
+  const mios = hayMusica && unicas.length ? await biblioteca() : new Map<string, Cancion[]>();
   await store.pool(unicas, 4, async (m) => {
     const mia = m.id.startsWith("sp:") && m.titulo ? enBiblioteca(mios, m.artista, m.titulo, m.album) : undefined;
     if (mia) { salida.set(m.id, `/api/musica/rest/getCoverArt?id=${encodeURIComponent(mia.caratula)}&size=300`); return; }
@@ -144,7 +144,8 @@ export async function caratulas(escuchas: { id: string; artista: string; album: 
     } else if (hayMusica && fallos < 8) {
       const c = await cancion(m.id);
       if (!c) fallos++;
-      else if (c.caratula) salida.set(m.id, `/api/musica/rest/getCoverArt?id=${encodeURIComponent(c.caratula)}&size=300`);
+      const arte = c?.caratula || (m.titulo ? enBiblioteca(mios, m.artista, m.titulo, m.album)?.caratula : "");
+      if (arte) salida.set(m.id, `/api/musica/rest/getCoverArt?id=${encodeURIComponent(arte)}&size=300`);
     }
   });
   return salida;
@@ -190,15 +191,35 @@ export async function datos(desde: number, hasta: number) {
     revistas: x.revistas, autor: x.autor, estreno: x.estreno, updatedAt: x.updated_at, ...(extra.get(x.id) ?? {}),
   }));
 
-  // Música
-  const escuchas = db.prepare("SELECT CASE WHEN song_id LIKE 'nd:%' THEN substr(song_id, 4) ELSE song_id END AS id, title, artist, album, at, ms FROM music_listens ORDER BY at").all() as { id: string; title: string; artist: string; album: string; at: number; ms: number }[];
+  // Música. Puede haber más de cien mil escuchas (historial de Spotify): enteras solo van las del periodo y las del año
+  // anterior; de lo más antiguo basta un resumen por artista.
+  const todas = db.prepare("SELECT CASE WHEN song_id LIKE 'nd:%' THEN substr(song_id, 4) ELSE song_id END AS id, title, artist, album, at, ms FROM music_listens ORDER BY at").all() as { id: string; title: string; artist: string; album: string; at: number; ms: number }[];
+  const escuchas = todas.filter((m) => m.at >= desde - 370 * DIA && m.at < hasta);
   const cfg = musica.config();
   const hayMusica = !!cfg.usuario && !!(cfg.urlLocal || cfg.urlExterna) && musica.tienePassword();
-  const ids = [...new Set(escuchas.filter((m) => en(m.at) && !m.id.startsWith("sp:")).map((m) => m.id))].slice(0, 500);
-  // Lo de Spotify no está en el servidor de música con ese id: se busca por disco, empezando por lo más escuchado
+  const plazo = Date.now() + 15_000; // lo que no llegue a tiempo del servidor de música, otro día
+  const mios = hayMusica && escuchas.length ? await biblioteca() : new Map<string, Cancion[]>();
+  const halladas = new Map<string, Cancion | undefined>();
+  const mia = (m: { artist: string; title: string; album: string }) => {
+    const k = `${m.artist}\n${m.title}\n${m.album}`;
+    if (!halladas.has(k)) halladas.set(k, enBiblioteca(mios, m.artist, m.title, m.album));
+    return halladas.get(k);
+  };
+  const ids = [...new Set(escuchas.filter((m) => en(m.at) && !m.id.startsWith("sp:")).map((m) => m.id).reverse())];
+  const canciones = new Map<string, Cancion>();
+  if (hayMusica) {
+    let fallos = 0;
+    await store.pool(ids, 4, async (id) => {
+      if ((fallos >= 8 && canciones.size === 0) || Date.now() > plazo) return; // el servidor de música no responde: no insistir
+      const c = await cancion(id);
+      if (c) canciones.set(id, c); else fallos++;
+    });
+  }
+  // Con su id o, si ya no vale (o es de Spotify o del móvil), la misma canción de la biblioteca
+  const suArte = (m: (typeof escuchas)[number]) => canciones.get(m.id)?.caratula || mia(m)?.caratula || "";
+  const portada = (arte: string) => `/api/musica/rest/getCoverArt?id=${encodeURIComponent(arte)}&size=400`;
   const veces = new Map<string, { artista: string; album: string; n: number }>();
-  const mios = hayMusica && escuchas.some((m) => m.id.startsWith("sp:") && en(m.at)) ? await biblioteca() : new Map<string, Cancion[]>();
-  for (const m of escuchas) if (m.id.startsWith("sp:") && m.album && en(m.at) && !enBiblioteca(mios, m.artist, m.title, m.album)) {
+  for (const m of escuchas) if (m.album && en(m.at) && !suArte(m)) {
     const k = `${m.artist}|${m.album}`, v = veces.get(k);
     if (v) v.n++; else veces.set(k, { artista: m.artist, album: m.album, n: 1 });
   }
@@ -207,25 +228,24 @@ export async function datos(desde: number, hasta: number) {
   // Lo ya buscado sale de lo guardado; consultas nuevas, unas pocas cada vez para no hacer esperar
   const nuevas = { quedan: 80 };
   await store.pool([...veces].sort((a, b) => b[1].n - a[1].n), 3, async ([k, v]) => {
-    const d = await disco(v.artista, v.album, hayMusica, apple, nuevas);
+    const d = await disco(v.artista, v.album, hayMusica, apple, nuevas, plazo);
     if (d) discos.set(k, d);
   });
-  const canciones = new Map<string, Cancion>();
-  if (hayMusica) {
-    let fallos = 0;
-    await store.pool(ids, 4, async (id) => {
-      if (fallos >= 8 && canciones.size === 0) return; // el servidor de música no responde: no insistir
-      const c = await cancion(id);
-      if (c) canciones.set(id, c); else fallos++;
-    });
-  }
   const musicaLista = escuchas.map((m) => {
-    const c = canciones.get(m.id) ?? (m.id.startsWith("sp:") ? enBiblioteca(mios, m.artist, m.title, m.album) : undefined);
+    const c = canciones.get(m.id) ?? mia(m);
     const d = discos.get(`${m.artist}|${m.album}`);
+    const arte = suArte(m);
     return {
       id: m.id, titulo: m.title, artista: m.artist, album: m.album || c?.album || "", genero: c?.genero || d?.genero || "", at: m.at, segundos: m.ms ? Math.round(m.ms / 1000) : c?.segundos ?? 0,
-      caratula: c?.caratula ? `/api/musica/rest/getCoverArt?id=${encodeURIComponent(c.caratula)}&size=400` : d?.caratula || null,
+      caratula: arte ? portada(arte) : d?.caratula || null,
     };
   });
-  return { podcasts, terminados, escucha, musica: musicaLista, fichas, notas: notas.textos() };
+  const porArtista = new Map<string, { artista: string; n: number; primero: number; ultimo: number; caratula: string | null }>();
+  for (const m of todas) {
+    const a = porArtista.get(m.artist);
+    if (a) { a.n++; a.ultimo = m.at; continue; }
+    const c = mia(m)?.caratula;
+    porArtista.set(m.artist, { artista: m.artist, n: 1, primero: m.at, ultimo: m.at, caratula: c ? portada(c) : null });
+  }
+  return { podcasts, terminados, escucha, musica: musicaLista, artistas: [...porArtista.values()], fichas, notas: notas.textos() };
 }

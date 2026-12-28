@@ -123,6 +123,7 @@ export function primero(datos: Datos): number {
   for (const e of datos.escucha) ver(aMs(e.dia));
   for (const t of datos.terminados) ver(t.at);
   for (const m of datos.musica) ver(m.at);
+  for (const a of datos.artistas ?? []) ver(a.primero);
   for (const f of datos.fichas) { ver(f.vistoEn); f.revistas.forEach(ver); Object.values(f.epsFechas).forEach(ver); }
   for (const d of Object.keys(datos.notas ?? {})) ver(aMs(d));
   return Number.isFinite(min) ? min : 0;

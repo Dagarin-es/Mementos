@@ -14,6 +14,7 @@ declare global {
     mementosAtras(): void;
     mementosBusqueda(id: number, canciones: CancionV[] | null): void;
     mementosDatos(id: number, datos: Datos | null, error?: string): void;
+    mementosListo(id: number): void;
   }
 }
 
@@ -25,6 +26,10 @@ window.mementosDatos = (id, datos, error) => {
   esperando.delete(id);
   if (datos) e?.ok(datos);
   else e?.mal(new Error(error || "No se han podido leer los datos"));
+};
+window.mementosListo = (id) => {
+  fetch("https://datos.mementos/" + id).then((r) => (r.ok ? (r.json() as Promise<Datos>) : Promise.reject(new Error())))
+    .then((d) => window.mementosDatos(id, d), () => window.mementosDatos(id, null, "No se han podido leer los datos"));
 };
 const fuente = (desde: number, hasta: number) => new Promise<Datos>((ok, mal) => {
   esperando.set(++n, { ok, mal });

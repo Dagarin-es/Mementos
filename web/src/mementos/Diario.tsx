@@ -45,11 +45,20 @@ const TABLERO = trazo(<><rect x="3" y="4" width="18" height="16" rx="2" /><path 
 /** La carátula; si no hay (o no carga), un recuadro del color de su tipo con su dibujo. */
 function Caratula({ e, clase, src }: { e?: Entrada; clase: Clase; src?: string | null }) {
   const url = src !== undefined ? src : e?.imagen;
-  const [mal, setMal] = useState<string | null>(null);
+  const [fallo, setFallo] = useState<{ url: string; n: number }>({ url: "", n: 0 });
+  const n = fallo.url === url ? fallo.n : 0;
+  // El servidor de música rechaza portadas cuando se le piden muchas de golpe: se vuelve a intentar un par de veces
+  const espera = useRef<number>(undefined);
+  useEffect(() => () => clearTimeout(espera.current), []);
+  const reintentar = () => {
+    if (!url) return;
+    if (!/^(\/|https?:)/.test(url)) { setFallo({ url, n: 3 }); return; }
+    espera.current = window.setTimeout(() => setFallo({ url, n: n + 1 }), 700 * (n + 1) + Math.random() * 600);
+  };
   return (
     <span className={`md-foto md-f-${clase}`}>
       <Dibujo c={clase} t={30} />
-      {url && url !== mal && <img src={url} alt="" loading="lazy" onError={() => setMal(url)} />}
+      {url && n < 3 && <img key={n} src={n ? `${url}${url.includes("?") ? "&" : "?"}r=${n}` : url} alt="" loading="lazy" onError={reintentar} />}
     </span>
   );
 }
