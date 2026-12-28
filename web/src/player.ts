@@ -197,29 +197,25 @@ function aColaDeMusica(canciones: Cancion[], aContinuacion: boolean): boolean {
 // ── Novedades → En cola: lo que llega a Novedades se añade solo al final de la cola. Nada se quita solo. ──
 const leerIds = (k: string): number[] => { try { return JSON.parse(localStorage.getItem(k) ?? "[]"); } catch { return []; } };
 const guardarIds = (k: string, v: number[]) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
-/** `eps` = las Novedades completas (todas las listas). Si no hay nada cargado, lo nuevo espera y entra en cuanto empiece algo. */
+/**
+ * Todo lo que entra en Novedades va al final de la cola de pódcast. `eps` = las Novedades completas (todas las listas). Un episodio
+ * solo se da por hecho cuando está en la cola: sin nada cargado (o con música) se deja para la próxima. Lo que quites no vuelve.
+ */
 export function sincronizarNovedades(eps: Episode[]) {
   const ids = eps.map((e) => e.id); const enNov = new Set(ids);
-  const inicial = localStorage.getItem("mementos-nov-vistos") === null;
-  const vistos = new Set(leerIds("mementos-nov-vistos"));
-  let auto = leerIds("mementos-nov-auto"); let pend = leerIds("mementos-nov-pend");
-  const nuevos = inicial ? [] : eps.filter((e) => !vistos.has(e.id));
-  if (state.episode) {
-    // Nada se quita solo de la cola: solo se añade lo que llega
-    let queue = state.queue;
-    const dentro = new Set(queue.map((e) => e.id));
-    const poner = [...pend.map((id) => eps.find((e) => e.id === id)).filter((e): e is Episode => !!e), ...nuevos].filter((e) => !dentro.has(e.id));
-    queue = [...queue, ...poner];
-    auto = [...new Set([...auto, ...poner.map((e) => e.id)])].filter((id) => enNov.has(id)); pend = [];
-    set({ queue, index: queue.findIndex((e) => e.id === state.episode!.id) });
-  } else {
-    pend = [...new Set([...pend, ...nuevos.map((e) => e.id)])].filter((id) => enNov.has(id));
-    auto = auto.filter((id) => enNov.has(id));
+  const hechas = new Set(leerIds("mementos-nov-hechas"));
+  const actual = state.episode;
+  if (actual && !esCancion(actual)) {
+    const dentro = new Set(state.queue.slice(state.index).map((e) => e.id));
+    const nuevos = eps.filter((e) => !hechas.has(e.id) && !dentro.has(e.id));
+    if (nuevos.length) {
+      const queue = [...state.queue.filter((e) => !nuevos.some((n) => n.id === e.id)), ...nuevos];
+      set({ queue, index: queue.findIndex((e) => e.id === actual.id) });
+    }
+    for (const e of eps) hechas.add(e.id);
   }
-  guardarIds("mementos-nov-vistos", ids); guardarIds("mementos-nov-auto", auto); guardarIds("mementos-nov-pend", pend);
+  guardarIds("mementos-nov-hechas", [...hechas].filter((id) => enNov.has(id)));
 }
-/** Al darle a reproducir Novedades, todo lo que entra en la cola cuenta como «automático» (sale al salir de Novedades). */
-export function marcarAutoNovedades(ids: number[]) { guardarIds("mementos-nov-auto", [...new Set([...leerIds("mementos-nov-auto"), ...ids])]); }
 
 function load(queue: Episode[], index: number, podcastTitle: string, podcastImage: string | null, autoplay: boolean, desde?: number) {
   const ep = queue[index];

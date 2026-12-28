@@ -389,8 +389,8 @@ app.get("/api/escuchas", async (req) => {
 // Las carátulas de lo que sonó en un tramo (el mes que se ve en el calendario): { id de canción: dirección }
 app.get("/api/escuchas/caratulas", async (req) => {
   const q = req.query as Record<string, string>;
-  const musica = db.prepare("SELECT CASE WHEN song_id LIKE 'nd:%' THEN substr(song_id, 4) ELSE song_id END AS id, artist AS artista, album FROM music_listens WHERE at >= ? AND at < ? ORDER BY at DESC")
-    .all(Number(q.desde) || 0, Number(q.hasta) || 0) as { id: string; artista: string; album: string }[];
+  const musica = db.prepare("SELECT CASE WHEN song_id LIKE 'nd:%' THEN substr(song_id, 4) ELSE song_id END AS id, title AS titulo, artist AS artista, album FROM music_listens WHERE at >= ? AND at < ? ORDER BY at DESC")
+    .all(Number(q.desde) || 0, Number(q.hasta) || 0) as { id: string; titulo: string; artista: string; album: string }[];
   return Object.fromEntries(await mementos.caratulas(musica).catch(() => new Map<string, string>()));
 });
 app.get("/api/copia/auto", async () => copiaauto.ajustes());

@@ -214,7 +214,7 @@ export const METODOS_BIBLIOTECA = new Set([
   "createPlaylist", "updatePlaylist", "deletePlaylist", "scrobble", "setRating",
 ]);
 const PARAMS_PERMITIDOS = [
-  "id", "size", "type", "offset", "fromYear", "toYear", "query", "artistCount", "albumCount", "songCount",
+  "id", "size", "type", "offset", "fromYear", "toYear", "query", "artistCount", "albumCount", "songCount", "songOffset",
   "playlistId", "name", "songId", "songIdToAdd", "songIndexToRemove", "submission", "time", "rating",
 ];
 

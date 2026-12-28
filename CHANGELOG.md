@@ -1,5 +1,28 @@
 # Cambios
 
+## 1.0.0 — 2026-12-28
+
+### Android Auto
+- Elegir un **pódcast con música puesta** (o al revés) suena al momento; lo anterior guarda su punto. El botón de cambiar de cola funciona también sonando.
+- **Órdenes de voz**: «pon Mementos», «pon el pódcast…», «pon música de…», y búsqueda desde el coche.
+- Nueva sección **Ajustes → General → Varios → Android Auto**: carátula adaptada o completa (con muestra), qué cola se prepara al arrancar, segundos de los saltos y álbumes en mosaico o lista.
+- Las carátulas de las colas cargan mucho antes.
+
+### Cola
+- **Todo lo que entra en Novedades va a la cola** de pódcast, también con la app cerrada y en la web. Lo que quitas no vuelve.
+
+### Widgets
+- Dos widgets: **Cola pódcast** y **Cola música**, con el icono de Mementos arriba (abre la cola), letra más grande y el botón de play/pausa al día.
+
+### Otras mejoras
+- Tocar la carátula de un episodio lleva a su **pódcast**.
+- Las escuchas de **Spotify** reconocen las canciones de tu biblioteca por artista y título: muchas más carátulas.
+- En «Tu estantería» los títulos largos caben en dos líneas.
+- Botón **Copiar** en Diagnóstico.
+- La web ya no enseña restos de etiquetas al final de algunas notas.
+- El vídeo de Mementos termina con «dagalab.es/mementos».
+- Atribución de TMDB y enlace a la política de privacidad.
+
 ## 0.39.0 — 2026-12-26
 
 ### Android 16

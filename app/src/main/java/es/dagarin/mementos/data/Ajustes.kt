@@ -22,6 +22,27 @@ class Ajustes(context: Context) {
     val icono: StateFlow<String> = _icono
     fun setIcono(alias: String) { prefs.edit().putString("icono", alias).apply(); _icono.value = alias }
 
+    // ── Android Auto ──
+    /** Carátula del coche: false = adaptada a la tarjeta (portada entera sobre fondo difuminado); true = la portada original. */
+    var cocheCaratulaCompleta: Boolean
+        get() = prefs.getBoolean("cocheCaratulaCompleta", false)
+        set(v) = prefs.edit().putBoolean("cocheCaratulaCompleta", v).apply()
+    /** Qué cola queda preparada al conectar el coche: "ultimo", "podcast" o "musica". */
+    var cocheArranque: String
+        get() = prefs.getString("cocheArranque", "ultimo") ?: "ultimo"
+        set(v) = prefs.edit().putString("cocheArranque", v).apply()
+    /** Segundos de los botones de salto de los pódcast (coche y notificación). */
+    var cocheSaltoAtras: Int
+        get() = prefs.getInt("cocheSaltoAtras", 10)
+        set(v) = prefs.edit().putInt("cocheSaltoAtras", v).apply()
+    var cocheSaltoAdelante: Int
+        get() = prefs.getInt("cocheSaltoAdelante", 30)
+        set(v) = prefs.edit().putInt("cocheSaltoAdelante", v).apply()
+    /** Álbumes en el coche: en lista (true) o en mosaico (false). */
+    var cocheAlbumesEnLista: Boolean
+        get() = prefs.getBoolean("cocheAlbumesEnLista", false)
+        set(v) = prefs.edit().putBoolean("cocheAlbumesEnLista", v).apply()
+
     /** Descargar solos los episodios que entran en Novedades. */
     var autoDescarga: Boolean
         get() = prefs.getBoolean("autoDescarga", true)

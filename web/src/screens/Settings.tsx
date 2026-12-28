@@ -343,6 +343,7 @@ function TmdbCard() {
       </div>
       {aviso && <p className="muted small">{aviso}</p>}
       <p className="muted small">Cada sitio guarda la suya: esta es la del servidor; la app de Android tiene la suya en su propio Ajustes. La clave no va en las copias de seguridad.</p>
+      <p className="muted small">Los datos y las carátulas de series y películas vienen de <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </section>
   );
 }

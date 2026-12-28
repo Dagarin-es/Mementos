@@ -92,6 +92,12 @@ class MainActivity : ComponentActivity() {
     /** Lo que se pidió desde un widget: un episodio (con su cola) o abrir una sección. */
     private fun atenderWidget(i: android.content.Intent?) {
         i ?: return
+        // «Pon X en Mementos» desde el asistente del móvil
+        if (i.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            app.player.porVoz(i.getStringExtra(android.app.SearchManager.QUERY).orEmpty())
+            i.action = null
+        }
+        i.getStringExtra("widget_ver_cola")?.let { PeticionCola.seccion.value = it; i.removeExtra("widget_ver_cola") }
         val ep = i.getLongExtra("widget_episodio", 0L)
         if (ep > 0) {
             val cola = i.getLongArrayExtra("widget_cola")
@@ -100,6 +106,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/** El icono del widget pide abrir la app en una cola: "podcast" o "musica". */
+object PeticionCola { val seccion = kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }
 
 @Composable
 private fun Root() {
@@ -147,6 +156,14 @@ private fun Root() {
     // Si Podcasts (la pantalla de inicio) está oculta, se entra por la primera pestaña que se vea
     LaunchedEffect(elegidas) {
         if (Seccion.PODCASTS.name !in elegidas && route == "home") visibles.firstOrNull()?.let(irASeccion)
+    }
+    // Abrir en la cola (desde un widget): se va a la sección y ella misma elige la pestaña
+    val verCola by PeticionCola.seccion.collectAsStateWithLifecycle()
+    LaunchedEffect(verCola) {
+        when (verCola) {
+            "podcast" -> irASeccion(Seccion.PODCASTS)
+            "musica" -> irASeccion(Seccion.MUSICA)
+        }
     }
     // Deslizar a izquierda o derecha en una pantalla principal cambia de sección. Solo cuenta si nadie ha usado ya el gesto
     // (listas horizontales, asas de arrastre, deslizadores): se mira en la pasada final, cuando los hijos ya han consumido.
@@ -226,7 +243,7 @@ private fun Root() {
                         {
                         if (nav.currentBackStackEntry?.destination?.route?.startsWith("preview") == true) nav.popBackStack()
                         abrirPlayer()
-                    })
+                    }, onPodcast = { nav.navigate("podcast/$it") })
                 }
                 composable("settings?tab={tab}", arguments = listOf(navArgument("tab") { type = NavType.IntType; defaultValue = 0 })) {
                     SettingsScreen(onBack = { nav.popBackStack() }, pestanaInicial = it.arguments?.getInt("tab") ?: 0)
@@ -270,7 +287,8 @@ private fun Root() {
         ) {
             androidx.activity.compose.BackHandler(playerVisible) { playerEn = null }
             CompositionLocalProvider(es.dagarin.mementos.ui.LocalAbrirVista provides abrirVista) {
-                PlayerScreen(abierto = playerVisible, onBack = { playerEn = null }, onSettings = abrirAjustes, onAlbum = { a -> nav.navigate("musica/album/$a") })
+                PlayerScreen(abierto = playerVisible, onBack = { playerEn = null }, onSettings = abrirAjustes, onAlbum = { a -> nav.navigate("musica/album/$a") },
+                    onPodcast = { id -> playerEn = null; nav.navigate("podcast/$id") })
             }
         }
         if (!mementosAbiertos && !playerVisible) es.dagarin.mementos.ui.MunecoOrdenando(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).navigationBarsPadding().padding(end = 10.dp, bottom = 150.dp))

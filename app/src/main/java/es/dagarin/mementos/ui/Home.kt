@@ -110,6 +110,8 @@ fun HomeScreen(onOpen: (Long) -> Unit, onSettings: () -> Unit, onPlayer: () -> U
 
     // 0 = Novedades, 1 = Podcasts
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val verCola by es.dagarin.mementos.PeticionCola.seccion.collectAsStateWithLifecycle()
+    LaunchedEffect(verCola) { if (verCola == "podcast") { tab = 3; es.dagarin.mementos.PeticionCola.seccion.value = null } }
     var cambiosAbiertos by remember { mutableStateOf(false) }
     if (cambiosAbiertos) CambiosDialog { cambiosAbiertos = false }
     // -1 = todos los podcasts; si no, el id de la lista elegida

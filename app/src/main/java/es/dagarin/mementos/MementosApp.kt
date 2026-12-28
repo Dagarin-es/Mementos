@@ -55,6 +55,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
+        es.dagarin.mementos.data.Miniaturas.iniciar(this)
         ajustes = Ajustes(this)
         repo = Repository(this, db.dao(), http, ajustes)
         // Por si el icono se cambió con una versión anterior (sin acento guardado)

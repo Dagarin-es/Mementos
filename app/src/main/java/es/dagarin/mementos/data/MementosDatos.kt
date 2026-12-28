@@ -95,6 +95,12 @@ class MementosDatos(private val ctx: Context) {
         JSONObject().put("c", m?.groupValues?.get(1)?.replace("&amp;", "&")?.trim().orEmpty())
     }?.optString("c").orEmpty()
 
+    /** La de la biblioteca que es esa canción: la del mismo disco si está; si no, cualquiera con carátula. */
+    private fun enBiblioteca(mapa: Map<String, List<Cancion>>, m: MusicListen): Cancion? {
+        val l = mapa[Casar.clave(m.artista, m.titulo)] ?: return null
+        return l.firstOrNull { it.caratula != null && it.album.equals(m.album, ignoreCase = true) } ?: l.firstOrNull { it.caratula != null }
+    }
+
     /** Carátula de cada canción escuchada (para el calendario): la del móvil, la apuntada, la del servidor de música o, en Spotify, la del disco. */
     suspend fun caratulas(escuchas: List<MusicListen>): Map<String, String> = withContext(Dispatchers.IO) {
         val unicas = escuchas.distinctBy { it.songId }
@@ -102,6 +108,7 @@ class MementosDatos(private val ctx: Context) {
         val permiso = Semaphore(4)
         val apple = java.util.concurrent.atomic.AtomicInteger(6)
         val fallos = java.util.concurrent.atomic.AtomicInteger(0)
+        val mios = if (unicas.any { it.songId.startsWith("sp:") }) app.musica.bibliotecaPorTitulo() else emptyMap()
         val salida = coroutineScope {
             unicas.take(200).map { m ->
                 async {
@@ -109,7 +116,7 @@ class MementosDatos(private val ctx: Context) {
                         val id = m.songId
                         val arte: String? = when {
                             esDelMovil(id) -> app.local.indice.value.porId[id]?.let { app.local.cancion(it).caratula }?.let { app.musica.caratula(it, 300) }
-                            id.startsWith("sp:") -> if (m.album.isBlank()) null else disco(m.artista, m.album, apple)?.optString("caratula")?.ifBlank { null }
+                            id.startsWith("sp:") -> enBiblioteca(mios, m)?.let { app.musica.caratula(it.caratula, 300) } ?: if (m.album.isBlank()) null else disco(m.artista, m.album, apple)?.optString("caratula")?.ifBlank { null }
                                 ?.let { if (it.startsWith("sub:")) app.musica.caratula(it.removePrefix("sub:"), 300) else it }
                             else -> (apuntadas[id]?.caratula
                                 ?: (if (app.ajustes.musica.configurado && fallos.get() < 8) cancion(id).also { if (it == null) fallos.incrementAndGet() } else synchronized(guardado) { guardado.optJSONObject("cancion:$id") })
@@ -180,8 +187,9 @@ class MementosDatos(private val ctx: Context) {
         // Música
         val escuchas = dao.musicListensDesde(0).map { it.copy(songId = it.songId.removePrefix("nd:")) }
         val ids = escuchas.filter { en(it.at) && !it.songId.startsWith("sp:") }.map { it.songId }.distinct().take(500)
-        // Lo de Spotify se busca por disco, empezando por lo más escuchado
-        val porDisco = escuchas.filter { en(it.at) && it.songId.startsWith("sp:") && it.album.isNotBlank() }
+        // Lo de Spotify: primero la canción en tu biblioteca; lo que no esté, por disco, empezando por lo más escuchado
+        val mios = if (escuchas.any { en(it.at) && it.songId.startsWith("sp:") }) app.musica.bibliotecaPorTitulo() else emptyMap()
+        val porDisco = escuchas.filter { en(it.at) && it.songId.startsWith("sp:") && it.album.isNotBlank() && enBiblioteca(mios, it) == null }
             .groupingBy { it.artista to it.album }.eachCount().entries.sortedByDescending { it.value }.take(80)
         val apple = java.util.concurrent.atomic.AtomicInteger(18)
         val discos = coroutineScope {
@@ -206,9 +214,10 @@ class MementosDatos(private val ctx: Context) {
             val l = locales[m.songId]
             val arte = c?.optString("caratula")?.ifBlank { null } ?: l?.caratula
             val d = discos[m.artista to m.album]
+            val mia = if (m.songId.startsWith("sp:")) enBiblioteca(mios, m) else null
             JSONObject().put("id", m.songId).put("titulo", m.titulo).put("artista", m.artista).put("album", m.album.ifBlank { null } ?: l?.album?.ifBlank { null } ?: c?.optString("album").orEmpty())
                 .put("genero", c?.optString("genero")?.ifBlank { null } ?: d?.optString("genero").orEmpty()).put("at", m.at).put("segundos", (m.ms / 1000).toInt().takeIf { it > 0 } ?: c?.optInt("segundos")?.takeIf { it > 0 } ?: l?.segundos ?: 0)
-                .put("caratula", (if (m.songId in canciones) app.musica.caratula(arte, 400) else d?.optString("caratula")?.ifBlank { null }?.let { if (it.startsWith("sub:")) app.musica.caratula(it.removePrefix("sub:"), 400) else it }) ?: JSONObject.NULL)
+                .put("caratula", (if (mia != null) app.musica.caratula(mia.caratula, 400) else if (m.songId in canciones) app.musica.caratula(arte, 400) else d?.optString("caratula")?.ifBlank { null }?.let { if (it.startsWith("sub:")) app.musica.caratula(it.removePrefix("sub:"), 400) else it }) ?: JSONObject.NULL)
         })
 
         // De qué va cada podcast escuchado en el periodo

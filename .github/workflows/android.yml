@@ -54,7 +54,7 @@ jobs:
       - name: Pruebas y APK
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleRelease --no-daemon
+          ./gradlew testDebugUnitTest assembleRelease bundleRelease --no-daemon
 
       - name: Nombre de la APK
         run: |
@@ -66,6 +66,10 @@ jobs:
         with:
           name: ${{ env.APK_NAME }}
           path: ${{ env.APK_NAME }}
+
+      # El paquete que pide Google Play
+      - name: Nombre del .aab
+        run: cp app/build/outputs/bundle/release/app-release.aab "${APK_NAME%.apk}.aab"
 
       - name: Release de GitHub (versión nueva en main, o etiqueta)
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
@@ -87,7 +91,8 @@ jobs:
             exit 0
           fi
           [ "$APK_NAME" = "Mementos-$TAG.apk" ] || cp "$APK_NAME" "Mementos-$TAG.apk"
-          gh release create "$TAG" "Mementos-$TAG.apk" --target "$GITHUB_SHA" --title "Mementos $TAG" --generate-notes
+          cp "${APK_NAME%.apk}.aab" "Mementos-$TAG.aab" 2>/dev/null || true
+          gh release create "$TAG" "Mementos-$TAG.apk" "Mementos-$TAG.aab" --target "$GITHUB_SHA" --title "Mementos $TAG" --generate-notes
 
   web:
     runs-on: ubuntu-latest

@@ -353,6 +353,8 @@ fun MusicaScreen(onBuscar: () -> Unit, onSettings: () -> Unit, onConfigurar: () 
 
     val enLista by ajustes.musicaEnLista.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(T_ALBUMES) }
+    val verCola by es.dagarin.mementos.PeticionCola.seccion.collectAsStateWithLifecycle()
+    LaunchedEffect(verCola) { if (verCola == "musica") { tab = T_COLA; es.dagarin.mementos.PeticionCola.seccion.value = null } }
     var consulta by rememberSaveable { mutableStateOf("") }
     var recarga by remember { mutableIntStateOf(0) }
     val prefsOrden = LocalContext.current.getSharedPreferences("musica_orden", 0)

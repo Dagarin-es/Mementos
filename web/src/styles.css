@@ -949,3 +949,4 @@ html.dark .cal-pildora .cal-tog.on { background: var(--accent); }
 
 /* Valorar desde el reproductor: el número que sale bajo la estrella no necesita barra de desplazamiento */
 .modal.nota-modal .modal-body { overflow: visible; max-height: none; padding-bottom: .4rem; }
+.np-frame.al-podcast { cursor: pointer; }

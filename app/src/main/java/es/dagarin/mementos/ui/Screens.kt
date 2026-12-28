@@ -561,8 +561,10 @@ private val speeds = listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 0.8f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (String) -> Unit = {}, abierto: Boolean = true) {
+fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (String) -> Unit = {}, abierto: Boolean = true, onPodcast: (Long) -> Unit = {}) {
     val player = LocalContext.current.app.player
+    val app = LocalContext.current.app
+    val ambito = rememberCoroutineScope()
     val s by player.state.collectAsStateWithLifecycle()
     val chapters by player.chapters.collectAsStateWithLifecycle()
 
@@ -667,7 +669,11 @@ fun PlayerScreen(onBack: () -> Unit, onSettings: () -> Unit = {}, onAlbum: (Stri
                             onDragCancel = { acum = 0f },
                         ) { _, dx -> acum += dx }
                     } else Modifier)
-                    .then(if (albumId != null) Modifier.clip(RoundedCornerShape(30.dp)).clickable { onAlbum(albumId) } else Modifier))
+                    .then(if (albumId != null) Modifier.clip(RoundedCornerShape(30.dp)).clickable { onAlbum(albumId) } else Modifier)
+                    .then(if (!s.esMusica) Modifier.clip(RoundedCornerShape(30.dp)).clickable {
+                        val id = s.mediaId?.episodeIdOrNull() ?: return@clickable
+                        ambito.launch { app.repo.dao.episode(id)?.let { onPodcast(it.podcastId) } }
+                    } else Modifier))
             }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
@@ -922,6 +928,7 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
             if (pestana == 2) item { NavidromeCard() }
             if (pestana == 2) item { SpotifyCard() }
             if (pestana == 0 && general == 1) item { SincroCard() }
+            if (pestana == 0 && general == 2) item { AndroidAutoCard() }
             if (pestana == 0 && general == 2) item { CopiaAutoCard() }
             if (pestana == 0 && general == 1) item { ExportarCard() }
             if (pestana == 1) item { OpmlCard() }
@@ -930,8 +937,12 @@ fun SettingsScreen(onBack: () -> Unit, pestanaInicial: Int = 0) {
             if (pestana == 1) item { EspacioCard() }
             if (pestana == 0 && general == 2) item {
                 val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
-                Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp))
+                val web = androidx.compose.ui.platform.LocalUriHandler.current
+                Column {
+                    TextButton(onClick = { web.openUri("https://dagalab.es/mementos/privacidad/") }) { Text("Política de privacidad") }
+                    Text("Mementos $version", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp))
+                }
             }
         }
         }
@@ -948,10 +959,21 @@ private fun DiagnosticoCard() {
         key(v) {
             Text("Cola automática: " + es.dagarin.mementos.playback.Diag.leer(ctx, "cola"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Carátula del coche: " + es.dagarin.mementos.playback.Diag.leer(ctx, "coche"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Cambio de cola en el coche: " + es.dagarin.mementos.playback.Diag.leer(ctx, "cambio"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Duración de la canción: " + es.dagarin.mementos.playback.Diag.leer(ctx, "cancion"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Puntos de escucha:\n" + es.dagarin.mementos.playback.Diag.leer(ctx, "punto"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onClick = { v++ }) { Text("Actualizar") }
+        Row {
+            TextButton(onClick = { v++ }) { Text("Actualizar") }
+            val portapapeles = LocalClipboardManager.current
+            TextButton(onClick = {
+                val d = es.dagarin.mementos.playback.Diag
+                val texto = listOf("cola" to "Cola automática", "coche" to "Carátula del coche", "cambio" to "Cambio de cola en el coche", "cancion" to "Duración de la canción", "punto" to "Puntos de escucha")
+                    .joinToString("\n") { (k, n) -> "$n: ${d.leer(ctx, k)}" }
+                portapapeles.setText(androidx.compose.ui.text.AnnotatedString(texto))
+                android.widget.Toast.makeText(ctx, "Copiado", android.widget.Toast.LENGTH_SHORT).show()
+            }) { Text("Copiar") }
+        }
     }
 }
 
@@ -1238,7 +1260,7 @@ object PeticionPreview { var cola: List<Long> = emptyList(); var deNovedades: Bo
 /** Vista previa de un episodio: se ve la ficha (carátula, notas, capítulos) sin reproducir nada ni tocar lo que suena. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VistaPreviaScreen(episodeId: Long, onBack: () -> Unit, onSettings: () -> Unit, onPlayer: () -> Unit) {
+fun VistaPreviaScreen(episodeId: Long, onBack: () -> Unit, onSettings: () -> Unit, onPlayer: () -> Unit, onPodcast: (Long) -> Unit = {}) {
     val app = LocalContext.current.app
     val ctx = LocalContext.current
     val player = app.player
@@ -1267,7 +1289,7 @@ fun VistaPreviaScreen(episodeId: Long, onBack: () -> Unit, onSettings: () -> Uni
         BoxWithConstraints(Modifier.padding(pad)) {
             val lado = minOf(maxWidth - 48.dp, 260.dp)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                item { GlassCoverFill(e.imageUrl ?: podcast?.imageUrl, e.title, Modifier.padding(vertical = 8.dp).size(lado)) }
+                item { GlassCoverFill(e.imageUrl ?: podcast?.imageUrl, e.title, Modifier.padding(vertical = 8.dp).size(lado).clip(RoundedCornerShape(30.dp)).clickable { onPodcast(e.podcastId) }) }
                 item {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
                         Text(podcast?.title.orEmpty().uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current, maxLines = 1, overflow = TextOverflow.Ellipsis)

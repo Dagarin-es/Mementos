@@ -17,7 +17,7 @@ import { Soon } from "./screens/Soon";
 import { Diario } from "./screens/Diario";
 import { usePestanas } from "./tabs";
 import { MusicaPage } from "./screens/Music";
-import { restaurarMusica, stop, alAvisar, vigilarCola } from "./player";
+import { restaurarMusica, stop, alAvisar, vigilarCola, sincronizarNovedades } from "./player";
 import { useCounters } from "./counters";
 import { useTema, iconoUrl } from "./theme";
 import { Book, Film, Gear, Heart, Memento, Mic, Music, QueueNext, Search, Tv } from "./icons";
@@ -75,6 +75,14 @@ function Shell({ route, user, onLogout, toast, clearToast }: {
   route: string; user: string; onLogout: () => void; toast: string | null; clearToast: () => void;
 }) {
   useEffect(() => { restaurarMusica(); return vigilarCola(); }, []);
+  // Lo que entra en Novedades va a la cola aunque no se abra esa pantalla
+  useEffect(() => {
+    const mirar = () => { api.novedades().then(sincronizarNovedades, () => {}); };
+    const pronto = setTimeout(mirar, 4_000);
+    const cada = setInterval(mirar, 2 * 60_000);
+    document.addEventListener("visibilitychange", mirar);
+    return () => { clearTimeout(pronto); clearInterval(cada); document.removeEventListener("visibilitychange", mirar); };
+  }, []);
   const counters = useCounters();
   const tema = useTema();
   const [, section, arg, arg2] = route.split("/");

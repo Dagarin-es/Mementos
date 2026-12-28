@@ -71,7 +71,7 @@ export function NewsPage() {
     load();
   };
   // La cola son las Novedades tal como las ves (orden y lista elegidos)
-  const playEpisode = (e: Episode) => { P.marcarAutoNovedades(arrastre.items.map((x) => x.id)); P.playKeeping(e, arrastre.items); };
+  const playEpisode = (e: Episode) => { P.playKeeping(e, arrastre.items); };
 
   return (
     <div>

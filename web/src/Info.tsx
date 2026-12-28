@@ -17,7 +17,9 @@ const leer = (json: string | null | undefined): Tags2 => {
 const ENLACE = /(\[[^\]\n]+\]\((?:https?:\/\/|mailto:)[^\s)]+\)|https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?]|\bwww\.[^\s<>"')\]]+[^\s<>"')\].,;:!?]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g;
 /** Notas guardadas antes de la 0.39: quita las etiquetas que se quedaron a la vista y los restos largos de atributos. */
 const RESTOS = /<\/?(?:a|b|i|u|p|br|hr|em|ul|ol|li|div|img|pre|sub|sup|font|span|table|tbody|tr|td|th|small|strong|figure|iframe|blockquote|h[1-6])(?![\w-])(?:"[^"]*"|'[^']*'|[^"'<>])*>|<!--[\s\S]*?-->/gi;
-export const limpiarNotas = (t: string) => t.replace(RESTOS, "");
+/** Una etiqueta que el feed dejó cortada al final de las notas. */
+const CORTADA = /<\/?[a-z][a-z0-9]{0,11}(?:\s+[a-z-]+\s*=[^<>]*)?$|<\/?$/i;
+export const limpiarNotas = (t: string) => t.replace(RESTOS, "").trimEnd().replace(CORTADA, "").trimEnd();
 /** El mismo texto sin las direcciones ocultas, para los resúmenes cortos. */
 export const sinEnlaces = (t: string) => limpiarNotas(t).replace(/\[([^\]\n]+)\]\((?:https?:\/\/|mailto:)[^\s)]+\)/g, "$1");
 export function Enlazado({ texto }: { texto: string }) {

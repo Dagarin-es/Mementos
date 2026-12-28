@@ -291,6 +291,28 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes, val 
     }
 
     /** La canción tal cual la da el servidor (género, duración, carátula): para la pantalla Mementos. */
+    private var indiceBiblioteca: Pair<Long, Map<String, List<Cancion>>>? = null
+    /** Todas las canciones (servidor de música y móvil) por artista y título, para reconocer lo escuchado en Spotify. Se relee cada 6 h. */
+    suspend fun bibliotecaPorTitulo(): Map<String, List<Cancion>> {
+        indiceBiblioteca?.let { if (System.currentTimeMillis() - it.first < 6 * 3_600_000L) return it.second }
+        local.listo()
+        val todas = ArrayList<Cancion>()
+        val delServidorOk = !configurado || runCatching {
+            var desde = 0
+            while (desde < 100_000) {
+                val l = llamar("search3", mapOf("query" to "", "artistCount" to "0", "albumCount" to "0", "songCount" to "500", "songOffset" to "$desde"))
+                    .optJSONObject("searchResult3")?.optJSONArray("song").objs().map(::cancion)
+                todas += l
+                if (l.size < 500) break
+                desde += 500
+            }
+        }.isSuccess
+        todas += local.indice.value.canciones.map { local.cancion(it) }
+        val mapa = todas.groupBy { Casar.clave(it.artista, it.titulo) }
+        if (delServidorOk && todas.isNotEmpty()) indiceBiblioteca = System.currentTimeMillis() to mapa
+        return mapa
+    }
+
     /** Carátula («sub:id») y género del disco de ese artista, si está en el servidor de música. */
     suspend fun disco(artista: String, album: String, llano: (String) -> String): JSONObject? {
         val l = llamar("search3", mapOf("query" to album, "albumCount" to "10", "songCount" to "0", "artistCount" to "0")).optJSONObject("searchResult3")?.optJSONArray("album") ?: return null

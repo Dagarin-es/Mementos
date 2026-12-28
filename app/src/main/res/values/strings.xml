@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Mementos</string>
-    <string name="widget_novedades_desc">Los episodios nuevos: toca uno para escucharlo o pausarlo.</string>
+    <string name="widget_novedades_desc">La cola de pódcast: lo que suena y lo que viene.</string>
+    <string name="widget_cola_musica_desc">La cola de música: lo que suena y lo que viene.</string>
 </resources>

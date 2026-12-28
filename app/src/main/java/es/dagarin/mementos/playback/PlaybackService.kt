@@ -26,6 +26,8 @@ import es.dagarin.mementos.data.Chapter
 import es.dagarin.mementos.data.Episode
 import es.dagarin.mementos.data.puntoMs
 import es.dagarin.mementos.data.MusicListen
+import es.dagarin.mementos.data.Miniaturas
+import es.dagarin.mementos.data.Voz
 import es.dagarin.mementos.data.Ordenar
 import es.dagarin.mementos.data.Podcast
 import com.google.common.collect.ImmutableList
@@ -51,7 +53,105 @@ import kotlinx.coroutines.withContext
  */
 class PlaybackService : MediaLibraryService() {
 
+    companion object {
+        /** Se completa cuando la cola guardada ya está en el reproductor: antes no se le puede añadir nada. */
+        var restaurada = kotlinx.coroutines.CompletableDeferred<Unit>()
+    }
+
     private var session: MediaLibrarySession? = null
+
+    private val alCambiarAjustes = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, clave ->
+        if (clave?.startsWith("coche") != true) return@OnSharedPreferenceChangeListener
+        ponerCaratulaCoche(); refreshButtons()
+        session?.notifyChildrenChanged(MUSIC_ID, Int.MAX_VALUE, null)
+        session?.notifyChildrenChanged(MUSIC_ALBUMS, Int.MAX_VALUE, null)
+        session?.notifyChildrenChanged(MUSIC_ARTISTS, Int.MAX_VALUE, null)
+    }
+
+    private fun esCoche(s: MediaSession, c: MediaSession.ControllerInfo) = s.isAutoCompanionController(c) || s.isAutomotiveController(c)
+
+    /** La última vez que el coche pidió algo: si llevaba rato sin saber de él, es que se acaba de conectar. */
+    private var cocheVisto = 0L
+    private fun cocheConectado() {
+        val ahora = android.os.SystemClock.elapsedRealtime()
+        val nuevo = cocheVisto == 0L || ahora - cocheVisto > 10 * 60_000
+        cocheVisto = ahora
+        if (nuevo) prepararArranque()
+    }
+
+    /** Deja preparada (sin ponerla a sonar) la cola elegida para cuando el coche arranque solo. Si está vacía, se queda la última. */
+    private fun prepararArranque() {
+        val quiere = applicationContext.app.ajustes.cocheArranque
+        if (quiere == "ultimo") return
+        scope.launch {
+            restaurada.await()
+            val deMusica = quiere == "musica"
+            val p = basePlayer
+            if (p.isPlaying || colaCargada(deMusica)) return@launch
+            val q = colaGuardada(deMusica, 0) ?: return@launch
+            if (p.isPlaying) return@launch
+            apuntarSaliente(p)
+            p.shuffleModeEnabled = false
+            p.setMediaItems(q.mediaItems, q.startIndex, q.startPositionMs)
+            p.prepare()
+        }
+    }
+
+    // ── Órdenes de voz y búsqueda ──
+
+    /** Qué suena con «pon [consulta] en Mementos». Sin nada que decir, se sigue con lo último. */
+    private suspend fun porVoz(consulta: String): MediaSession.MediaItemsWithStartPosition? {
+        val o = Voz.entender(consulta)
+        suspend fun episodios(ids: List<Long>) = ids.firstOrNull()?.let { queueFromIds(ids, it, C.TIME_UNSET) }
+        fun canciones(l: List<Cancion>) = if (l.isEmpty()) null else MediaSession.MediaItemsWithStartPosition(l.map { it.toMediaItem(musica) }, 0, C.TIME_UNSET)
+        if (o.texto.isEmpty()) {
+            val deMusica = if (o.musica) true else if (o.podcast) false else prefs.getString("ultimoTipo", null) == "musica"
+            return colaGuardada(deMusica, 0) ?: colaGuardada(!deMusica, 0)
+        }
+        if (o.texto == "novedades") return episodios(repo.dao.newsNow().map { it.episode.id })
+        if (o.texto == "corazones" || o.texto == "favoritos") return episodios(repo.dao.likedNow().map { it.episode.id })
+        if (!o.musica) Voz.elegir(o.texto, repo.dao.podcastsNow()) { it.title }?.let { pod ->
+            val eps = repo.dao.episodesDesc(pod.id)
+            val elegido = eps.firstOrNull { !it.played } ?: eps.firstOrNull() ?: return@let
+            return queueFor(elegido.id, C.TIME_UNSET)
+        }
+        if (!o.podcast && musica.hayMusica) runCatching {
+            Voz.elegir(o.texto, musica.listas()) { it.nombre }?.let { l -> return canciones(musica.lista(l.id).second) }
+            val r = musica.buscar(o.texto)
+            Voz.elegir(o.texto, r.artistas) { it.nombre }?.let { a ->
+                return canciones(musica.albumesDeArtista(a.id).second.take(8).flatMap { musica.album(it.id).second })
+            }
+            Voz.elegir(o.texto, r.albumes) { it.nombre }?.let { al -> return canciones(musica.album(al.id).second) }
+            if (r.canciones.isNotEmpty()) return canciones(r.canciones)
+        }
+        val ep = repo.dao.newsNow().map { it.episode } + repo.dao.likedNow().map { it.episode }
+        return Voz.elegir(o.texto, ep) { it.title }?.let { queueFor(it.id, C.TIME_UNSET) }
+    }
+
+    private var encontrados: List<MediaItem> = emptyList()
+
+    private suspend fun buscarParaCoche(consulta: String): List<MediaItem> {
+        val o = Voz.entender(consulta)
+        val texto = o.texto.ifEmpty { return emptyList() }
+        val sal = ArrayList<MediaItem>()
+        val podcasts = repo.dao.podcastsNow()
+        if (!o.musica) {
+            Voz.elegir(texto, podcasts) { it.title }?.let { pod ->
+                sal += pod.toBrowsableItem()
+                sal += repo.dao.episodesDesc(pod.id).take(15).map { it.toMediaItem(pod) }
+            }
+            sal += (repo.dao.newsNow() + repo.dao.likedNow()).distinctBy { it.episode.id }.filter { texto in Voz.llano(it.episode.title) }.take(15)
+                .map { it.episode.toMediaItem(it.podcastTitle, it.podcastImage) }
+        }
+        if (!o.podcast && musica.hayMusica) runCatching {
+            val r = musica.buscar(texto)
+            sal += r.artistas.take(5).map { it.toBrowsableItem(musica) }
+            sal += r.albumes.take(10).map { it.toBrowsableItem(musica) }
+            browsedSongs = r.canciones.take(30)
+            sal += browsedSongs.map { it.toMediaItem(musica) }
+        }
+        return sal.distinctBy { it.mediaId }
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val repo get() = applicationContext.app.repo
     private val prefs by lazy { getSharedPreferences("playback", MODE_PRIVATE) }
@@ -118,27 +218,29 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun ponerCaratulaCoche() {
         val p = basePlayer
+        val completa = applicationContext.app.ajustes.cocheCaratulaCompleta
         // Fuera la imagen compuesta de lo que ya no suena (y se le devuelve su dirección de carátula)
         for (i in 0 until p.mediaItemCount) {
-            if (i == p.currentMediaItemIndex) continue
+            if (i == p.currentMediaItemIndex && !completa) continue
             val m = p.getMediaItemAt(i)
             if (m.mediaMetadata.artworkData != null) {
                 val orig = m.mediaMetadata.extras?.getString(EX_ARTCOCHE)
                 val ex = Bundle(m.mediaMetadata.extras ?: Bundle()).apply { remove(EX_ARTCOCHE) }
                 p.replaceMediaItem(i, m.buildUpon().setMediaMetadata(m.mediaMetadata.buildUpon().setArtworkData(null, null)
-                    .setArtworkUri(m.mediaMetadata.artworkUri ?: orig?.let(android.net.Uri::parse)).setExtras(ex).build()).build())
+                    .setArtworkUri(m.mediaMetadata.artworkUri ?: Miniaturas.de(orig)).setExtras(ex).build()).build())
             }
         }
+        if (completa) { cocheJob?.cancel(); return }
         val item = p.currentMediaItem ?: return
         val ex0 = item.mediaMetadata.extras
-        val url = item.mediaMetadata.artworkUri?.toString() ?: ex0?.getString(EX_ARTCOCHE) ?: run { Diag.apuntar(applicationContext, "coche", "el episodio no trae carátula"); return }
+        val url = Miniaturas.original(item.mediaMetadata.artworkUri?.toString()) ?: ex0?.getString(EX_ARTCOCHE) ?: run { Diag.apuntar(applicationContext, "coche", "el episodio no trae carátula"); return }
         if (ex0?.getString(EX_ARTCOCHE) == url && item.mediaMetadata.artworkData != null) return
         cocheJob?.cancel()
         cocheJob = scope.launch {
             val bytes = cocheArte[url] ?: withContext(Dispatchers.IO) { CaratulaCoche.desde(applicationContext, url) }?.also { cocheArte[url] = it }
             if (bytes == null) { Diag.apuntar(applicationContext, "coche", "no se pudo bajar o componer la carátula"); return@launch }
             val actual = p.currentMediaItem ?: return@launch
-            val urlActual = actual.mediaMetadata.artworkUri?.toString() ?: actual.mediaMetadata.extras?.getString(EX_ARTCOCHE)
+            val urlActual = Miniaturas.original(actual.mediaMetadata.artworkUri?.toString()) ?: actual.mediaMetadata.extras?.getString(EX_ARTCOCHE)
             if (actual.mediaId != item.mediaId || urlActual != url) return@launch
             val ex = Bundle(actual.mediaMetadata.extras ?: Bundle()).apply { putString(EX_ARTCOCHE, url) }
             // Solo queda la imagen compuesta (sin dirección): así el coche no puede elegir la portada cuadrada original
@@ -220,7 +322,11 @@ class PlaybackService : MediaLibraryService() {
     private fun cambiarDeCola() {
         scope.launch {
             val p = session?.player ?: return@launch
-            val q = colaGuardada(!suenaMusica(), 0) ?: return@launch
+            val aMusica = !suenaMusica()
+            val q = colaGuardada(aMusica, 0)
+            Diag.apuntar(applicationContext, "cambio", "a ${if (aMusica) "música" else "pódcast"}, sonando=${p.isPlaying}, cola=${q?.mediaItems?.size ?: 0}")
+            if (q == null) return@launch
+            p.pause()
             apuntarSaliente(p)
             p.shuffleModeEnabled = false
             p.setMediaItems(q.mediaItems, q.startIndex, q.startPositionMs)
@@ -313,12 +419,23 @@ class PlaybackService : MediaLibraryService() {
         val r = super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACCION_WIDGET_COLA) {
             val indice = intent.getIntExtra("indice", -1)
+            val deMusica = intent.getBooleanExtra("musica", false)
             scope.launch {
                 val p = session?.player ?: return@launch
                 // Con el móvil o la app recién arrancados el reproductor está vacío aunque el widget enseñe lo último: se vuelve a armar
-                if (p.mediaItemCount == 0 && !restaurarUltimo(p)) return@launch
-                if (indice < 0 || indice == p.currentMediaItemIndex) { if (p.isPlaying) p.pause() else p.play() }
-                else if (indice < p.mediaItemCount) { saltarEnCola(indice); p.prepare(); p.play() }
+                if (p.mediaItemCount == 0) restaurarUltimo(p)
+                if (colaCargada(deMusica)) {
+                    if (indice < 0 || indice == p.currentMediaItemIndex) { if (p.isPlaying) p.pause() else p.play() }
+                    else if (indice < p.mediaItemCount) { saltarEnCola(indice); p.prepare(); p.play() }
+                } else {
+                    // El widget de la otra sección: se carga su cola por donde iba y suena
+                    val q = colaGuardada(deMusica, indice.coerceAtLeast(0)) ?: return@launch
+                    p.pause()
+                    apuntarSaliente(p)
+                    p.shuffleModeEnabled = false
+                    p.setMediaItems(q.mediaItems, q.startIndex, q.startPositionMs)
+                    p.prepare(); p.play()
+                }
             }
         }
         if (intent?.action == ACCION_WIDGET_EPISODIO) {
@@ -470,7 +587,11 @@ class PlaybackService : MediaLibraryService() {
         repo.colaRemota = { ids, at -> withContext(Dispatchers.Main) { aplicarCola(ids, at) } }
         repo.colaMusicaRemota = { canciones, idx, pos, at -> withContext(Dispatchers.Main) { aplicarColaMusica(canciones, idx, pos, at) } }
         // Cola preparada y en pausa desde el principio: así el widget y el coche enseñan lo real aunque aún no suene nada
-        scope.launch { if (player.mediaItemCount == 0) runCatching { restaurarUltimo(player) } }
+        scope.launch {
+            if (player.mediaItemCount == 0) runCatching { restaurarUltimo(player) }
+            restaurada.complete(Unit)
+        }
+        getSharedPreferences("ajustes", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(alCambiarAjustes)
 
         // Cada segundo mira si ha cambiado el capítulo (carátula y título)
         scope.launch {
@@ -625,6 +746,7 @@ class PlaybackService : MediaLibraryService() {
                 player.isPlaying,
                 it.mediaId.episodeIdOrNull() ?: 0L,
                 player.currentPosition.coerceAtLeast(0), player.duration.takeIf { d -> d != C.TIME_UNSET && d > 0 } ?: it.mediaMetadata.durationMs ?: 0L,
+                it.mediaId.songIdOrNull() != null,
             )
         }
         // Lo que viene detrás (hasta 3), en el orden en que sonará
@@ -687,7 +809,7 @@ class PlaybackService : MediaLibraryService() {
             // Línea bajo el título (la única que caben las vistas pequeñas del coche): «Capítulo 3/12 · podcast» o «podcast · 3 nov»
             .setArtist(if (ch != null) "Capítulo ${idx + 1}/${chapters.size} · $podcast" else lineaPodcast(podcast, ex?.getString(EX_FECHA)))
             .setSubtitle(if (ch != null) tituloCoche(epTitle, podcast) else null)
-            .setArtworkUri((ch?.imageUrl ?: epArt)?.let(android.net.Uri::parse))
+            .setArtworkUri(Miniaturas.de(ch?.imageUrl ?: epArt))
             .setArtworkData(null, null) // la compuesta del capítulo anterior ya no vale; se rehace
             .build()
         if (meta == item.mediaMetadata) return
@@ -700,8 +822,12 @@ class PlaybackService : MediaLibraryService() {
         val cancion = suenaMusica()
         val botones = ArrayList<CommandButton>()
         if (!cancion) {
-            botones += CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10).setSessionCommand(CMD_BACK).setDisplayName("Atrás 10 s").build()
-            botones += CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30).setSessionCommand(CMD_FORWARD).setDisplayName("Adelante 30 s").build()
+            val atras = applicationContext.app.ajustes.cocheSaltoAtras
+            val alante = applicationContext.app.ajustes.cocheSaltoAdelante
+            val iconoAtras = when (atras) { 5 -> CommandButton.ICON_SKIP_BACK_5; 15 -> CommandButton.ICON_SKIP_BACK_15; 30 -> CommandButton.ICON_SKIP_BACK_30; else -> CommandButton.ICON_SKIP_BACK_10 }
+            val iconoAlante = when (alante) { 5 -> CommandButton.ICON_SKIP_FORWARD_5; 10 -> CommandButton.ICON_SKIP_FORWARD_10; 15 -> CommandButton.ICON_SKIP_FORWARD_15; else -> CommandButton.ICON_SKIP_FORWARD_30 }
+            botones += CommandButton.Builder(iconoAtras).setSessionCommand(CMD_BACK).setDisplayName("Atrás $atras s").build()
+            botones += CommandButton.Builder(iconoAlante).setSessionCommand(CMD_FORWARD).setDisplayName("Adelante $alante s").build()
         }
         botones += corazon()
         // Cambiar de cola: el icono es el de la sección a la que se pasa; si allí no hay nada, no se enseña
@@ -858,6 +984,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        getSharedPreferences("ajustes", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(alCambiarAjustes)
+        restaurada = kotlinx.coroutines.CompletableDeferred()
         session?.run {
             flushListening(currentId, false)
             saveNow(player)
@@ -910,10 +1038,10 @@ class PlaybackService : MediaLibraryService() {
 
     private suspend fun navegarMusica(id: String): List<MediaItem> = runCatching {
         when {
-            id == MUSIC_ID -> listOf(musicSection(MUSIC_PLAYLISTS, "Playlists", art(R.raw.carpeta_playlists)), musicSection(MUSIC_ALBUMS, "Álbumes", art(R.raw.carpeta_albumes)), musicSection(MUSIC_ARTISTS, "Artistas", art(R.raw.carpeta_artistas)))
+            id == MUSIC_ID -> listOf(musicSection(MUSIC_PLAYLISTS, "Playlists", art(R.raw.carpeta_playlists)), musicSection(MUSIC_ALBUMS, "Álbumes", art(R.raw.carpeta_albumes), estiloAlbumes(applicationContext.app.ajustes.cocheAlbumesEnLista)), musicSection(MUSIC_ARTISTS, "Artistas", art(R.raw.carpeta_artistas)))
             id == MUSIC_PLAYLISTS -> musica.listas().map { it.toBrowsableItem(musica) }
             id == MUSIC_ALBUMS -> musica.albumes().take(500).map { it.toBrowsableItem(musica) }
-            id == MUSIC_ARTISTS -> musica.artistas().map { it.toBrowsableItem(musica) }
+            id == MUSIC_ARTISTS -> musica.artistas().map { it.toBrowsableItem(musica, estiloAlbumes(applicationContext.app.ajustes.cocheAlbumesEnLista)) }
             id.startsWith("mpl:") -> conFilaDeCola(id, musica.lista(id.removePrefix("mpl:")).second)
             id.startsWith("mal:") -> conFilaDeCola(id, musica.album(id.removePrefix("mal:")).second)
             id.startsWith("mar:") -> musica.albumesDeArtista(id.removePrefix("mar:")).second.map { it.toBrowsableItem(musica) }
@@ -991,7 +1119,19 @@ class PlaybackService : MediaLibraryService() {
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(cmds).build()
         }
 
-        override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) = refreshButtons()
+        override fun onPostConnect(session: MediaSession, controller: MediaSession.ControllerInfo) {
+            if (esCoche(session, controller)) cocheConectado()
+            refreshButtons()
+        }
+
+        override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> = scope.future {
+            encontrados = runCatching { buscarParaCoche(query) }.getOrDefault(emptyList())
+            session.notifySearchResultChanged(browser, query, encontrados.size, params)
+            LibraryResult.ofVoid()
+        }
+
+        override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(encontrados.drop(page * pageSize).take(pageSize)), params))
 
         override fun onCustomCommand(
             session: MediaSession,
@@ -1003,8 +1143,11 @@ class PlaybackService : MediaLibraryService() {
             when (customCommand.customAction) {
                 CMD_SALTAR.customAction -> { saltarEnCola(args.getInt("indice", -1)); p.play() }
                 CMD_QUITAR_ACTUAL.customAction -> quitarActual()
-                CMD_BACK.customAction -> p.seekBack()
-                CMD_FORWARD.customAction -> p.seekForward()
+                CMD_BACK.customAction -> p.seekTo((p.currentPosition - applicationContext.app.ajustes.cocheSaltoAtras * 1000L).coerceAtLeast(0))
+                CMD_FORWARD.customAction -> {
+                    val hasta = p.currentPosition + applicationContext.app.ajustes.cocheSaltoAdelante * 1000L
+                    p.seekTo(if (p.duration > 0) minOf(hasta, p.duration) else hasta)
+                }
                 CMD_CAMBIAR_COLA.customAction -> cambiarDeCola()
                 CMD_LIKE.customAction -> if (currentId == null) {
                     val c = p.currentMediaItem?.cancion()
@@ -1044,12 +1187,14 @@ class PlaybackService : MediaLibraryService() {
                     this@PlaybackService.session?.notifyChildrenChanged(NEWS_ID, Int.MAX_VALUE, null)
                 }
             }
+            if (esCoche(session, browser)) cocheConectado()
             val root = MediaItem.Builder().setMediaId(ROOT_ID).setMediaMetadata(
                 MediaMetadata.Builder().setTitle("Mementos").setIsBrowsable(true).setIsPlayable(false)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build(),
             ).build()
             // Carátulas en cuadrícula para podcasts y listas; episodios en lista
             val extras = Bundle().apply {
+                putBoolean("android.media.browse.SEARCH_SUPPORTED", true)
                 putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
                 putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
             }
@@ -1066,6 +1211,7 @@ class PlaybackService : MediaLibraryService() {
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
             // Android Auto refresca «Para ti» por su cuenta: no cuenta como carpeta abierta
+            if (esCoche(session, browser)) cocheVisto = android.os.SystemClock.elapsedRealtime()
             if (parentId != SUGGESTED_ID) lastBrowsed = parentId
             else Diag.apuntar(applicationContext, "parati", "el coche pide el contenido de «Para ti»")
             val items: List<MediaItem> = when {
@@ -1190,9 +1336,34 @@ class PlaybackService : MediaLibraryService() {
             startIndex: Int,
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            // Orden de voz: llega un elemento sin id, con lo que se ha dicho
+            val voz = mediaItems.singleOrNull()?.takeIf { it.localConfiguration == null && it.requestMetadata.searchQuery != null }
+            if (voz != null) {
+                session?.player?.let { p -> p.pause(); apuntarSaliente(p); p.shuffleModeEnabled = false }
+                return@future porVoz(voz.requestMetadata.searchQuery.orEmpty()) ?: throw UnsupportedOperationException("No encuentro eso")
+            }
             // «En cola» del coche: el tocado suena, los demás siguen en su orden y el que sonaba pasa al final
             val tocado = mediaItems.singleOrNull()?.mediaId
             val pl = session?.player
+            val coche = esCoche(mediaSession, controller)
+            // En el coche, elegir algo del otro tipo (pódcast con música cargada, o al revés) suena al momento
+            if (coche && tocado != null && pl != null && lastBrowsed != QUEUE_ID && lastBrowsed != SONG_QUEUE_ID && pl.mediaItemCount > 0) {
+                val cargado = pl.currentMediaItem?.mediaId
+                val episodio = tocado.episodeIdOrNull()
+                if (episodio != null && cargado?.songIdOrNull() != null) {
+                    pl.pause(); apuntarSaliente(pl); pl.shuffleModeEnabled = false
+                    queueFromIds(listOf(episodio) + ColaGuardada.visibles(prefs).filter { it != episodio }, episodio, C.TIME_UNSET)?.let { return@future it }
+                }
+                val cancion = tocado.songIdOrNull()
+                if (cancion != null && cargado?.episodeIdOrNull() != null) {
+                    val nuevo = browsedSongs.firstOrNull { it.id == cancion } ?: runCatching { musica.cancionPorId(cancion) }.getOrNull()
+                    if (nuevo != null) {
+                        pl.pause(); apuntarSaliente(pl); pl.shuffleModeEnabled = false
+                        val cola = listOf(nuevo) + ColaGuardada.musicaDesdeActual(prefs).filter { it.id != cancion }
+                        return@future MediaSession.MediaItemsWithStartPosition(cola.map { it.toMediaItem(musica) }, 0, C.TIME_UNSET)
+                    }
+                }
+            }
             val deParaTi = tocado != null && tocado in sugeridos && lastBrowsed?.isMusic() != true
             // Tocado en la pestaña de la cola que no está cargada: se apunta la que sale y se carga esa desde ahí
             if ((lastBrowsed == QUEUE_ID || lastBrowsed == SONG_QUEUE_ID) && tocado != null && pl != null && controller.packageName != packageName) {
@@ -1202,6 +1373,7 @@ class PlaybackService : MediaLibraryService() {
                     else ColaGuardada.visibles(prefs).indexOfFirst { episodeMediaId(it) == tocado }
                     val q = colaGuardada(deMusica, k)
                     if (q != null) {
+                        pl.pause()
                         apuntarSaliente(pl)
                         pl.shuffleModeEnabled = false
                         return@future q
@@ -1298,6 +1470,10 @@ class PlaybackService : MediaLibraryService() {
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            if (esCoche(mediaSession, controller)) {
+                val quiere = applicationContext.app.ajustes.cocheArranque
+                if (quiere != "ultimo") colaGuardada(quiere == "musica", 0)?.let { return@future it }
+            }
             val last = prefs.getLong("last", -1)
             val saved = prefs.getString("queueIds", null)?.split(",")?.mapNotNull { it.toLongOrNull() }.orEmpty()
             (if (last in saved) queueFromIds(saved, last, C.TIME_UNSET) else null)

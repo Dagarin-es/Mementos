@@ -198,7 +198,7 @@ function cierre(g: CanvasRenderingContext2D, e: Escena, t: number) {
   linea("Muy pronto podrás crear", 80, 500, 62, "#1D1B16");
   linea("tus propios mementos.", 160, 500, 62, "#1D1B16");
   linea("Visita", 280, 500, 46, "#5b574c");
-  linea("dagarin.es/mementos", 360, 900, 70, "#1F5F5B");
+  linea("dagalab.es/mementos", 360, 900, 70, "#1F5F5B");
   g.restore();
   g.globalAlpha = 1;
 }

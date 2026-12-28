@@ -36,7 +36,13 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop" />
+            android:launchMode="singleTop">
+            <!-- «Pon X en Mementos» desde el asistente del móvil -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <!-- Un alias por icono: el activo es el que lleva el LAUNCHER. El 2 es el de serie. -->
         <activity-alias
@@ -111,9 +117,14 @@
             </intent-filter>
         </service>
 
-        <receiver android:name=".widget.NovedadesReceiver" android:exported="true" android:label="Mementos · En cola">
+        <receiver android:name=".widget.NovedadesReceiver" android:exported="true" android:label="Mementos · Cola pódcast">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_novedades" />
+        </receiver>
+
+        <receiver android:name=".widget.ColaMusicaReceiver" android:exported="true" android:label="Mementos · Cola música">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_cola_musica" />
         </receiver>
 
         <meta-data

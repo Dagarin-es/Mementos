@@ -30,14 +30,14 @@ function Vista({ a, onClose }: { a: Abierta; onClose: () => void }) {
   const [info, setInfo] = useState(false);
   const [liked, setLiked] = useState(!!ep.liked);
   useEffect(() => { if (ep.has_chapters) api.capitulos(ep.id).then(setCaps, () => {}); }, [ep.id]);
-  const reproducir = (desde?: number) => { if (a.nov) P.marcarAutoNovedades(a.lista.map((x) => x.id)); P.playKeeping(ep, a.lista, desde); onClose(); };
+  const reproducir = (desde?: number) => { P.playKeeping(ep, a.lista, desde); onClose(); };
   const corazon = async () => { try { await api.corazon(ep.id, !liked); setLiked(!liked); } catch (e) { notify((e as Error).message); } };
   return (
     <Modal title={ep.title} onClose={onClose} className="diario-modal" cabecera={
       <button className={`glass-btn glass corazon${liked ? " is-on" : ""}`} onClick={corazon} aria-pressed={liked} title="Me gusta" aria-label="Me gusta"><Heart on={liked} /></button>
     } actions={<button onClick={onClose}>Cerrar</button>}>
       <div className="ficha-cab">
-        <div className="ficha-izq"><Cover src={ep.image_url ?? ep.podcast_image ?? null} alt={ep.title} size={140} /></div>
+        <div className="ficha-izq"><a href={`#/podcast/${ep.podcast_id}`} onClick={onClose} title="Ir al pódcast"><Cover src={ep.image_url ?? ep.podcast_image ?? null} alt={ep.title} size={140} /></a></div>
         <div>
           <p className="muted small">{[ep.podcast_title, ep.duration_sec ? duracionLarga(ep.duration_sec) : null].filter(Boolean).join(" · ")}</p>
           <div className="row-actions">

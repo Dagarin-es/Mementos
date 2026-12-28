@@ -13,6 +13,7 @@ import es.dagarin.mementos.data.ArtistaM
 import es.dagarin.mementos.data.Cancion
 import es.dagarin.mementos.data.Episode
 import es.dagarin.mementos.data.ListaM
+import es.dagarin.mementos.data.Miniaturas
 import es.dagarin.mementos.data.MusicaApi
 import es.dagarin.mementos.data.Podcast
 import es.dagarin.mementos.data.PodcastList
@@ -73,7 +74,7 @@ fun Episode.toMediaItem(p: Podcast): MediaItem = toMediaItem(p.title, p.imageUrl
 fun Episode.toMediaItem(podcastTitle: String, podcastImage: String?): MediaItem {
     val local = localPath?.let(::File)?.takeIf { it.exists() }
     val uri = if (local != null) Uri.fromFile(local) else Uri.parse(audioUrl)
-    val art = (imageUrl ?: podcastImage)?.let(Uri::parse)
+    val art = Miniaturas.de(imageUrl ?: podcastImage)
     val meta = MediaMetadata.Builder()
         .setTitle(tituloCoche(title, podcastTitle))
         .setArtist(lineaPodcast(podcastTitle, fechaCorta(pubDate)))
@@ -115,7 +116,7 @@ fun Podcast.toBrowsableItem(newCount: Int = 0): MediaItem = MediaItem.Builder()
             .setTitle(title)
             .setArtist(nuevos(newCount) ?: author)
             .setSubtitle(nuevos(newCount) ?: author)
-            .setArtworkUri(imageUrl?.let(Uri::parse))
+            .setArtworkUri(Miniaturas.de(imageUrl))
             .setIsBrowsable(true)
             .setIsPlayable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST)
@@ -171,7 +172,8 @@ fun MediaItem.cancion(): Cancion? = mediaMetadata.extras?.getString(EX_CANCION)?
 
 /** Una canción como elemento reproducible (el audio sale del servidor de música con la calidad de la red actual). */
 fun Cancion.toMediaItem(api: MusicaApi): MediaItem {
-    val art = api.caratula(caratula, 600)?.let(Uri::parse)
+    val arte = api.caratula(caratula, 600)
+    val art = Miniaturas.de(arte)
     val sub = listOf(artista, album).filter { it.isNotBlank() }.joinToString(" · ")
     val meta = MediaMetadata.Builder()
         .setTitle(titulo).setArtist(artista).setAlbumTitle(album).setArtworkUri(art)
@@ -180,7 +182,7 @@ fun Cancion.toMediaItem(api: MusicaApi): MediaItem {
     if (pista > 0) meta.setTrackNumber(pista)
     val extras = Bundle()
     extras.putString(EX_TITLE, titulo)
-    extras.putString(EX_ART, art?.toString())
+    extras.putString(EX_ART, arte)
     extras.putString(EX_PODCAST, sub)
     extras.putString(EX_CANCION, aJson().toString())
     meta.setExtras(extras)
@@ -209,12 +211,12 @@ fun filaAnadir(deQue: String, n: Int, art: ByteArray?): MediaItem = MediaItem.Bu
         .setIsPlayable(true).setIsBrowsable(false).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build(),
 ).build()
 
-private fun carpeta(id: String, titulo: String, sub: String?, art: ByteArray?, tipo: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED): MediaItem = MediaItem.Builder()
+private fun carpeta(id: String, titulo: String, sub: String?, art: ByteArray?, tipo: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, extras: Bundle? = null): MediaItem = MediaItem.Builder()
     .setMediaId(id)
     .setMediaMetadata(
         MediaMetadata.Builder().setTitle(titulo).setSubtitle(sub)
             .apply { if (art != null) setArtworkData(art, PICTURE_TYPE_FRONT_COVER) }
-            .setIsBrowsable(true).setIsPlayable(false).setMediaType(tipo).build(),
+            .apply { if (extras != null) setExtras(extras) }.setIsBrowsable(true).setIsPlayable(false).setMediaType(tipo).build(),
     ).build()
 
 /** Pestaña «Podcasts» de la raíz de Android Auto (cuando también hay música). */
@@ -224,17 +226,21 @@ fun podcastsFolder(art: ByteArray?) = carpeta(PODCASTS_ID, "Podcasts", "Novedade
 fun musicFolder(art: ByteArray?) = carpeta(MUSIC_ID, "Música", "Tu música", art)
 /** Una cola (pódcast o música) como pestaña o carpeta de la raíz. */
 fun colaFolder(count: Int, art: ByteArray?, id: String = QUEUE_ID, titulo: String = "En cola") = carpeta(id, titulo, if (count > 0) (if (count == 1) "1 elemento" else "$count elementos") else "Vacía", art)
-fun musicSection(id: String, titulo: String, art: ByteArray?) = carpeta(id, titulo, null, art)
+fun musicSection(id: String, titulo: String, art: ByteArray?, estilo: Bundle? = null) = carpeta(id, titulo, null, art, extras = estilo)
+/** Cómo pinta el coche lo que hay dentro de una carpeta: álbumes en lista o en mosaico. */
+fun estiloAlbumes(enLista: Boolean) = Bundle().apply {
+    putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, if (enLista) MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM else MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+}
 fun AlbumM.toBrowsableItem(api: MusicaApi) = MediaItem.Builder().setMediaId("mal:$id").setMediaMetadata(
     MediaMetadata.Builder().setTitle(nombre).setArtist(artista).setSubtitle(artista)
-        .setArtworkUri(api.caratula(caratula, 400)?.let(Uri::parse)).setIsBrowsable(true).setIsPlayable(false)
+        .setArtworkUri(Miniaturas.de(api.caratula(caratula, 400))).setIsBrowsable(true).setIsPlayable(false)
         .setMediaType(MediaMetadata.MEDIA_TYPE_ALBUM).build(),
 ).build()
-fun ArtistaM.toBrowsableItem(api: MusicaApi) = MediaItem.Builder().setMediaId("mar:$id").setMediaMetadata(
-    MediaMetadata.Builder().setTitle(nombre).setArtworkUri(api.caratula(caratula, 400)?.let(Uri::parse)).setIsBrowsable(true).setIsPlayable(false)
+fun ArtistaM.toBrowsableItem(api: MusicaApi, estilo: Bundle? = null) = MediaItem.Builder().setMediaId("mar:$id").setMediaMetadata(
+    MediaMetadata.Builder().apply { if (estilo != null) setExtras(estilo) }.setTitle(nombre).setArtworkUri(Miniaturas.de(api.caratula(caratula, 400))).setIsBrowsable(true).setIsPlayable(false)
         .setMediaType(MediaMetadata.MEDIA_TYPE_ARTIST).build(),
 ).build()
 fun ListaM.toBrowsableItem(api: MusicaApi) = MediaItem.Builder().setMediaId("mpl:$id").setMediaMetadata(
-    MediaMetadata.Builder().setTitle(nombre).setSubtitle("$canciones canciones").setArtworkUri(api.caratula(caratula, 400)?.let(Uri::parse))
+    MediaMetadata.Builder().setTitle(nombre).setSubtitle("$canciones canciones").setArtworkUri(Miniaturas.de(api.caratula(caratula, 400)))
         .setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST).build(),
 ).build()

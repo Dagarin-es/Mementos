@@ -45,7 +45,8 @@
 .m-dias i { width: 100%; border-radius: 8px 8px 2px 2px; }
 .m-dias b { font-size: 12px; }
 .m-lomos { display: flex; align-items: flex-end; gap: 4px; margin-top: 10px; }
-.m-lomo { flex: none; border-radius: 4px 4px 0 0; writing-mode: vertical-rl; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 6px 0; }
+.m-lomo { flex: none; border-radius: 4px 4px 0 0; writing-mode: vertical-rl; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; overflow: hidden; padding: 6px 0; }
+.m-lomo span { max-height: 100%; line-height: 1.1; text-align: center; overflow: hidden; overflow-wrap: anywhere; }
 .m-balda { height: 14px; border-radius: 3px; background: #8B6F47; box-shadow: 0 10px 16px #0007; }
 .m-podio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
 .m-podio .m-pie { font-size: 17px; height: 36px; overflow: hidden; margin-top: 5px; }

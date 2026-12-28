@@ -43,6 +43,12 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import es.dagarin.mementos.MainActivity
+import es.dagarin.mementos.R
+import es.dagarin.mementos.data.NewsItem
+import es.dagarin.mementos.playback.ColaGuardada
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import es.dagarin.mementos.app
 import es.dagarin.mementos.playback.ACCION_WIDGET_COLA
 import es.dagarin.mementos.playback.ACCION_WIDGET_EPISODIO
@@ -57,7 +63,7 @@ import org.json.JSONObject
 object WidgetEstado {
     private fun p(c: Context) = c.getSharedPreferences("widget", Context.MODE_PRIVATE)
 
-    data class Ahora(val titulo: String, val sub: String, val arte: String?, val suena: Boolean, val episodio: Long = 0L, val posMs: Long = 0L, val durMs: Long = 0L)
+    data class Ahora(val titulo: String, val sub: String, val arte: String?, val suena: Boolean, val episodio: Long = 0L, val posMs: Long = 0L, val durMs: Long = 0L, val musica: Boolean = false)
     data class Siguiente(val indice: Int, val titulo: String, val sub: String, val arte: String?)
 
     fun guardarSiguientes(c: Context, l: List<Siguiente>) {
@@ -70,12 +76,15 @@ object WidgetEstado {
 
     fun guardarAhora(c: Context, a: Ahora?) {
         p(c).edit().apply {
-            if (a == null) remove("ahora") else putString("ahora", JSONObject().put("t", a.titulo).put("s", a.sub).put("a", a.arte ?: "").put("p", a.suena).put("e", a.episodio).put("pp", a.posMs).put("d", a.durMs).toString())
+            if (a == null) remove("ahora") else putString("ahora", JSONObject().put("t", a.titulo).put("s", a.sub).put("a", a.arte ?: "").put("p", a.suena).put("e", a.episodio).put("pp", a.posMs).put("d", a.durMs).put("m", a.musica).toString())
         }.apply()
     }
 
     fun ahora(c: Context): Ahora? = p(c).getString("ahora", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
-        ?.let { Ahora(it.optString("t"), it.optString("s"), it.optString("a").ifEmpty { null }, it.optBoolean("p"), it.optLong("e"), it.optLong("pp"), it.optLong("d")) }
+        ?.let { Ahora(it.optString("t"), it.optString("s"), it.optString("a").ifEmpty { null }, it.optBoolean("p"), it.optLong("e"), it.optLong("pp"), it.optLong("d"), it.optBoolean("m")) }
+
+    /** Sube con cada cambio: el widget que está vivo solo se repinta si lee esto dentro de su composición. */
+    val version = kotlinx.coroutines.flow.MutableStateFlow(0)
 }
 
 object Widgets {
@@ -83,8 +92,10 @@ object Widgets {
     /** Vuelve a dibujar los widgets que cambian con la reproducción (si hay alguno puesto en la pantalla de inicio). */
     fun actualizar(c: Context) {
         val ctx = c.applicationContext
+        WidgetEstado.version.value++
         scope.launch {
             runCatching { NovedadesWidget().updateAll(ctx) }
+            runCatching { ColaMusicaWidget().updateAll(ctx) }
         }
     }
 }
@@ -115,14 +126,15 @@ private fun alternar(ctx: Context, episodio: Long, cola: LongArray? = null) = ac
     isForegroundService = false,
 )
 
-/** Widget de cola: play/pausa (indice -1) o saltar a un elemento de la cola. */
-private fun colaAccion(ctx: Context, indice: Int) = actionStartService(
-    Intent(ACCION_WIDGET_COLA).setClass(ctx, PlaybackService::class.java).putExtra("indice", indice).setData(Uri.parse("mementos://widget/cola/$indice")),
+/** Widget de cola: play/pausa (indice -1) o saltar a un elemento de su cola (pódcast o música). */
+private fun colaAccion(ctx: Context, indice: Int, musica: Boolean) = actionStartService(
+    Intent(ACCION_WIDGET_COLA).setClass(ctx, PlaybackService::class.java).putExtra("indice", indice).putExtra("musica", musica)
+        .setData(Uri.parse("mementos://widget/cola/$musica/$indice")),
     isForegroundService = false,
 )
 
-@Composable private fun Titulo(t: String, mx: Int = 2) = Text(t, maxLines = mx, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold))
-@Composable private fun Sub(t: String) = Text(t, maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp))
+@Composable private fun Titulo(t: String, mx: Int = 2) = Text(t, maxLines = mx, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold))
+@Composable private fun Sub(t: String) = Text(t, maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 15.sp))
 
 @Composable
 private fun Caratula(b: Bitmap?, lado: Int) {
@@ -137,8 +149,6 @@ private fun Fondo(modifier: GlanceModifier = GlanceModifier, contenido: @Composa
     Box(GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(24.dp).then(modifier).padding(12.dp)) { contenido() }
 }
 
-// ───────────────────────── 1 · Seguir escuchando (2×1) ─────────────────────────
-
 /** Botón de play/pausa redondo sobre la carátula: cristal oscuro translúcido (Glance no sabe desenfocar). */
 @Composable
 private fun BotonCristal(suena: Boolean, accion: androidx.glance.action.Action, lado: Int = 36) {
@@ -151,82 +161,106 @@ private fun BotonCristal(suena: Boolean, accion: androidx.glance.action.Action, 
     }
 }
 
+/** La barra de título: el icono de Mementos (abre la app en esa cola), el nombre y, a la derecha, si es de pódcast o de música. */
+@Composable
+private fun Barra(ctx: Context, titulo: String, musica: Boolean) {
+    val abrir = entra(ctx, "widget_ver_cola" to if (musica) "musica" else "podcast")
+    Row(GlanceModifier.fillMaxWidth().clickable(abrir), verticalAlignment = Alignment.CenterVertically) {
+        Image(ImageProvider(iconoApp(ctx)), "Abrir Mementos", GlanceModifier.size(34.dp).cornerRadius(10.dp))
+        Spacer(GlanceModifier.width(10.dp))
+        Text(titulo, GlanceModifier.defaultWeight(), maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold))
+        Image(ImageProvider(if (musica) R.drawable.ic_coche_musica else R.drawable.ic_coche_podcast), if (musica) "Música" else "Pódcast",
+            GlanceModifier.size(28.dp), colorFilter = androidx.glance.ColorFilter.tint(GlanceTheme.colors.onSurface))
+    }
+}
 
-// ───────────────────────── 2 · Novedades ─────────────────────────
+/** El icono elegido en Ajustes. */
+private fun iconoApp(ctx: Context): Int =
+    es.dagarin.mementos.ui.AppIcons.options.firstOrNull { it.alias == ctx.app.ajustes.icono.value }?.preview ?: R.drawable.ic_preview_2
 
-class NovedadesWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val app = context.applicationContext.app
-        val todas = app.repo.dao.newsNow()
-        val ver = todas.take(3)
-        val cola = todas.take(25).map { it.episode.id }.toLongArray()
-        val imgs = ver.map { bitmap(context, it.episode.imageUrl ?: it.podcastImage, 260) }
-        val ahora = WidgetEstado.ahora(context)
-        val siguientes = WidgetEstado.siguientes(context)
-        // Con algo cargado en el reproductor (podcast o música) el widget enseña la cola: lo que suena arriba con su barra y lo que viene detrás
-        if (ahora != null) {
-            val arteAhora = bitmap(context, ahora.arte, 400)
-            val arteSig = siguientes.map { bitmap(context, it.arte, 120) }
-            provideContent {
-                GlanceTheme {
-                    Fondo {
-                        Column(GlanceModifier.fillMaxSize()) {
-                            Row(GlanceModifier.fillMaxWidth().clickable(entra(context)), verticalAlignment = Alignment.CenterVertically) {
-                                Text("En cola", GlanceModifier.defaultWeight(), style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                                if (siguientes.isNotEmpty()) Text("+${siguientes.size}", style = TextStyle(color = ColorProvider(AMBAR), fontSize = 14.sp, fontWeight = FontWeight.Bold))
+// ───────────────────────── Colas ─────────────────────────
+
+/** Una fila de la cola: [indice] es el que entiende el servicio (del reproductor si está cargada; si no, de la guardada). */
+private class Fila(val indice: Int, val titulo: String, val sub: String, val arte: String?)
+private class Cola(val actual: Fila, val suena: Boolean, val avance: Float, val siguientes: List<Fila>)
+
+private suspend fun leerCola(ctx: Context, musica: Boolean): Cola? {
+    fun parte(pos: Long, dur: Long) = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    val ahora = WidgetEstado.ahora(ctx)
+    if (ahora != null && ahora.musica == musica) return Cola(
+        Fila(-1, ahora.titulo, ahora.sub, ahora.arte), ahora.suena, parte(ahora.posMs, ahora.durMs),
+        WidgetEstado.siguientes(ctx).map { Fila(it.indice, it.titulo, it.sub, it.arte) },
+    )
+    // Lo que suena es de la otra sección (o no hay nada cargado): se enseña la cola guardada
+    val app = ctx.app
+    val prefs = ctx.getSharedPreferences("playback", Context.MODE_PRIVATE)
+    if (musica) {
+        val l = ColaGuardada.musicaDesdeActual(prefs)
+        if (l.isEmpty()) return null
+        val filas = l.take(4).mapIndexed { i, c -> Fila(i, c.titulo, c.artista, runCatching { app.musica.caratula(c.caratula, 400) }.getOrNull()) }
+        return Cola(filas[0], false, parte(prefs.getLong("musicaPos", 0), l[0].segundos * 1000L), filas.drop(1))
+    }
+    var avance = 0f
+    val filas = ColaGuardada.visibles(prefs).take(4).mapIndexedNotNull { i, id ->
+        val e = app.repo.dao.episode(id) ?: return@mapIndexedNotNull null
+        val pod = app.repo.dao.podcastNow(e.podcastId) ?: return@mapIndexedNotNull null
+        if (i == 0) avance = parte(e.positionMs, e.durationSec * 1000L)
+        Fila(i, e.title, pod.title, e.imageUrl ?: pod.imageUrl)
+    }
+    return filas.firstOrNull()?.let { Cola(it, false, avance, filas.drop(1)) }
+}
+
+private suspend fun pintarCola(context: Context, musica: Boolean, widget: suspend (@Composable () -> Unit) -> Unit) {
+    class Datos(val cola: Cola?, val artes: List<Bitmap?>, val novedades: List<NewsItem>, val artesNov: List<Bitmap?>)
+    suspend fun leer(): Datos {
+        val c = leerCola(context, musica)
+        val artes = c?.let { listOf(bitmap(context, it.actual.arte, 400)) + it.siguientes.map { s -> bitmap(context, s.arte, 120) } }.orEmpty()
+        // Sin cola de pódcast, el widget enseña las Novedades
+        val nov = if (c == null && !musica) context.app.repo.dao.newsNow() else emptyList()
+        return Datos(c, artes, nov, nov.take(3).map { bitmap(context, it.episode.imageUrl ?: it.podcastImage, 260) })
+    }
+    val primero = leer()
+    widget {
+        val v by WidgetEstado.version.collectAsState()
+        val datos by produceState(primero, v) { value = leer() }
+        GlanceTheme {
+            Fondo {
+                val c = datos.cola
+                Column(GlanceModifier.fillMaxSize()) {
+                    if (c != null) {
+                        Barra(context, if (musica) "Música" else "Pódcast", musica)
+                        Spacer(GlanceModifier.height(10.dp))
+                        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Caratula(datos.artes.getOrNull(0), 100)
+                                BotonCristal(c.suena, colaAccion(context, -1, musica), 42)
                             }
-                            Spacer(GlanceModifier.height(6.dp))
-                            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Caratula(arteAhora, 96)
-                                    BotonCristal(ahora.suena, colaAccion(context, -1), 38)
-                                }
+                            Spacer(GlanceModifier.width(12.dp))
+                            Column(GlanceModifier.defaultWeight().clickable(entra(context, "widget_ver_cola" to if (musica) "musica" else "podcast"))) { Titulo(c.actual.titulo, 2); Sub(c.actual.sub) }
+                        }
+                        Spacer(GlanceModifier.height(8.dp))
+                        LinearProgressIndicator(c.avance, GlanceModifier.fillMaxWidth().height(6.dp), color = ColorProvider(AMBAR), backgroundColor = GlanceTheme.colors.secondaryContainer)
+                        c.siguientes.forEachIndexed { i, n ->
+                            Row(GlanceModifier.fillMaxWidth().padding(top = 10.dp).clickable(colaAccion(context, n.indice, musica)), verticalAlignment = Alignment.CenterVertically) {
+                                Caratula(datos.artes.getOrNull(i + 1), 44)
                                 Spacer(GlanceModifier.width(10.dp))
-                                Column(GlanceModifier.defaultWeight().clickable(entra(context))) { Titulo(ahora.titulo, 2); Sub(ahora.sub) }
-                            }
-                            Spacer(GlanceModifier.height(6.dp))
-                            val f = if (ahora.durMs > 0) (ahora.posMs.toFloat() / ahora.durMs).coerceIn(0f, 1f) else 0f
-                            LinearProgressIndicator(f, GlanceModifier.fillMaxWidth().height(5.dp), color = ColorProvider(AMBAR), backgroundColor = GlanceTheme.colors.secondaryContainer)
-                            siguientes.forEachIndexed { i, n ->
-                                Row(GlanceModifier.fillMaxWidth().padding(top = 8.dp).clickable(colaAccion(context, n.indice)), verticalAlignment = Alignment.CenterVertically) {
-                                    Caratula(arteSig[i], 36)
-                                    Spacer(GlanceModifier.width(10.dp))
-                                    Column(GlanceModifier.defaultWeight()) { Titulo(n.titulo, 1); Sub(n.sub) }
-                                }
+                                Column(GlanceModifier.defaultWeight()) { Titulo(n.titulo, 1); Sub(n.sub) }
                             }
                         }
-                    }
-                }
-            }
-            return
-        }
-        provideContent {
-            GlanceTheme {
-                Fondo {
-                    Column(GlanceModifier.fillMaxSize()) {
-                        Row(GlanceModifier.fillMaxWidth().clickable(entra(context)), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Novedades", GlanceModifier.defaultWeight(), style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                            if (todas.isNotEmpty()) Text("${todas.size}", style = TextStyle(color = ColorProvider(AMBAR), fontSize = 14.sp, fontWeight = FontWeight.Bold))
-                        }
-                        Spacer(GlanceModifier.height(6.dp))
-                        if (ver.isEmpty()) Sub("No hay nada nuevo")
-                        ver.forEachIndexed { i, n ->
-                            val actual = ahora?.episodio == n.episode.id
-                            val suena = actual && ahora?.suena == true
-                            Column(GlanceModifier.fillMaxWidth().padding(vertical = 4.dp).clickable(alternar(context, n.episode.id, cola))) {
-                                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Caratula(imgs[i], 64)
-                                        if (actual) BotonCristal(suena, alternar(context, n.episode.id, cola), 30)
-                                    }
-                                    Spacer(GlanceModifier.width(10.dp))
-                                    Column(GlanceModifier.defaultWeight()) { Titulo(n.episode.title, 2); Sub(n.podcastTitle) }
-                                }
-                                if (actual && n.episode.durationSec > 0) {
-                                    Spacer(GlanceModifier.height(5.dp))
-                                    val f = (n.episode.positionMs / 1000f / n.episode.durationSec).coerceIn(0f, 1f)
-                                    LinearProgressIndicator(f, GlanceModifier.fillMaxWidth().height(5.dp), color = ColorProvider(AMBAR), backgroundColor = GlanceTheme.colors.secondaryContainer)
-                                }
+                    } else if (musica) {
+                        Barra(context, "Música", true)
+                        Spacer(GlanceModifier.height(10.dp))
+                        Sub("No hay música en la cola")
+                    } else {
+                        Barra(context, "Novedades", false)
+                        Spacer(GlanceModifier.height(10.dp))
+                        if (datos.novedades.isEmpty()) Sub("No hay nada nuevo")
+                        val cola = datos.novedades.take(25).map { it.episode.id }.toLongArray()
+                        datos.novedades.take(3).forEachIndexed { i, n ->
+                            Row(GlanceModifier.fillMaxWidth().padding(vertical = 5.dp).clickable(alternar(context, n.episode.id, cola)), verticalAlignment = Alignment.CenterVertically) {
+                                Caratula(datos.artesNov.getOrNull(i), 64)
+                                Spacer(GlanceModifier.width(10.dp))
+                                Column(GlanceModifier.defaultWeight()) { Titulo(n.episode.title, 2); Sub(n.podcastTitle) }
                             }
                         }
                     }
@@ -236,4 +270,14 @@ class NovedadesWidget : GlanceAppWidget() {
     }
 }
 
+/** Cola de pódcast. Conserva el nombre de siempre para que el widget que ya está puesto no desaparezca. */
+class NovedadesWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) = pintarCola(context, false) { provideContent(it) }
+}
+
+class ColaMusicaWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: Context, id: GlanceId) = pintarCola(context, true) { provideContent(it) }
+}
+
 class NovedadesReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = NovedadesWidget() }
+class ColaMusicaReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = ColaMusicaWidget() }

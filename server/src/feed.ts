@@ -118,6 +118,8 @@ export function htmlToText(html: string | null): string | null {
     .replace(/<\/(p|div|li|h[1-6])>/gi, "\n")
     .replace(/<li[^>]*>/gi, "• ")
     .replace(ETIQUETA, "")
+    // Etiqueta que el feed dejó cortada al final
+    .trimEnd().replace(/<\/?[a-z][a-z0-9]{0,11}(?:\s+[a-z-]+\s*=[^<>]*)?$|<\/?$/i, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")

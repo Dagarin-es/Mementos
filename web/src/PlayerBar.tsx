@@ -44,7 +44,8 @@ export function PlayerBar() {
       {open && (
         <section className="nowplaying" aria-label="Reproduciendo">
           <button className="icon close" onClick={() => setOpen(false)} title="Cerrar"><Close /></button>
-          <div className="np-art"><div className="np-frame glass"><Cover src={img} alt={s.episode.title} /><span className="glass-cover-shine" aria-hidden="true" /></div></div>
+          <div className="np-art"><div className={`np-frame glass${musica ? "" : " al-podcast"}`} title={musica ? undefined : "Ir al pódcast"}
+            onClick={musica ? undefined : () => { location.hash = `#/podcast/${s.episode!.podcast_id}`; setOpen(false); }}><Cover src={img} alt={s.episode.title} /><span className="glass-cover-shine" aria-hidden="true" /></div></div>
           <div className="np-info">
             {musica ? <span className="muted">{s.podcastTitle}</span> : <a href={`#/podcast/${s.episode.podcast_id}`} onClick={() => setOpen(false)} className="muted">{s.podcastTitle}</a>}
             <h2>{s.episode.title}</h2>

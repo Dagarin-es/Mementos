@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 data class PlayerUi(
     val mediaId: String? = null,
@@ -79,7 +80,6 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
                 c.addListener(listener)
                 refresh(c)
                 restaurarMusica(c)
-                if (c.mediaItemCount > 0) volcarPendientes(c)
             }
         }, ContextCompat.getMainExecutor(context))
     }
@@ -160,7 +160,6 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         if (events != null && events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
             c.currentMediaItem?.mediaId?.let { id -> retomar.remove(id)?.let { pos -> c.seekTo(pos) } }
         }
-        if (events != null && events.contains(Player.EVENT_TIMELINE_CHANGED) && c.mediaItemCount > 0) volcarPendientes(c)
         if (events == null || events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) refreshQueue(c)
         val item = c.currentMediaItem
         val id = item?.mediaId
@@ -269,7 +268,6 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
      */
     fun playQueue(ids: List<Long>, id: Long, deNovedades: Boolean = false) = withController {
         pedidas.value++
-        if (deNovedades) guardarIds("auto", leerIds("auto") + ids)
         if (it.currentMediaItem?.mediaId == episodeMediaId(id)) { // ya suena: se deja tal cual, con su cola
             if (it.playbackState == Player.STATE_IDLE) it.prepare()
             it.play()
@@ -335,41 +333,46 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
     }
 
     // ── Novedades → En cola ──
-    /** Episodios que llegan a Novedades se añaden solos al final de En cola (o la empiezan si está vacía). Nada se quita solo de la cola. */
+    private val novMutex = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Todo lo que entra en Novedades va a la cola de pódcast. Un episodio solo se da por hecho cuando se comprueba que está en ella
+     * (si no, se vuelve a intentar la próxima vez); lo que luego quites de la cola no vuelve.
+     */
     fun sincronizarNovedades(ids: List<Long>) = withController { c ->
-        val enNov = ids.toSet()
-        val inicial = !colaPrefs.contains("vistos")
-        val vistos = leerIds("vistos"); var auto = leerIds("auto"); var pend = leerIds("pend")
-        val nuevos = if (inicial) emptyList() else ids.filter { it !in vistos }
-        val antes = c.mediaItemCount
-        if (haySonandoMusica(c)) {
-            // Con música cargada, lo nuevo entra en la cola de podcasts guardada
-            if (nuevos.isNotEmpty()) { ColaGuardada.anadirPodcast(colas, nuevos); sincronizarColas() }
-            auto = (auto + nuevos).filter { it in enNov }.toSet()
-        } else if (c.mediaItemCount > 0) {
-            // Nunca se quita nada de la cola por salir de Novedades (quitar, «Vaciar» o escuchar): solo se añade lo que llega
-            val enCola = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaId.episodeIdOrNull() }.toSet()
-            for (n in nuevos) if (n !in enCola) c.addMediaItem(idItem(n))
-            auto = (auto + nuevos).filter { it in enNov }.toSet()
-        } else { pend = (pend + nuevos).filter { it in enNov }.toSet(); auto = auto.filter { it in enNov }.toSet() }
-        guardarIds("vistos", enNov); guardarIds("auto", auto); guardarIds("pend", pend)
-        Diag.apuntar(context, "cola", "Novedades ${ids.size}, nuevas ${nuevos.size}${if (inicial) " (primera vez: solo se anotan)" else ""}, en la cola había $antes, en espera ${pend.size}")
-        // Lo que quedó en espera (p. ej. llegó con la app cerrada) entra ya si hay algo cargado; si no, tras unos segundos entra igualmente
-        if (c.mediaItemCount > 0) volcarPendientes(c)
-        else if (pend.isNotEmpty()) scope.launch { delay(4_000); withController { cc -> volcarPendientes(cc) } }
+        scope.launch {
+            novMutex.withLock {
+                // Antes de tocar nada, el servicio tiene que haber rearmado la cola guardada (si no, la pisaba)
+                kotlinx.coroutines.withTimeoutOrNull(15_000) { PlaybackService.restaurada.await() }
+                kotlinx.coroutines.delay(500)
+                val hechas = leerIds("hechas")
+                val nuevas = ids.filter { it !in hechas }
+                if (nuevas.isEmpty()) { guardarIds("hechas", hechas.filter { it in ids }); return@withLock }
+                val antes = c.mediaItemCount
+                fun cargada() = (c.currentMediaItemIndex until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaId.episodeIdOrNull() }.toSet()
+                val conEpisodios = c.mediaItemCount > 0 && !haySonandoMusica(c)
+                val vacio = c.mediaItemCount == 0 && colas.getString("ultimoTipo", null) != "musica"
+                if (conEpisodios) cargada().let { ya -> nuevas.filter { it !in ya }.forEach { c.addMediaItem(idItem(it)) } }
+                else {
+                    ColaGuardada.anadirPodcast(colas, nuevas)
+                    if (vacio) ColaGuardada.visibles(colas).let { l -> c.setMediaItems(l.map { idItem(it) }, 0, C.TIME_UNSET); c.prepare(); c.pause() }
+                    sincronizarColas()
+                }
+                kotlinx.coroutines.delay(1_500)
+                val estan = if (conEpisodios || vacio) cargada() else ColaGuardada.visibles(colas).toSet()
+                val puestas = nuevas.filter { it in estan }
+                guardarIds("hechas", (hechas + puestas).filter { it in ids })
+                Diag.apuntar(context, "cola", "Novedades ${ids.size}, nuevas ${nuevas.size}, puestas ${puestas.size}, en la cola había $antes")
+            }
+        }
     }
 
-    /** Si había novedades esperando, entran ahora al final de la cola (o, si está vacía, la empiezan, tal como llegaron). */
-    private fun volcarPendientes(c: Player) {
-        val pend = leerIds("pend"); if (pend.isEmpty()) return
-        if (haySonandoMusica(c)) { guardarIds("pend", emptyList()); ColaGuardada.anadirPodcast(colas, pend.toList()); return }
-        val enCola = (0 until c.mediaItemCount).mapNotNull { c.getMediaItemAt(it).mediaId.episodeIdOrNull() }.toSet()
-        val poner = pend.filter { it !in enCola }
-        guardarIds("pend", emptyList())
-        if (poner.isEmpty()) return
-        guardarIds("auto", leerIds("auto") + poner)
-        poner.forEach { c.addMediaItem(idItem(it)) }
-        Diag.apuntar(context, "cola", "Entran ${poner.size} que estaban en espera")
+    /** Orden de voz desde el móvil («pon X en Mementos»): la resuelve el servicio, igual que en el coche. */
+    fun porVoz(consulta: String) = withController { c ->
+        pedidas.value++
+        c.setMediaItem(MediaItem.Builder().setRequestMetadata(MediaItem.RequestMetadata.Builder().setSearchQuery(consulta).build()).build())
+        c.prepare()
+        c.play()
     }
 
     // ── Música: canciones sueltas, álbumes o playlists ──

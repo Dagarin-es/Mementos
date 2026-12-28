@@ -143,13 +143,19 @@ function Mosaico({ r }: { r: Resumen }) {
     </section>
   );
 }
+/** Letra del lomo para que el título entre entero, en una línea o en dos. */
+const letraLomo = (nombre: string, ancho: number, alto: number) => {
+  const util = alto - 12, largo = Math.max(nombre.length, 1);
+  if (largo * 13 * 0.6 <= util) return 13;
+  return Math.max(7.5, Math.min(13, (ancho - 4) / 2.2, (2 * util) / (largo * 0.62)));
+};
 function Estante({ titulo, sub, items, alto, ancho, altura }: { titulo: string; sub: string; items: Top[]; alto: number; ancho: (x: Top, i: number) => number; altura: (x: Top, i: number) => number }) {
   if (!items.length) return null;
   return (
     <div style={{ padding: "12px 18px 0" }}>
       <div style={{ fontSize: 20, fontWeight: 900 }}>{titulo}</div><div style={{ fontSize: 13, color: "#D9CBB5" }}>{sub}</div>
       <div className="m-lomos" style={{ height: alto * 0.75 + 6, marginTop: 4 }}>
-        {items.map((x, i) => { const L = [0.82, 0.45, 0.68, 0.36, 0.75, 0.55][i % 6]; return <div key={x.nombre + i} className="m-lomo m-sube" style={{ width: ancho(x, i), height: altura(x, i) * 0.75, background: t(i * 47, L, 0.11), color: L > 0.6 ? "#14100A" : "#fff" }}>{x.nombre}</div>; })}
+        {items.map((x, i) => { const L = [0.82, 0.45, 0.68, 0.36, 0.75, 0.55][i % 6]; const w = Math.max(ancho(x, i), 30), h = altura(x, i) * 0.75; return <div key={x.nombre + i} className="m-lomo m-sube" style={{ width: w, height: h, background: t(i * 47, L, 0.11), color: L > 0.6 ? "#14100A" : "#fff", fontSize: letraLomo(x.nombre, w, h) }}><span>{x.nombre}</span></div>; })}
       </div>
       <div className="m-balda" />
     </div>
