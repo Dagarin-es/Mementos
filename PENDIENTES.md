@@ -4,7 +4,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 ## Carátulas en listas y mosaicos del coche (29-dic)
 - Hecho en `main`, **sin versión**: las carátulas van dentro de cada fila (`CaratulasLista`), no como dirección `content://`, que Android Auto no pintaba. Las primeras 150 de cada lista. Diagnóstico → «Carátulas en listas del coche». **Sin probar en el coche.**
-- Aparte: la música tarda en cargar en el coche (sin mirar todavía).
+- [ ] Música lenta en el coche (analizado el 29-dic, sin decidir): (A) una sola caché de carátulas en disco, por identificador y no por dirección/tamaño, con límite y borrado de lo que hace más que no se usa; (B) guardar en disco playlists, álbumes y artistas; (C) opcional, caché de canciones escuchadas. De pódcast, solo carátulas. Apuntar tiempos en Diagnóstico.
 
 ## Estado
 - 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicadas después la 1.0.1, la 1.0.2 y la 1.0.3.
