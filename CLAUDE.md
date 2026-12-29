@@ -427,3 +427,10 @@ Dos entregas por versión, con el mismo número:
 
 ## Hecho en la 1.0.2 (28-dic-2026)
 - Diario (Agenda y Álbum, app y web): tocar una canción o un episodio lo pone a sonar y abre el reproductor (lo que sonaba pasa al final de su cola); serie, peli, libro o pódcast abren su ficha; un día con varias canciones enseña la lista. App: `Puente.sonar` y `PlayerHolder.playAhora`; web: `sonarAhora` y evento `mementos-reproductor`.
+
+## Hecho en la 1.0.3 (29-dic-2026)
+- **Coche, cambiar de tipo**: se decide solo por lo tocado y lo cargado. No fiarse de `lastBrowsed` para las colas: Android Auto las relee por su cuenta.
+- **Coche, carátulas**: también con «Completa» se entrega `artworkData` (con solo la dirección `content://` no salía). Las de una cola se preparan antes de darla.
+- **Ids de Navidrome**: cambian al reorganizar. Manda la carátula actual de la biblioteca; si un id ya no existe se busca por artista y título (app, servidor y al reproducir).
+- **App de música**: `appCategory="audio"`, `APP_MUSIC` en los alias y `AudioAttributes` música/voz según lo que suene.
+- Diagnóstico nuevo: «Toques en el coche» y «Último fallo al reproducir».

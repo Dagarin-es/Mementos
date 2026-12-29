@@ -413,6 +413,12 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** Android (y el coche) tienen que saber si es música o alguien hablando: se declara según lo que suena. */
+    private fun declararAudio(p: ExoPlayer, item: MediaItem?) {
+        val tipo = if (item?.mediaId?.songIdOrNull() != null) C.AUDIO_CONTENT_TYPE_MUSIC else C.AUDIO_CONTENT_TYPE_SPEECH
+        if (item != null && p.audioAttributes.contentType != tipo) p.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(tipo).build(), true)
+    }
+
     private fun avisarColas() {
         session?.notifyChildrenChanged(QUEUE_ID, Int.MAX_VALUE, null)
         session?.notifyChildrenChanged(SONG_QUEUE_ID, Int.MAX_VALUE, null)
@@ -578,6 +584,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                declararAudio(player, mediaItem)
                 ponerCaratulaCoche()
                 // Cambiar la carátula/título del capítulo sustituye el elemento: no es un episodio nuevo
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&

@@ -52,12 +52,16 @@ fun TmdbCard() {
             Button(enabled = clave.isNotBlank(), onClick = { ajustes.tmdbClave = clave; clave = ""; tiene = true }) { Text("Guardar clave") }
             if (tiene) OutlinedButton(onClick = { ajustes.tmdbClave = ""; tiene = false }) { Text("Borrar clave") }
         }
-        // Atribución que exige TMDB (el texto va en inglés, tal como lo piden)
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(es.dagarin.mementos.R.drawable.tmdb), contentDescription = "TMDB",
-            modifier = Modifier.height(22.dp).width(52.dp).clickable { uri.openUri("https://www.themoviedb.org/") })
-        Text("Los datos y las carátulas de series y películas vienen de TMDB.\nThis product uses the TMDB API but is not endorsed or certified by TMDB.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.clickable { uri.openUri("https://www.themoviedb.org/") })
+        // Atribución que exige TMDB (el texto va en inglés, tal como lo piden): texto a la izquierda y logo a la derecha
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().clickable { uri.openUri("https://www.themoviedb.org/") },
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Los datos y las carátulas de series y películas vienen de TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(es.dagarin.mementos.R.drawable.tmdb), contentDescription = "TMDB",
+                modifier = Modifier.height(48.dp).width(113.dp))
+        }
     }
 }
 

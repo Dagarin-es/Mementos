@@ -343,8 +343,10 @@ function TmdbCard() {
       </div>
       {aviso && <p className="muted small">{aviso}</p>}
       <p className="muted small">Cada sitio guarda la suya: esta es la del servidor; la app de Android tiene la suya en su propio Ajustes. La clave no va en las copias de seguridad.</p>
-      <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer"><img src="/tmdb.svg" alt="TMDB" width="52" height="22" style={{ display: "block", marginTop: 10 }} /></a>
-      <p className="muted small">Los datos y las carátulas de series y películas vienen de <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 10 }}>
+        <p className="muted small" style={{ flex: 1, margin: 0, lineHeight: 1.5 }}>Los datos y las carátulas de series y películas vienen de <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer" style={{ flex: "none", display: "flex" }}><img src="/tmdb.svg" alt="TMDB" style={{ height: "3em", width: "auto", maxWidth: 110 }} /></a>
+      </div>
     </section>
   );
 }

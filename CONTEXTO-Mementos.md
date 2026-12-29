@@ -124,3 +124,4 @@ Primera versión 1.0, pensada para enviarla a Google Play: Android Auto (cambio 
 - 28-dic-2026: 1.0.0 rehecha sin subir de número (nada publicado aún en Google Play). Detalle en `CLAUDE.md`.
 - 28-dic-2026: 1.0.1 (diario de la app, carátulas en web, logo TMDB).
 - 28-dic-2026: 1.0.2 (tocar en el diario abre el reproductor, carátulas de Spotify, tarjetas del vídeo).
+- 29-dic-2026: 1.0.3 (Android Auto: cambiar de tipo y carátulas; canciones que cambian de identificador en Navidrome; Mementos como app de música; aviso de TMDB).

@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.0.3 (29-dic-2026)
+
+- Android Auto: tocar un pódcast con música sonando (o al revés) suena al momento.
+- Android Auto: carátulas de la cola preparadas de antemano, y la opción «Completa» ya las enseña.
+- Carátulas: las canciones que cambiaron de sitio en Navidrome vuelven a tener la suya, y suenan.
+- Una canción del servidor que no abre se busca de nuevo o se reintenta; el fallo queda en Diagnóstico.
+- Mementos se presenta a Android como aplicación de música, y la música ya no se anuncia como voz.
+- Aviso de TMDB: texto a la izquierda y logo a la derecha.
+
 ## 1.0.2 (28-dic-2026)
 
 - En el diario, tocar una canción o un episodio lo pone a sonar y abre el reproductor; una serie, película o libro abre su ficha.

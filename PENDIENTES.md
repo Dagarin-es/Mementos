@@ -1,21 +1,17 @@
-# Pendientes (al 28-dic-2026, tras la 1.0.2)
+# Pendientes (al 29-dic-2026, tras la 1.0.3)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
 ## Estado
-- 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicadas después la 1.0.1 y la 1.0.2.
+- 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicadas después la 1.0.1, la 1.0.2 y la 1.0.3.
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [x] Probada la 1.0.2 (28-dic): todo bien salvo carátulas; Android Auto pendiente.
-- [ ] «Source error» al pasar a música en el coche (29-dic, hecho en `main`, sin versión; causa sin confirmar): ahora busca la canción con su identificador actual o reintenta, y apunta el fallo en Diagnóstico.
-- [ ] Android Auto, carátula «Completa» (29-dic, hecho en `main`, sin versión): no salía la del pódcast (con «Adaptada» sí); ahora se entrega la imagen hecha en las dos. Probar.
-- [ ] Android Auto (29-dic, hecho en `main`, sin versión): tocar un pódcast en su cola con música sonando no lo ponía (dependía de la última carpeta leída por el coche) y las carátulas de la cola no salían hasta reproducir. Probar en el coche; si falla, copiar el Diagnóstico.
-- [ ] Aviso de TMDB (28-dic): el logo a la derecha y el texto a la izquierda, en la misma fila y ocupando la misma altura.
-- [ ] Carátulas (28-dic, hecho en `main`, sin versión): canciones que cambiaron de identificador en Navidrome («Rojitas las orejas») seguían pidiendo la carátula antigua; ahora manda siempre la que Navidrome tiene hoy (también en discos, que se revisan a diario). Comprobar en web y app tras la próxima versión.
-- [ ] Comprobar Android Auto (29-dic, en el coche). El resto de la 1.0.0 está probado y bien.
+- [ ] Probar la 1.0.3 en el coche: pódcast con música sonando y al revés, carátulas de la cola y «Completa», y si vuelve el «Source error» (copiar Diagnóstico).
+- [ ] Probar la 1.0.3: carátulas de canciones que cambiaron de identificador («Rojitas las orejas») y aviso de TMDB.
+- [ ] «No reconoce bien Mementos como app de música» (29-dic): ahora declara categoría de audio y distingue música de voz. Confirmar con Daniel dónde lo notaba.
 
 ## Aparcado / descartado
 - Descartado el 26-dic-2026 todo lo que estaba «sin fecha»: estadísticas unidas con el origen de cada escucha, minirreproductor web en ventana propia y «Tu año en Mementos». No volver a proponerlo.
