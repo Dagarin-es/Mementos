@@ -103,7 +103,16 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
             val deMusica = c.configurado && c.certPropio && listOf(c.urlLocal, c.urlExterna).mapNotNull { es.dagarin.mementos.data.Subsonic.normalizar(it)?.let { u -> okhttp3.HttpUrl.Companion.run { u.toHttpUrlOrNull() }?.host } }.any { it == host }
             (if (deMusica) es.dagarin.mementos.data.Subsonic.cliente(c) else normal).newCall(req)
         }
-        return coil.ImageLoader.Builder(this).callFactory(fabrica).crossfade(true).build()
+        // Las carátulas de música se guardan por su id (no por dirección, que cambia entre casa y fuera) y con un tope de sitio
+        return coil.ImageLoader.Builder(this).callFactory(fabrica).crossfade(true).respectCacheHeaders(false)
+            .diskCache { coil.disk.DiskCache.Builder().directory(cacheDir.resolve("image_cache")).maxSizeBytes(40L * 1024 * 1024).build() }
+            .components {
+                add(coil.intercept.Interceptor { chain ->
+                    val url = (chain.request.data as? String)?.takeIf { it.contains("/rest/getCoverArt") }?.let { okhttp3.HttpUrl.Companion.run { it.toHttpUrlOrNull() } }
+                    val id = url?.queryParameter("id")
+                    chain.proceed(if (id == null) chain.request else chain.request.newBuilder().diskCacheKey("cover:$id:${url.queryParameter("size")}").build())
+                })
+            }.build()
     }
 
     companion object {

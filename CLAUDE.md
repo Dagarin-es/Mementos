@@ -434,3 +434,10 @@ Dos entregas por versión, con el mismo número:
 - **Ids de Navidrome**: cambian al reorganizar. Manda la carátula actual de la biblioteca; si un id ya no existe se busca por artista y título (app, servidor y al reproducir).
 - **App de música**: `appCategory="audio"`, `APP_MUSIC` en los alias y `AudioAttributes` música/voz según lo que suene.
 - Diagnóstico nuevo: «Toques en el coche» y «Último fallo al reproducir».
+
+## Hecho en la 1.0.4 (29-dic-2026)
+- **Coche, una sola carátula** (Daniel: «que mande siempre la carátula aunque se corte»): fuera la «Adaptada» (`CaratulaCoche.kt` borrado). La imagen va dentro (`artworkData`, sin dirección) en lo que suena y lo siguiente, y en las filas de listas y mosaicos (`CaratulasLista`, máx. 150). Con solo `content://` Android Auto no pintaba las de las listas.
+- **Caché de carátulas** (`data/Miniaturas.kt`): clave por id de `getCoverArt` (no por dirección ni tamaño), `noBackupFilesDir/miniaturas`, 60 MB + 40 MB de la de la app (coil), borra lo menos usado.
+- **Listas guardadas**: con el contexto `DeLoGuardado` (solo el coche) `MusicaApi` contesta lo guardado y lo renueva por detrás.
+- Diagnóstico «arranque» y «lista». La música de Daniel va en calidad original: el retardo al empezar no es la conversión.
+

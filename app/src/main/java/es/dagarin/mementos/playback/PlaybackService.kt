@@ -207,49 +207,64 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private val cocheArte = object : LinkedHashMap<String, ByteArray>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?) = size > 6
-    }
     private var cocheJob: kotlinx.coroutines.Job? = null
 
     /**
-     * La imagen ya hecha para el coche (compuesta sobre fondo difuminado o, con «Completa», la portada tal cual) en el elemento que
-     * suena: si solo se le da la dirección, el coche no siempre la recoge. Solo la lleva el actual:
-     * a los demás se les quita para no cargar la cola con imágenes. Si algo falla, queda la carátula normal.
+     * La carátula (la imagen, no solo su dirección) en lo que suena y en lo siguiente, puesta antes de que le toque: así el coche
+     * no la redibuja al cambiar de canción. A los demás se les quita para no cargar la cola con imágenes.
      */
     private fun ponerCaratulaCoche() {
-        val p = basePlayer
-        val completa = applicationContext.app.ajustes.cocheCaratulaCompleta
-        // Fuera la imagen compuesta de lo que ya no suena (y se le devuelve su dirección de carátula)
-        for (i in 0 until p.mediaItemCount) {
-            if (i == p.currentMediaItemIndex) continue
-            val m = p.getMediaItemAt(i)
-            if (m.mediaMetadata.artworkData != null) {
-                val orig = m.mediaMetadata.extras?.getString(EX_ARTCOCHE)
-                val ex = Bundle(m.mediaMetadata.extras ?: Bundle()).apply { remove(EX_ARTCOCHE) }
-                p.replaceMediaItem(i, m.buildUpon().setMediaMetadata(m.mediaMetadata.buildUpon().setArtworkData(null, null)
-                    .setArtworkUri(m.mediaMetadata.artworkUri ?: Miniaturas.de(orig)).setExtras(ex).build()).build())
-            }
-        }
-        val item = p.currentMediaItem ?: return
-        val ex0 = item.mediaMetadata.extras
-        val url = Miniaturas.original(item.mediaMetadata.artworkUri?.toString()) ?: ex0?.getString(EX_ARTCOCHE) ?: run { Diag.apuntar(applicationContext, "coche", "el episodio no trae carátula"); return }
-        if (ex0?.getString(EX_ARTCOCHE) == url && ex0.getBoolean(EX_ARTENTERA) == completa && item.mediaMetadata.artworkData != null) return
         cocheJob?.cancel()
         cocheJob = scope.launch {
-            val clave = "$completa|$url"
-            val bytes = cocheArte[clave] ?: withContext(Dispatchers.IO) { CaratulaCoche.desde(applicationContext, url, completa) }?.also { cocheArte[clave] = it }
-            if (bytes == null) { Diag.apuntar(applicationContext, "coche", "no se pudo bajar o componer la carátula"); return@launch }
-            val actual = p.currentMediaItem ?: return@launch
-            val urlActual = Miniaturas.original(actual.mediaMetadata.artworkUri?.toString()) ?: actual.mediaMetadata.extras?.getString(EX_ARTCOCHE)
-            if (actual.mediaId != item.mediaId || urlActual != url) return@launch
-            val ex = Bundle(actual.mediaMetadata.extras ?: Bundle()).apply { putString(EX_ARTCOCHE, url); putBoolean(EX_ARTENTERA, completa) }
-            // Solo queda la imagen compuesta (sin dirección): así el coche no puede elegir la portada cuadrada original
-            val meta = actual.mediaMetadata.buildUpon().setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER).setArtworkUri(null).setExtras(ex).build()
-            p.replaceMediaItem(p.currentMediaItemIndex, actual.buildUpon().setMediaMetadata(meta).build())
-            Diag.apuntar(applicationContext, "coche", "carátula ${if (completa) "completa" else "adaptada"} puesta (${bytes.size / 1024} KB)")
+            kotlinx.coroutines.yield() // no tocar la cola desde dentro de su propio aviso
+            val p = basePlayer
+            val quienes = listOf(p.currentMediaItemIndex, p.nextMediaItemIndex).filter { it in 0 until p.mediaItemCount }.distinct()
+            for (i in 0 until p.mediaItemCount) if (i !in quienes) p.getMediaItemAt(i).takeIf { it.mediaMetadata.artworkData != null }?.let { p.replaceMediaItem(i, it.sinCaratulaDentro()) }
+            for (i in quienes) {
+                if (i >= p.mediaItemCount) continue
+                val item = p.getMediaItemAt(i)
+                val url = item.urlDeCaratula() ?: continue
+                if (item.tieneDentro(url)) continue
+                val bytes = withContext(Dispatchers.IO) { Miniaturas.bytes(url) }
+                if (bytes == null) { Diag.apuntar(applicationContext, "coche", "no se pudo bajar la carátula"); continue }
+                val ahora = if (i < p.mediaItemCount) p.getMediaItemAt(i) else continue
+                if (ahora.mediaId != item.mediaId || ahora.urlDeCaratula() != url) continue
+                p.replaceMediaItem(i, ahora.conCaratulaDentro(url, bytes))
+                if (i == p.currentMediaItemIndex) Diag.apuntar(applicationContext, "coche", "carátula puesta (${bytes.size / 1024} KB)")
+            }
         }
     }
+
+    private fun MediaItem.urlDeCaratula(): String? =
+        Miniaturas.original(mediaMetadata.artworkUri?.toString()) ?: mediaMetadata.extras?.getString(EX_ARTCOCHE)
+
+    private fun MediaItem.tieneDentro(url: String) = mediaMetadata.artworkData != null && mediaMetadata.extras?.getString(EX_ARTCOCHE) == url
+
+    // Solo queda la imagen (sin dirección): así el coche no puede preferir otra
+    private fun MediaItem.conCaratulaDentro(url: String, bytes: ByteArray): MediaItem {
+        val ex = Bundle(mediaMetadata.extras ?: Bundle()).apply { putString(EX_ARTCOCHE, url) }
+        return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER).setArtworkUri(null).setExtras(ex).build()).build()
+    }
+
+    private fun MediaItem.sinCaratulaDentro(): MediaItem {
+        val orig = mediaMetadata.extras?.getString(EX_ARTCOCHE)
+        val ex = Bundle(mediaMetadata.extras ?: Bundle()).apply { remove(EX_ARTCOCHE) }
+        return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setArtworkData(null, null)
+            .setArtworkUri(mediaMetadata.artworkUri ?: Miniaturas.de(orig)).setExtras(ex).build()).build()
+    }
+
+    /** Lo que se va a poner a sonar, ya con su carátula si está guardada. */
+    private fun conCaratulaGuardada(r: MediaSession.MediaItemsWithStartPosition): MediaSession.MediaItemsWithStartPosition {
+        val i = if (r.startIndex == C.INDEX_UNSET) 0 else r.startIndex
+        val item = r.mediaItems.getOrNull(i) ?: return r
+        val url = item.urlDeCaratula() ?: return r
+        val bytes = Miniaturas.bytes(url, soloGuardada = true) ?: return r
+        return MediaSession.MediaItemsWithStartPosition(r.mediaItems.toMutableList().also { it[i] = item.conCaratulaDentro(url, bytes) }, r.startIndex, r.startPositionMs)
+    }
+
+    // Cuánto tarda en sonar lo que se toca en el coche (para el Diagnóstico)
+    private var tocadoEn = 0L
+    private var elegidoMs = 0L
 
     /** La cola del reproductor en el orden en que sonará: (índice, elemento), empezando por el actual. */
     private fun colaDelReproductor(): List<Pair<Int, MediaItem>> {
@@ -552,11 +567,16 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = apuntarWidget(player)
-            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { apuntarCola(); apuntarWidget(player); avisarColas(); this@PlaybackService.session?.notifyChildrenChanged(SUGGESTED_ID, Int.MAX_VALUE, null); this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null) }
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) ponerCaratulaCoche(); apuntarCola(); apuntarWidget(player); avisarColas(); this@PlaybackService.session?.notifyChildrenChanged(SUGGESTED_ID, Int.MAX_VALUE, null); this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null) }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 apuntarWidget(player)
                 if (isPlaying) {
+                    if (tocadoEn > 0) {
+                        val total = android.os.SystemClock.elapsedRealtime() - tocadoEn
+                        if (total < 60_000) Diag.apuntar(applicationContext, "arranque", "elegir $elegidoMs ms · sonando $total ms · ${if (applicationContext.app.musica.enWifi()) "wifi" else "datos"}")
+                        tocadoEn = 0
+                    }
                     apuntarCola(empiezaASonar = true)
                     if (playingSince == null) playingSince = android.os.SystemClock.elapsedRealtime()
                     if (repo.sonandoDesde == 0L) repo.sonandoDesde = android.os.SystemClock.elapsedRealtime()
@@ -1074,6 +1094,9 @@ class PlaybackService : MediaLibraryService() {
     private var browsedSongs: List<Cancion> = emptyList()
 
     private suspend fun navegarMusica(id: String): List<MediaItem> = runCatching {
+        val desde = android.os.SystemClock.elapsedRealtime()
+        // Lo guardado sale al momento; se vuelve a pedir por detrás y, si ha cambiado, el coche lo relee
+        withContext(es.dagarin.mementos.data.DeLoGuardado { session?.notifyChildrenChanged(id, Int.MAX_VALUE, null) }) {
         when {
             id == MUSIC_ID -> listOf(musicSection(MUSIC_PLAYLISTS, "Playlists", art(R.raw.carpeta_playlists)), musicSection(MUSIC_ALBUMS, "Álbumes", art(R.raw.carpeta_albumes), estiloAlbumes(applicationContext.app.ajustes.cocheAlbumesEnLista)), musicSection(MUSIC_ARTISTS, "Artistas", art(R.raw.carpeta_artistas)))
             id == MUSIC_PLAYLISTS -> musica.listas().map { it.toBrowsableItem(musica) }
@@ -1084,6 +1107,7 @@ class PlaybackService : MediaLibraryService() {
             id.startsWith("mar:") -> musica.albumesDeArtista(id.removePrefix("mar:")).second.map { it.toBrowsableItem(musica) }
             else -> emptyList()
         }
+        }.also { Diag.apuntar(applicationContext, "lista", "$id · ${it.size} filas en ${android.os.SystemClock.elapsedRealtime() - desde} ms") }
     }.getOrDefault(emptyList())
 
     /** Las canciones de un álbum o playlist, con la fila «Añadir a la cola» delante. */
@@ -1369,6 +1393,21 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            if (esCoche(mediaSession, controller)) tocadoEn = android.os.SystemClock.elapsedRealtime()
+            val elegido = elegir(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            return com.google.common.util.concurrent.Futures.transform(elegido, { r ->
+                if (tocadoEn > 0) elegidoMs = android.os.SystemClock.elapsedRealtime() - tocadoEn
+                conCaratulaGuardada(r!!)
+            }, androidx.core.content.ContextCompat.getMainExecutor(this@PlaybackService))
+        }
+
+        private fun elegir(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,

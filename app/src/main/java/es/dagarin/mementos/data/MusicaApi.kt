@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -85,7 +86,43 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes, val 
         return Subsonic.urlLlamada(base ?: return null, metodo, c.usuario, ajustes.musicaPassword, sal, extra)
     }
 
-    private suspend fun llamar(metodo: String, extra: Map<String, String> = emptyMap(), repetidos: List<Pair<String, String>> = emptyList()): JSONObject = withContext(Dispatchers.IO) {
+    // ── Listas guardadas en el móvil (para el coche) ──
+    private val renovadas = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val porDetras = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    private fun archivoLista(metodo: String, extra: Map<String, String>): java.io.File {
+        val c = ajustes.musica
+        val clave = listOf(c.usuario, c.urlLocal, c.urlExterna, metodo, extra.toSortedMap().toString()).joinToString("|")
+        val h = java.security.MessageDigest.getInstance("SHA-1").digest(clave.toByteArray()).joinToString("") { "%02x".format(it) }
+        return java.io.File(context.noBackupFilesDir, "listas").apply { mkdirs() }.resolve("$h.json")
+    }
+
+    /** Con [DeLoGuardado] (el coche) contesta lo guardado al momento y lo renueva por detrás; sin él, siempre el servidor. */
+    private suspend fun llamar(metodo: String, extra: Map<String, String> = emptyMap(), repetidos: List<Pair<String, String>> = emptyList()): JSONObject {
+        if (metodo !in GUARDABLES) return pedir(metodo, extra, repetidos)
+        val coche = kotlin.coroutines.coroutineContext[DeLoGuardado.Clave]
+        val f = withContext(Dispatchers.IO) { archivoLista(metodo, extra) }
+        if (coche != null) {
+            val guardada = withContext(Dispatchers.IO) { runCatching { JSONObject(f.readText()) }.getOrNull() }
+            if (guardada != null) {
+                val ahora = System.currentTimeMillis()
+                if (ahora - (renovadas[f.name] ?: 0) > 60_000) {
+                    renovadas[f.name] = ahora
+                    porDetras.launch {
+                        val nueva = runCatching { pedir(metodo, extra, repetidos) }.getOrNull() ?: return@launch
+                        if (nueva.toString() == guardada.toString()) return@launch
+                        runCatching { f.writeText(nueva.toString()) }
+                        albumesSrv = null; artistasSrv = null; listasSrv = null
+                        withContext(Dispatchers.Main) { coche.alCambiar() }
+                    }
+                }
+                return guardada
+            }
+        }
+        return pedir(metodo, extra, repetidos).also { r -> withContext(Dispatchers.IO) { runCatching { f.writeText(r.toString()) } } }
+    }
+
+    private suspend fun pedir(metodo: String, extra: Map<String, String>, repetidos: List<Pair<String, String>>): JSONObject = withContext(Dispatchers.IO) {
         val u = (url(metodo, resolverBase(), extra) ?: error("Falta configurar el servidor de música"))
             .let { b -> if (repetidos.isEmpty()) b else b.newBuilder().apply { repetidos.forEach { (k, v) -> addQueryParameter(k, v) } }.build() }
         val c = ajustes.musica
@@ -529,3 +566,10 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes, val 
 
     fun olvidar() { albumesSrv = null; artistasSrv = null; listasSrv = null; contenidoListas.clear(); albumesCache = null; artistasCache = null; listasCache = null; baseElegida = null; portadasListas.clear() }
 }
+
+/** Marca una lectura para el coche: vale lo guardado y [alCambiar] avisa si al renovarlo ha cambiado. */
+class DeLoGuardado(val alCambiar: () -> Unit) : kotlin.coroutines.AbstractCoroutineContextElement(Clave) {
+    companion object Clave : kotlin.coroutines.CoroutineContext.Key<DeLoGuardado>
+}
+
+private val GUARDABLES = setOf("getAlbumList2", "getArtists", "getArtist", "getAlbum", "getPlaylists", "getPlaylist")

@@ -1,4 +1,4 @@
-# Pendientes (al 29-dic-2026, tras la 1.0.3)
+# Pendientes (al 29-dic-2026, tras la 1.0.4)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
@@ -7,15 +7,15 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] Música lenta en el coche (analizado el 29-dic, sin decidir): (A) una sola caché de carátulas en disco, por identificador y no por dirección/tamaño, con límite y borrado de lo que hace más que no se usa; (B) guardar en disco playlists, álbumes y artistas; (C) opcional, caché de canciones escuchadas. De pódcast, solo carátulas. Apuntar tiempos en Diagnóstico.
 
 ## Estado
-- 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicadas después la 1.0.1, la 1.0.2 y la 1.0.3.
+- 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicadas después la 1.0.1, la 1.0.2, la 1.0.3 y la 1.0.4.
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [ ] Probar la 1.0.3 en el coche: pódcast con música sonando y al revés, carátulas de la cola y «Completa», y si vuelve el «Source error» (copiar Diagnóstico).
-- [ ] Probar la 1.0.3: carátulas de canciones que cambiaron de identificador («Rojitas las orejas») y aviso de TMDB.
-- [ ] «No reconoce bien Mementos como app de música» (29-dic): ahora declara categoría de audio y distingue música de voz. Confirmar con Daniel dónde lo notaba.
+- [ ] Probar la 1.0.4 en el coche: carátulas en listas, mosaicos, cola y reproductor; cambio pódcast ↔ música; si se redibuja al cambiar de canción.
+- [ ] Arranque lento (un par de segundos, con la música en calidad original): mirar «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
+- [ ] Si hace falta: caché de las canciones escuchadas (con límite). Sin decidir.
 
 ## Aparcado / descartado
 - Descartado el 26-dic-2026 todo lo que estaba «sin fecha»: estadísticas unidas con el origen de cada escucha, minirreproductor web en ventana propia y «Tu año en Mementos». No volver a proponerlo.

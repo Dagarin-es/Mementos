@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.0.4 (29-dic-2026)
+
+- Android Auto: las carátulas se ven en listas y mosaicos.
+- Android Auto: una sola carátula, entera, igual en listas, cola y reproductor. Desaparece la opción «Adaptada / Completa».
+- Android Auto: la carátula de la siguiente canción se prepara antes, para que no se redibuje al cambiar.
+- Carátulas guardadas en el móvil una sola vez, con un límite de unos 100 MB; se borran las que hace más que no se usan.
+- Android Auto: playlists, álbumes y artistas salen al momento con lo guardado y se actualizan por detrás.
+- Diagnóstico: cuánto tarda en sonar lo que se toca en el coche y en salir cada lista.
+
 ## 1.0.3 (29-dic-2026)
 
 - Android Auto: tocar un pódcast con música sonando (o al revés) suena al momento.

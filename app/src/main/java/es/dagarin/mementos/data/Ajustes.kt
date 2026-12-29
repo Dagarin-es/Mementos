@@ -23,10 +23,6 @@ class Ajustes(context: Context) {
     fun setIcono(alias: String) { prefs.edit().putString("icono", alias).apply(); _icono.value = alias }
 
     // ── Android Auto ──
-    /** Carátula del coche: false = adaptada a la tarjeta (portada entera sobre fondo difuminado); true = la portada original. */
-    var cocheCaratulaCompleta: Boolean
-        get() = prefs.getBoolean("cocheCaratulaCompleta", false)
-        set(v) = prefs.edit().putBoolean("cocheCaratulaCompleta", v).apply()
     /** Qué cola queda preparada al conectar el coche: "ultimo", "podcast" o "musica". */
     var cocheArranque: String
         get() = prefs.getString("cocheArranque", "ultimo") ?: "ultimo"
