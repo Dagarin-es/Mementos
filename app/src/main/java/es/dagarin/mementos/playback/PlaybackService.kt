@@ -1372,7 +1372,7 @@ class PlaybackService : MediaLibraryService() {
                 val cargado = pl.currentMediaItem?.mediaId
                 val episodio = tocado.episodeIdOrNull()
                 val cancion = tocado.songIdOrNull()
-                Diag.apuntar(applicationContext, "toque", "tocado=$tocado, cargado=$cargado, carpeta=$lastBrowsed, sonando=${pl.isPlaying}")
+                Diag.registrar(applicationContext, "toque", "tocado=$tocado, cargado=$cargado, carpeta=$lastBrowsed, sonando=${pl.isPlaying}")
                 if (episodio != null && cargado?.songIdOrNull() != null) {
                     pl.pause(); apuntarSaliente(pl); pl.shuffleModeEnabled = false
                     val visibles = ColaGuardada.visibles(prefs)
