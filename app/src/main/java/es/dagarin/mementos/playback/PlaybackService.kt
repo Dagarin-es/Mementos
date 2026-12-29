@@ -45,9 +45,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withContext
 
 /**
@@ -288,7 +285,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Lo que enseña la pestaña de una cola en el coche, suene o no. */
     private suspend fun filasDeCola(deMusica: Boolean): List<MediaItem> {
-        if (colaCargada(deMusica)) return colaDelReproductor().let { c -> c.map { (i, m) -> m.itemDeCola(i == c.first().first) } }.also { prepararCaratulas(it) }
+        if (colaCargada(deMusica)) return colaDelReproductor().let { c -> c.map { (i, m) -> m.itemDeCola(i == c.first().first) } }
         val items = if (deMusica) {
             musica.local.listo()
             ColaGuardada.musicaDesdeActual(prefs).take(100).map { it.toMediaItem(musica) }
@@ -296,24 +293,7 @@ class PlaybackService : MediaLibraryService() {
             val ep = repo.dao.episode(id) ?: return@mapNotNull null
             repo.dao.podcastNow(ep.podcastId)?.let { ep.toMediaItem(it) }
         }
-        prepararCaratulas(items)
         return items.mapIndexed { i, m -> if (i == 0) m.itemDeCola(true, "Se quedó aquí") else m.itemDeCola(false) }
-    }
-
-    private val caratulasPedidas = HashSet<android.net.Uri>()
-
-    /**
-     * Las carátulas de una cola se dejan bajadas antes de dársela al coche: si las tiene que pedir él, tardan y se quedan en blanco.
-     * Se espera unos segundos; si faltan, siguen bajando y al terminar se avisa para que las vuelva a pintar.
-     */
-    private suspend fun prepararCaratulas(items: List<MediaItem>) {
-        val faltan = items.mapNotNull { it.mediaMetadata.artworkUri }.filter { caratulasPedidas.add(it) }
-        if (faltan.isEmpty()) return
-        val trabajo = scope.launch {
-            val turnos = Semaphore(4)
-            faltan.map { u -> launch(Dispatchers.IO) { turnos.withPermit { Miniaturas.preparar(u) } } }.joinAll()
-        }
-        if (kotlinx.coroutines.withTimeoutOrNull(4_000) { trabajo.join() } == null) scope.launch { trabajo.join(); avisarColas() }
     }
 
     /** La cola guardada de la otra sección, lista para cargarla empezando por su elemento [k]; lo que era el primero pasa al final. */
@@ -418,6 +398,8 @@ class PlaybackService : MediaLibraryService() {
         val tipo = if (item?.mediaId?.songIdOrNull() != null) C.AUDIO_CONTENT_TYPE_MUSIC else C.AUDIO_CONTENT_TYPE_SPEECH
         if (item != null && p.audioAttributes.contentType != tipo) p.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(tipo).build(), true)
     }
+
+    private val caratulasLista by lazy { CaratulasLista(applicationContext, scope) { session?.notifyChildrenChanged(it, Int.MAX_VALUE, null) } }
 
     private fun avisarColas() {
         session?.notifyChildrenChanged(QUEUE_ID, Int.MAX_VALUE, null)
@@ -1186,7 +1168,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(encontrados.drop(page * pageSize).take(pageSize)), params))
+            scope.future { LibraryResult.ofItemList(ImmutableList.copyOf(caratulasLista.poner("busqueda", encontrados.drop(page * pageSize).take(pageSize))), params) }
 
         override fun onCustomCommand(
             session: MediaSession,
@@ -1325,7 +1307,9 @@ class PlaybackService : MediaLibraryService() {
                 }
                 else -> emptyList()
             }
-            LibraryResult.ofItemList(ImmutableList.copyOf(items), params)
+            // Las carátulas, dentro de cada fila: con solo la dirección el coche no las pinta
+            val conImagen = if (browser.packageName == packageName) items else caratulasLista.poner(parentId, items)
+            LibraryResult.ofItemList(ImmutableList.copyOf(conImagen), params)
         }
 
         override fun onGetItem(

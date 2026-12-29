@@ -960,6 +960,7 @@ private fun DiagnosticoCard() {
             Text("Cola automática: " + es.dagarin.mementos.playback.Diag.leer(ctx, "cola"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Carátula del coche: " + es.dagarin.mementos.playback.Diag.leer(ctx, "coche"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Cambio de cola en el coche: " + es.dagarin.mementos.playback.Diag.leer(ctx, "cambio"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Carátulas en listas del coche: " + es.dagarin.mementos.playback.Diag.leer(ctx, "listas"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Toques en el coche:\n" + es.dagarin.mementos.playback.Diag.leer(ctx, "toque"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Último fallo al reproducir: " + es.dagarin.mementos.playback.Diag.leer(ctx, "fallo"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Duración de la canción: " + es.dagarin.mementos.playback.Diag.leer(ctx, "cancion"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -970,7 +971,7 @@ private fun DiagnosticoCard() {
             val portapapeles = LocalClipboardManager.current
             TextButton(onClick = {
                 val d = es.dagarin.mementos.playback.Diag
-                val texto = listOf("cola" to "Cola automática", "coche" to "Carátula del coche", "cambio" to "Cambio de cola en el coche", "toque" to "Toques en el coche", "fallo" to "Último fallo al reproducir", "cancion" to "Duración de la canción", "punto" to "Puntos de escucha")
+                val texto = listOf("cola" to "Cola automática", "coche" to "Carátula del coche", "cambio" to "Cambio de cola en el coche", "listas" to "Carátulas en listas del coche", "toque" to "Toques en el coche", "fallo" to "Último fallo al reproducir", "cancion" to "Duración de la canción", "punto" to "Puntos de escucha")
                     .joinToString("\n") { (k, n) -> "$n: ${d.leer(ctx, k)}" }
                 portapapeles.setText(androidx.compose.ui.text.AnnotatedString(texto))
                 android.widget.Toast.makeText(ctx, "Copiado", android.widget.Toast.LENGTH_SHORT).show()
