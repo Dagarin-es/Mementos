@@ -45,6 +45,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withContext
 
 /**
@@ -284,7 +287,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Lo que enseña la pestaña de una cola en el coche, suene o no. */
     private suspend fun filasDeCola(deMusica: Boolean): List<MediaItem> {
-        if (colaCargada(deMusica)) return colaDelReproductor().let { c -> c.map { (i, m) -> m.itemDeCola(i == c.first().first) } }
+        if (colaCargada(deMusica)) return colaDelReproductor().let { c -> c.map { (i, m) -> m.itemDeCola(i == c.first().first) } }.also { prepararCaratulas(it) }
         val items = if (deMusica) {
             musica.local.listo()
             ColaGuardada.musicaDesdeActual(prefs).take(100).map { it.toMediaItem(musica) }
@@ -292,7 +295,24 @@ class PlaybackService : MediaLibraryService() {
             val ep = repo.dao.episode(id) ?: return@mapNotNull null
             repo.dao.podcastNow(ep.podcastId)?.let { ep.toMediaItem(it) }
         }
+        prepararCaratulas(items)
         return items.mapIndexed { i, m -> if (i == 0) m.itemDeCola(true, "Se quedó aquí") else m.itemDeCola(false) }
+    }
+
+    private val caratulasPedidas = HashSet<android.net.Uri>()
+
+    /**
+     * Las carátulas de una cola se dejan bajadas antes de dársela al coche: si las tiene que pedir él, tardan y se quedan en blanco.
+     * Se espera unos segundos; si faltan, siguen bajando y al terminar se avisa para que las vuelva a pintar.
+     */
+    private suspend fun prepararCaratulas(items: List<MediaItem>) {
+        val faltan = items.mapNotNull { it.mediaMetadata.artworkUri }.filter { caratulasPedidas.add(it) }
+        if (faltan.isEmpty()) return
+        val trabajo = scope.launch {
+            val turnos = Semaphore(4)
+            faltan.map { u -> launch(Dispatchers.IO) { turnos.withPermit { Miniaturas.preparar(u) } } }.joinAll()
+        }
+        if (kotlinx.coroutines.withTimeoutOrNull(4_000) { trabajo.join() } == null) scope.launch { trabajo.join(); avisarColas() }
     }
 
     /** La cola guardada de la otra sección, lista para cargarla empezando por su elemento [k]; lo que era el primero pasa al final. */
@@ -1346,22 +1366,29 @@ class PlaybackService : MediaLibraryService() {
             val tocado = mediaItems.singleOrNull()?.mediaId
             val pl = session?.player
             val coche = esCoche(mediaSession, controller)
-            // En el coche, elegir algo del otro tipo (pódcast con música cargada, o al revés) suena al momento
-            if (coche && tocado != null && pl != null && lastBrowsed != QUEUE_ID && lastBrowsed != SONG_QUEUE_ID && pl.mediaItemCount > 0) {
+            // En el coche, elegir algo del otro tipo (pódcast con música cargada, o al revés) suena al momento. Se decide solo por
+            // lo que se toca y lo que hay cargado: la última carpeta leída no vale, porque el coche relee las colas por su cuenta.
+            if (coche && tocado != null && pl != null && pl.mediaItemCount > 0) {
                 val cargado = pl.currentMediaItem?.mediaId
                 val episodio = tocado.episodeIdOrNull()
+                val cancion = tocado.songIdOrNull()
+                Diag.apuntar(applicationContext, "toque", "tocado=$tocado, cargado=$cargado, carpeta=$lastBrowsed, sonando=${pl.isPlaying}")
                 if (episodio != null && cargado?.songIdOrNull() != null) {
                     pl.pause(); apuntarSaliente(pl); pl.shuffleModeEnabled = false
-                    queueFromIds(listOf(episodio) + ColaGuardada.visibles(prefs).filter { it != episodio }, episodio, C.TIME_UNSET)?.let { return@future it }
+                    val visibles = ColaGuardada.visibles(prefs)
+                    val k = visibles.indexOf(episodio)
+                    val q = if (k >= 0) colaGuardada(false, k)
+                    else queueFromIds(listOf(episodio) + visibles, episodio, C.TIME_UNSET)
+                    q?.let { return@future it }
                 }
-                val cancion = tocado.songIdOrNull()
                 if (cancion != null && cargado?.episodeIdOrNull() != null) {
+                    pl.pause(); apuntarSaliente(pl); pl.shuffleModeEnabled = false
+                    musica.local.listo()
+                    val guardada = ColaGuardada.musicaDesdeActual(prefs)
+                    val k = guardada.indexOfFirst { it.id == cancion }
+                    if (k >= 0) colaGuardada(true, k)?.let { return@future it }
                     val nuevo = browsedSongs.firstOrNull { it.id == cancion } ?: runCatching { musica.cancionPorId(cancion) }.getOrNull()
-                    if (nuevo != null) {
-                        pl.pause(); apuntarSaliente(pl); pl.shuffleModeEnabled = false
-                        val cola = listOf(nuevo) + ColaGuardada.musicaDesdeActual(prefs).filter { it.id != cancion }
-                        return@future MediaSession.MediaItemsWithStartPosition(cola.map { it.toMediaItem(musica) }, 0, C.TIME_UNSET)
-                    }
+                    if (nuevo != null) return@future MediaSession.MediaItemsWithStartPosition((listOf(nuevo) + guardada).map { it.toMediaItem(musica) }, 0, C.TIME_UNSET)
                 }
             }
             val deParaTi = tocado != null && tocado in sugeridos && lastBrowsed?.isMusic() != true
