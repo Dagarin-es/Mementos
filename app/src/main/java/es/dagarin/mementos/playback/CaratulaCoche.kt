@@ -24,11 +24,16 @@ object CaratulaCoche {
     /** El título y los botones del coche tapan la parte de abajo: la portada va arriba. */
     private const val ARRIBA = 0.07f
 
-    /** Baja la imagen y la compone. Devuelve JPEG, o null si no se pudo bajar. */
-    suspend fun desde(ctx: Context, url: String): ByteArray? {
-        val r = runCatching { ctx.imageLoader.execute(ImageRequest.Builder(ctx).data(url).size(LADO * 2).allowHardware(false).build()) }.getOrNull()
+    /**
+     * Baja la imagen y la prepara para el coche: compuesta sobre su fondo o, con [completa], tal cual (solo reducida).
+     * Devuelve JPEG, o null si no se pudo bajar.
+     */
+    suspend fun desde(ctx: Context, url: String, completa: Boolean = false): ByteArray? {
+        val r = runCatching { ctx.imageLoader.execute(ImageRequest.Builder(ctx).data(url).size(if (completa) LADO else LADO * 2).allowHardware(false).build()) }.getOrNull()
         val src = (r as? SuccessResult)?.drawable?.toBitmap() ?: return null
-        return runCatching { componer(src) }.getOrNull()
+        return runCatching {
+            if (completa) ByteArrayOutputStream().also { src.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray() else componer(src)
+        }.getOrNull()
     }
 
     fun componer(src: Bitmap): ByteArray {

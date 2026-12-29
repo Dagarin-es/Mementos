@@ -216,7 +216,8 @@ class PlaybackService : MediaLibraryService() {
     private var cocheJob: kotlinx.coroutines.Job? = null
 
     /**
-     * Carátula compuesta para el coche (portada entera sobre fondo difuminado) en el elemento que suena. Solo la lleva el actual:
+     * La imagen ya hecha para el coche (compuesta sobre fondo difuminado o, con «Completa», la portada tal cual) en el elemento que
+     * suena: si solo se le da la dirección, el coche no siempre la recoge. Solo la lleva el actual:
      * a los demás se les quita para no cargar la cola con imágenes. Si algo falla, queda la carátula normal.
      */
     private fun ponerCaratulaCoche() {
@@ -224,7 +225,7 @@ class PlaybackService : MediaLibraryService() {
         val completa = applicationContext.app.ajustes.cocheCaratulaCompleta
         // Fuera la imagen compuesta de lo que ya no suena (y se le devuelve su dirección de carátula)
         for (i in 0 until p.mediaItemCount) {
-            if (i == p.currentMediaItemIndex && !completa) continue
+            if (i == p.currentMediaItemIndex) continue
             val m = p.getMediaItemAt(i)
             if (m.mediaMetadata.artworkData != null) {
                 val orig = m.mediaMetadata.extras?.getString(EX_ARTCOCHE)
@@ -233,23 +234,23 @@ class PlaybackService : MediaLibraryService() {
                     .setArtworkUri(m.mediaMetadata.artworkUri ?: Miniaturas.de(orig)).setExtras(ex).build()).build())
             }
         }
-        if (completa) { cocheJob?.cancel(); return }
         val item = p.currentMediaItem ?: return
         val ex0 = item.mediaMetadata.extras
         val url = Miniaturas.original(item.mediaMetadata.artworkUri?.toString()) ?: ex0?.getString(EX_ARTCOCHE) ?: run { Diag.apuntar(applicationContext, "coche", "el episodio no trae carátula"); return }
-        if (ex0?.getString(EX_ARTCOCHE) == url && item.mediaMetadata.artworkData != null) return
+        if (ex0?.getString(EX_ARTCOCHE) == url && ex0.getBoolean(EX_ARTENTERA) == completa && item.mediaMetadata.artworkData != null) return
         cocheJob?.cancel()
         cocheJob = scope.launch {
-            val bytes = cocheArte[url] ?: withContext(Dispatchers.IO) { CaratulaCoche.desde(applicationContext, url) }?.also { cocheArte[url] = it }
+            val clave = "$completa|$url"
+            val bytes = cocheArte[clave] ?: withContext(Dispatchers.IO) { CaratulaCoche.desde(applicationContext, url, completa) }?.also { cocheArte[clave] = it }
             if (bytes == null) { Diag.apuntar(applicationContext, "coche", "no se pudo bajar o componer la carátula"); return@launch }
             val actual = p.currentMediaItem ?: return@launch
             val urlActual = Miniaturas.original(actual.mediaMetadata.artworkUri?.toString()) ?: actual.mediaMetadata.extras?.getString(EX_ARTCOCHE)
             if (actual.mediaId != item.mediaId || urlActual != url) return@launch
-            val ex = Bundle(actual.mediaMetadata.extras ?: Bundle()).apply { putString(EX_ARTCOCHE, url) }
+            val ex = Bundle(actual.mediaMetadata.extras ?: Bundle()).apply { putString(EX_ARTCOCHE, url); putBoolean(EX_ARTENTERA, completa) }
             // Solo queda la imagen compuesta (sin dirección): así el coche no puede elegir la portada cuadrada original
             val meta = actual.mediaMetadata.buildUpon().setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER).setArtworkUri(null).setExtras(ex).build()
             p.replaceMediaItem(p.currentMediaItemIndex, actual.buildUpon().setMediaMetadata(meta).build())
-            Diag.apuntar(applicationContext, "coche", "carátula compuesta puesta (${bytes.size / 1024} KB)")
+            Diag.apuntar(applicationContext, "coche", "carátula ${if (completa) "completa" else "adaptada"} puesta (${bytes.size / 1024} KB)")
         }
     }
 

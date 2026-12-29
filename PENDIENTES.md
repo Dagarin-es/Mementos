@@ -10,6 +10,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 (No generar versión hasta que Daniel diga «genera».)
 
 - [x] Probada la 1.0.2 (28-dic): todo bien salvo carátulas; Android Auto pendiente.
+- [ ] Android Auto, carátula «Completa» (29-dic, hecho en `main`, sin versión): no salía la del pódcast (con «Adaptada» sí); ahora se entrega la imagen hecha en las dos. Probar.
 - [ ] Android Auto (29-dic, hecho en `main`, sin versión): tocar un pódcast en su cola con música sonando no lo ponía (dependía de la última carpeta leída por el coche) y las carátulas de la cola no salían hasta reproducir. Probar en el coche; si falla, copiar el Diagnóstico.
 - [ ] Aviso de TMDB (28-dic): el logo a la derecha y el texto a la izquierda, en la misma fila y ocupando la misma altura.
 - [ ] Carátulas (28-dic, hecho en `main`, sin versión): canciones que cambiaron de identificador en Navidrome («Rojitas las orejas») seguían pidiendo la carátula antigua; ahora manda siempre la que Navidrome tiene hoy (también en discos, que se revisan a diario). Comprobar en web y app tras la próxima versión.
