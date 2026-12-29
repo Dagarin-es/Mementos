@@ -365,7 +365,7 @@ class PlaybackService : MediaLibraryService() {
         val k = p.currentMediaItemIndex
         val uri = item.localConfiguration?.uri
         val archivo = uri?.scheme == "content" || uri?.scheme == "file"
-        if (!archivo && !es.dagarin.mementos.data.esDelMovil(c.id)) return // un fallo del servidor: como siempre
+        if (!archivo && !es.dagarin.mementos.data.esDelMovil(c.id)) { reintentarDelServidor(p, item, c); return }
         val sonar = p.playWhenReady
         scope.launch {
             val sigue = archivo && withContext(Dispatchers.IO) { runCatching { contentResolver.openFileDescriptor(uri!!, "r")!!.close() }.isSuccess }
@@ -386,6 +386,30 @@ class PlaybackService : MediaLibraryService() {
                 p.replaceMediaItem(k, item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setArtist(texto).setExtras(extras).build()).build())
             } else avisar(applicationContext, "No se puede llegar al servidor para «${c.titulo}»")
             if (p.hasNextMediaItem()) { p.seekToNextMediaItem(); p.prepare(); p.playWhenReady = sonar }
+        }
+    }
+
+    private var reintentada: String? = null
+
+    /**
+     * Una canción del servidor que no abre. Puede haber cambiado de identificador (la cola guardada lleva el antiguo): se cambia
+     * por la misma con el de ahora. Si sigue siendo esa, o no se puede preguntar (red), se reintenta una sola vez.
+     */
+    private fun reintentarDelServidor(p: Player, item: MediaItem, c: Cancion) {
+        val k = p.currentMediaItemIndex
+        val sonar = p.playWhenReady
+        scope.launch {
+            val esta = runCatching { musica.cancionPorId(c.id) }.isSuccess
+            val nueva = if (esta) null else runCatching { musica.igualEnServidor(c) }.getOrNull()?.takeIf { it.id != c.id }
+            if (p.currentMediaItem?.mediaId != item.mediaId) return@launch
+            if (nueva != null) p.replaceMediaItem(k, nueva.toMediaItem(musica))
+            else {
+                if (reintentada == item.mediaId) return@launch
+                reintentada = item.mediaId
+                delay(1_500)
+                if (p.currentMediaItem?.mediaId != item.mediaId) return@launch
+            }
+            p.prepare(); p.playWhenReady = sonar
         }
     }
 
@@ -534,7 +558,10 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
 
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) = recuperarCancion(player)
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                Diag.apuntar(applicationContext, "fallo", "${error.errorCodeName} · ${player.currentMediaItem?.mediaMetadata?.title} (${player.currentMediaItem?.mediaId}) · ${error.cause?.javaClass?.simpleName}")
+                recuperarCancion(player)
+            }
 
             override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = apuntarWidget(player)
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { apuntarCola(); apuntarWidget(player); avisarColas(); this@PlaybackService.session?.notifyChildrenChanged(SUGGESTED_ID, Int.MAX_VALUE, null); this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null) }
