@@ -13,7 +13,6 @@ import es.dagarin.mementos.data.ArtistaM
 import es.dagarin.mementos.data.Cancion
 import es.dagarin.mementos.data.Episode
 import es.dagarin.mementos.data.ListaM
-import es.dagarin.mementos.data.Miniaturas
 import es.dagarin.mementos.data.MusicaApi
 import es.dagarin.mementos.data.Podcast
 import es.dagarin.mementos.data.PodcastList
@@ -27,7 +26,6 @@ const val EX_ART = "mementos.epArt"
 const val EX_PODCAST = "mementos.podcast"
 const val EX_FECHA = "mementos.fecha"
 /** Dirección de la carátula a la que corresponde la imagen compuesta para el coche (si coincide con la actual, no se rehace). */
-const val EX_ARTCOCHE = "mementos.artCoche"
 const val PODCASTS_ID = "podcasts"
 const val MUSIC_ID = "music"
 const val QUEUE_ID = "queue"
@@ -74,7 +72,7 @@ fun Episode.toMediaItem(p: Podcast): MediaItem = toMediaItem(p.title, p.imageUrl
 fun Episode.toMediaItem(podcastTitle: String, podcastImage: String?): MediaItem {
     val local = localPath?.let(::File)?.takeIf { it.exists() }
     val uri = if (local != null) Uri.fromFile(local) else Uri.parse(audioUrl)
-    val art = Miniaturas.de(imageUrl ?: podcastImage)
+    val art = (imageUrl ?: podcastImage)?.let(Uri::parse)
     val meta = MediaMetadata.Builder()
         .setTitle(tituloCoche(title, podcastTitle))
         .setArtist(lineaPodcast(podcastTitle, fechaCorta(pubDate)))
@@ -116,7 +114,7 @@ fun Podcast.toBrowsableItem(newCount: Int = 0): MediaItem = MediaItem.Builder()
             .setTitle(title)
             .setArtist(nuevos(newCount) ?: author)
             .setSubtitle(nuevos(newCount) ?: author)
-            .setArtworkUri(Miniaturas.de(imageUrl))
+            .setArtworkUri(imageUrl?.let(Uri::parse))
             .setIsBrowsable(true)
             .setIsPlayable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST)
@@ -173,7 +171,7 @@ fun MediaItem.cancion(): Cancion? = mediaMetadata.extras?.getString(EX_CANCION)?
 /** Una canción como elemento reproducible (el audio sale del servidor de música con la calidad de la red actual). */
 fun Cancion.toMediaItem(api: MusicaApi): MediaItem {
     val arte = api.caratula(caratula, 600)
-    val art = Miniaturas.de(arte)
+    val art = arte?.let(Uri::parse)
     val sub = listOf(artista, album).filter { it.isNotBlank() }.joinToString(" · ")
     val meta = MediaMetadata.Builder()
         .setTitle(titulo).setArtist(artista).setAlbumTitle(album).setArtworkUri(art)
@@ -233,14 +231,14 @@ fun estiloAlbumes(enLista: Boolean) = Bundle().apply {
 }
 fun AlbumM.toBrowsableItem(api: MusicaApi) = MediaItem.Builder().setMediaId("mal:$id").setMediaMetadata(
     MediaMetadata.Builder().setTitle(nombre).setArtist(artista).setSubtitle(artista)
-        .setArtworkUri(Miniaturas.de(api.caratula(caratula, 400))).setIsBrowsable(true).setIsPlayable(false)
+        .setArtworkUri(api.caratula(caratula, 400)?.let(Uri::parse)).setIsBrowsable(true).setIsPlayable(false)
         .setMediaType(MediaMetadata.MEDIA_TYPE_ALBUM).build(),
 ).build()
 fun ArtistaM.toBrowsableItem(api: MusicaApi, estilo: Bundle? = null) = MediaItem.Builder().setMediaId("mar:$id").setMediaMetadata(
-    MediaMetadata.Builder().apply { if (estilo != null) setExtras(estilo) }.setTitle(nombre).setArtworkUri(Miniaturas.de(api.caratula(caratula, 400))).setIsBrowsable(true).setIsPlayable(false)
+    MediaMetadata.Builder().apply { if (estilo != null) setExtras(estilo) }.setTitle(nombre).setArtworkUri(api.caratula(caratula, 400)?.let(Uri::parse)).setIsBrowsable(true).setIsPlayable(false)
         .setMediaType(MediaMetadata.MEDIA_TYPE_ARTIST).build(),
 ).build()
 fun ListaM.toBrowsableItem(api: MusicaApi) = MediaItem.Builder().setMediaId("mpl:$id").setMediaMetadata(
-    MediaMetadata.Builder().setTitle(nombre).setSubtitle("$canciones canciones").setArtworkUri(Miniaturas.de(api.caratula(caratula, 400)))
+    MediaMetadata.Builder().setTitle(nombre).setSubtitle("$canciones canciones").setArtworkUri(api.caratula(caratula, 400)?.let(Uri::parse))
         .setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST).build(),
 ).build()

@@ -26,7 +26,6 @@ import es.dagarin.mementos.data.Chapter
 import es.dagarin.mementos.data.Episode
 import es.dagarin.mementos.data.puntoMs
 import es.dagarin.mementos.data.MusicListen
-import es.dagarin.mementos.data.Miniaturas
 import es.dagarin.mementos.data.Voz
 import es.dagarin.mementos.data.Ordenar
 import es.dagarin.mementos.data.Podcast
@@ -62,7 +61,7 @@ class PlaybackService : MediaLibraryService() {
 
     private val alCambiarAjustes = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, clave ->
         if (clave?.startsWith("coche") != true) return@OnSharedPreferenceChangeListener
-        ponerCaratulaCoche(); refreshButtons()
+        refreshButtons()
         session?.notifyChildrenChanged(MUSIC_ID, Int.MAX_VALUE, null)
         session?.notifyChildrenChanged(MUSIC_ALBUMS, Int.MAX_VALUE, null)
         session?.notifyChildrenChanged(MUSIC_ARTISTS, Int.MAX_VALUE, null)
@@ -205,61 +204,6 @@ class PlaybackService : MediaLibraryService() {
             if (cuenta) dao.insertMusicListen(MusicListen(songId = id, titulo = m.title?.toString().orEmpty(), artista = m.artist?.toString().orEmpty(), at = System.currentTimeMillis()))
             if (cuenta && applicationContext.app.ajustes.musica.scrobble) runCatching { applicationContext.app.musica.scrobble(id) }
         }
-    }
-
-    private var cocheJob: kotlinx.coroutines.Job? = null
-
-    /**
-     * La carátula (la imagen, no solo su dirección) en lo que suena y en lo siguiente, puesta antes de que le toque: así el coche
-     * no la redibuja al cambiar de canción. A los demás se les quita para no cargar la cola con imágenes.
-     */
-    private fun ponerCaratulaCoche() {
-        cocheJob?.cancel()
-        cocheJob = scope.launch {
-            kotlinx.coroutines.yield() // no tocar la cola desde dentro de su propio aviso
-            val p = basePlayer
-            val quienes = listOf(p.currentMediaItemIndex, p.nextMediaItemIndex).filter { it in 0 until p.mediaItemCount }.distinct()
-            for (i in 0 until p.mediaItemCount) if (i !in quienes) p.getMediaItemAt(i).takeIf { it.mediaMetadata.artworkData != null }?.let { p.replaceMediaItem(i, it.sinCaratulaDentro()) }
-            for (i in quienes) {
-                if (i >= p.mediaItemCount) continue
-                val item = p.getMediaItemAt(i)
-                val url = item.urlDeCaratula() ?: continue
-                if (item.tieneDentro(url)) continue
-                val bytes = withContext(Dispatchers.IO) { Miniaturas.bytes(url) }
-                if (bytes == null) { Diag.apuntar(applicationContext, "coche", "no se pudo bajar la carátula"); continue }
-                val ahora = if (i < p.mediaItemCount) p.getMediaItemAt(i) else continue
-                if (ahora.mediaId != item.mediaId || ahora.urlDeCaratula() != url) continue
-                p.replaceMediaItem(i, ahora.conCaratulaDentro(url, bytes))
-                if (i == p.currentMediaItemIndex) Diag.apuntar(applicationContext, "coche", "carátula puesta (${bytes.size / 1024} KB)")
-            }
-        }
-    }
-
-    private fun MediaItem.urlDeCaratula(): String? =
-        Miniaturas.original(mediaMetadata.artworkUri?.toString()) ?: mediaMetadata.extras?.getString(EX_ARTCOCHE)
-
-    private fun MediaItem.tieneDentro(url: String) = mediaMetadata.artworkData != null && mediaMetadata.extras?.getString(EX_ARTCOCHE) == url
-
-    // Solo queda la imagen (sin dirección): así el coche no puede preferir otra
-    private fun MediaItem.conCaratulaDentro(url: String, bytes: ByteArray): MediaItem {
-        val ex = Bundle(mediaMetadata.extras ?: Bundle()).apply { putString(EX_ARTCOCHE, url) }
-        return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER).setArtworkUri(null).setExtras(ex).build()).build()
-    }
-
-    private fun MediaItem.sinCaratulaDentro(): MediaItem {
-        val orig = mediaMetadata.extras?.getString(EX_ARTCOCHE)
-        val ex = Bundle(mediaMetadata.extras ?: Bundle()).apply { remove(EX_ARTCOCHE) }
-        return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setArtworkData(null, null)
-            .setArtworkUri(mediaMetadata.artworkUri ?: Miniaturas.de(orig)).setExtras(ex).build()).build()
-    }
-
-    /** Lo que se va a poner a sonar, ya con su carátula si está guardada. */
-    private fun conCaratulaGuardada(r: MediaSession.MediaItemsWithStartPosition): MediaSession.MediaItemsWithStartPosition {
-        val i = if (r.startIndex == C.INDEX_UNSET) 0 else r.startIndex
-        val item = r.mediaItems.getOrNull(i) ?: return r
-        val url = item.urlDeCaratula() ?: return r
-        val bytes = Miniaturas.bytes(url, soloGuardada = true) ?: return r
-        return MediaSession.MediaItemsWithStartPosition(r.mediaItems.toMutableList().also { it[i] = item.conCaratulaDentro(url, bytes) }, r.startIndex, r.startPositionMs)
     }
 
     // Cuánto tarda en sonar lo que se toca en el coche (para el Diagnóstico)
@@ -414,8 +358,6 @@ class PlaybackService : MediaLibraryService() {
         if (item != null && p.audioAttributes.contentType != tipo) p.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(tipo).build(), true)
     }
 
-    private val caratulasLista by lazy { CaratulasLista(applicationContext, scope) { session?.notifyChildrenChanged(it, Int.MAX_VALUE, null) } }
-
     private fun avisarColas() {
         session?.notifyChildrenChanged(QUEUE_ID, Int.MAX_VALUE, null)
         session?.notifyChildrenChanged(SONG_QUEUE_ID, Int.MAX_VALUE, null)
@@ -567,7 +509,7 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = apuntarWidget(player)
-            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) ponerCaratulaCoche(); apuntarCola(); apuntarWidget(player); avisarColas(); this@PlaybackService.session?.notifyChildrenChanged(SUGGESTED_ID, Int.MAX_VALUE, null); this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null) }
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { apuntarCola(); apuntarWidget(player); avisarColas(); this@PlaybackService.session?.notifyChildrenChanged(SUGGESTED_ID, Int.MAX_VALUE, null); this@PlaybackService.session?.notifyChildrenChanged(ROOT_ID, Int.MAX_VALUE, null) }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 apuntarWidget(player)
@@ -587,7 +529,6 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 declararAudio(player, mediaItem)
-                ponerCaratulaCoche()
                 // Cambiar la carátula/título del capítulo sustituye el elemento: no es un episodio nuevo
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
                     mediaItem?.mediaId?.episodeIdOrNull() == currentId && currentId != null) return
@@ -866,8 +807,7 @@ class PlaybackService : MediaLibraryService() {
             // Línea bajo el título (la única que caben las vistas pequeñas del coche): «Capítulo 3/12 · podcast» o «podcast · 3 nov»
             .setArtist(if (ch != null) "Capítulo ${idx + 1}/${chapters.size} · $podcast" else lineaPodcast(podcast, ex?.getString(EX_FECHA)))
             .setSubtitle(if (ch != null) tituloCoche(epTitle, podcast) else null)
-            .setArtworkUri(Miniaturas.de(ch?.imageUrl ?: epArt))
-            .setArtworkData(null, null) // la compuesta del capítulo anterior ya no vale; se rehace
+            .setArtworkUri((ch?.imageUrl ?: epArt)?.let(android.net.Uri::parse))
             .build()
         if (meta == item.mediaMetadata) return
         // Solo cambian los metadatos: ExoPlayer no reinicia la reproducción
@@ -1095,6 +1035,7 @@ class PlaybackService : MediaLibraryService() {
 
     private suspend fun navegarMusica(id: String): List<MediaItem> = runCatching {
         val desde = android.os.SystemClock.elapsedRealtime()
+        musica.prepararBase() // la dirección de las carátulas: la de casa o la de fuera
         // Lo guardado sale al momento; se vuelve a pedir por detrás y, si ha cambiado, el coche lo relee
         withContext(es.dagarin.mementos.data.DeLoGuardado { session?.notifyChildrenChanged(id, Int.MAX_VALUE, null) }) {
         when {
@@ -1192,7 +1133,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            scope.future { LibraryResult.ofItemList(ImmutableList.copyOf(caratulasLista.poner("busqueda", encontrados.drop(page * pageSize).take(pageSize))), params) }
+            Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(encontrados.drop(page * pageSize).take(pageSize)), params))
 
         override fun onCustomCommand(
             session: MediaSession,
@@ -1331,9 +1272,7 @@ class PlaybackService : MediaLibraryService() {
                 }
                 else -> emptyList()
             }
-            // Las carátulas, dentro de cada fila: con solo la dirección el coche no las pinta
-            val conImagen = if (browser.packageName == packageName) items else caratulasLista.poner(parentId, items)
-            LibraryResult.ofItemList(ImmutableList.copyOf(conImagen), params)
+            LibraryResult.ofItemList(ImmutableList.copyOf(items), params)
         }
 
         override fun onGetItem(
@@ -1403,7 +1342,7 @@ class PlaybackService : MediaLibraryService() {
             val elegido = elegir(mediaSession, controller, mediaItems, startIndex, startPositionMs)
             return com.google.common.util.concurrent.Futures.transform(elegido, { r ->
                 if (tocadoEn > 0) elegidoMs = android.os.SystemClock.elapsedRealtime() - tocadoEn
-                conCaratulaGuardada(r!!)
+                r!!
             }, androidx.core.content.ContextCompat.getMainExecutor(this@PlaybackService))
         }
 

@@ -441,3 +441,8 @@ Dos entregas por versión, con el mismo número:
 - **Listas guardadas**: con el contexto `DeLoGuardado` (solo el coche) `MusicaApi` contesta lo guardado y lo renueva por detrás.
 - Diagnóstico «arranque» y «lista». La música de Daniel va en calidad original: el retardo al empezar no es la conversión.
 
+## Carátulas: vuelta a lo simple (Daniel, 30-dic-2026; en `main` sin versión)
+- «Las carátulas se leen y se mandan a Android Auto: sin caché, sin editar, sin complicaciones.» Cada elemento lleva en `artworkUri` la dirección de internet de su imagen (como antes de la 1.0.0). Fuera `Miniaturas`, `CaratulasLista`, la imagen compuesta e incrustada y la caché de coil de la 1.0.4. Sustituye a lo de carátulas de la 1.0.0, 1.0.3 y 1.0.4. **No volver a añadir nada de esto sin pruebas del coche y sin que él lo pida.**
+- Siguen: la música del móvil por `CaratulasProvider` (sin eso el coche no puede leer esos archivos), las carpetas con icono propio y las listas guardadas (`DeLoGuardado`, no son carátulas).
+- Aviso: la guía de Android Auto pide `content://` para las carátulas; con direcciones de internet en su coche salían, lentas.
+

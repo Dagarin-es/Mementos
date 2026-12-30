@@ -13,9 +13,9 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [ ] Probar la 1.0.4 en el coche: carátulas en listas, mosaicos, cola y reproductor; cambio pódcast ↔ música; si se redibuja al cambiar de canción.
-- [ ] Arranque lento (un par de segundos, con la música en calidad original): mirar «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
-- [ ] Si hace falta: caché de las canciones escuchadas (con límite). Sin decidir.
+- [x] Carátulas como antes de la 1.0.0 (30-dic): a Android Auto se le da la dirección de la imagen, sin caché propia, sin retocar ni incrustar. Hecho en `main`, **sin versión y sin probar en el coche**.
+- [ ] Probar en el coche (con la versión que lo lleve): carátulas de pódcast, playlists, álbumes, artistas, colas y reproductor; cambio pódcast ↔ música.
+- [ ] Arranque lento (un par de segundos, música en calidad original): mirar «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
 
 ## Aparcado / descartado
 - Descartado el 26-dic-2026 todo lo que estaba «sin fecha»: estadísticas unidas con el origen de cada escucha, minirreproductor web en ventana propia y «Tu año en Mementos». No volver a proponerlo.

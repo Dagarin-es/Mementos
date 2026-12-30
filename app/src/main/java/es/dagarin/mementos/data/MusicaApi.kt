@@ -134,6 +134,9 @@ class MusicaApi(private val context: Context, private val ajustes: Ajustes, val 
         }
     }
 
+    /** Elige ya la dirección del servidor (casa o fuera): las de las carátulas se montan sin preguntar. */
+    suspend fun prepararBase() { if (configurado) runCatching { resolverBase() } }
+
     /** Carátula (id de Subsonic) a este tamaño en píxeles. */
     fun caratula(id: String?, tam: Int = 400): String? = id?.let {
         if (esDelMovil(it)) local.uriCaratula(it.removePrefix(PREFIJO_LOCAL))
