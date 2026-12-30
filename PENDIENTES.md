@@ -37,11 +37,12 @@ En marcha desde el 30-dic: Mementos ahora; Rebotica cuando esté lista.
 - [ ] Buscar los 12 probadores.
 - [ ] Clave de firma: usar la actual (pendiente de exportarla cifrada).
 Textos, respuestas, icono y gráfico en `tienda/`. Falta:
-- [ ] Capturas de la app real (las entregadas son de la web en tamaño móvil).
+- [x] Capturas de la app real: hechas (30-dic), generadas con la rama temporal `capturas-tienda` (se puede borrar).
 - [ ] Vídeo de los servicios en primer plano (guion en `tienda/google-play.md`), lo graba Daniel.
 - [ ] Daniel en Play Console: cuenta verificada (personal nueva: 12 personas 14 días), subir el `.aab` eligiendo **su clave de firma actual**, declaraciones y activar Android Auto.
 - App gratis y sin anuncios (condición de TMDB).
 - [x] Play Console (30-dic): privacidad, anuncios, inicio de sesión, público (13+), seguridad de datos, ID de publicidad, gobierno, finanzas, salud, categoría, contacto y textos de la ficha (borrador).
 - [x] Clasificación de contenido enviada (30-dic): PEGI 3, correo mementos@dagalab.es, «contenido en línea: sí».
 - [x] Ficha: icono y gráfico subidos (30-dic).
-- [ ] Ficha: subir capturas de móvil y plegable (sin tablet, decisión de Daniel).
+- [x] Ficha: capturas subidas (30-dic): 7 de móvil y 8 de plegable, con datos inventados; sin tablet. Comprobado en Play Console: «Lista para enviar a revisión».
+- [ ] Ficha: responder la «declaración de recursos de IA» y guardar (lo decide Daniel).
