@@ -45,4 +45,4 @@ Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - [x] Clasificación de contenido enviada (30-dic): PEGI 3, correo mementos@dagalab.es, «contenido en línea: sí».
 - [x] Ficha: icono y gráfico subidos (30-dic).
 - [x] Ficha: capturas subidas (30-dic): 7 de móvil y 8 de plegable, con datos inventados; sin tablet. Comprobado en Play Console: «Lista para enviar a revisión».
-- [ ] Ficha: responder la «declaración de recursos de IA» y guardar (lo decide Daniel).
+- [x] Ficha: recursos etiquetados como hechos con IA (Daniel, 30-dic). Ficha terminada.
