@@ -1,10 +1,10 @@
 # Mementos en Google Play (textos y respuestas)
 
 ## Ficha principal
-**Nombre (máx. 30):** Mementos: podcasts y diario
+**Nombre (máx. 30):** Mementos: pódcast y recuerdos
 
 **Descripción breve (máx. 80):**
-Pódcast, tu música y un diario de todo lo que escuchas, ves y lees.
+Pódcast, música, series, pelis y libros: tu seguimiento, recuerdos y resúmenes.
 
 **Descripción completa:**
 Mementos junta en un sitio lo que escuchas, ves y lees, y te lo devuelve en forma de recuerdos.
@@ -72,7 +72,7 @@ Descripción: Descarga de episodios y canciones para oírlos sin conexión, e in
 
 ## Lo que haces tú en Play Console
 1. Cuenta de desarrollador verificada. Si es personal y nueva: prueba cerrada con 12 personas durante 14 días.
-2. Crear la app y subir Mementos-v1.0.0.aab (está en la Release de GitHub).
+2. Crear la app y subir Mementos-v1.0.5.aab (o la última) (está en la Release de GitHub).
 3. En la primera subida, elegir usar tu clave de firma actual (no la que genera Google), para que la app instalada se actualice encima.
 4. Pegar estos textos, subir gráficos y vídeo.
 5. Factores de forma: activar Android Auto.

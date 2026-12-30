@@ -30,6 +30,11 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 ## Antes de publicar en Google Play
 En marcha desde el 30-dic: Mementos ahora; Rebotica cuando esté lista.
+
+- [x] App creada en Play Console (30-dic): «Mementos: pódcast y recuerdos», `es.dagarin.mementos`, es-ES, gratis; protección automática de Google activada (la de serie).
+- Confirmado en su panel: hace falta prueba cerrada con 12 probadores durante 14 días antes de pedir producción.
+- [ ] Buscar los 12 probadores.
+- [ ] Clave de firma: usar la actual (pendiente de exportarla cifrada).
 Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - [ ] Capturas de la app real (las entregadas son de la web en tamaño móvil).
 - [ ] Vídeo de los servicios en primer plano (guion en `tienda/google-play.md`), lo graba Daniel.
