@@ -41,5 +41,5 @@ Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - [ ] Daniel en Play Console: cuenta verificada (personal nueva: 12 personas 14 días), subir el `.aab` eligiendo **su clave de firma actual**, declaraciones y activar Android Auto.
 - App gratis y sin anuncios (condición de TMDB).
 - [x] Play Console (30-dic): privacidad, anuncios, inicio de sesión, público (13+), seguridad de datos, ID de publicidad, gobierno, finanzas, salud, categoría, contacto y textos de la ficha (borrador).
-- [ ] Clasificación de contenido: falta que Daniel acepte las condiciones de IARC.
+- [x] Clasificación de contenido enviada (30-dic): PEGI 3, correo mementos@dagalab.es, «contenido en línea: sí».
 - [ ] Ficha: subir icono, gráfico y capturas.
