@@ -16,6 +16,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 - [x] Carátulas como antes de la 1.0.0 (30-dic): a Android Auto se le da la dirección de la imagen, sin caché propia, sin retocar ni incrustar. Hecho en la 1.0.5.
 - [x] Probado en el coche (1.0.5, 30-dic): las carátulas y el coche funcionan. Daniel: «ya la podemos dar por buena».
+- [ ] Menú inferior en móviles estrechos (unos 360 dp de ancho) con las seis secciones: la palabra «Mementos» sale cortada (visto al hacer las capturas, 30-dic). Para la próxima versión.
 - [ ] Arranque lento (un par de segundos, música en calidad original): mirar «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
 
 ## Aparcado / descartado
@@ -42,4 +43,5 @@ Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - App gratis y sin anuncios (condición de TMDB).
 - [x] Play Console (30-dic): privacidad, anuncios, inicio de sesión, público (13+), seguridad de datos, ID de publicidad, gobierno, finanzas, salud, categoría, contacto y textos de la ficha (borrador).
 - [x] Clasificación de contenido enviada (30-dic): PEGI 3, correo mementos@dagalab.es, «contenido en línea: sí».
-- [ ] Ficha: subir icono, gráfico y capturas.
+- [x] Ficha: icono y gráfico subidos (30-dic).
+- [ ] Ficha: subir capturas de móvil y plegable (sin tablet, decisión de Daniel).
