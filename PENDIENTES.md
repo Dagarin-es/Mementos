@@ -36,6 +36,8 @@ En marcha desde el 30-dic: Mementos ahora; Rebotica cuando esté lista.
 - Confirmado en su panel: hace falta prueba cerrada con 12 probadores durante 14 días antes de pedir producción.
 - [ ] Buscar los 12 probadores.
 - [x] Clave de firma: la actual de Daniel, subida a Play App Signing (30-dic; huella SHA-256 36:E1:D8:AE…, igual que la APK 1.0.5). Es también la clave de subida: el `.aab` de GitHub vale tal cual.
+- [x] Prueba interna: publicada la 63 (1.0.5) el 30-dic. Falta elegir probadores. La próxima subida necesita un número de versión mayor.
+- Hay listas de correo ya creadas en Play Console: «Solo Daniel» (1) y «Testers Lite» (26), que puede servir para los 12 probadores.
 - [ ] Mañana (31-dic): recuperar el `.jks`, alias y contraseña de los secretos de GitHub, cifrados con una contraseña temporal larga, y guardarlos en Vaultwarden (opción A elegida por Daniel). Después borrar ese secreto temporal.
 Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - [x] Capturas de la app real: hechas (30-dic), generadas con la rama temporal `capturas-tienda` (se puede borrar).
