@@ -14,8 +14,8 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [x] Carátulas como antes de la 1.0.0 (30-dic): a Android Auto se le da la dirección de la imagen, sin caché propia, sin retocar ni incrustar. Hecho en la 1.0.5, **sin probar en el coche**.
-- [ ] Probar en el coche (1.0.5): carátulas de pódcast, playlists, álbumes, artistas, colas y reproductor; cambio pódcast ↔ música.
+- [x] Carátulas como antes de la 1.0.0 (30-dic): a Android Auto se le da la dirección de la imagen, sin caché propia, sin retocar ni incrustar. Hecho en la 1.0.5.
+- [x] Probado en el coche (1.0.5, 30-dic): las carátulas y el coche funcionan. Daniel: «ya la podemos dar por buena».
 - [ ] Arranque lento (un par de segundos, música en calidad original): mirar «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
 
 ## Aparcado / descartado
@@ -29,6 +29,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Contacto de la landing: `mementos@dagalab.es`.
 
 ## Antes de publicar en Google Play
+En marcha desde el 30-dic: Mementos ahora; Rebotica cuando esté lista.
 Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - [ ] Capturas de la app real (las entregadas son de la web en tamaño móvil).
 - [ ] Vídeo de los servicios en primer plano (guion en `tienda/google-play.md`), lo graba Daniel.
