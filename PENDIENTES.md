@@ -1,20 +1,21 @@
-# Pendientes (al 29-dic-2026, tras la 1.0.4)
+# Pendientes (al 30-dic-2026, tras la 1.0.5)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
-## Carátulas en listas y mosaicos del coche (29-dic)
-- Hecho en `main`, **sin versión**: las carátulas van dentro de cada fila (`CaratulasLista`), no como dirección `content://`, que Android Auto no pintaba. Las primeras 150 de cada lista. Diagnóstico → «Carátulas en listas del coche». **Sin probar en el coche.**
-- [ ] Música lenta en el coche (analizado el 29-dic, sin decidir): (A) una sola caché de carátulas en disco, por identificador y no por dirección/tamaño, con límite y borrado de lo que hace más que no se usa; (B) guardar en disco playlists, álbumes y artistas; (C) opcional, caché de canciones escuchadas. De pódcast, solo carátulas. Apuntar tiempos en Diagnóstico.
+## Lentitud de la música en el coche
+- Hecho en la 1.0.4: playlists, álbumes y artistas guardados en el móvil.
+- [ ] Caché de canciones escuchadas: sin decidir.
+- [ ] Daniel prueba en casa `ND_IMAGECACHESIZE=500MB` en Navidrome (su caché de carátulas reducidas es de 100 MB de serie).
 
 ## Estado
-- 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicadas después la 1.0.1, la 1.0.2, la 1.0.3 y la 1.0.4.
+- 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicadas después la 1.0.1, la 1.0.2, la 1.0.3, la 1.0.4 y la 1.0.5.
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [x] Carátulas como antes de la 1.0.0 (30-dic): a Android Auto se le da la dirección de la imagen, sin caché propia, sin retocar ni incrustar. Hecho en `main`, **sin versión y sin probar en el coche**.
-- [ ] Probar en el coche (con la versión que lo lleve): carátulas de pódcast, playlists, álbumes, artistas, colas y reproductor; cambio pódcast ↔ música.
+- [x] Carátulas como antes de la 1.0.0 (30-dic): a Android Auto se le da la dirección de la imagen, sin caché propia, sin retocar ni incrustar. Hecho en la 1.0.5, **sin probar en el coche**.
+- [ ] Probar en el coche (1.0.5): carátulas de pódcast, playlists, álbumes, artistas, colas y reproductor; cambio pódcast ↔ música.
 - [ ] Arranque lento (un par de segundos, música en calidad original): mirar «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
 
 ## Aparcado / descartado

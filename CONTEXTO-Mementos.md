@@ -129,3 +129,5 @@ Primera versión 1.0, pensada para enviarla a Google Play: Android Auto (cambio 
 ## 1.0.4 (29-dic-2026)
 Una sola carátula en el coche, caché de carátulas con límite, listas de música guardadas y tiempos en Diagnóstico. Sin probar en el coche.
 
+## 1.0.5 (30-dic-2026)
+Daniel: «las carátulas se leen y se mandan a Android Auto, sin caché, sin editar, sin complicaciones». Vuelta a la dirección directa de la imagen. Las de Navidrome ya se piden reducidas (600/400 px). Sin probar en el coche.

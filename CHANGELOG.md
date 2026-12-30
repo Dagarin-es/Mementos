@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.0.5 (30-dic-2026)
+
+- Android Auto: las carátulas vuelven a leerse como antes, con la dirección de cada imagen: pódcast, playlists, álbumes, artistas, colas y reproductor. Sin guardarlas ni retocarlas.
+- Se borran del móvil las carátulas que se habían guardado para el coche.
+- Servidor y web: corrección de seguridad en una dependencia (minimatch).
+
 ## 1.0.4 (29-dic-2026)
 
 - Android Auto: las carátulas se ven en listas y mosaicos.
