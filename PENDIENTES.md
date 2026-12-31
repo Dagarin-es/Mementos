@@ -12,6 +12,8 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
+- [ ] (31-dic) Con una carpeta de música muy grande, la app se quedó colgada al descargar un pódcast. Causa probable, sin confirmar: al catalogar, `MusicaLocal.catalogar` vuelve a leer e indexar TODO el catálogo cada 200 canciones o 4 s. Arreglo: recargar mucho menos (p. ej. cada 30 s y al final) y no indexar lo ya indexado.
+- Órdenes de voz en el coche: probadas por Daniel, funcionan.
 (No generar versión hasta que Daniel diga «genera».)
 
 - [x] Carátulas como antes de la 1.0.0 (30-dic): a Android Auto se le da la dirección de la imagen, sin caché propia, sin retocar ni incrustar. Hecho en la 1.0.5.
