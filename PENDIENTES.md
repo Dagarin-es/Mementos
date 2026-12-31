@@ -4,7 +4,6 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 ## Lentitud de la música en el coche
 - Hecho en la 1.0.4: playlists, álbumes y artistas guardados en el móvil.
-- [ ] Caché de canciones escuchadas: sin decidir.
 - [ ] Daniel prueba en casa `ND_IMAGECACHESIZE=500MB` en Navidrome (su caché de carátulas reducidas es de 100 MB de serie).
 
 ## Estado
@@ -14,9 +13,10 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [ ] Arranque lento (un par de segundos, música en calidad original): mirar «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
 
 ## Aparcado / descartado
+- Caché de canciones escuchadas: descartada (31-dic).
+- Arranque en el coche: aparcado (31-dic), va mejor. Si vuelve: «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
 - Descartado el 26-dic-2026 todo lo que estaba «sin fecha»: estadísticas unidas con el origen de cada escucha, minirreproductor web en ventana propia y «Tu año en Mementos». No volver a proponerlo.
 - **App de Windows** propia: descartada (25-dic); la web se instala como app desde Edge o Chrome (también en Mac).
 - **Alexa** (skill para pedir música y podcasts): olvidada por Daniel (25-dic).
