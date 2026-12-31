@@ -2,10 +2,6 @@
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
-## Lentitud de la música en el coche
-- Hecho en la 1.0.4: playlists, álbumes y artistas guardados en el móvil.
-- [ ] Daniel prueba en casa `ND_IMAGECACHESIZE=500MB` en Navidrome (su caché de carátulas reducidas es de 100 MB de serie).
-
 ## Estado
 - 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicadas después de la 1.0.1 a la 1.0.7 (la última, comprobada por Daniel el 31-dic).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
