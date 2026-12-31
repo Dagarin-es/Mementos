@@ -13,6 +13,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 
 ## Abierto
 - [ ] (31-dic) Con una carpeta de música muy grande, la app se quedó colgada al descargar un pódcast. Causa probable, sin confirmar: al catalogar, `MusicaLocal.catalogar` vuelve a leer e indexar TODO el catálogo cada 200 canciones o 4 s. Arreglo: recargar mucho menos (p. ej. cada 30 s y al final) y no indexar lo ya indexado.
+- [ ] (31-dic) «Quitar la carpeta» mientras ordena no hace nada: `olvidarCarpeta` espera al catalogado, `recorrer` no atiende la cancelación, y la orden va en el ámbito de la pantalla (se pierde al salir). Arreglo: quitar en el ámbito de la app, comprobar la cancelación al recorrer y quitar la carpeta al momento en la interfaz.
 - Órdenes de voz en el coche: probadas por Daniel, funcionan.
 (No generar versión hasta que Daniel diga «genera».)
 
