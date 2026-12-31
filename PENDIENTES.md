@@ -46,3 +46,5 @@ Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - [x] Ficha: icono y gráfico subidos (30-dic).
 - [x] Ficha: capturas subidas (30-dic): 7 de móvil y 8 de plegable, con datos inventados; sin tablet. Comprobado en Play Console: «Lista para enviar a revisión».
 - [x] Ficha: recursos etiquetados como hechos con IA (Daniel, 30-dic). Ficha terminada.
+
+- [ ] (31-dic) Google Play avisa de que el `.aab` lleva código nativo sin símbolos de depuración: añadirlos (`ndk.debugSymbolLevel` o subirlos aparte) para ver bien los fallos y ANR. No impide publicar.
