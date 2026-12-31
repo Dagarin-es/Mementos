@@ -42,13 +42,12 @@ En marcha desde el 30-dic: Mementos ahora; Rebotica cuando esté lista.
 - [ ] Buscar los 12 probadores.
 - [x] Clave de firma: la actual de Daniel, subida a Play App Signing (30-dic; huella SHA-256 36:E1:D8:AE…, igual que la APK 1.0.5). Es también la clave de subida: el `.aab` de GitHub vale tal cual.
 - [x] Prueba interna: publicada la 63 (1.0.5) el 30-dic. Falta elegir probadores. La próxima subida necesita un número de versión mayor.
-- Hay listas de correo ya creadas en Play Console: «Solo Daniel» (1) y «Testers Lite» (26), que puede servir para los 12 probadores.
-- Revisado el 31-dic: Android Auto ya activado. Para la prueba cerrada faltan: declaración de servicios en primer plano (con el vídeo), países, testers y versión (vale promocionar la 63) y enviar a revisión.
+- Listas de correo en Play Console: «Solo Daniel» (1) y «Testers Lite» (28). Las dos puestas en la prueba cerrada; nadie recibe aviso hasta que se les pase el enlace.
+- [ ] Prueba cerrada montada el 31-dic SIN ENVIAR (15 cambios en «Resumen de publicación»): 178 países, las dos listas de testers, comentarios a mementos@dagalab.es, versión 63 (1.0.5) y declaración de servicios en primer plano. Falta el OK de Daniel para enviar.
+- [ ] Vídeo de la declaración (https://youtube.com/shorts/VqHbmECeuLY, oculto): sale una notificación de FreeStyle Libre 2 en 0:12 y 0:53 y no se ve la descarga de un pódcast. Decidir si se envía así o se regraba.
 - [ ] Mañana (31-dic): recuperar el `.jks`, alias y contraseña de los secretos de GitHub, cifrados con una contraseña temporal larga, y guardarlos en Vaultwarden (opción A elegida por Daniel). Después borrar ese secreto temporal.
 Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - [x] Capturas de la app real: hechas (30-dic), generadas con la rama temporal `capturas-tienda` (se puede borrar).
-- [ ] Vídeo de los servicios en primer plano (guion en `tienda/google-play.md`), lo graba Daniel.
-- [ ] Daniel en Play Console: cuenta verificada (personal nueva: 12 personas 14 días), subir el `.aab` eligiendo **su clave de firma actual**, declaraciones y activar Android Auto.
 - App gratis y sin anuncios (condición de TMDB).
 - [x] Play Console (30-dic): privacidad, anuncios, inicio de sesión, público (13+), seguridad de datos, ID de publicidad, gobierno, finanzas, salud, categoría, contacto y textos de la ficha (borrador).
 - [x] Clasificación de contenido enviada (30-dic): PEGI 3, correo mementos@dagalab.es, «contenido en línea: sí».
