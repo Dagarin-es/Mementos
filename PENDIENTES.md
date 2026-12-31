@@ -35,7 +35,7 @@ En marcha desde el 30-dic: Mementos ahora; Rebotica cuando esté lista.
 - [x] Clave de firma: la actual de Daniel, subida a Play App Signing (30-dic; huella SHA-256 36:E1:D8:AE…, igual que la APK 1.0.5). Es también la clave de subida: el `.aab` de GitHub vale tal cual.
 - [x] Prueba interna: publicada la 63 (1.0.5) el 30-dic. Falta elegir probadores. La próxima subida necesita un número de versión mayor.
 - Listas de correo en Play Console: «Solo Daniel» (1) y «Testers Lite» (28). Las dos puestas en la prueba cerrada; nadie recibe aviso hasta que se les pase el enlace.
-- [ ] Prueba cerrada montada el 31-dic SIN ENVIAR (15 cambios en «Resumen de publicación»): 178 países, las dos listas de testers, comentarios a mementos@dagalab.es, versión 63 (1.0.5; cambiarla por la 64 = 1.0.6 antes de enviar) y declaración de servicios en primer plano. Falta el OK de Daniel para enviar.
+- [ ] Prueba cerrada **enviada a revisión el 31-dic** con la 1.0.7 (65); Google dice hasta 7 días y se publica sola al aprobarse. Después: pasar el enlace a los testers, llegar a 12 apuntados durante 14 días y pedir producción.
 - [ ] Vídeo de la declaración (https://youtube.com/shorts/VqHbmECeuLY, oculto): sale una notificación de FreeStyle Libre 2 en 0:12 y 0:53 y no se ve la descarga de un pódcast. Decidir si se envía así o se regraba.
 - [ ] Mañana (31-dic): recuperar el `.jks`, alias y contraseña de los secretos de GitHub, cifrados con una contraseña temporal larga, y guardarlos en Vaultwarden (opción A elegida por Daniel). Después borrar ese secreto temporal.
 Textos, respuestas, icono y gráfico en `tienda/`. Falta:

@@ -137,3 +137,4 @@ Correcciones antes de la prueba cerrada de Google Play: aviso de descarga al mom
 
 ## 1.0.7 (31-dic-2026)
 Arreglos de descargas: la 1.0.6 no resolvía el fallo (la app descartaba las descargas de episodios ya escuchados y volvía a bajar lo que se borraba). Daniel grabará el vídeo de Google Play con la 1.0.7 y se enviará esa versión a la prueba cerrada.
+31-dic 23:17: enviada a revisión la prueba cerrada (15 cambios, versión 1.0.7; vídeo de servicios en primer plano actualizado).
