@@ -10,6 +10,10 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 (No generar versión hasta que Daniel diga «genera».)
 
 
+## En pausa
+- 31-dic: Mementos queda en pausa hasta que Google responda a la prueba cerrada.
+- Versión iOS: solo analizada (31-dic), sin decidir. Recomendado no empezarla todavía; antes, probar la web instalada en el iPad. No tiene iPhone.
+
 ## Aparcado / descartado
 - Caché de canciones escuchadas: descartada (31-dic).
 - Arranque en el coche: aparcado (31-dic), va mejor. Si vuelve: «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
