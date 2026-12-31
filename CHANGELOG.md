@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.0.7 (31-dic-2026)
+
+- Ya se puede descargar a mano un episodio escuchado, y se queda guardado.
+- Al borrar una descarga o cancelarla, la app no vuelve a bajarla sola.
+- Borrar la descarga de lo que está sonando ya no corta la reproducción: sigue por internet.
+- Al terminar una descarga pedida a mano queda el aviso «Episodio descargado».
+- Ajustes → Podcasts: el espacio descargado separa lo escuchado de lo que no.
+
 ## 1.0.6 (31-dic-2026)
 
 - El aviso de descarga sale al momento, también en descargas cortas.

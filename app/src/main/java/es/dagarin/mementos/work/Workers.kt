@@ -1,6 +1,10 @@
 package es.dagarin.mementos.work
 
 import android.app.Notification
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.core.app.NotificationManagerCompat
+import es.dagarin.mementos.MainActivity
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -28,6 +32,9 @@ class RefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
     }
 }
 
+/** El aviso que queda al terminar una descarga (distinto del de progreso). */
+fun avisoDescargado(episodio: Long) = 4000 + (episodio % 1000).toInt()
+
 /** Descarga un episodio al almacenamiento de la app, con progreso en la base de datos. */
 class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
@@ -45,17 +52,32 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         } else ForegroundInfo(id, n)
     }
 
+    private fun avisarDescargado(id: Long, titulo: String) {
+        val abrir = PendingIntent.getActivity(
+            applicationContext, 0, Intent(applicationContext, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(applicationContext, MementosApp.CHANNEL_DOWNLOADS)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("Episodio descargado")
+            .setContentText(titulo)
+            .setContentIntent(abrir)
+            .setAutoCancel(true)
+            .build()
+        runCatching { NotificationManagerCompat.from(applicationContext).notify(avisoDescargado(id), n) }
+    }
+
     override suspend fun doWork(): Result {
         val repo = applicationContext.app.repo
         val dao = repo.dao
         val id = inputData.getLong("id", -1)
         val ep = dao.episode(id) ?: return Result.failure()
         // Si mientras esperaba (p. ej. al wifi) lo escuchaste o salió de Novedades, ya no hace falta
-        if (ep.localPath == null && !repo.esPorEscucha(id) && (ep.played || (ep.autoDl && !ep.isNew))) {
+        if (ep.localPath == null && !repo.esPorEscucha(id) && !repo.esGuardada(id) && (ep.played || (ep.autoDl && !ep.isNew))) {
             dao.setDownload(id, -1, null)
             return Result.success()
         }
-        es.dagarin.mementos.playback.Diag.registrar(applicationContext, "descarga", "Empieza «${ep.title.take(30)}»")
+        es.dagarin.mementos.playback.Diag.registrar(applicationContext, "descarga", "Empieza «${ep.title.take(30)}» · avisos ${if (NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) "permitidos" else "BLOQUEADOS en Android"}")
         runCatching { setForeground(foreground(ep.title)) }
 
         val dir = File(applicationContext.filesDir, "episodes").apply { mkdirs() }
@@ -98,6 +120,8 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             tmp.renameTo(out)
             dao.setDownload(id, 100, out.absolutePath)
             repo.apuntarBajado(ep.audioUrl, out)
+            // El aviso de progreso desaparece al acabar: en lo pedido a mano queda este
+            if (!ep.autoDl && !repo.esPorEscucha(id)) avisarDescargado(id, ep.title)
             Result.success()
         } catch (e: CancellationException) {
             withContext(NonCancellable) {

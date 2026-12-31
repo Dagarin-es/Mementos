@@ -1,6 +1,8 @@
 package es.dagarin.mementos.data
 
 import android.content.Context
+import androidx.core.app.NotificationManagerCompat
+import es.dagarin.mementos.work.avisoDescargado
 import androidx.work.*
 import es.dagarin.mementos.work.DownloadWorker
 import kotlinx.coroutines.Dispatchers
@@ -131,7 +133,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     /** Tras actualizar: descarga las Novedades y limpia las descargas de lo ya escuchado (según Ajustes). */
     private suspend fun afterRefresh() {
         if (ajustes.autoDescarga) {
-            for (e in dao.newNotDownloaded()) startDownload(e.id, auto = true)
+            for (e in dao.newNotDownloaded().filter { !noBajarSolo(it.id) }) startDownload(e.id, auto = true)
         }
         cleanDownloads()
         // Las Novedades han cambiado: que el widget lo enseñe
@@ -145,7 +147,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
      */
     suspend fun cleanDownloads() = withContext(Dispatchers.IO) {
         for (e in dao.unneededDownloads()) {
-            if (e.id == playingId) continue
+            if (e.id == playingId || esGuardada(e.id)) continue
             if (e.localPath == null) cancelDownload(e.id)
             else if (ajustes.borrarEscuchados) deleteDownload(e)
         }
@@ -186,6 +188,8 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         val now = System.currentTimeMillis()
         if (natural && !ep.played) dao.insertCompletion(Completion(episodeId = id, podcastId = ep.podcastId, at = now))
         dao.setPlayed(id, true)
+        // Oído entero: si le habías quitado la descarga, la próxima vez que lo pongas vuelve a bajarse como los demás
+        if (natural) mano.edit().remove("no$id").apply()
         // La fecha de escucha solo cuenta si se escuchó; marcarlo a mano no la guarda
         if (natural) dao.setListenedAt(id, now)
         // Terminado: lo que se bajó solo para escucharlo, fuera (aunque fuera la segunda vez que se oye)
@@ -224,11 +228,16 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
 
     fun listenedSince(fromDay: Long) = dao.listenedSince(fromDay)
     fun completedSince(fromMs: Long) = dao.completedSince(fromMs)
-    val unplayedDownloads = dao.unplayedDownloads()
+    val allDownloads = dao.allDownloads()
 
     /** Borra las descargas de lo que no has escuchado de un podcast (desde Ajustes). */
     suspend fun deleteUnplayedDownloads(podcastId: Long) = withContext(Dispatchers.IO) {
-        for (e in dao.unplayedDownloadsOf(podcastId)) if (e.id != playingId) deleteDownload(e)
+        for (e in dao.unplayedDownloadsOf(podcastId)) if (e.id != playingId) quitarDescarga(e)
+    }
+
+    /** Lo mismo con lo ya escuchado. */
+    suspend fun deletePlayedDownloads(podcastId: Long) = withContext(Dispatchers.IO) {
+        for (e in dao.playedDownloadsOf(podcastId)) if (e.id != playingId) quitarDescarga(e)
     }
 
     suspend fun removePodcast(id: Long) = withContext(Dispatchers.IO) {
@@ -344,6 +353,33 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         }
     }
 
+    // ── Lo que pides a mano manda sobre lo automático ──
+    /** «g<id>»: descargado a mano estando ya escuchado (se conserva). «no<id>»: le quitaste la descarga (no se vuelve a bajar solo). */
+    private val mano by lazy { context.getSharedPreferences("descargasMano", Context.MODE_PRIVATE) }
+    fun esGuardada(id: Long) = mano.contains("g$id")
+    fun noBajarSolo(id: Long) = mano.contains("no$id")
+
+    /** El reproductor apunta aquí para dejar de leer de un archivo que se acaba de borrar. */
+    @Volatile var alBorrarDescarga: ((Episode) -> Unit)? = null
+
+    /** El botón «Descargar». */
+    suspend fun descargarAMano(id: Long) = withContext(Dispatchers.IO) {
+        val ep = dao.episode(id) ?: return@withContext
+        val e = mano.edit().remove("no$id")
+        if (ep.played) e.putBoolean("g$id", true)
+        e.apply()
+        porEscucha.edit().remove(id.toString()).apply()
+        startDownload(id, auto = false)
+    }
+
+    /** «Borrar la descarga» o cancelarla: decisión tuya, no se vuelve a bajar sola. */
+    suspend fun quitarDescarga(ep: Episode) = withContext(Dispatchers.IO) {
+        mano.edit().remove("g${ep.id}").putBoolean("no${ep.id}", true).apply()
+        porEscucha.edit().remove(ep.id.toString()).apply()
+        val ahora = dao.episode(ep.id) ?: return@withContext
+        if (ahora.localPath == null) cancelDownload(ahora.id) else deleteDownload(ahora)
+    }
+
     // ── Lo que se escucha se baja entero y se borra al terminarlo ──
     private val porEscucha by lazy { context.getSharedPreferences("porEscucha", Context.MODE_PRIVATE) }
     private val bajados = java.util.concurrent.ConcurrentHashMap<String, File>()
@@ -358,6 +394,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         val local = ep.localPath?.let(::File)?.takeIf { it.exists() }
         if (local != null) { apuntarBajado(ep.audioUrl, local); return@withContext }
         if (ep.downloadProgress > 0) return@withContext // ya está bajando
+        if (noBajarSolo(id)) return@withContext
         porEscucha.edit().putBoolean(id.toString(), ep.played).apply()
         startDownload(id, auto = false)
     }
@@ -385,6 +422,8 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         dao.setDownload(ep.id, -1, null)
         dao.setAutoDl(ep.id, false)
         deleteTranscript(ep.id)
+        NotificationManagerCompat.from(context).cancel(avisoDescargado(ep.id))
+        alBorrarDescarga?.invoke(ep)
     }
 
     // ───────── Transcripciones (subtítulos) ─────────

@@ -294,6 +294,31 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** Los elementos [mediaId] que leían de un archivo pasan a leer de [url], sin perder el punto. */
+    private fun soltarArchivo(p: Player, mediaId: String, url: String) {
+        for (k in 0 until p.mediaItemCount) {
+            val item = p.getMediaItemAt(k)
+            if (item.mediaId != mediaId || item.localConfiguration?.uri?.scheme != "file") continue
+            val actual = k == p.currentMediaItemIndex
+            val punto = if (actual) p.currentPosition else 0L
+            val sonar = p.playWhenReady
+            p.replaceMediaItem(k, item.buildUpon().setUri(url).build())
+            if (actual) { p.seekTo(k, punto); p.prepare(); p.playWhenReady = sonar }
+        }
+    }
+
+    /** Un episodio cuyo archivo descargado ya no está: se sigue desde internet. */
+    private fun recuperarEpisodio(p: Player) {
+        val item = p.currentMediaItem ?: return
+        val id = item.mediaId.episodeIdOrNull() ?: return
+        val uri = item.localConfiguration?.uri ?: return
+        if (uri.scheme != "file" || java.io.File(uri.path.orEmpty()).exists()) return
+        scope.launch {
+            val url = withContext(Dispatchers.IO) { repo.dao.episode(id)?.audioUrl } ?: return@launch
+            soltarArchivo(p, item.mediaId, url)
+        }
+    }
+
     /**
      * Una canción que no abre porque su archivo ya no está en el móvil: suena la del servidor si la tiene;
      * si no, se marca «ya no está» y se pasa a la siguiente.
@@ -487,6 +512,8 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
         basePlayer = player
+        // Al borrar la descarga de algo que está cargado, se sigue desde internet en el mismo punto
+        repo.alBorrarDescarga = { ep -> scope.launch { soltarArchivo(player, episodeMediaId(ep.id), ep.audioUrl) } }
         // Si el servicio arranca de cero, el widget no puede seguir enseñando «sonando»
         es.dagarin.mementos.widget.WidgetEstado.ahora(applicationContext)?.takeIf { it.suena }?.let { es.dagarin.mementos.widget.WidgetEstado.guardarAhora(applicationContext, it.copy(suena = false)) }
         player.addListener(object : Player.Listener {
@@ -506,6 +533,7 @@ class PlaybackService : MediaLibraryService() {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 Diag.apuntar(applicationContext, "fallo", "${error.errorCodeName} · ${player.currentMediaItem?.mediaMetadata?.title} (${player.currentMediaItem?.mediaId}) · ${error.cause?.javaClass?.simpleName}")
                 recuperarCancion(player)
+                recuperarEpisodio(player)
             }
 
             override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = apuntarWidget(player)

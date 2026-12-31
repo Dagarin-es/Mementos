@@ -505,11 +505,11 @@ private fun NewsList(
                             onClick = { more = false; scope.launch { app.repo.setPlayed(ep.id, true) } })
                         when {
                             ep.downloadProgress == 100 -> DropdownMenuItem(text = { Text("Borrar descarga") }, leadingIcon = { Icon(Icons.Default.DownloadDone, null) },
-                                onClick = { more = false; scope.launch { app.repo.deleteDownload(ep) } })
+                                onClick = { more = false; scope.launch { app.repo.quitarDescarga(ep) } })
                             ep.downloadProgress in 0..99 -> DropdownMenuItem(text = { Text("Cancelar descarga") }, leadingIcon = { Icon(Icons.Default.Close, null) },
-                                onClick = { more = false; scope.launch { app.repo.cancelDownload(ep.id) } })
+                                onClick = { more = false; scope.launch { app.repo.quitarDescarga(ep) } })
                             else -> DropdownMenuItem(text = { Text("Descargar") }, leadingIcon = { Icon(Icons.Default.Download, null) },
-                                onClick = { more = false; scope.launch { app.repo.startDownload(ep.id) } })
+                                onClick = { more = false; scope.launch { app.repo.descargarAMano(ep.id) } })
                         }
                         DropdownMenuItem(text = { Text("Información") }, leadingIcon = { Icon(Icons.Default.Info, null) },
                             onClick = { more = false; info = ep })

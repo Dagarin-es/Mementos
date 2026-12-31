@@ -79,8 +79,8 @@ data class Completion(
 /** Cifras de un podcast para la vista en lista. */
 data class PodcastStats(val id: Long, val total: Int, val unplayed: Int, val lastPub: Long?)
 
-/** Espacio de las descargas sin escuchar de un podcast. */
-data class DownloadRow(val podcastId: Long, val title: String, val localPath: String)
+/** Una descarga, para saber cuánto ocupa cada podcast. */
+data class DownloadRow(val podcastId: Long, val title: String, val localPath: String, val played: Boolean)
 
 /** Un episodio de Novedades con los datos de su podcast. */
 data class NewsItem(
@@ -445,9 +445,12 @@ interface MementosDao {
     @Query("SELECT * FROM episodes WHERE (localPath IS NOT NULL OR downloadProgress BETWEEN 0 AND 99) AND (played = 1 OR (autoDl = 1 AND isNew = 0))")
     suspend fun unneededDownloads(): List<Episode>
 
-    /** Descargas de episodios sin escuchar, con su podcast (para el espacio que ocupan). */
-    @Query("SELECT e.podcastId AS podcastId, p.title AS title, e.localPath AS localPath FROM episodes e JOIN podcasts p ON p.id = e.podcastId WHERE e.played = 0 AND e.localPath IS NOT NULL")
-    fun unplayedDownloads(): Flow<List<DownloadRow>>
+    /** Las descargas, con su podcast y si están escuchadas (para el espacio que ocupan). */
+    @Query("SELECT e.podcastId AS podcastId, p.title AS title, e.localPath AS localPath, e.played AS played FROM episodes e JOIN podcasts p ON p.id = e.podcastId WHERE e.localPath IS NOT NULL")
+    fun allDownloads(): Flow<List<DownloadRow>>
+
+    @Query("SELECT * FROM episodes WHERE podcastId = :podcastId AND played = 1 AND localPath IS NOT NULL")
+    suspend fun playedDownloadsOf(podcastId: Long): List<Episode>
 
     @Query("SELECT * FROM episodes WHERE podcastId = :podcastId AND played = 0 AND localPath IS NOT NULL")
     suspend fun unplayedDownloadsOf(podcastId: Long): List<Episode>

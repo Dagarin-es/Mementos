@@ -12,9 +12,6 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] (31-dic, 1.0.6) No se puede descargar a mano un episodio ya escuchado: `DownloadWorker` sale sin bajar (`ep.played` y no es «por escucha») y `cleanDownloads` (`unneededDownloads`, `played = 1`) borraría el archivo. Causa confirmada en el código y con su Diagnóstico (solo «Pedida», nunca «Empieza»). Arreglo: apuntar las descargas a mano de escuchados y respetarlas en los dos sitios.
-- [ ] (31-dic) Ajustes → Podcasts → espacio descargado: enseñar también lo descargado ya escuchado, por separado.
-- [ ] (31-dic) Diagnóstico: «ERROR_CODE_IO_FILE_NOT_FOUND» al reproducir «Desclaudearse» (21:26). Probable: se borró la descarga de un escuchado y se siguió usando el archivo. Sin confirmar.
 (No generar versión hasta que Daniel diga «genera».)
 
 - [ ] Arranque lento (un par de segundos, música en calidad original): mirar «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.

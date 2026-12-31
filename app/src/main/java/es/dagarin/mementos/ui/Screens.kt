@@ -374,11 +374,11 @@ private fun EpisodeTile(ep: Episode, podcastImage: String?, onPlay: () -> Unit, 
                 )
                 when {
                     ep.downloadProgress == 100 -> DropdownMenuItem(text = { Text("Borrar la descarga") }, leadingIcon = { Icon(Icons.Default.Delete, null) },
-                        onClick = { more = false; scope.launch { app.repo.deleteDownload(ep) } })
+                        onClick = { more = false; scope.launch { app.repo.quitarDescarga(ep) } })
                     ep.downloadProgress in 0..99 -> DropdownMenuItem(text = { Text("Cancelar la descarga (${ep.downloadProgress} %)") }, leadingIcon = { Icon(Icons.Default.Close, null) },
-                        onClick = { more = false; scope.launch { app.repo.cancelDownload(ep.id) } })
+                        onClick = { more = false; scope.launch { app.repo.quitarDescarga(ep) } })
                     else -> DropdownMenuItem(text = { Text("Descargar") }, leadingIcon = { Icon(Icons.Default.Download, null) },
-                        onClick = { more = false; scope.launch { app.repo.startDownload(ep.id) } })
+                        onClick = { more = false; scope.launch { app.repo.descargarAMano(ep.id) } })
                 }
                 if (ep.isNew && !ep.played) DropdownMenuItem(text = { Text("Quitar de Novedades") }, leadingIcon = { Icon(Icons.Default.Close, null) },
                     onClick = { more = false; scope.launch { app.repo.dismissNew(ep.id) } })
@@ -418,7 +418,7 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
         "episodios",
         AccionGesto(if (ep.played) Icons.Default.Undo else Icons.Default.Done, if (ep.played) "No escuchado" else "Escuchado") { scope.launch { app.repo.setPlayed(ep.id, !ep.played) } }
             .conDeshacer(if (ep.played) "Marcado como no escuchado" else "Marcado como escuchado", ep.restaurar(app.repo)),
-        if (ep.downloadProgress == 100) AccionGesto(Icons.Default.Delete, "Borrar descarga") { scope.launch { app.repo.deleteDownload(ep) } } else null,
+        if (ep.downloadProgress == 100) AccionGesto(Icons.Default.Delete, "Borrar descarga") { scope.launch { app.repo.quitarDescarga(ep) } } else null,
         forma = RoundedCornerShape(12.dp),
     ) {
     Column {
@@ -468,14 +468,14 @@ private fun EpisodeRow(ep: Episode, podcastImage: String?, onPlay: () -> Unit, o
         when {
             ep.downloadProgress in 0..99 -> Box(contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(progress = { ep.downloadProgress / 100f }, modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
-                IconButton(onClick = { scope.launch { app.repo.cancelDownload(ep.id) } }) {
+                IconButton(onClick = { scope.launch { app.repo.quitarDescarga(ep) } }) {
                     Icon(Icons.Default.Close, "Cancelar descarga", Modifier.size(16.dp))
                 }
             }
-            ep.downloadProgress == 100 -> IconButton(onClick = { scope.launch { app.repo.deleteDownload(ep) } }) {
+            ep.downloadProgress == 100 -> IconButton(onClick = { scope.launch { app.repo.quitarDescarga(ep) } }) {
                 Icon(Icons.Default.DownloadDone, "Descargado: toca para borrar la descarga", tint = LocalAcentoTexto.current)
             }
-            else -> IconButton(onClick = { scope.launch { app.repo.startDownload(ep.id) } }) {
+            else -> IconButton(onClick = { scope.launch { app.repo.descargarAMano(ep.id) } }) {
                 Icon(Icons.Default.Download, "Descargar")
             }
         }
@@ -1058,48 +1058,54 @@ private fun Cifra(label: String, valor: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Espacio que ocupan las descargas de lo que aún no has escuchado, por podcast, con botón para borrarlas. */
+/** Espacio que ocupan las descargas, por podcast y separando lo escuchado, con botón para borrarlas. */
 @Composable
 private fun EspacioCard() {
     val repo = LocalContext.current.app.repo
     val scope = rememberCoroutineScope()
-    val rows by repo.unplayedDownloads.collectAsStateWithLifecycle(emptyList())
-    // (id, título, episodios, bytes), de más a menos
-    val porPodcast by produceState(emptyList<Triple<Pair<Long, String>, Int, Long>>(), rows) {
+    val rows by repo.allDownloads.collectAsStateWithLifecycle(emptyList())
+    // (escuchados, lista de (id, título, episodios, bytes) de más a menos)
+    val grupos by produceState(emptyList<Pair<Boolean, List<Triple<Pair<Long, String>, Int, Long>>>>(), rows) {
         value = withContext(Dispatchers.IO) {
-            rows.groupBy { it.podcastId to it.title }
-                .map { (k, v) -> Triple(k, v.size, v.sumOf { java.io.File(it.localPath).length() }) }
-                .sortedByDescending { it.third }
-        }
-    }
-    var borrar by remember { mutableStateOf<Pair<Long, String>?>(null) }
-    Column(Modifier.fillMaxWidth().tarjeta().padding(vertical = 8.dp)) {
-        Text("Espacio de lo descargado sin escuchar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        val total = porPodcast.sumOf { it.third }
-        Text(
-            if (porPodcast.isEmpty()) "No hay descargas sin escuchar."
-            else "${tamano(total)} en ${porPodcast.sumOf { it.second }} episodios.",
-            modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        porPodcast.forEach { (k, n, bytes) ->
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(k.second, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                    Text("${tamano(bytes)} · ${if (n == 1) "1 episodio" else "$n episodios"}",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = { borrar = k }) { Icon(Icons.Default.Delete, "Borrar estas descargas", tint = MaterialTheme.colorScheme.error) }
+            listOf(false, true).map { oidos ->
+                oidos to rows.filter { it.played == oidos }.groupBy { it.podcastId to it.title }
+                    .map { (k, v) -> Triple(k, v.size, v.sumOf { java.io.File(it.localPath).length() }) }
+                    .sortedByDescending { it.third }
             }
         }
     }
-    borrar?.let { k ->
+    // (escuchados, podcast) de lo que se va a borrar
+    var borrar by remember { mutableStateOf<Pair<Boolean, Pair<Long, String>>?>(null) }
+    Column(Modifier.fillMaxWidth().tarjeta().padding(vertical = 8.dp)) {
+        Text("Espacio de lo descargado", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        grupos.forEach { (oidos, porPodcast) ->
+            Text(if (oidos) "Escuchados" else "Sin escuchar", fontWeight = FontWeight.Bold, color = LocalAcentoTexto.current,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+            Text(
+                if (porPodcast.isEmpty()) "No hay descargas."
+                else "${tamano(porPodcast.sumOf { it.third })} en ${porPodcast.sumOf { it.second }.let { if (it == 1) "1 episodio" else "$it episodios" }}.",
+                modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            porPodcast.forEach { (k, n, bytes) ->
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(k.second, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                        Text("${tamano(bytes)} · ${if (n == 1) "1 episodio" else "$n episodios"}",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { borrar = oidos to k }) { Icon(Icons.Default.Delete, "Borrar estas descargas", tint = MaterialTheme.colorScheme.error) }
+                }
+            }
+        }
+    }
+    borrar?.let { (oidos, k) ->
         ConfirmDialog(
             title = "¿Borrar las descargas de «${k.second}»?",
-            text = "Se borran los archivos de los episodios sin escuchar. Los episodios siguen ahí y se pueden escuchar por internet.",
+            text = "Se borran los archivos de los episodios ${if (oidos) "escuchados" else "sin escuchar"}. Los episodios siguen ahí y se pueden escuchar por internet.",
             confirm = "Borrar", peligro = true,
             onDismiss = { borrar = null },
-            onConfirm = { borrar = null; scope.launch { repo.deleteUnplayedDownloads(k.first) } },
+            onConfirm = { borrar = null; scope.launch { if (oidos) repo.deletePlayedDownloads(k.first) else repo.deleteUnplayedDownloads(k.first) } },
         )
     }
 }

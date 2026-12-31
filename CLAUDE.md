@@ -452,3 +452,7 @@ Dos entregas por versión, con el mismo número:
 - `Repository.recuperarDescargas` al arrancar y «Descargas» en Diagnóstico. Causa del botón que no descargaba: **sin confirmar**.
 - `MusicaLocal`: el catálogo se relee como mucho cada 20 s, las claves se guardan y quitar la carpeta corta el catalogado al momento (`PlayerHolder.quitarDelMovil`).
 - `overrides`: `glob` 15 para `@fastify/static` (aviso de seguridad).
+
+## Hecho en la 1.0.7 (31-dic-2026)
+- **Lo pedido a mano manda** (`Repository.descargarAMano` / `quitarDescarga`, prefs `descargasMano`): un escuchado descargado a mano se conserva; una descarga quitada o cancelada a mano no vuelve sola (ni al reproducir ni desde Novedades) hasta que se pida otra vez o se oiga entero. La interfaz usa estas dos funciones, no `startDownload`/`deleteDownload`.
+- Al borrar el archivo de algo cargado, el reproductor pasa a internet (`alBorrarDescarga`). Aviso «Episodio descargado» que se queda, solo en lo pedido a mano. **Sin probar en el móvil.**
