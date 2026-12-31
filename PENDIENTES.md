@@ -1,4 +1,4 @@
-# Pendientes (al 30-dic-2026, tras la 1.0.5)
+# Pendientes (al 31-dic-2026, tras la 1.0.7)
 
 Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo lo abierto.
 
@@ -8,7 +8,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [ ] Daniel prueba en casa `ND_IMAGECACHESIZE=500MB` en Navidrome (su caché de carátulas reducidas es de 100 MB de serie).
 
 ## Estado
-- 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicadas después la 1.0.1, la 1.0.2, la 1.0.3, la 1.0.4 y la 1.0.5.
+- 1.0.0 rehecha el 28-dic-2026 (widgets, Spotify, espera del diario, vídeo). Publicadas después de la 1.0.1 a la 1.0.7 (la última, comprobada por Daniel el 31-dic).
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
@@ -31,14 +31,13 @@ En marcha desde el 30-dic: Mementos ahora; Rebotica cuando esté lista.
 
 - [x] App creada en Play Console (30-dic): «Mementos: pódcast y recuerdos», `es.dagarin.mementos`, es-ES, gratis; protección automática de Google activada (la de serie).
 - Confirmado en su panel: hace falta prueba cerrada con 12 probadores durante 14 días antes de pedir producción.
-- [ ] Buscar los 12 probadores.
+- [ ] Conseguir que al menos 12 probadores se apunten con el enlace.
 - [x] Clave de firma: la actual de Daniel, subida a Play App Signing (30-dic; huella SHA-256 36:E1:D8:AE…, igual que la APK 1.0.5). Es también la clave de subida: el `.aab` de GitHub vale tal cual.
-- [x] Prueba interna: publicada la 63 (1.0.5) el 30-dic. Falta elegir probadores. La próxima subida necesita un número de versión mayor.
+- [x] Prueba interna: publicada la 63 (1.0.5) el 30-dic. Falta elegir probadores.
 - Listas de correo en Play Console: «Solo Daniel» (1) y «Testers Lite» (28). Las dos puestas en la prueba cerrada; nadie recibe aviso hasta que se les pase el enlace.
 - [ ] Prueba cerrada **enviada a revisión el 31-dic** con la 1.0.7 (65); Google dice hasta 7 días y se publica sola al aprobarse. Después: pasar el enlace a los testers, llegar a 12 apuntados durante 14 días y pedir producción.
-- [ ] Vídeo de la declaración (https://youtube.com/shorts/VqHbmECeuLY, oculto): sale una notificación de FreeStyle Libre 2 en 0:12 y 0:53 y no se ve la descarga de un pódcast. Decidir si se envía así o se regraba.
 Textos, respuestas, icono y gráfico en `tienda/`. Falta:
-- [x] Capturas de la app real: hechas (30-dic), generadas con la rama temporal `capturas-tienda` (se puede borrar).
+- [x] Capturas de la app real: hechas (30-dic) (datos inventados).
 - App gratis y sin anuncios (condición de TMDB).
 - [x] Play Console (30-dic): privacidad, anuncios, inicio de sesión, público (13+), seguridad de datos, ID de publicidad, gobierno, finanzas, salud, categoría, contacto y textos de la ficha (borrador).
 - [x] Clasificación de contenido enviada (30-dic): PEGI 3, correo mementos@dagalab.es, «contenido en línea: sí».
