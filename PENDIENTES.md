@@ -18,6 +18,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - [x] Probado en el coche (1.0.5, 30-dic): las carátulas y el coche funcionan. Daniel: «ya la podemos dar por buena».
 - [ ] Menú inferior en móviles estrechos (unos 360 dp de ancho) con las seis secciones: la palabra «Mementos» sale cortada (visto al hacer las capturas, 30-dic). Para la próxima versión.
 - [ ] Arranque lento (un par de segundos, música en calidad original): mirar «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
+- [ ] Búsqueda de música (31-dic): que busque también en el nombre de las playlists (app y web; lupa de Música y búsqueda global).
 
 ## Aparcado / descartado
 - Descartado el 26-dic-2026 todo lo que estaba «sin fecha»: estadísticas unidas con el origen de cada escucha, minirreproductor web en ventana propia y «Tu año en Mementos». No volver a proponerlo.
