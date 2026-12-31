@@ -965,13 +965,14 @@ private fun DiagnosticoCard() {
             Text("Último fallo al reproducir: " + es.dagarin.mementos.playback.Diag.leer(ctx, "fallo"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Duración de la canción: " + es.dagarin.mementos.playback.Diag.leer(ctx, "cancion"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Puntos de escucha:\n" + es.dagarin.mementos.playback.Diag.leer(ctx, "punto"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Descargas:\n" + es.dagarin.mementos.playback.Diag.leer(ctx, "descarga"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row {
             TextButton(onClick = { v++ }) { Text("Actualizar") }
             val portapapeles = LocalClipboardManager.current
             TextButton(onClick = {
                 val d = es.dagarin.mementos.playback.Diag
-                val texto = listOf("cola" to "Cola automática", "cambio" to "Cambio de cola en el coche", "arranque" to "Arranque en el coche", "lista" to "Última lista del coche", "toque" to "Toques en el coche", "fallo" to "Último fallo al reproducir", "cancion" to "Duración de la canción", "punto" to "Puntos de escucha")
+                val texto = listOf("cola" to "Cola automática", "cambio" to "Cambio de cola en el coche", "arranque" to "Arranque en el coche", "lista" to "Última lista del coche", "toque" to "Toques en el coche", "fallo" to "Último fallo al reproducir", "cancion" to "Duración de la canción", "punto" to "Puntos de escucha", "descarga" to "Descargas")
                     .joinToString("\n") { (k, n) -> "$n: ${d.leer(ctx, k)}" }
                 portapapeles.setText(androidx.compose.ui.text.AnnotatedString(texto))
                 android.widget.Toast.makeText(ctx, "Copiado", android.widget.Toast.LENGTH_SHORT).show()

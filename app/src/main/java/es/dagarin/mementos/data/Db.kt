@@ -435,6 +435,9 @@ interface MementosDao {
     suspend fun clearNewOf(podcastId: Long)
 
     /** Novedades aún sin descargar. */
+    @Query("SELECT id FROM episodes WHERE downloadProgress BETWEEN 0 AND 99")
+    suspend fun descargandoIds(): List<Long>
+
     @Query("SELECT * FROM episodes WHERE isNew = 1 AND played = 0 AND downloadProgress = -1")
     suspend fun newNotDownloaded(): List<Episode>
 

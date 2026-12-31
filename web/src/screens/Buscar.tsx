@@ -17,9 +17,10 @@ interface Res {
   episodios: { id: number; podcast_id: number; title: string; podcast: string; image_url: string | null }[];
   canciones: Cancion[];
   albumes: { id: string; nombre: string; artista: string; caratula: string | null }[];
+  listas: { id: string; nombre: string; canciones: number }[];
   diario: ItemDiario[];
 }
-const vacio: Res = { podcasts: [], episodios: [], canciones: [], albumes: [], diario: [] };
+const vacio: Res = { podcasts: [], episodios: [], canciones: [], albumes: [], listas: [], diario: [] };
 
 export function BuscarPage({ ambito: a }: { ambito?: string }) {
   const ambito: Ambito = (AMBITOS.map((x) => x[0]) as string[]).includes(a ?? "") ? (a as Ambito) : "todo";
@@ -45,6 +46,9 @@ export function BuscarPage({ ambito: a }: { ambito?: string }) {
           r.canciones = arr<any>(s.song).map((c) => ({ id: String(c.id), titulo: String(c.title ?? ""), artista: String(c.artist ?? ""), album: String(c.album ?? ""), albumId: c.albumId ? String(c.albumId) : null, pista: Number(c.track ?? 0), anio: Number(c.year ?? 0), segundos: Number(c.duration ?? 0), caratula: c.coverArt ? String(c.coverArt) : null }));
           r.albumes = arr<any>(s.album).map((b) => ({ id: String(b.id), nombre: String(b.name ?? b.title ?? ""), artista: String(b.artist ?? ""), caratula: b.coverArt ? String(b.coverArt) : null }));
         }, () => {}) : null,
+        quiere("musica") ? api.sub("getPlaylists").then((x) => {
+          r.listas = arr<any>(x.playlists?.playlist).map((l) => ({ id: String(l.id), nombre: String(l.name ?? ""), canciones: Number(l.songCount ?? 0) })).filter((l) => l.nombre.toLowerCase().includes(t.toLowerCase()));
+        }, () => {}) : null,
       ]);
       if (vivo) { setRes(r); setCargando(false); }
     }, 300);
@@ -57,7 +61,7 @@ export function BuscarPage({ ambito: a }: { ambito?: string }) {
     return diario.filter((i) => i.titulo.toLowerCase().includes(t) && (ambito === "todo" || (ambito === "series" ? i.tipo === "tv" : ambito === "peliculas" ? i.tipo === "movie" : ambito === "libros" ? i.tipo === "book" : false)));
   }, [q, diario, ambito]);
   const abrirDiario = (i: ItemDiario) => { try { sessionStorage.setItem("abrirDiario", String(i.id)); } catch { /* sin almacenamiento */ } location.hash = i.tipo === "tv" ? "#/series" : i.tipo === "book" ? "#/libros" : "#/peliculas"; };
-  const hay = res && (res.podcasts.length + res.episodios.length + res.canciones.length + res.albumes.length) + enDiario.length > 0;
+  const hay = res && (res.podcasts.length + res.episodios.length + res.canciones.length + res.albumes.length + res.listas.length) + enDiario.length > 0;
 
   return (
     <div className="buscar">
@@ -80,6 +84,8 @@ export function BuscarPage({ ambito: a }: { ambito?: string }) {
             <li key={p.id}><a className="diario-fila" href={`#/podcast/${p.id}`}><Cover src={p.image_url} alt={p.title} size={48} /><span className="diario-fila-txt"><strong>{p.title}</strong></span></a></li>))}</Grupo>}
           {res!.episodios.length > 0 && <Grupo titulo="Episodios">{res!.episodios.map((e) => (
             <li key={e.id}><a className="diario-fila" href={`#/podcast/${e.podcast_id}`}><Cover src={e.image_url} alt={e.title} size={48} /><span className="diario-fila-txt"><strong>{e.title}</strong><span className="muted small">{e.podcast}</span></span></a></li>))}</Grupo>}
+          {res!.listas.length > 0 && <Grupo titulo="Playlists">{res!.listas.map((l) => (
+            <li key={l.id}><a className="diario-fila" href={`#/musica/lista/${l.id}`}><span className="diario-fila-txt"><strong>{l.nombre}</strong><span className="muted small">{l.canciones === 1 ? "1 canción" : `${l.canciones} canciones`}</span></span></a></li>))}</Grupo>}
           {res!.albumes.length > 0 && <Grupo titulo="Álbumes">{res!.albumes.map((b) => (
             <li key={b.id}><a className="diario-fila" href={`#/musica/album/${b.id}`}><Cover src={caratulaUrl(b.caratula, 120)} alt={b.nombre} size={48} /><span className="diario-fila-txt"><strong>{b.nombre}</strong><span className="muted small">{b.artista}</span></span></a></li>))}</Grupo>}
           {res!.canciones.length > 0 && <Grupo titulo="Canciones">{res!.canciones.map((c, i) => (

@@ -476,6 +476,17 @@ class PlayerHolder(private val context: Context, private val repo: Repository) {
         if (from in 0 until it.mediaItemCount && to in 0 until it.mediaItemCount && from != it.currentMediaItemIndex) it.moveMediaItem(from, to)
     }
     /** Quita todo lo que venía después del episodio que suena. */
+    /** Al quitar la carpeta del móvil, sus canciones salen de la cola (la que suena y la guardada). */
+    fun quitarDelMovil() {
+        val colas = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
+        val guardada = ColaGuardada.musicaDesdeActual(colas)
+        val quedan = guardada.filterNot { es.dagarin.mementos.data.esDelMovil(it.id) }
+        if (quedan.size != guardada.size) ColaGuardada.guardarMusica(colas, quedan, if (quedan.firstOrNull()?.id == guardada.first().id) colas.getLong("musicaPos", 0) else 0L)
+        withController { c ->
+            for (i in c.mediaItemCount - 1 downTo 0) if (c.getMediaItemAt(i).mediaId.startsWith("song:" + es.dagarin.mementos.data.PREFIJO_LOCAL)) c.removeMediaItem(i)
+        }
+    }
+
     fun clearQueue() = withController { c ->
         val cur = c.currentMediaItemIndex
         if (cur + 1 < c.mediaItemCount) c.removeMediaItems(cur + 1, c.mediaItemCount)

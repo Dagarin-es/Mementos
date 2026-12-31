@@ -37,6 +37,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             .setContentTitle("Descargando episodio")
             .setContentText(title)
             .setOngoing(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
         val id = 2000 + (inputData.getLong("id", 0) % 1000).toInt()
         return if (Build.VERSION.SDK_INT >= 29) {
@@ -54,6 +55,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             dao.setDownload(id, -1, null)
             return Result.success()
         }
+        es.dagarin.mementos.playback.Diag.registrar(applicationContext, "descarga", "Empieza «${ep.title.take(30)}»")
         runCatching { setForeground(foreground(ep.title)) }
 
         val dir = File(applicationContext.filesDir, "episodes").apply { mkdirs() }
@@ -106,6 +108,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         } catch (e: Exception) {
             tmp.delete()
             dao.setDownload(id, -1, null)
+            es.dagarin.mementos.playback.Diag.registrar(applicationContext, "descarga", "Falló «${ep.title.take(30)}»: ${e.javaClass.simpleName} ${e.message.orEmpty().take(80)}")
             Result.failure()
         }
     }
@@ -123,7 +126,8 @@ class MusicDownloadWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                 ForegroundInfo(
                     3000 + (grupo.id.hashCode() and 0xff),
                     NotificationCompat.Builder(applicationContext, MementosApp.CHANNEL_DOWNLOADS)
-                        .setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("Descargando música").setContentText(grupo.nombre).setOngoing(true).build(),
+                        .setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("Descargando música").setContentText(grupo.nombre).setOngoing(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).build(),
                     if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
                 ),
             )

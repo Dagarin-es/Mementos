@@ -35,7 +35,7 @@ object PeticionDiario { var id: Long = 0L }
 
 private class Resultados(
     val podcasts: List<Podcast> = emptyList(), val episodios: List<EscuchaPodcast> = emptyList(),
-    val musica: ResultadoBusqueda? = null, val series: List<MediaItemDiario> = emptyList(), val peliculas: List<MediaItemDiario> = emptyList(), val libros: List<MediaItemDiario> = emptyList(),
+    val musica: ResultadoBusqueda? = null, val listas: List<es.dagarin.mementos.data.ListaM> = emptyList(), val series: List<MediaItemDiario> = emptyList(), val peliculas: List<MediaItemDiario> = emptyList(), val libros: List<MediaItemDiario> = emptyList(),
 )
 
 private fun comodin(q: String) = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
@@ -44,7 +44,7 @@ private fun comodin(q: String) = "%" + q.replace("\\", "\\\\").replace("%", "\\%
 @Composable
 fun BuscarScreen(
     ambitoInicial: String, onSettings: () -> Unit, onPodcast: (Long) -> Unit, onPlayer: () -> Unit,
-    onAlbum: (String) -> Unit, onArtista: (String) -> Unit, onDiario: (String, Long) -> Unit,
+    onAlbum: (String) -> Unit, onArtista: (String) -> Unit, onDiario: (String, Long) -> Unit, onLista: (String) -> Unit,
 ) {
     val app = LocalContext.current.app
     val abrirVista = LocalAbrirVista.current
@@ -81,10 +81,14 @@ fun BuscarScreen(
         val pod = if (todo || ambito == "pod") runCatching { dao.buscarPodcasts(like) }.getOrDefault(emptyList()) else emptyList()
         val eps = if (todo || ambito == "pod") runCatching { dao.buscarEpisodios(like) }.getOrDefault(emptyList()) else emptyList()
         val mus = if ((todo || ambito == "mus") && app.musica.hayMusica) runCatching { app.musica.buscar(q.trim(), soloMovil) }.getOrNull() else null
+        val listas = if ((todo || ambito == "mus") && app.musica.hayMusica) runCatching {
+            (app.musica.listasCache ?: app.musica.listas().also { app.musica.listasCache = it })
+                .filter { it.nombre.contains(q.trim(), true) && (!soloMovil || es.dagarin.mementos.data.MusicaLocal.esListaDelMovil(it.id)) }
+        }.getOrDefault(emptyList()) else emptyList()
         val tv = if (todo || ambito == "tv") runCatching { dao.buscarDiario(like, "tv") }.getOrDefault(emptyList()) else emptyList()
         val mv = if (todo || ambito == "movie") runCatching { dao.buscarDiario(like, "movie") }.getOrDefault(emptyList()) else emptyList()
         val lb = if (todo || ambito == "book") runCatching { dao.buscarDiario(like, "book") }.getOrDefault(emptyList()) else emptyList()
-        res = Resultados(pod, eps, mus, tv, mv, lb); buscando = false
+        res = Resultados(pod, eps, mus, listas, tv, mv, lb); buscando = false
     }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(topOnlyInsets())) {
@@ -105,7 +109,7 @@ fun BuscarScreen(
         }
         if (buscando) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         if (fuera) { PanelFuera(q, fRes, buscando, onFicha = { fFicha = it }); fFicha?.let { f -> FichaFueraDialog(f) { fFicha = null } }; return@Column }
-        val vacio = res.podcasts.isEmpty() && res.episodios.isEmpty() && res.series.isEmpty() && res.peliculas.isEmpty() && res.libros.isEmpty() &&
+        val vacio = res.listas.isEmpty() && res.podcasts.isEmpty() && res.episodios.isEmpty() && res.series.isEmpty() && res.peliculas.isEmpty() && res.libros.isEmpty() &&
             (res.musica == null || (res.musica!!.artistas.isEmpty() && res.musica!!.albumes.isEmpty() && res.musica!!.canciones.isEmpty()))
         if (q.trim().length < 2) Text("Escribe al menos dos letras.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         else if (vacio && !buscando) Text("No hay resultados.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -113,6 +117,7 @@ fun BuscarScreen(
             fun titulo(t: String) = item(key = "t-$t") { Text(t, Modifier.padding(top = 10.dp, bottom = 2.dp), fontWeight = FontWeight.ExtraBold, color = LocalAcentoTexto.current) }
             if (res.podcasts.isNotEmpty()) { titulo("Podcasts"); items(res.podcasts, key = { "p${it.id}" }) { p -> Fila(p.imageUrl, p.title, p.author.orEmpty(), true) { onPodcast(p.id) } } }
             if (res.episodios.isNotEmpty()) { titulo("Episodios"); items(res.episodios, key = { "e${it.id}" }) { e -> Fila(e.imagen, e.titulo, e.podcast, true) { abrirVista(e.id, emptyList(), false) } } }
+            if (res.listas.isNotEmpty()) { titulo("Playlists"); items(res.listas, key = { "l${it.id}" }) { l -> Fila(l.caratula?.let { app.musica.caratula(it, 120) }, l.nombre, if (l.canciones == 1) "1 canción" else "${l.canciones} canciones", true) { onLista(l.id) } } }
             res.musica?.let { m ->
                 if (m.artistas.isNotEmpty()) { titulo("Artistas"); items(m.artistas, key = { "ar${it.id}" }) { a -> Fila(a.caratula?.let { app.musica.caratula(it, 120) }, a.nombre, if (a.albumes == 1) "1 álbum" else "${a.albumes} álbumes", true) { onArtista(a.id) } } }
                 if (m.albumes.isNotEmpty()) { titulo("Álbumes"); items(m.albumes, key = { "al${it.id}" }) { a -> Fila(a.caratula?.let { app.musica.caratula(it, 120) }, a.nombre, a.artista, true) { onAlbum(a.id) } } }

@@ -86,7 +86,7 @@ fun MusicaMovilCard() {
             }
             TextButton(onClick = {
                 androidx.work.WorkManager.getInstance(app).cancelUniqueWork("catalogo-musica")
-                scope.launch { app.local.olvidarCarpeta() }
+                app.ambito.launch { app.local.olvidarCarpeta(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { app.player.quitarDelMovil() } }
             }) { Text("Quitar la carpeta") }
         }
     }

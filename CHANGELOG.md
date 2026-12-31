@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.0.6 (31-dic-2026)
+
+- El aviso de descarga sale al momento, también en descargas cortas.
+- Una descarga que se quedaba «descargando» sin avanzar vuelve a ofrecer el botón al abrir la app.
+- Diagnóstico nuevo: «Descargas», con lo que se pide, empieza o falla.
+- Música del móvil: con carpetas muy grandes la app ya no se queda clavada mientras ordena.
+- «Quitar la carpeta» funciona también mientras está ordenando, y sus canciones salen de la cola.
+- La lupa general encuentra playlists por su nombre (app y web).
+- La palabra «Mementos» del menú inferior ya no se corta en pantallas estrechas.
+
 ## 1.0.5 (30-dic-2026)
 
 - Android Auto: las carátulas vuelven a leerse como antes, con la dirección de cada imagen: pódcast, playlists, álbumes, artistas, colas y reproductor. Sin guardarlas ni retocarlas.

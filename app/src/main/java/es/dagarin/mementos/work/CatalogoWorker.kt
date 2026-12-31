@@ -47,7 +47,8 @@ class CatalogoWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         2900,
         NotificationCompat.Builder(applicationContext, MementosApp.CHANNEL_DOWNLOADS)
             .setSmallIcon(android.R.drawable.ic_popup_sync).setContentTitle("Ordenando tu música")
-            .setContentText("$hechas de $total").setProgress(total, hechas, false).setOngoing(true).setOnlyAlertOnce(true).build(),
+            .setContentText("$hechas de $total").setProgress(total, hechas, false).setOngoing(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).setOnlyAlertOnce(true).build(),
         if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
     )
 

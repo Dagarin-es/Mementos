@@ -229,6 +229,7 @@ private fun Root() {
                         ambitoInicial = e.arguments?.getString("ambito") ?: "todo", onSettings = abrirAjustes,
                         onPodcast = { nav.navigate("podcast/$it") }, onPlayer = abrirPlayer,
                         onAlbum = { nav.navigate("musica/album/$it") }, onArtista = { nav.navigate("musica/artista/$it") },
+                        onLista = { nav.navigate("musica/lista/$it") },
                         onDiario = { tipo, id ->
                             es.dagarin.mementos.ui.PeticionDiario.id = id
                             nav.navigate("seccion/" + when (tipo) { "tv" -> "SERIES"; "book" -> "LIBROS"; else -> "PELICULAS" }) { popUpTo("home") { inclusive = false } }

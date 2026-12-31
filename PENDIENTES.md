@@ -12,17 +12,10 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 - Al empezar el chat: clonar `main`, leer `CLAUDE.md`, este fichero y `CONTEXTO-Mementos.md`, y avisar si hay Pull Request pendiente.
 
 ## Abierto
-- [ ] (31-dic) Con una carpeta de música muy grande, la app se quedó colgada al descargar un pódcast. Causa probable, sin confirmar: al catalogar, `MusicaLocal.catalogar` vuelve a leer e indexar TODO el catálogo cada 200 canciones o 4 s. Arreglo: recargar mucho menos (p. ej. cada 30 s y al final) y no indexar lo ya indexado.
-- [ ] (31-dic) «Quitar la carpeta» mientras ordena no hace nada: `olvidarCarpeta` espera al catalogado, `recorrer` no atiende la cancelación, y la orden va en el ámbito de la pantalla (se pierde al salir). Arreglo: quitar en el ámbito de la app, comprobar la cancelación al recorrer y quitar la carpeta al momento en la interfaz.
-- [ ] (31-dic) Tras quitar la carpeta no se podía reproducir un pódcast hasta poner una canción (que desde entonces va bien). Visto en el código: `olvidarCarpeta` no saca de la cola (reproductor y guardada) las canciones del móvil. Sin confirmar que sea la causa: falta el Diagnóstico de Daniel.
-- Órdenes de voz en el coche: probadas por Daniel, funcionan.
+- [ ] (31-dic) El botón de descargar no respondía en el móvil de Daniel. Causa sin confirmar. La 1.0.6 recupera las descargas colgadas y apunta «Descargas» en Diagnóstico: si sigue, pedirle ese texto.
 (No generar versión hasta que Daniel diga «genera».)
 
-- [x] Carátulas como antes de la 1.0.0 (30-dic): a Android Auto se le da la dirección de la imagen, sin caché propia, sin retocar ni incrustar. Hecho en la 1.0.5.
-- [x] Probado en el coche (1.0.5, 30-dic): las carátulas y el coche funcionan. Daniel: «ya la podemos dar por buena».
-- [ ] Menú inferior en móviles estrechos (unos 360 dp de ancho) con las seis secciones: la palabra «Mementos» sale cortada (visto al hacer las capturas, 30-dic). Para la próxima versión.
 - [ ] Arranque lento (un par de segundos, música en calidad original): mirar «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
-- [ ] Búsqueda de música (31-dic): que busque también en el nombre de las playlists (app y web; lupa de Música y búsqueda global).
 
 ## Aparcado / descartado
 - Descartado el 26-dic-2026 todo lo que estaba «sin fecha»: estadísticas unidas con el origen de cada escucha, minirreproductor web en ventana propia y «Tu año en Mementos». No volver a proponerlo.
@@ -43,7 +36,7 @@ En marcha desde el 30-dic: Mementos ahora; Rebotica cuando esté lista.
 - [x] Clave de firma: la actual de Daniel, subida a Play App Signing (30-dic; huella SHA-256 36:E1:D8:AE…, igual que la APK 1.0.5). Es también la clave de subida: el `.aab` de GitHub vale tal cual.
 - [x] Prueba interna: publicada la 63 (1.0.5) el 30-dic. Falta elegir probadores. La próxima subida necesita un número de versión mayor.
 - Listas de correo en Play Console: «Solo Daniel» (1) y «Testers Lite» (28). Las dos puestas en la prueba cerrada; nadie recibe aviso hasta que se les pase el enlace.
-- [ ] Prueba cerrada montada el 31-dic SIN ENVIAR (15 cambios en «Resumen de publicación»): 178 países, las dos listas de testers, comentarios a mementos@dagalab.es, versión 63 (1.0.5) y declaración de servicios en primer plano. Falta el OK de Daniel para enviar.
+- [ ] Prueba cerrada montada el 31-dic SIN ENVIAR (15 cambios en «Resumen de publicación»): 178 países, las dos listas de testers, comentarios a mementos@dagalab.es, versión 63 (1.0.5; cambiarla por la 64 = 1.0.6 antes de enviar) y declaración de servicios en primer plano. Falta el OK de Daniel para enviar.
 - [ ] Vídeo de la declaración (https://youtube.com/shorts/VqHbmECeuLY, oculto): sale una notificación de FreeStyle Libre 2 en 0:12 y 0:53 y no se ve la descarga de un pódcast. Decidir si se envía así o se regraba.
 - [ ] Mañana (31-dic): recuperar el `.jks`, alias y contraseña de los secretos de GitHub, cifrados con una contraseña temporal larga, y guardarlos en Vaultwarden (opción A elegida por Daniel). Después borrar ese secreto temporal.
 Textos, respuestas, icono y gráfico en `tienda/`. Falta:

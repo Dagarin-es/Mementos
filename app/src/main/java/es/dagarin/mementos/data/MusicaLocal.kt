@@ -23,9 +23,9 @@ import java.security.MessageDigest
 data class Ordenando(val hechas: Int, val total: Int)
 
 /** Lo catalogado del móvil, con lo que hace falta para buscarlo deprisa. */
-class IndiceLocal(val canciones: List<LocalSong>) {
+class IndiceLocal(val canciones: List<LocalSong>, clave: (LocalSong) -> String = { claveCancion(it.titulo, it.artista, it.album) }) {
     val porId = canciones.associateBy { it.id }
-    val porClave: Map<String, LocalSong> = canciones.associateBy { claveCancion(it.titulo, it.artista, it.album) }
+    val porClave: Map<String, LocalSong> = canciones.associateBy(clave)
     val albumes: Map<String, List<LocalSong>> = canciones.groupBy { it.grupo }
 }
 
@@ -67,8 +67,12 @@ class MusicaLocal(private val context: Context, private val ajustes: Ajustes, pr
     /** ¿Está leído ya el catálogo? Lo esperan los que no pueden trabajar a medias (restaurar la cola, Android Auto). */
     suspend fun listo() = primera.await()
 
+    // Con carpetas enormes, calcular otra vez la clave de cada canción en cada recarga dejaba la app clavada
+    private val claves = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private fun clave(s: LocalSong) = claves.getOrPut(s.titulo + "\u0001" + s.artista + "\u0001" + s.album) { claveCancion(s.titulo, s.artista, s.album) }
+
     suspend fun recargar() {
-        _indice.value = IndiceLocal(runCatching { dao.localSongs() }.getOrDefault(emptyList()))
+        _indice.value = IndiceLocal(runCatching { dao.localSongs() }.getOrDefault(emptyList()), ::clave)
         primera.complete(Unit)
         tocado()
     }
@@ -78,8 +82,12 @@ class MusicaLocal(private val context: Context, private val ajustes: Ajustes, pr
 
     /** Cambiar o quitar la carpeta. Quitarla vacía el catálogo; los archivos no se tocan. */
     suspend fun olvidarCarpeta() = withContext(Dispatchers.IO) {
+        // Se quita ya, sin esperar turno: lo que se esté ordenando ve que no hay carpeta y para
+        ajustes.musicaCarpeta = ""
+        _indice.value = IndiceLocal(emptyList())
+        _progreso.value = null
+        tocado()
         turno.withLock {
-            ajustes.musicaCarpeta = ""
             dao.borrarLocalSongs()
             java.io.File(context.filesDir, "caratulas").deleteRecursively()
             recargar()
@@ -111,7 +119,7 @@ class MusicaLocal(private val context: Context, private val ajustes: Ajustes, pr
     // ── Catalogar ──
     private class Archivo(val uri: Uri, val ruta: String, val nombre: String, val carpeta: String, val tam: Long, val fecha: Long, val portada: Uri?)
 
-    private fun recorrer(arbol: Uri): List<Archivo> {
+    private fun recorrer(arbol: Uri, seguir: () -> Unit): List<Archivo> {
         val salida = ArrayList<Archivo>()
         val columnas = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -120,6 +128,7 @@ class MusicaLocal(private val context: Context, private val ajustes: Ajustes, pr
         class Entrada(val id: String, val nombre: String, val mime: String, val tam: Long, val fecha: Long)
         fun carpeta(docId: String, ruta: String, hondo: Int) {
             if (hondo > 12 || salida.size > 30_000) return
+            seguir()
             val hijos = DocumentsContract.buildChildDocumentsUriUsingTree(arbol, docId)
             val entradas = ArrayList<Entrada>()
             context.contentResolver.query(hijos, columnas, null, null, null)?.use { c ->
@@ -149,7 +158,13 @@ class MusicaLocal(private val context: Context, private val ajustes: Ajustes, pr
             val arbol = carpeta ?: return@withLock
             try {
                 listo()
-                val archivos = recorrer(arbol)
+                // Se deja si se cancela el trabajo o se quita (o cambia) la carpeta
+                val contexto = coroutineContext
+                val seguir = {
+                    contexto.ensureActive()
+                    if (ajustes.musicaCarpeta != arbol.toString()) throw kotlinx.coroutines.CancellationException("carpeta quitada")
+                }
+                val archivos = recorrer(arbol, seguir)
                 val antes = dao.localSongs().associateBy { it.id }
                 val presentes = HashSet<String>()
                 val nuevos = archivos.filter { a ->
@@ -166,15 +181,17 @@ class MusicaLocal(private val context: Context, private val ajustes: Ajustes, pr
                 val portadas = HashMap<String, String>()
                 val lote = ArrayList<LocalSong>()
                 var guardadoEn = android.os.SystemClock.elapsedRealtime()
+                var vistoEn = 0L
                 for ((n, a) in nuevos.withIndex()) {
-                    coroutineContext.ensureActive()
+                    seguir()
                     lote.add(leer(a, portadas))
                     _progreso.value = Ordenando(n + 1, nuevos.size)
                     // Cada pocos segundos se guarda y se enseña lo que ya está ordenado
                     if (lote.size >= 200 || n == nuevos.lastIndex || android.os.SystemClock.elapsedRealtime() - guardadoEn > 4_000) {
                         dao.ponerLocalSongs(lote.toList()); lote.clear()
-                        recargar()
                         guardadoEn = android.os.SystemClock.elapsedRealtime()
+                        // La biblioteca se relee entera: como mucho cada 20 s (y al terminar)
+                        if (n == nuevos.lastIndex || guardadoEn - vistoEn > 20_000) { recargar(); vistoEn = guardadoEn }
                     }
                 }
             } finally {

@@ -342,7 +342,11 @@ enum class Seccion(val label: String, val icon: androidx.compose.ui.graphics.vec
 @androidx.compose.runtime.Composable
 fun Dock(secciones: List<Seccion>, current: Seccion?, badge: Int, onSelect: (Seccion) -> Unit, modifier: Modifier = Modifier, buscando: Boolean = false, onBuscar: (() -> Unit)? = null, play: Seccion? = null, onPlay: () -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
-    androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().height(64.dp).glass().padding(4.dp)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+    // En pantallas estrechas «Mementos» se cortaba: letra algo menor
+    val estrecho = maxWidth / (secciones.size + if (onBuscar != null) 1 else 0).coerceAtLeast(1) < 62.dp
+    val letra = MaterialTheme.typography.labelSmall.let { if (estrecho) it.copy(fontSize = 9.5.sp, letterSpacing = 0.sp) else it }
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().height(64.dp).glass().padding(4.dp)) {
         secciones.forEach { s ->
             val on = s == current
             Box(
@@ -354,7 +358,7 @@ fun Dock(secciones: List<Seccion>, current: Seccion?, badge: Int, onSelect: (Sec
                 androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                     androidx.compose.material3.Icon(s.icon, null, Modifier.size(24.dp), tint = if (on) LocalAcentoTexto.current else cs.onSurface)
                     androidx.compose.material3.Text(
-                        s.label, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                        s.label, style = letra, maxLines = 1, softWrap = false,
                         fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold,
                         color = if (on) LocalAcentoTexto.current else cs.onSurface,
                     )
@@ -391,6 +395,7 @@ fun Dock(secciones: List<Seccion>, current: Seccion?, badge: Int, onSelect: (Sec
                 }
             }
         }
+    }
     }
 }
 

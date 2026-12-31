@@ -131,3 +131,6 @@ Una sola carátula en el coche, caché de carátulas con límite, listas de mús
 
 ## 1.0.5 (30-dic-2026)
 Daniel: «las carátulas se leen y se mandan a Android Auto, sin caché, sin editar, sin complicaciones». Vuelta a la dirección directa de la imagen. Las de Navidrome ya se piden reducidas (600/400 px). Sin probar en el coche.
+
+## 1.0.6 (31-dic-2026)
+Correcciones antes de la prueba cerrada de Google Play: aviso de descarga al momento, cuelgue con carpetas grandes, quitar carpeta, playlists en la lupa general y menú estrecho. Sin probar en el móvil.

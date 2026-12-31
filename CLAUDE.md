@@ -446,3 +446,9 @@ Dos entregas por versión, con el mismo número:
 - Siguen: la música del móvil por `CaratulasProvider` (sin eso el coche no puede leer esos archivos), las carpetas con icono propio y las listas guardadas (`DeLoGuardado`, no son carátulas).
 - Aviso: la guía de Android Auto pide `content://` para las carátulas; con direcciones de internet en su coche salían, lentas.
 
+
+## Hecho en la 1.0.6 (31-dic-2026)
+- Avisos de descarga y ordenado con `FOREGROUND_SERVICE_IMMEDIATE` (Android los retrasaba 10 s y las descargas cortas no lo enseñaban).
+- `Repository.recuperarDescargas` al arrancar y «Descargas» en Diagnóstico. Causa del botón que no descargaba: **sin confirmar**.
+- `MusicaLocal`: el catálogo se relee como mucho cada 20 s, las claves se guardan y quitar la carpeta corta el catalogado al momento (`PlayerHolder.quitarDelMovil`).
+- `overrides`: `glob` 15 para `@fastify/static` (aviso de seguridad).

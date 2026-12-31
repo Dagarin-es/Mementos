@@ -82,6 +82,7 @@ class MementosApp : Application(), coil.ImageLoaderFactory {
             NotificationChannel(CHANNEL_DOWNLOADS, "Descargas", NotificationManager.IMPORTANCE_LOW),
         )
 
+        ambito.launch { runCatching { repo.recuperarDescargas() } }
         es.dagarin.mementos.data.CopiaAuto.programar(this)
         es.dagarin.mementos.data.Avisos.programar(this)
         es.dagarin.mementos.data.LibrosApi.programarAuto(this)

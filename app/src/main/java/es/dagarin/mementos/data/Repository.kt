@@ -324,6 +324,7 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
     suspend fun startDownload(id: Long, auto: Boolean = false) {
         dao.setDownload(id, 0, null)
         dao.setAutoDl(id, auto)
+        es.dagarin.mementos.playback.Diag.registrar(context, "descarga", "Pedida $id" + if (auto) " (automática)" else "")
         val net = if (auto && ajustes.soloWifi) NetworkType.UNMETERED else NetworkType.CONNECTED
         val req = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf("id" to id))
@@ -332,6 +333,15 @@ class Repository(private val context: Context, val dao: MementosDao, val http: O
         WorkManager.getInstance(context).enqueueUniqueWork(
             "dl-$id", if (auto) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE, req,
         )
+    }
+
+    /** Al arrancar: lo que se quedó «descargando» sin ningún trabajo detrás vuelve a ofrecer el botón de descargar. */
+    suspend fun recuperarDescargas() = withContext(Dispatchers.IO) {
+        val wm = WorkManager.getInstance(context)
+        for (id in dao.descargandoIds()) {
+            val vivo = runCatching { wm.getWorkInfosForUniqueWork("dl-$id").get().any { !it.state.isFinished } }.getOrDefault(true)
+            if (!vivo) dao.setDownload(id, -1, null)
+        }
     }
 
     // ── Lo que se escucha se baja entero y se borra al terminarlo ──
