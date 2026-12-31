@@ -93,7 +93,7 @@ historia+=capitulo("9. Mementos")+[
  Spacer(1,3*mm),fila(("portada","La portada de tus Mementos"),("numeros","El año en números"),ancho=55*mm)]
 
 historia+=capitulo("10. En el móvil: widget y coche")+[
- S("Widget «En cola»"),T("Añádelo desde los widgets de tu pantalla de inicio. Enseña lo que suena, con su barra de progreso y el botón de pausa, y lo que viene después."),
+ S("Widgets «Cola pódcast» y «Cola música»"),T("Añádelos desde los widgets de tu pantalla de inicio. Cada uno enseña su cola: lo que suena, con su barra de progreso y el botón de pausa, y lo que viene después."),
  S("Android Auto"),T("Mementos aparece en la pantalla del coche con estas pestañas:"),
  *L("<b>Podcasts</b>: Novedades, Corazones, tus listas y tus pódcast.","<b>Música</b>: playlists, álbumes y artistas.","<b>Cola pódcast</b> y <b>Cola música</b>."),
  T("En el reproductor del coche, un botón cambia entre pódcast y música. Con capítulos, ves en cuál vas."),

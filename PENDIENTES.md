@@ -32,6 +32,7 @@ En marcha desde el 30-dic: Mementos ahora; Rebotica cuando esté lista.
 - [x] Prueba interna: publicada la 63 (1.0.5) el 30-dic. Falta elegir probadores.
 - Listas de correo en Play Console: «Solo Daniel» (1) y «Testers Lite» (28). Las dos puestas en la prueba cerrada; nadie recibe aviso hasta que se les pase el enlace.
 - [ ] Prueba cerrada **enviada a revisión el 31-dic** con la 1.0.7 (65); Google dice hasta 7 días y se publica sola al aprobarse. Después: pasar el enlace a los testers, llegar a 12 apuntados durante 14 días y pedir producción.
+- [ ] Web (31-dic): lleva el cartel «En proceso de aprobación por Google» (portada, formulario y preguntas). Quitarlo y cambiar «Muy pronto» cuando Mementos se publique.
 Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - [x] Capturas de la app real: hechas (30-dic) (datos inventados).
 - App gratis y sin anuncios (condición de TMDB).
