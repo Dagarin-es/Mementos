@@ -455,4 +455,4 @@ Dos entregas por versión, con el mismo número:
 
 ## Hecho en la 1.0.7 (31-dic-2026)
 - **Lo pedido a mano manda** (`Repository.descargarAMano` / `quitarDescarga`, prefs `descargasMano`): un escuchado descargado a mano se conserva; una descarga quitada o cancelada a mano no vuelve sola (ni al reproducir ni desde Novedades) hasta que se pida otra vez o se oiga entero. La interfaz usa estas dos funciones, no `startDownload`/`deleteDownload`.
-- Al borrar el archivo de algo cargado, el reproductor pasa a internet (`alBorrarDescarga`). Aviso «Episodio descargado» que se queda, solo en lo pedido a mano. **Sin probar en el móvil.**
+- Al borrar el archivo de algo cargado, el reproductor pasa a internet (`alBorrarDescarga`). Aviso «Episodio descargado» que se queda, solo en lo pedido a mano. Comprobado por Daniel en su móvil (31-dic): todo bien.
