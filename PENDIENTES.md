@@ -37,7 +37,6 @@ En marcha desde el 30-dic: Mementos ahora; Rebotica cuando esté lista.
 - Listas de correo en Play Console: «Solo Daniel» (1) y «Testers Lite» (28). Las dos puestas en la prueba cerrada; nadie recibe aviso hasta que se les pase el enlace.
 - [ ] Prueba cerrada **enviada a revisión el 31-dic** con la 1.0.7 (65); Google dice hasta 7 días y se publica sola al aprobarse. Después: pasar el enlace a los testers, llegar a 12 apuntados durante 14 días y pedir producción.
 - [ ] Vídeo de la declaración (https://youtube.com/shorts/VqHbmECeuLY, oculto): sale una notificación de FreeStyle Libre 2 en 0:12 y 0:53 y no se ve la descarga de un pódcast. Decidir si se envía así o se regraba.
-- [ ] Mañana (31-dic): recuperar el `.jks`, alias y contraseña de los secretos de GitHub, cifrados con una contraseña temporal larga, y guardarlos en Vaultwarden (opción A elegida por Daniel). Después borrar ese secreto temporal.
 Textos, respuestas, icono y gráfico en `tienda/`. Falta:
 - [x] Capturas de la app real: hechas (30-dic), generadas con la rama temporal `capturas-tienda` (se puede borrar).
 - App gratis y sin anuncios (condición de TMDB).

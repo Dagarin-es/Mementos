@@ -11,6 +11,7 @@ Resumen para que cualquier chat nuevo arranque sabiendo todo. Detalle de decisio
 - Daniel («Dagarin»), castellano de España, claro y sin rodeos. **No programa y no usa Android Studio**: GitHub Actions compila y firma la APK al subir la etiqueta `vX.Y.Z` (la crea `/opt/actualizar-mementos.sh` al instalar el zip). Trabaja como root: **nunca `sudo`**.
 - Un chat por versión. Repo `Dagarin-es/Mementos`, rama `main` = fuente de verdad. No se genera versión hasta que diga «genera».
 - Seguridad: nunca claves, `.jks`, `keystore.properties`, `.env` ni `local.properties` en el código ni en los zips; revisar el zip antes de entregar.
+- Clave de firma (31-dic-2026): Daniel guarda copia del `.jks`, alias y contraseña en su Vaultwarden (nota «Mementos - clave de firma»). La copia de trabajo sigue en los secretos de GitHub.
 
 ## Historia resumida
 - 0.1–0.9: podcasts (feeds, carátula por episodio, capítulos con imagen, Android Auto, Novedades, corazón, cola, Podcasting 2.0, copia de seguridad), web con servidor Docker, estilo «Liquid Glass» de Agendario.
