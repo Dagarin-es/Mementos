@@ -9,12 +9,14 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
+- [ ] Vídeo de Mementos para Instagram (1-ene): que al generarlo pregunte la duración (app y web). Por concretar: qué duraciones ofrecer.
+
 
 ## En pausa
 - 31-dic: Mementos queda en pausa hasta que Google responda a la prueba cerrada.
-- Versión iOS: solo analizada (31-dic), sin decidir. Recomendado no empezarla todavía; antes, probar la web instalada en el iPad. No tiene iPhone.
 
 ## Aparcado / descartado
+- Versión iOS: abandonada por ahora (1-ene-2027), tras analizarla.
 - Caché de canciones escuchadas: descartada (31-dic).
 - Arranque en el coche: aparcado (31-dic), va mejor. Si vuelve: «Arranque en el coche» y «Última lista del coche» en el Diagnóstico.
 - Descartado el 26-dic-2026 todo lo que estaba «sin fecha»: estadísticas unidas con el origen de cada escucha, minirreproductor web en ventana propia y «Tu año en Mementos». No volver a proponerlo.
