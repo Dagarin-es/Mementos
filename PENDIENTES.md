@@ -9,7 +9,7 @@ Lo ya hecho está en `CHANGELOG.md` y las decisiones en `CLAUDE.md`. Aquí solo 
 ## Abierto
 (No generar versión hasta que Daniel diga «genera».)
 
-- [ ] Vídeo de Mementos para Instagram (1-ene): que al generarlo pregunte la duración (app y web). Por concretar: qué duraciones ofrecer.
+- [ ] Vídeo de Mementos para Instagram (1-ene): que al generarlo pregunte la duración (app y web). Opciones: 15, 30 y 60 segundos y «Completo» (como ahora); en las cortas salen menos fichas, para que dé tiempo a leerlas (aprobado el 2-ene).
 
 
 ## En pausa
